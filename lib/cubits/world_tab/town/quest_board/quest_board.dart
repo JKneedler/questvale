@@ -20,8 +20,7 @@ String _slug(String s) => s.toLowerCase().replaceAll(' ', '-');
 String _range(int min, int max) => min == max ? '$min' : '$min-$max';
 
 /// Each zone's own colour (the middle value of its row in the vault's
-/// Color Palette note). The zone's identity on the board: real zone emblems are still to
-/// be drawn.
+/// Color Palette note), behind its emblem on the board.
 const _zoneColors = <String, Color>{
   'fieldlands': Color(0xFFC49460),
   'verdant-hollow': Color(0xFF6A9E53),
@@ -70,7 +69,6 @@ class _QuestBoardState extends State<QuestBoard> {
           : _ZoneDetail(
               key: ValueKey(zone.id),
               zone: zone,
-              number: zones.indexOf(zone) + 1,
               level: level,
               onBack: () => setState(() => _zone = null),
             ),
@@ -78,19 +76,18 @@ class _QuestBoardState extends State<QuestBoard> {
   }
 }
 
-/// The zone's colour as a small raised tile holding its number.
+/// The zone's colour as a small raised tile holding its emblem.
 class _ZoneEmblem extends StatelessWidget {
   final QuestZone zone;
-  final int number;
 
   const _ZoneEmblem({
     required this.zone,
-    required this.number,
   });
 
   @override
   Widget build(BuildContext context) {
     const style = QvPixelStyle.standard;
+    final icon = GameIcons.zoneEmblems[zone.id];
     final main = _zoneColors[zone.id] ?? const Color(0xFF9A9A9A);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     return SizedBox(
@@ -105,8 +102,8 @@ class _ZoneEmblem extends StatelessWidget {
         ),
         padding: EdgeInsets.only(bottom: depth),
         child: Center(
-          child: Text('$number',
-              style: QvType.title.copyWith(color: _emblemInk, height: 1)),
+          child:
+              icon == null ? null : QvIcon(icon, size: 32, color: _emblemInk),
         ),
       ),
     );
@@ -171,7 +168,6 @@ class _ZoneList extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, index) => _ZoneCard(
                 zone: zones[index],
-                number: index + 1,
                 level: level,
                 onTap: () => onOpen(zones[index]),
               ),
@@ -185,13 +181,11 @@ class _ZoneList extends StatelessWidget {
 
 class _ZoneCard extends StatelessWidget {
   final QuestZone zone;
-  final int number;
   final int level;
   final VoidCallback onTap;
 
   const _ZoneCard({
     required this.zone,
-    required this.number,
     required this.level,
     required this.onTap,
   });
@@ -216,7 +210,7 @@ class _ZoneCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                _ZoneEmblem(zone: zone, number: number),
+                _ZoneEmblem(zone: zone),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -278,14 +272,12 @@ class _ZoneCard extends StatelessWidget {
 
 class _ZoneDetail extends StatelessWidget {
   final QuestZone zone;
-  final int number;
   final int level;
   final VoidCallback onBack;
 
   const _ZoneDetail({
     super.key,
     required this.zone,
-    required this.number,
     required this.level,
     required this.onBack,
   });
@@ -380,7 +372,7 @@ class _ZoneDetail extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          _ZoneEmblem(zone: zone, number: number),
+                          _ZoneEmblem(zone: zone),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

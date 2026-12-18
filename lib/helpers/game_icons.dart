@@ -102,7 +102,34 @@ abstract class GameIcons {
     }
   }
 
-  static const all = [
+  // The crest of each quest zone, by zone id.
+  static const zoneEmblems = {
+    'fieldlands': QvIconData('images/icons/zone-fieldlands.png', grid: 16),
+    'verdant-hollow':
+        QvIconData('images/icons/zone-verdant-hollow.png', grid: 16),
+    'ashfen-marsh': QvIconData('images/icons/zone-ashfen-marsh.png', grid: 16),
+    'cragspire-foothills':
+        QvIconData('images/icons/zone-cragspire-foothills.png', grid: 16),
+    'ember-caverns':
+        QvIconData('images/icons/zone-ember-caverns.png', grid: 16),
+    'howling-steppe':
+        QvIconData('images/icons/zone-howling-steppe.png', grid: 16),
+    'shattered-coast':
+        QvIconData('images/icons/zone-shattered-coast.png', grid: 16),
+    'obsidian-depths':
+        QvIconData('images/icons/zone-obsidian-depths.png', grid: 16),
+    'frostbound-expanse':
+        QvIconData('images/icons/zone-frostbound-expanse.png', grid: 16),
+    'tomb-of-whispers':
+        QvIconData('images/icons/zone-tomb-of-whispers.png', grid: 16),
+    'eclipsed-citadel':
+        QvIconData('images/icons/zone-eclipsed-citadel.png', grid: 16),
+    'heart-of-the-abyss':
+        QvIconData('images/icons/zone-heart-of-the-abyss.png', grid: 16),
+  };
+
+  static final all = [
+    ...zoneEmblems.values,
     scroll,
     coins,
     letter,
