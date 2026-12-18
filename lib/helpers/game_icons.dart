@@ -30,7 +30,30 @@ abstract class GameIcons {
   static const navHouse = QvIconData('images/icons/nav-house.png', grid: 16);
   static const navPerson = QvIconData('images/icons/nav-person.png', grid: 16);
 
+  // Shown faintly in empty equipment slots.
+  static const slotWeapon =
+      QvIconData('images/icons/slot-weapon.png', grid: 16);
+  static const slotArtifact =
+      QvIconData('images/icons/slot-artifact.png', grid: 16);
+  static const slotHelmet =
+      QvIconData('images/icons/slot-helmet.png', grid: 16);
+  static const slotChest = QvIconData('images/icons/slot-chest.png', grid: 16);
+  static const slotGloves =
+      QvIconData('images/icons/slot-gloves.png', grid: 16);
+  static const slotBoots = QvIconData('images/icons/slot-boots.png', grid: 16);
+  static const slotAmulet =
+      QvIconData('images/icons/slot-amulet.png', grid: 16);
+  static const slotRing = QvIconData('images/icons/slot-ring.png', grid: 16);
+
   static const all = [
+    slotWeapon,
+    slotArtifact,
+    slotHelmet,
+    slotChest,
+    slotGloves,
+    slotBoots,
+    slotAmulet,
+    slotRing,
     navSword,
     navHouse,
     navPerson,

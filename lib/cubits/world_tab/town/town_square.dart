@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/equipment_slot_sheet.dart';
@@ -520,13 +521,14 @@ class _EquipmentCard extends StatelessWidget {
         const height = 68.0;
         final half = (constraints.maxWidth - spacing) / 2;
         final quarter = (constraints.maxWidth - spacing * 3) / 4;
-        Widget slot(double width, String label, EquipmentSlot slot,
-                Equipment? equipment,
+        Widget slot(double width, String label, QvIconData emptyIcon,
+                EquipmentSlot slot, Equipment? equipment,
                 {int? ringSlot}) =>
             _EquipmentSlotBox(
               width: width,
               height: height,
               label: label,
+              emptyIcon: emptyIcon,
               iconPath: equipment?.iconPath(cls),
               rarity: equipment?.rarity,
               onTap: () => showEquipmentSlotSheet(context,
@@ -538,12 +540,13 @@ class _EquipmentCard extends StatelessWidget {
             Row(
               spacing: spacing,
               children: [
-                slot(half, 'Weapon', EquipmentSlot.weapon,
+                slot(half, 'Weapon', GameIcons.slotWeapon, EquipmentSlot.weapon,
                     character.equippedWeapon),
                 _EquipmentSlotBox(
                   width: half,
                   height: height,
                   label: 'Artifact',
+                  emptyIcon: GameIcons.slotArtifact,
                   dimmed: true,
                   onTap: () => showComingSoonSheet(context, title: 'Artifact'),
                 ),
@@ -552,25 +555,25 @@ class _EquipmentCard extends StatelessWidget {
             Row(
               spacing: spacing,
               children: [
-                slot(quarter, 'Helmet', EquipmentSlot.head,
-                    character.equippedHelmet),
-                slot(quarter, 'Chest', EquipmentSlot.body,
+                slot(quarter, 'Helmet', GameIcons.slotHelmet,
+                    EquipmentSlot.head, character.equippedHelmet),
+                slot(quarter, 'Chest', GameIcons.slotChest, EquipmentSlot.body,
                     character.equippedChestplate),
-                slot(quarter, 'Gloves', EquipmentSlot.hands,
-                    character.equippedGloves),
-                slot(quarter, 'Boots', EquipmentSlot.feet,
+                slot(quarter, 'Gloves', GameIcons.slotGloves,
+                    EquipmentSlot.hands, character.equippedGloves),
+                slot(quarter, 'Boots', GameIcons.slotBoots, EquipmentSlot.feet,
                     character.equippedBoots),
               ],
             ),
             Row(
               spacing: spacing,
               children: [
-                slot(quarter, 'Amulet', EquipmentSlot.neck,
-                    character.equippedAmulet),
-                slot(quarter, 'Ring', EquipmentSlot.ring,
+                slot(quarter, 'Amulet', GameIcons.slotAmulet,
+                    EquipmentSlot.neck, character.equippedAmulet),
+                slot(quarter, 'Ring', GameIcons.slotRing, EquipmentSlot.ring,
                     character.equippedRing1,
                     ringSlot: 1),
-                slot(quarter, 'Ring', EquipmentSlot.ring,
+                slot(quarter, 'Ring', GameIcons.slotRing, EquipmentSlot.ring,
                     character.equippedRing2,
                     ringSlot: 2),
               ],
@@ -588,6 +591,7 @@ class _EquipmentSlotBox extends StatelessWidget {
   final double width;
   final double height;
   final String label;
+  final QvIconData emptyIcon;
   final String? iconPath;
   final Rarity? rarity;
   final bool dimmed;
@@ -597,6 +601,7 @@ class _EquipmentSlotBox extends StatelessWidget {
     required this.width,
     required this.height,
     required this.label,
+    required this.emptyIcon,
     required this.onTap,
     this.iconPath,
     this.rarity,
@@ -624,17 +629,31 @@ class _EquipmentSlotBox extends StatelessWidget {
         ),
       );
     } else {
+      // The wide pair has room for its name beside the icon; the rest put it
+      // underneath.
+      final wide = width > height * 1.5;
       box = _Well(
         width: width,
         height: height,
         child: Center(
-          child: Text(
-            dimmed ? '$label\nComing soon' : label,
-            textAlign: TextAlign.center,
-            style: QvType.small.copyWith(
-              color: colorScheme.onSurface.withValues(alpha: 0.45),
-              height: 1.3,
-            ),
+          child: Flex(
+            direction: wide ? Axis.horizontal : Axis.vertical,
+            mainAxisSize: MainAxisSize.min,
+            spacing: wide ? 10 : 4,
+            children: [
+              QvIcon(
+                emptyIcon,
+                size: 32,
+                color: colorScheme.onSurface.withValues(alpha: 0.35),
+              ),
+              Text(
+                dimmed ? '$label\nComing soon' : label,
+                style: QvType.small.copyWith(
+                  color: colorScheme.onSurface.withValues(alpha: 0.45),
+                  height: wide ? 1.3 : 1,
+                ),
+              ),
+            ],
           ),
         ),
       );
