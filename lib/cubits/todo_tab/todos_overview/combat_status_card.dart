@@ -628,12 +628,12 @@ class _BubbleEnemyCard extends StatelessWidget {
           style: style,
           colors: theme.surfaceColors,
           kind: QvPixelBoxKind.inset,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               QVGrayFilter(isEnabled: isDead, child: sprite),
-              const SizedBox(height: 6),
+              const SizedBox(height: 2),
               QvBar(
                 currentValue: enemy.currentHealth,
                 maxValue: data?.health ?? 0,
@@ -642,7 +642,7 @@ class _BubbleEnemyCard extends StatelessWidget {
                 height: 12,
                 child: const SizedBox.shrink(),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 isDead
                     ? 'Defeated'
