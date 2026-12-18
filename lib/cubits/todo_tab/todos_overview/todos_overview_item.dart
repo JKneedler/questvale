@@ -124,7 +124,11 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                   child: Material(
                     color: Colors.transparent,
                     child: Container(
-                      padding: const EdgeInsets.all(16),
+                      // Bubble: lines the checkbox up with the title's
+                      // own centre line.
+                      padding: bubble
+                          ? const EdgeInsets.fromLTRB(16, 13, 14, 13)
+                          : const EdgeInsets.all(16),
                       child: widget.todo.isHabit &&
                               widget.todo.allowsMultipleCompletions
                           ? MultiCheckIndicator(
@@ -140,9 +144,14 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 16, bottom: 16),
+                    padding: bubble
+                        ? const EdgeInsets.only(top: 14, bottom: 12)
+                        : const EdgeInsets.only(top: 16, bottom: 16),
                     child: Column(
-                      spacing: 6,
+                      // Bubble sets tight line heights below, so title
+                      // and description sit close and the chips get the
+                      // larger gap.
+                      spacing: bubble ? 5 : 6,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -155,6 +164,7 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                                   ? QvTextStyles.detail
                                   : QvTextStyles.itemTitle)
                               .copyWith(
+                            height: bubble ? 1.1 : null,
                             color: widget.todo.isCompleted
                                 ? colorScheme.onSurface.withValues(alpha: 0.5)
                                 : colorScheme.onSurface,
@@ -167,12 +177,13 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: QvTextStyles.body.copyWith(
+                                height: bubble ? 1.1 : null,
                                 color: colorScheme.onSurface
                                     .withValues(alpha: 0.5)),
                           ),
                         if (bubble && chips.isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(top: 2, right: 12),
+                            padding: const EdgeInsets.only(top: 3, right: 12),
                             child: Wrap(
                                 spacing: 6, runSpacing: 6, children: chips),
                           ),
