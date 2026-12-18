@@ -26,7 +26,14 @@ abstract class GameIcons {
   static const bell = QvIconData('images/icons/bell.png');
   static const bin = QvIconData('images/icons/bin.png');
 
+  static const navSword = QvIconData('images/icons/nav-sword.png', grid: 16);
+  static const navHouse = QvIconData('images/icons/nav-house.png', grid: 16);
+  static const navPerson = QvIconData('images/icons/nav-person.png', grid: 16);
+
   static const all = [
+    navSword,
+    navHouse,
+    navPerson,
     flame,
     trophy,
     calendarDay,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
@@ -98,17 +99,17 @@ class HomeView extends StatelessWidget {
             bottomNavigationBar: NavBar(
               items: [
                 NavBarItem(
-                  iconName: 'sword',
+                  icon: GameIcons.navSword,
                   label: 'World',
                   selected: navState.tab == 0,
                 ),
                 NavBarItem(
-                  iconName: 'house',
+                  icon: GameIcons.navHouse,
                   label: 'Home',
                   selected: navState.tab == 1,
                 ),
                 NavBarItem(
-                  iconName: 'player',
+                  icon: GameIcons.navPerson,
                   label: 'Player',
                   selected: navState.tab == 2,
                 ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
 import 'package:questvale/cubits/settings/settings_cubit.dart';
@@ -471,9 +471,8 @@ class _LocalAccountRow extends StatelessWidget {
             style: style.withRadius(5),
             colors: theme.wellColors,
             kind: QvPixelBoxKind.inset,
-            padding: const EdgeInsets.all(10),
-            child:
-                Icon(Symbols.person_rounded, fill: 1, size: 28, color: muted),
+            padding: const EdgeInsets.all(8),
+            child: QvIcon(GameIcons.navPerson, size: 32, color: muted),
           ),
           const SizedBox(width: 12),
           Expanded(
