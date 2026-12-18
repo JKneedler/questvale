@@ -5,7 +5,9 @@ class BackgroundPage extends StatelessWidget {
       {super.key,
       required this.child,
       required this.zoneName,
-      required this.darkened});
+      required this.darkened,
+      this.fit = BoxFit.fill});
+  final BoxFit fit;
   final Widget child;
   final String zoneName;
   final bool darkened;
@@ -30,7 +32,7 @@ class BackgroundPage extends StatelessWidget {
           // colorFilter: ColorFilter.mode(
           //     Colors.black.withValues(alpha: darkened ? 0.5 : 0.2),
           //     BlendMode.darken),
-          fit: BoxFit.fill,
+          fit: fit,
           filterQuality: FilterQuality.low,
         ),
       ),

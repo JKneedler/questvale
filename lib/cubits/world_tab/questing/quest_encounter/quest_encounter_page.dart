@@ -12,6 +12,8 @@ import 'package:questvale/cubits/world_tab/questing/quest_encounter/chest_encoun
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_page.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_bubble.dart';
 import 'package:questvale/cubits/world_tab/world_cubit.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -38,7 +40,7 @@ class QuestEncounterPage extends StatelessWidget {
         gameData: gameData,
         questZone: questZone,
       ),
-      child: QuestEncounterView(),
+      child: const UiStyleScope(child: QuestEncounterView()),
     );
   }
 }
@@ -227,68 +229,83 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
               },
             ),
           ],
-          child: BackgroundPage(
-            zoneName: context.read<QuestEncounterCubit>().questZone.name,
-            darkened: questState.darkened,
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height,
-              child: Column(
-                children: [
-                  questState.questStatus == QuestStatus.encounterInProgress ||
-                          questState.questStatus ==
-                              QuestStatus.encounterCompleted
-                      ? QvQuestEncounterHeader(
-                          darkened: questState.darkened,
-                          curEncounterNum: questState.quest.curEncounterNum,
-                          numEncountersCurFloor:
-                              questState.quest.numEncountersCurFloor,
-                          capBottom: !isLiveCombat,
-                        )
-                      // Preserves the top clearance BackgroundPage's own
-                      // padding used to provide unconditionally — see its
-                      // doc comment — for the states that don't show the
-                      // header (and its own top filler bar) at all.
-                      : const SizedBox(
-                          height: QvQuestEncounterHeader.topFillerHeight),
-                  Expanded(
-                    child: Stack(
-                      clipBehavior: Clip.none,
+          child: UiStyleScope.isBubble(context)
+              ? QuestEncounterBubbleLayout(
+                  questState: questState,
+                  isLiveCombat: isLiveCombat,
+                  vitalsPanel: vitalsPanel,
+                  content: QvAnimatedTransition(
+                    duration: getTransitionDuration(questState),
+                    type: getTransitionType(questState),
+                    child: _getQuestView(context, questState),
+                  ),
+                )
+              : BackgroundPage(
+                  zoneName: context.read<QuestEncounterCubit>().questZone.name,
+                  darkened: questState.darkened,
+                  child: SizedBox(
+                    height: MediaQuery.of(context).size.height,
+                    child: Column(
                       children: [
-                        // Reserves vitalsPanel's own *collapsed* footprint
-                        // (plus the 10px gap that used to sit between them
-                        // as plain Column siblings) so the quest-step
-                        // content below renders identically to before in
-                        // the common case. vitalsPanel itself is a
-                        // separate Positioned layer on top, free to grow
-                        // taller than this reservation and draw over this
-                        // content instead of resizing it — see
-                        // QuestVitalsAndSkillsCard's own doc comment: the
-                        // player doesn't want the battlefield "scrunching"
-                        // when the panel expands to show detail content.
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          bottom: QuestVitalsAndSkillsCard.collapsedHeight + 10,
-                          child: QvAnimatedTransition(
-                            duration: getTransitionDuration(questState),
-                            type: getTransitionType(questState),
-                            child: _getQuestView(context, questState),
+                        questState.questStatus ==
+                                    QuestStatus.encounterInProgress ||
+                                questState.questStatus ==
+                                    QuestStatus.encounterCompleted
+                            ? QvQuestEncounterHeader(
+                                darkened: questState.darkened,
+                                curEncounterNum:
+                                    questState.quest.curEncounterNum,
+                                numEncountersCurFloor:
+                                    questState.quest.numEncountersCurFloor,
+                                capBottom: !isLiveCombat,
+                              )
+                            // Preserves the top clearance BackgroundPage's own
+                            // padding used to provide unconditionally — see its
+                            // doc comment — for the states that don't show the
+                            // header (and its own top filler bar) at all.
+                            : const SizedBox(
+                                height: QvQuestEncounterHeader.topFillerHeight),
+                        Expanded(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              // Reserves vitalsPanel's own *collapsed* footprint
+                              // (plus the 10px gap that used to sit between them
+                              // as plain Column siblings) so the quest-step
+                              // content below renders identically to before in
+                              // the common case. vitalsPanel itself is a
+                              // separate Positioned layer on top, free to grow
+                              // taller than this reservation and draw over this
+                              // content instead of resizing it — see
+                              // QuestVitalsAndSkillsCard's own doc comment: the
+                              // player doesn't want the battlefield "scrunching"
+                              // when the panel expands to show detail content.
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                bottom:
+                                    QuestVitalsAndSkillsCard.collapsedHeight +
+                                        10,
+                                child: QvAnimatedTransition(
+                                  duration: getTransitionDuration(questState),
+                                  type: getTransitionType(questState),
+                                  child: _getQuestView(context, questState),
+                                ),
+                              ),
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: vitalsPanel,
+                              ),
+                            ],
                           ),
-                        ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: vitalsPanel,
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                ),
         );
 
         // CombatCubit lives here — one level above both the swapped

@@ -89,12 +89,9 @@ class HomeView extends StatelessWidget {
             ],
           ),
           // UI style experiment: the nav bar follows the previewed style
-          // on the converted pages: to-do, account and Town Square (the World
-          // tab while no quest is running).
+          // on every tab. The textured combat background is Classic only.
           bottomNavigationBar: QvPixelStyleScope(
-            style: navState.tab != 0 || !navState.showCombatNavBackground
-                ? context.watch<UiStyleCubit>().state
-                : null,
+            style: context.watch<UiStyleCubit>().state,
             child: NavBar(
               items: [
                 NavBarItem(
@@ -121,8 +118,9 @@ class HomeView extends StatelessWidget {
               // QuestEncounterView (only actually leaving the quest does),
               // so the flag itself stays true globally the whole time a
               // quest is in progress, on every tab — not just World's.
-              useCombatBackground:
-                  navState.showCombatNavBackground && navState.tab == 0,
+              useCombatBackground: navState.showCombatNavBackground &&
+                  navState.tab == 0 &&
+                  context.watch<UiStyleCubit>().state == null,
             ),
           ),
         );
