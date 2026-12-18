@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 
 /// Shared modal-sheet chrome for the add-todo and edit-todo screens.
 /// Callers supply their own header (cancel/save actions differ between add
@@ -24,11 +25,15 @@ class TodoFormSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return QvDraggableSheet(
-      header: header,
-      headerHeight: TodoFormHeader.totalHeight,
-      body: body,
-      footer: footer,
+    // The sheet is its own route, so it opts into the previewed UI style
+    // here rather than inheriting it from the page that opened it.
+    return UiStyleScope(
+      child: QvDraggableSheet(
+        header: header,
+        headerHeight: TodoFormHeader.totalHeight,
+        body: body,
+        footer: footer,
+      ),
     );
   }
 }
@@ -62,6 +67,9 @@ class TodoFormHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bubble = UiStyleScope.isBubble(context);
+    final confirmColor =
+        colorScheme.onPrimary.withValues(alpha: onConfirm == null ? 0.4 : 1);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: _bottomSpacing),
@@ -73,25 +81,42 @@ class TodoFormHeader extends StatelessWidget {
             height: _buttonHeight,
             buttonColor: ButtonColor.surfaceContainer,
             onTap: onCancel,
-            child: Icon(
-              Symbols.close,
-              weight: 700,
-              size: _iconSize,
-              color: colorScheme.onSurface,
-            ),
+            child: bubble
+                ? Center(
+                    child: QvPixelGlyph(
+                      type: QvPixelGlyphType.close,
+                      size: 18,
+                      color: colorScheme.onSurface,
+                    ),
+                  )
+                : Icon(
+                    Symbols.close,
+                    weight: 700,
+                    size: _iconSize,
+                    color: colorScheme.onSurface,
+                  ),
           ),
           QvButton(
             width: _buttonWidth,
             height: _buttonHeight,
             buttonColor: ButtonColor.primary,
             onTap: onConfirm,
-            child: Icon(
-              confirmIcon,
-              weight: 700,
-              size: _iconSize,
-              color: colorScheme.onPrimary
-                  .withValues(alpha: onConfirm == null ? 0.4 : 1),
-            ),
+            child: bubble
+                ? Center(
+                    child: confirmIcon == Symbols.add
+                        ? QvPixelGlyph(
+                            type: QvPixelGlyphType.plus,
+                            size: 18,
+                            color: confirmColor,
+                          )
+                        : QvPixelCheckMark(size: 20, color: confirmColor),
+                  )
+                : Icon(
+                    confirmIcon,
+                    weight: 700,
+                    size: _iconSize,
+                    color: confirmColor,
+                  ),
           ),
         ],
       ),
@@ -117,7 +142,15 @@ class TodoFormDeleteButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Symbols.delete, color: colorScheme.error, size: 20, weight: 600),
+          Icon(
+            UiStyleScope.isBubble(context)
+                ? Symbols.delete_rounded
+                : Symbols.delete,
+            color: colorScheme.error,
+            size: 20,
+            weight: 600,
+            fill: UiStyleScope.isBubble(context) ? 1 : 0,
+          ),
           const SizedBox(width: 8),
           Text(
             'Delete Todo',

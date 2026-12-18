@@ -11,6 +11,7 @@ import 'package:questvale/cubits/todo_tab/add_todo/add_todo_page.dart';
 import 'package:questvale/cubits/todo_tab/todos_calendar/todos_calendar_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_calendar/todos_calendar_view.dart';
 import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/tag.dart';
 import 'package:questvale/data/models/todo.dart';
@@ -19,7 +20,6 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 class TodosOverviewView extends StatelessWidget {
   static const _todoTabIndex = 1;
-  static const _bubbleFont = 'Pixel2';
 
   const TodosOverviewView({super.key});
 
@@ -33,17 +33,10 @@ class TodosOverviewView extends StatelessWidget {
     final uiStyle = context.watch<UiStyleCubit>().state;
 
     final bubble = uiStyle?.bubbleLayout ?? false;
-    final theme = Theme.of(context);
 
-    return QvPixelStyleScope(
-      style: uiStyle,
-      // Soft Bubble style: a rounder cut of the same pixel typeface.
-      child: Theme(
-        data: bubble
-            ? theme.copyWith(
-                textTheme: theme.textTheme.apply(fontFamily: _bubbleFont))
-            : theme,
-        child: MultiBlocListener(
+    return UiStyleScope(
+      child: Builder(
+        builder: (context) => MultiBlocListener(
           listeners: [
             BlocListener<NavCubit, NavState>(
               // The World tab is where combat actually happens, and
@@ -83,12 +76,18 @@ class TodosOverviewView extends StatelessWidget {
                 }
               },
               child: Center(
-                child: Image.asset(
-                  'images/pixel-icons/plus.png',
-                  filterQuality: FilterQuality.none,
-                  width: 40,
-                  height: 40,
-                ),
+                child: bubble
+                    ? QvPixelGlyph(
+                        type: QvPixelGlyphType.plus,
+                        size: 24,
+                        color: colorScheme.onPrimary,
+                      )
+                    : Image.asset(
+                        'images/pixel-icons/plus.png',
+                        filterQuality: FilterQuality.none,
+                        width: 40,
+                        height: 40,
+                      ),
               ),
             ),
             floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -171,9 +170,7 @@ class TodosOverviewMenuSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<TodosOverviewCubit>();
-    return QvBackground(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+    return _SheetBackground(
       child: SafeArea(
         top: false,
         child: Column(
@@ -181,6 +178,7 @@ class TodosOverviewMenuSheet extends StatelessWidget {
           children: [
             _MenuRow(
                 icon: Symbols.filter_alt,
+                bubbleIcon: Symbols.filter_alt_rounded,
                 label: 'Filter',
                 hint: cubit.state.filter == TodoFilter.none
                     ? null
@@ -196,6 +194,7 @@ class TodosOverviewMenuSheet extends StatelessWidget {
             const _MenuDivider(),
             _MenuRow(
                 icon: Symbols.sort,
+                bubbleIcon: Symbols.sort_rounded,
                 label: 'Sort',
                 hint: cubit.state.sort == TodoSort.dueDate
                     ? null
@@ -213,6 +212,9 @@ class TodosOverviewMenuSheet extends StatelessWidget {
                 icon: cubit.state.viewMode == TodosViewMode.calendar
                     ? Symbols.list
                     : Symbols.calendar_month,
+                bubbleIcon: cubit.state.viewMode == TodosViewMode.calendar
+                    ? Symbols.list_rounded
+                    : Symbols.calendar_month_rounded,
                 label: cubit.state.viewMode == TodosViewMode.calendar
                     ? 'Swap to List View'
                     : 'Swap to Calendar View',
@@ -251,9 +253,7 @@ class _TodosFilterSheetState extends State<TodosFilterSheet> {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
 
-    return QvBackground(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+    return _SheetBackground(
       child: SafeArea(
         top: false,
         child: Column(
@@ -335,9 +335,7 @@ class TodosSortSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<TodosOverviewCubit>();
     final state = cubit.state;
-    return QvBackground(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+    return _SheetBackground(
       child: SafeArea(
         top: false,
         child: Column(
@@ -361,6 +359,51 @@ class TodosSortSheet extends StatelessWidget {
   }
 }
 
+/// Backing panel shared by the 3-dot menu sheets. Each sheet is its own
+/// route, so this is also where it opts into the previewed UI style.
+class _SheetBackground extends StatelessWidget {
+  final Widget child;
+
+  const _SheetBackground({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return UiStyleScope(
+      child: QvBackground(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A recessed well holding one tappable row of a 3-dot menu sheet — the
+/// Soft Bubble style's version of a plain row between hairlines.
+class _BubbleRowWell extends StatelessWidget {
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _BubbleRowWell({required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: QvPixelBox(
+        style: style.withRadius(5),
+        colors: theme.surfaceColors,
+        kind: QvPixelBoxKind.inset,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Thin hairline separating adjacent rows within a 3-dot menu sheet
 /// (TodosOverviewMenuSheet, TodosFilterSheet, TodosSortSheet).
 class _MenuDivider extends StatelessWidget {
@@ -368,6 +411,8 @@ class _MenuDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Soft Bubble: rows are separate wells, so a gap replaces the line.
+    if (UiStyleScope.isBubble(context)) return const SizedBox(height: 8);
     return Container(
       height: 1,
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -390,6 +435,27 @@ class _FilterOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    if (UiStyleScope.isBubble(context)) {
+      return _BubbleRowWell(
+        onTap: onTap,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: QvTextStyles.note.copyWith(
+                    height: 1.1,
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurface),
+              ),
+            ),
+            if (isSelected)
+              QvPixelCheckMark(size: 18, color: colorScheme.primary),
+          ],
+        ),
+      );
+    }
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -429,6 +495,27 @@ class _ChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context);
+    if (style != null && style.bubbleLayout) {
+      final theme = context.watch<ThemeCubit>().state.theme;
+      return GestureDetector(
+        onTap: onTap,
+        child: QvPixelBox(
+          style: style.withRadius(5),
+          colors: isSelected ? theme.primaryColors : theme.surfaceColors,
+          kind: isSelected ? QvPixelBoxKind.raised : QvPixelBoxKind.inset,
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: Text(
+            label,
+            style: QvTextStyles.body.copyWith(
+              height: 1.1,
+              color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+            ),
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -458,8 +545,12 @@ class _MenuRow extends StatelessWidget {
   /// active filter/sort) — null hides it, leaving just the plain label.
   final String? hint;
 
+  /// Rounded cut of [icon], drawn filled in the Soft Bubble style.
+  final IconData bubbleIcon;
+
   const _MenuRow(
       {required this.icon,
+      required this.bubbleIcon,
       required this.label,
       required this.onTap,
       this.hint});
@@ -467,6 +558,31 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    if (UiStyleScope.isBubble(context)) {
+      return _BubbleRowWell(
+        onTap: onTap,
+        child: Row(
+          children: [
+            Icon(bubbleIcon, color: colorScheme.primary, size: 20, fill: 1),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: QvTextStyles.note
+                    .copyWith(height: 1.1, color: colorScheme.onSurface),
+              ),
+            ),
+            if (hint != null)
+              Text(
+                hint!,
+                style: QvTextStyles.body.copyWith(
+                    height: 1.1,
+                    color: colorScheme.onSurface.withValues(alpha: 0.5)),
+              ),
+          ],
+        ),
+      );
+    }
     return InkWell(
       onTap: onTap,
       child: Padding(

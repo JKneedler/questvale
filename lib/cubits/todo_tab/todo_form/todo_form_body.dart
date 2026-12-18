@@ -10,6 +10,7 @@ import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 
 /// The mutable todo fields the shared form body renders — everything below
 /// the title/description text fields. Both AddTodoState and EditTodoState
@@ -273,6 +274,19 @@ class _TodoFormBodyState extends State<TodoFormBody>
     super.dispose();
   }
 
+  // Soft Bubble draws its panels without outlines, so a recessed field
+  // needs real contrast with the sheet behind it: the dark page colour,
+  // with anything nested inside it stepping back up to the sheet's own.
+  QvInsetBackgroundType _wellType(BuildContext context) =>
+      UiStyleScope.isBubble(context)
+          ? QvInsetBackgroundType.surface
+          : QvInsetBackgroundType.secondary;
+
+  QvInsetBackgroundType _innerWellType(BuildContext context) =>
+      UiStyleScope.isBubble(context)
+          ? QvInsetBackgroundType.surfaceContainer
+          : QvInsetBackgroundType.secondary;
+
   void _changeMonth(int delta) {
     setState(() {
       _displayedMonth =
@@ -293,7 +307,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
           children: [
             Expanded(
               child: QvInsetBackground(
-                type: QvInsetBackgroundType.secondary,
+                type: _wellType(context),
                 width: double.infinity,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -313,7 +327,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
         const SizedBox(height: 16),
         // Description
         QvInsetBackground(
-          type: QvInsetBackgroundType.secondary,
+          type: _wellType(context),
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: SizedBox(
@@ -358,7 +372,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
       label: 'Due Date',
       child: QvInsetBackground(
         key: _dueDateSectionKey,
-        type: QvInsetBackgroundType.secondary,
+        type: _wellType(context),
         width: double.infinity,
         padding: EdgeInsets.zero,
         child: Column(
@@ -382,6 +396,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: QvMonthCalendar(
+                  insetType: _innerWellType(context),
                   displayedMonth: _displayedMonth,
                   selectedDate: fields.dueDate,
                   onMonthChanged: _changeMonth,
@@ -401,7 +416,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
       label: 'Time',
       child: QvInsetBackground(
         key: _timeSectionKey,
-        type: QvInsetBackgroundType.secondary,
+        type: _wellType(context),
         width: double.infinity,
         padding: EdgeInsets.zero,
         child: Column(
@@ -433,7 +448,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
                         : TimeOfDay.now(),
                     onTimeSelected: callbacks.onDueDateTimeSelected,
                   ),
-                  child: const TimePickerView(),
+                  child: TimePickerView(insetType: _innerWellType(context)),
                 ),
               ),
           ],
@@ -454,7 +469,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
       label: 'Reminders',
       child: QvInsetBackground(
         key: _remindersSectionKey,
-        type: QvInsetBackgroundType.secondary,
+        type: _wellType(context),
         width: double.infinity,
         padding: EdgeInsets.zero,
         child: Column(
@@ -518,7 +533,9 @@ class _TodoFormBodyState extends State<TodoFormBody>
               ),
             ),
             if (isChecked)
-              Icon(Symbols.check, color: colorScheme.primary, size: 18),
+              UiStyleScope.isBubble(context)
+                  ? QvPixelCheckMark(size: 16, color: colorScheme.primary)
+                  : Icon(Symbols.check, color: colorScheme.primary, size: 18),
           ],
         ),
       ),
@@ -572,7 +589,11 @@ class _TodoFormBodyState extends State<TodoFormBody>
                 const SizedBox(width: 10),
               ],
               Icon(
-                expanded ? Symbols.expand_less : Symbols.expand_more,
+                UiStyleScope.isBubble(context)
+                    ? (expanded
+                        ? Symbols.expand_less_rounded
+                        : Symbols.expand_more_rounded)
+                    : (expanded ? Symbols.expand_less : Symbols.expand_more),
                 color: colorScheme.onSurface,
                 size: 20,
               ),
@@ -589,12 +610,15 @@ class _TodoFormBodyState extends State<TodoFormBody>
       context,
       label: 'Difficulty',
       child: QvSegmentedControl<DifficultyLevel>(
+        insetType: _wellType(context),
         items: [
           for (final level in DifficultyLevel.values)
             QvSegmentedControlItem(
               value: level,
               label: _getDifficultyText(level),
-              icon: DIFFICULTY_ICON,
+              icon: UiStyleScope.isBubble(context)
+                  ? Symbols.trophy_rounded
+                  : DIFFICULTY_ICON,
               color: level.color,
             ),
         ],
@@ -610,12 +634,15 @@ class _TodoFormBodyState extends State<TodoFormBody>
       context,
       label: 'Priority',
       child: QvSegmentedControl<PriorityLevel>(
+        insetType: _wellType(context),
         items: [
           for (final level in PriorityLevel.values)
             QvSegmentedControlItem(
               value: level,
               label: _getPriorityText(level),
-              icon: PRIORITY_ICON,
+              icon: UiStyleScope.isBubble(context)
+                  ? Symbols.flag_2_rounded
+                  : PRIORITY_ICON,
               color: level.color,
             ),
         ],
@@ -637,9 +664,12 @@ class _TodoFormBodyState extends State<TodoFormBody>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Symbols.local_fire_department,
+                  UiStyleScope.isBubble(context)
+                      ? Symbols.local_fire_department_rounded
+                      : Symbols.local_fire_department,
                   color: colorScheme.primary,
                   size: 16,
+                  fill: UiStyleScope.isBubble(context) ? 1 : 0,
                 ),
                 const SizedBox(width: 3),
                 Text(
@@ -653,6 +683,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
       child: Column(
         children: [
           QvSegmentedControl<HabitTimeframe?>(
+            insetType: _wellType(context),
             itemSize: 40,
             highlightWidthFraction: 0.9,
             items: [
@@ -721,7 +752,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
 
     return QvInsetBackground(
       key: _intervalSectionKey,
-      type: QvInsetBackgroundType.secondary,
+      type: _wellType(context),
       width: double.infinity,
       padding: EdgeInsets.zero,
       child: Column(
@@ -743,6 +774,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: QvNumberWheelPicker(
+                insetType: _innerWellType(context),
                 min: min,
                 max: max,
                 selectedValue: fields.repeatInterval.clamp(min, max),
@@ -768,6 +800,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
     return Column(
       children: [
         QvSegmentedControl<MonthlyRepeatMode>(
+          insetType: _wellType(context),
           itemSize: 40,
           highlightWidthFraction: 0.9,
           items: [
@@ -860,7 +893,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
       label: 'Tags',
       child: QvInsetBackground(
         key: _tagsSectionKey,
-        type: QvInsetBackgroundType.secondary,
+        type: _wellType(context),
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Column(
@@ -906,7 +939,9 @@ class _TodoFormBodyState extends State<TodoFormBody>
               ),
             ),
             if (isChecked)
-              Icon(Symbols.check, color: colorScheme.primary, size: 18),
+              UiStyleScope.isBubble(context)
+                  ? QvPixelCheckMark(size: 16, color: colorScheme.primary)
+                  : Icon(Symbols.check, color: colorScheme.primary, size: 18),
           ],
         ),
       ),
@@ -950,7 +985,15 @@ class _TodoFormBodyState extends State<TodoFormBody>
               height: 36,
               buttonColor: ButtonColor.primary,
               onTap: () => _submitNewTag(callbacks),
-              child: Icon(Symbols.add, color: colorScheme.onPrimary, size: 20),
+              child: UiStyleScope.isBubble(context)
+                  ? Center(
+                      child: QvPixelGlyph(
+                        type: QvPixelGlyphType.plus,
+                        size: 14,
+                        color: colorScheme.onPrimary,
+                      ),
+                    )
+                  : Icon(Symbols.add, color: colorScheme.onPrimary, size: 20),
             ),
           ],
         ],
