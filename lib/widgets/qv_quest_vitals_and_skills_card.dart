@@ -15,6 +15,7 @@ import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
@@ -143,6 +144,15 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
     final Widget content;
     if (bubble && isConfirmingFlee) {
       content = const _BubbleFleeContent();
+    } else if (bubble && isTargetingSkill) {
+      content = _BubbleSkillContent(
+        // A fresh state per skill, so nothing carries over between them.
+        key: ValueKey(combatState.targetingSkill!.id),
+        skill: combatState.targetingSkill!,
+        combatState: combatState,
+        actionPoints: character.actionPoints,
+        motes: mageMotes,
+      );
     } else if (bubble && chestRarity != null) {
       content = _BubbleChestContent(onOpen: onOpenChest!);
     } else if (isInspectingEnemy) {
@@ -965,6 +975,255 @@ class _BubbleFleeContent extends StatelessWidget {
                       style: QvType.body.copyWith(color: Colors.white)),
                 ),
               ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Soft Bubble skill panel: what the skill does and who it will hit, then
+/// Cancel and Cast. It stays in the panel rather than a sheet so the
+/// enemies stay in view and can be tapped to switch target. Kept short
+/// enough that three of them still fit above it.
+class _BubbleSkillContent extends StatefulWidget {
+  final BaseActiveSkill skill;
+  final CombatState combatState;
+  final int actionPoints;
+  final MageMotes? motes;
+
+  const _BubbleSkillContent({
+    super.key,
+    required this.skill,
+    required this.combatState,
+    required this.actionPoints,
+    required this.motes,
+  });
+
+  @override
+  State<_BubbleSkillContent> createState() => _BubbleSkillContentState();
+}
+
+class _BubbleSkillContentState extends State<_BubbleSkillContent> {
+  late final Timer _ticker;
+  bool _casting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  // A second tap before the first cast lands would pay for it twice.
+  Future<void> _cast() async {
+    if (_casting) return;
+    setState(() => _casting = true);
+    await context.read<CombatCubit>().onAttackButtonTap(context);
+    if (mounted) setState(() => _casting = false);
+  }
+
+  String _targetLabel(BuildContext context) {
+    final state = widget.combatState;
+    if (state.target == SkillTarget.self) return 'Yourself';
+    if (state.target == SkillTarget.all) return 'All enemies';
+    final index = state.target.getEnemyIndex();
+    if (index < 0 || index >= state.enemies.length) return 'No target';
+    final dataId = state.enemies[index].enemyDataId;
+    return context
+            .read<QuestEncounterCubit>()
+            .questZone
+            .enemies
+            .firstWhereOrNull((e) => e.id == dataId)
+            ?.name ??
+        'Enemy';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final style = QvPixelStyleScope.of(context)!;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final stats = context.watch<PlayerCubit>().state.playerCombatStats;
+    if (stats == null) return const SizedBox.shrink();
+
+    final skill = widget.skill;
+    final cost = skill.data.apCost ?? 0;
+    final left = widget.combatState
+        .skillCooldownFor(skill)
+        ?.nextTriggerAt
+        .difference(DateTime.now());
+    final onCooldown = left != null && left > Duration.zero;
+    final String? blocked = onCooldown
+        ? 'Ready in ${DataFormatters.formatCountdown(left)}'
+        : widget.actionPoints < cost
+            ? 'Needs $cost AP, you have ${widget.actionPoints}'
+            : null;
+    final wellColors =
+        theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
+
+    Widget chip(String label, {IconData? icon, Color? iconColor}) => QvPixelBox(
+          style: style.withRadius(5),
+          colors: wellColors,
+          kind: QvPixelBoxKind.inset,
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(8, 5, 9, 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, fill: 1, color: iconColor ?? muted),
+                const SizedBox(width: 4),
+              ],
+              Text(label,
+                  style: QvType.small
+                      .copyWith(color: colorScheme.onSurface, height: 1)),
+            ],
+          ),
+        );
+
+    final motes = widget.motes;
+    final element = skill.data.moteElement;
+    final int? moteCount =
+        skill.data.moteInteraction != MoteInteractionType.consume ||
+                motes == null
+            ? null
+            : element == MoteElement.fire
+                ? motes.fireMotes
+                : element == MoteElement.ice
+                    ? motes.iceMotes
+                    : motes.fireMotes + motes.iceMotes;
+    final moteColor = element == MoteElement.fire
+        ? FIRE_MOTE_COLOR
+        : element == MoteElement.ice
+            ? ICE_MOTE_COLOR
+            : null;
+
+    // Full-strength text on the muted description, not element colours:
+    // those are for bars and icons and don't read on a light theme.
+    final strong = TextStyle(color: colorScheme.onSurface);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            QvSkillButton(
+              skillIconPath: skill.data.iconPath,
+              skillButtonColor: skill.data.buttonColor,
+              width: 62,
+              height: 62,
+              darkened: blocked != null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(skill.data.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: QvType.title.copyWith(
+                                color: colorScheme.onSurface, height: 1.1)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('LVL ${skill.level}',
+                          style: QvType.small.copyWith(color: muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      // The same marker that blinks beside the target.
+                      chip(_targetLabel(context),
+                          icon: Symbols.play_arrow_rounded,
+                          iconColor: colorScheme.primary),
+                      if ((skill.data.cooldown ?? 0) > 0)
+                        chip(_cooldownText(skill.data.cooldown),
+                            icon: Symbols.timer_rounded),
+                      // What a mote-spending skill has to work with: at
+                      // 0 the cast would do nothing.
+                      if (moteCount != null)
+                        chip('$moteCount ${moteCount == 1 ? 'mote' : 'motes'}',
+                            icon: Symbols.square_rounded, iconColor: moteColor),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _highlightedDescription(
+          skill.combatDescription(stats),
+          QvType.small.copyWith(color: muted, height: 1.2),
+          [
+            for (final highlight in _descriptionHighlights(skill))
+              _DescriptionHighlight(highlight.pattern, strong),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              flex: 2,
+              child: QvButton(
+                height: 48,
+                buttonColor: ButtonColor.surfaceContainer,
+                onTap: () => context.read<CombatCubit>().setIdle(),
+                child: Center(
+                  child: Text('Cancel',
+                      style:
+                          QvType.body.copyWith(color: colorScheme.onSurface)),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: blocked != null
+                  ? SizedBox(
+                      height: 48,
+                      child: QvPixelBox(
+                        style: style,
+                        colors: wellColors,
+                        kind: QvPixelBoxKind.inset,
+                        child: Center(
+                          child: Text(blocked,
+                              style: QvType.body
+                                  .copyWith(color: muted, height: 1)),
+                        ),
+                      ),
+                    )
+                  : QvButton(
+                      height: 48,
+                      buttonColor: ButtonColor.primary,
+                      darkened: _casting,
+                      onTap: _casting ? null : _cast,
+                      child: Center(
+                        child: Text(cost > 0 ? 'Cast  ·  $cost AP' : 'Cast',
+                            style: QvType.body
+                                .copyWith(color: colorScheme.onPrimary)),
+                      ),
+                    ),
             ),
           ],
         ),

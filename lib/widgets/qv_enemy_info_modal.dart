@@ -12,7 +12,10 @@ class QvEnemyInfoModal extends StatelessWidget {
   final EnemyData enemyData;
   const QvEnemyInfoModal({super.key, required this.enemyData});
 
-  static Future<void> showModal(BuildContext context, EnemyData enemyData) {
+  /// [liveStatus] (Soft Bubble only) sits under the header and replaces the
+  /// plain health chip: how one particular enemy is doing mid-fight.
+  static Future<void> showModal(BuildContext context, EnemyData enemyData,
+      {Widget? liveStatus}) {
     // Soft Bubble: a bottom sheet sized to its content, with stats as
     // chips, instead of a fixed-height centred dialog.
     if (QvPixelStyleScope.peek(context)?.bubbleLayout ?? false) {
@@ -21,7 +24,8 @@ class QvEnemyInfoModal extends StatelessWidget {
         backgroundColor: Colors.transparent,
         useRootNavigator: true,
         isScrollControlled: true,
-        builder: (context) => _BubbleEnemySheet(enemyData: enemyData),
+        builder: (context) =>
+            _BubbleEnemySheet(enemyData: enemyData, liveStatus: liveStatus),
       );
     }
     return showDialog<void>(
@@ -732,8 +736,9 @@ String _capitalized(String s) =>
 /// Soft Bubble version of the enemy info popup.
 class _BubbleEnemySheet extends StatelessWidget {
   final EnemyData enemyData;
+  final Widget? liveStatus;
 
-  const _BubbleEnemySheet({required this.enemyData});
+  const _BubbleEnemySheet({required this.enemyData, this.liveStatus});
 
   String _cooldown(double hours) {
     final h = hours.floor();
@@ -774,10 +779,10 @@ class _BubbleEnemySheet extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: types.isEmpty
-                      ? [const _InfoChip(label: 'None', dim: true)]
+                      ? [const QvInfoChip(label: 'None', dim: true)]
                       : [
                           for (final t in types)
-                            _InfoChip(
+                            QvInfoChip(
                                 label: _capitalized(t.name), color: t.color),
                         ],
                 ),
@@ -851,19 +856,20 @@ class _BubbleEnemySheet extends StatelessWidget {
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              _InfoChip(
+                              QvInfoChip(
                                 label: _capitalized(enemyData.rarity.name),
                                 color: enemyData.rarity.pixelColors.main,
                               ),
-                              _InfoChip(
+                              QvInfoChip(
                                   label:
                                       _capitalized(enemyData.enemyType.name)),
-                              _InfoChip(
-                                icon: Symbols.favorite_rounded,
-                                label: '${enemyData.health}',
-                                color: HEALTH_COLOR,
-                              ),
-                              _InfoChip(
+                              if (liveStatus == null)
+                                QvInfoChip(
+                                  icon: Symbols.favorite_rounded,
+                                  label: '${enemyData.health}',
+                                  color: HEALTH_COLOR,
+                                ),
+                              QvInfoChip(
                                 icon: Symbols.star_rounded,
                                 label: '${enemyData.experience} exp',
                                 color: EXP_COLOR,
@@ -875,6 +881,7 @@ class _BubbleEnemySheet extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (liveStatus != null) liveStatus!,
                 const SizedBox(height: 16),
                 affinity('Immune', enemyData.immunities),
                 affinity('Resists', enemyData.resistances),
@@ -897,14 +904,14 @@ class _BubbleEnemySheet extends StatelessWidget {
                                   .copyWith(color: colorScheme.onSurface),
                             ),
                           ),
-                          _InfoChip(
+                          QvInfoChip(
                             raised: true,
                             label:
                                 '${attack.damage} ${_capitalized(attack.damageType.name)}',
                             color: attack.damageType.color,
                           ),
                           const SizedBox(width: 6),
-                          _InfoChip(
+                          QvInfoChip(
                             raised: true,
                             icon: Symbols.timer_rounded,
                             label: _cooldown(attack.cooldown),
@@ -979,14 +986,15 @@ class _BubbleEnemySheet extends StatelessWidget {
 
 /// One fact as a small pill: recessed by default, or a small raised card
 /// when it already sits inside a recessed row.
-class _InfoChip extends StatelessWidget {
+class QvInfoChip extends StatelessWidget {
   final String label;
   final Color? color;
   final IconData? icon;
   final bool dim;
   final bool raised;
 
-  const _InfoChip({
+  const QvInfoChip({
+    super.key,
     required this.label,
     this.color,
     this.icon,

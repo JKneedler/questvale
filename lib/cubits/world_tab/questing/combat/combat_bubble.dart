@@ -7,6 +7,7 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet_bubble.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_rewards_bubble.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_sheets_bubble.dart';
@@ -52,6 +53,19 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
   void dispose() {
     _ticker?.cancel();
     super.dispose();
+  }
+
+  // Choosing a target while a skill is open, otherwise the enemy's sheet.
+  void _onEnemyTap(BuildContext context, CombatState state, int index,
+      List<EnemyData> zoneEnemies) {
+    final enemy = state.enemies[index];
+    if (enemy.currentHealth <= 0) return;
+    if (state.status == CombatStatus.targetingSkill) {
+      context.read<CombatCubit>().onEnemyTap(context, index);
+    } else if (state.status == CombatStatus.idle) {
+      showCombatEnemySheet(context, enemy,
+          zoneEnemies.firstWhere((d) => d.id == enemy.enemyDataId));
+    }
   }
 
   @override
@@ -109,9 +123,8 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
                                     d.id == combatState.enemies[i].enemyDataId),
                                 attackTimer: combatState
                                     .attackTimerFor(combatState.enemies[i]),
-                                onTap: () => context
-                                    .read<CombatCubit>()
-                                    .onEnemyTap(context, i),
+                                onTap: () => _onEnemyTap(
+                                    context, combatState, i, zone.enemies),
                                 isTargeted: combatState.status ==
                                         CombatStatus.targetingSkill &&
                                     (combatState.target.getEnemyIndex() == i ||
@@ -182,7 +195,7 @@ class _BubbleEnemy extends StatelessWidget {
                   child: isTargeted
                       ? QvBlinking(
                           duration: const Duration(milliseconds: 500),
-                          minOpacity: 0.2,
+                          minOpacity: 0.5,
                           curve: Curves.bounceInOut,
                           isBlinking: true,
                           child: Icon(Symbols.play_arrow_rounded,
@@ -269,7 +282,14 @@ class _Nameplate extends StatelessWidget {
 
     return QvPixelBox(
       style: style.withRadius(4),
-      colors: theme.surfaceColors,
+      // The target's plate gets a Primary rim: the blinking marker alone
+      // is easy to miss over the scene.
+      colors: isTargeted
+          ? QvPixelColors(
+              main: theme.surfaceColors.main,
+              light: theme.primaryColors.main,
+              dark: theme.primaryColors.main)
+          : theme.surfaceColors,
       compact: true,
       padding: EdgeInsets.fromLTRB(8, 7, 8, 7 + depth),
       child: Column(
