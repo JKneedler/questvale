@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/skills_gear_up_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/skills_gear_up_state.dart';
@@ -288,8 +288,8 @@ class _Tier extends StatelessWidget {
                 ),
               ),
               if (tierLocked) ...[
-                Icon(Symbols.lock_rounded, fill: 1, size: 16, color: muted),
-                const SizedBox(width: 4),
+                QvIcon(GameIcons.lock, size: 12, color: muted),
+                const SizedBox(width: 5),
                 Text('Opens at LVL $requiredLevel',
                     style: QvType.small.copyWith(color: muted)),
               ],
@@ -483,7 +483,7 @@ class _SkillDetail extends StatelessWidget {
             .description;
     final statLines = _statLines(skill, previewLevel, owned != null);
 
-    Widget chip(String label, {IconData? icon}) => QvPixelBox(
+    Widget chip(String label, {QvIconData? icon}) => QvPixelBox(
           style: style.withRadius(5),
           colors: theme.wellColors,
           kind: QvPixelBoxKind.inset,
@@ -493,7 +493,7 @@ class _SkillDetail extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 14, fill: 1, color: muted),
+                QvIcon(icon, size: 12, color: muted),
                 const SizedBox(width: 4),
               ],
               Text(label,
@@ -554,7 +554,7 @@ class _SkillDetail extends StatelessWidget {
                   (skill.cooldown ?? 0) <= 0
                       ? 'No cooldown'
                       : _cooldownText(skill.cooldown),
-                  icon: Symbols.timer_rounded,
+                  icon: GameIcons.timer,
                 ),
             ],
           ),

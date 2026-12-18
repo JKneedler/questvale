@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.dart';
@@ -367,8 +367,12 @@ class _EnemyCard extends StatelessWidget {
             width: 44,
             height: 44,
             filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) =>
-                Icon(Symbols.question_mark_rounded, color: dimmed, size: 28),
+            errorBuilder: (_, __, ___) => SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                    child:
+                        QvIcon(GameIcons.question, color: dimmed, size: 24))),
           );
 
     return GestureDetector(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_cubit.dart';
@@ -12,7 +13,6 @@ import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
-import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -313,9 +313,13 @@ class _QuestRewardsPanelState extends State<QuestRewardsPanel> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  QuestFactChip('+${reward.gold} gold', dot: GOLD_COLOR),
+                  QuestFactChip('+${reward.gold} gold',
+                      icon: GameIcons.goldCoin,
+                      iconColor: goldIconColor(context)),
                   if (reward.xp > 0)
-                    QuestFactChip('+${reward.xp} exp', dot: EXP_COLOR),
+                    QuestFactChip('+${reward.xp} exp',
+                        icon: GameIcons.star,
+                        iconColor: goldIconColor(context)),
                   if (_levelsGained > 0) LevelUpChip(level: level),
                 ],
               ),
@@ -442,8 +446,11 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                QuestFactChip('+${loot.gold} gold', dot: GOLD_COLOR),
-                QuestFactChip('+${loot.xp} exp', dot: EXP_COLOR),
+                QuestFactChip('+${loot.gold} gold',
+                    icon: GameIcons.goldCoin,
+                    iconColor: goldIconColor(context)),
+                QuestFactChip('+${loot.xp} exp',
+                    icon: GameIcons.star, iconColor: goldIconColor(context)),
                 QuestFactChip(_duration),
               ],
             ),

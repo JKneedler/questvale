@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_cubit.dart';
@@ -9,7 +10,6 @@ import 'package:questvale/cubits/world_tab/town/town_square.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
-import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/widgets/qv_equipment_item.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -56,8 +56,10 @@ class _QuestBagBody extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _Fact('${loot.gold} gold', dot: GOLD_COLOR),
-              _Fact('${loot.xp} exp', dot: EXP_COLOR),
+              _Fact('${loot.gold} gold',
+                  icon: GameIcons.goldCoin, iconColor: goldIconColor(context)),
+              _Fact('${loot.xp} exp',
+                  icon: GameIcons.star, iconColor: goldIconColor(context)),
             ],
           ),
           Padding(
@@ -194,9 +196,10 @@ class _StatWell extends StatelessWidget {
 /// the well colour there, unlike [QuestFactChip] on the page colour.
 class _Fact extends StatelessWidget {
   final String label;
-  final Color? dot;
+  final QvIconData? icon;
+  final Color? iconColor;
 
-  const _Fact(this.label, {this.dot});
+  const _Fact(this.label, {this.icon, this.iconColor});
 
   @override
   Widget build(BuildContext context) {
@@ -212,8 +215,8 @@ class _Fact extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (dot != null) ...[
-            Container(width: 8, height: 8, color: dot),
+          if (icon != null) ...[
+            QvIcon(icon!, size: 12, color: iconColor ?? colorScheme.onSurface),
             const SizedBox(width: 6),
           ],
           Text(label,

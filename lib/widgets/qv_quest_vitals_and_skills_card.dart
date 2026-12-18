@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
@@ -396,7 +396,7 @@ class _SkillContentState extends State<_SkillContent> {
         theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
 
     Widget chip(String label,
-            {IconData? icon, QvIconData? pixelIcon, Color? iconColor}) =>
+            {QvIconData? icon, Color? iconColor, Color? swatch}) =>
         QvPixelBox(
           style: style.withRadius(5),
           colors: wellColors,
@@ -407,12 +407,12 @@ class _SkillContentState extends State<_SkillContent> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 14, fill: 1, color: iconColor ?? muted),
+                QvIcon(icon, size: 12, color: iconColor ?? muted),
                 const SizedBox(width: 4),
               ],
-              if (pixelIcon != null) ...[
-                QvIcon(pixelIcon, size: 12, color: iconColor ?? muted),
-                const SizedBox(width: 4),
+              if (swatch != null) ...[
+                Container(width: 8, height: 8, color: swatch),
+                const SizedBox(width: 5),
               ],
               Text(label,
                   style: QvType.small
@@ -484,16 +484,15 @@ class _SkillContentState extends State<_SkillContent> {
                     children: [
                       // The same marker that blinks beside the target.
                       chip(_targetLabel(context),
-                          pixelIcon: QvIcons.marker,
-                          iconColor: colorScheme.primary),
+                          icon: QvIcons.marker, iconColor: colorScheme.primary),
                       if ((skill.data.cooldown ?? 0) > 0)
                         chip(_cooldownText(skill.data.cooldown),
-                            icon: Symbols.timer_rounded),
+                            icon: GameIcons.timer),
                       // What a mote-spending skill has to work with: at
                       // 0 the cast would do nothing.
                       if (moteCount != null)
                         chip('$moteCount ${moteCount == 1 ? 'mote' : 'motes'}',
-                            icon: Symbols.square_rounded, iconColor: moteColor),
+                            swatch: moteColor),
                     ],
                   ),
                 ],

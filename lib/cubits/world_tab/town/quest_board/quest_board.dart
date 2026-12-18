@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_state.dart';
@@ -238,8 +238,7 @@ class _ZoneCard extends StatelessWidget {
                   ),
                 ),
                 if (locked)
-                  Icon(Symbols.lock_rounded,
-                      color: muted, size: 18, weight: 700, fill: 1)
+                  QvIcon(GameIcons.lock, color: muted, size: 16)
                 else
                   QvIcon(QvIcons.chevronRight, color: muted, size: 12),
                 const SizedBox(width: 4),
@@ -314,7 +313,8 @@ class _ZoneDetail extends StatelessWidget {
           child: Text(text, style: QvType.body.copyWith(color: muted)),
         );
 
-    Widget chip(String label, {Color? dot}) => QvPixelBox(
+    Widget chip(String label, {QvIconData? icon, Color? iconColor}) =>
+        QvPixelBox(
           style: style.withRadius(5),
           colors: theme.wellColors,
           kind: QvPixelBoxKind.inset,
@@ -323,9 +323,9 @@ class _ZoneDetail extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (dot != null) ...[
-                Container(width: 8, height: 8, color: dot),
-                const SizedBox(width: 6),
+              if (icon != null) ...[
+                QvIcon(icon, size: 12, color: iconColor ?? muted),
+                const SizedBox(width: 5),
               ],
               Text(label,
                   style: QvType.small
@@ -410,9 +410,12 @@ class _ZoneDetail extends StatelessWidget {
                           chip(encounters),
                           if (zone.maxGold > 0)
                             chip('${_range(zone.minGold, zone.maxGold)} gold',
-                                dot: GOLD_COLOR),
+                                icon: GameIcons.goldCoin,
+                                iconColor: goldIconColor(context)),
                           if (zone.experience > 0)
-                            chip('${zone.experience} exp', dot: EXP_COLOR),
+                            chip('${zone.experience} exp',
+                                icon: GameIcons.star,
+                                iconColor: goldIconColor(context)),
                         ],
                       ),
                     ],
@@ -544,8 +547,7 @@ class _EnemyRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Symbols.favorite_rounded,
-              size: 14, color: HEALTH_COLOR, fill: 1),
+          const QvIcon(GameIcons.heart, size: 12, color: HEALTH_COLOR),
           const SizedBox(width: 4),
           Text('${enemy.health}',
               style: QvType.body

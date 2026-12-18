@@ -29,12 +29,13 @@ int levelsGainedFrom(Character character, int expGained) {
   return character.level - level;
 }
 
-/// One fact as a small recessed pill with an optional colour square.
+/// One fact as a small recessed pill with an optional icon.
 class QuestFactChip extends StatelessWidget {
   final String label;
-  final Color? dot;
+  final QvIconData? icon;
+  final Color? iconColor;
 
-  const QuestFactChip(this.label, {super.key, this.dot});
+  const QuestFactChip(this.label, {super.key, this.icon, this.iconColor});
 
   @override
   Widget build(BuildContext context) {
@@ -52,8 +53,8 @@ class QuestFactChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (dot != null) ...[
-            Container(width: 8, height: 8, color: dot),
+          if (icon != null) ...[
+            QvIcon(icon!, size: 12, color: iconColor ?? colorScheme.onSurface),
             const SizedBox(width: 6),
           ],
           Text(label,

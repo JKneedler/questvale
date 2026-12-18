@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/background_page.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
@@ -136,11 +137,8 @@ class QuestTopBar extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Image.asset('images/pixel-icons/running-man.png',
-                          width: 22,
-                          height: 22,
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.none),
+                      QvIcon(GameIcons.flee,
+                          size: 20, color: colorScheme.onSurface),
                       const SizedBox(width: 6),
                       Text('Flee',
                           style: QvType.body.copyWith(

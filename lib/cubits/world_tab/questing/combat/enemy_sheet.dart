@@ -4,7 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/data/models/enemy.dart';
@@ -157,14 +157,14 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
                 ),
                 QvInfoChip(
                   raised: true,
-                  icon: Symbols.swords_rounded,
+                  icon: GameIcons.swords,
                   label: '${attack.damage}',
                   color: attack.damageType.color,
                 ),
                 const SizedBox(width: 6),
                 QvInfoChip(
                   raised: true,
-                  icon: Symbols.timer_rounded,
+                  icon: GameIcons.timer,
                   label: DataFormatters.formatCountdown(remaining),
                   color: soon ? HEALTH_COLOR : null,
                 ),
