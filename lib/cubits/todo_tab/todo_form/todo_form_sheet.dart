@@ -84,7 +84,9 @@ class TodoFormHeader extends StatelessWidget {
           QvButton(
             width: _buttonWidth,
             height: _buttonHeight,
-            buttonColor: ButtonColor.surfaceContainer,
+            // The same page colour as every sheet's close button.
+            buttonColor:
+                bubble ? ButtonColor.surface : ButtonColor.surfaceContainer,
             onTap: onCancel,
             child: bubble
                 ? Center(

@@ -571,7 +571,6 @@ class _SheetShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return QvBackground(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -581,11 +580,7 @@ class _SheetShell extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text(title,
-                  style: QvType.title.copyWith(color: colorScheme.onSurface)),
-            ),
+            QvSheetHeader(title: title),
             for (var i = 0; i < children.length; i++) ...[
               if (i > 0) const SizedBox(height: 8),
               children[i],

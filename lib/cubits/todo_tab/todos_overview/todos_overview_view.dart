@@ -180,6 +180,7 @@ class TodosOverviewMenuSheet extends StatelessWidget {
     // Soft Bubble has its filters as chips above the list instead.
     final bubble = context.watch<UiStyleCubit>().state?.bubbleLayout ?? false;
     return _SheetBackground(
+      title: 'List options',
       child: SafeArea(
         top: false,
         child: Column(
@@ -272,6 +273,7 @@ class _TodosFilterSheetState extends State<TodosFilterSheet> {
     if (widget.only != null) {
       final byTag = widget.only == TodoFilter.byTag;
       return _SheetBackground(
+        title: byTag ? 'Filter by tag' : 'Filter by priority',
         child: SafeArea(
           top: false,
           child: Builder(builder: (context) {
@@ -280,13 +282,6 @@ class _TodosFilterSheetState extends State<TodosFilterSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                  child: Text(
-                    byTag ? 'Filter by tag' : 'Filter by priority',
-                    style: QvType.title.copyWith(color: colorScheme.onSurface),
-                  ),
-                ),
                 if (byTag && state.availableTags.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
@@ -327,6 +322,7 @@ class _TodosFilterSheetState extends State<TodosFilterSheet> {
       );
     }
     return _SheetBackground(
+      title: 'Filter',
       child: SafeArea(
         top: false,
         child: Column(
@@ -409,6 +405,7 @@ class TodosSortSheet extends StatelessWidget {
     final cubit = context.read<TodosOverviewCubit>();
     final state = cubit.state;
     return _SheetBackground(
+      title: 'Sort by',
       child: SafeArea(
         top: false,
         child: Column(
@@ -435,9 +432,11 @@ class TodosSortSheet extends StatelessWidget {
 /// Backing panel shared by the 3-dot menu sheets. Each sheet is its own
 /// route, so this is also where it opts into the previewed UI style.
 class _SheetBackground extends StatelessWidget {
+  /// Soft Bubble only; Classic's menu sheets have no header.
+  final String? title;
   final Widget child;
 
-  const _SheetBackground({required this.child});
+  const _SheetBackground({this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -445,7 +444,15 @@ class _SheetBackground extends StatelessWidget {
       child: QvBackground(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        child: child,
+        child: Builder(
+          builder: (context) => title == null || !UiStyleScope.isBubble(context)
+              ? child
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [QvSheetHeader(title: title!), child],
+                ),
+        ),
       ),
     );
   }

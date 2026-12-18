@@ -833,22 +833,8 @@ class _BubbleEnemySheet extends StatelessWidget {
                                       .copyWith(color: colorScheme.onSurface),
                                 ),
                               ),
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => Navigator.pop(context),
-                                child: SizedBox(
-                                  width: 44,
-                                  height: 36,
-                                  child: Align(
-                                    alignment: Alignment.centerRight,
-                                    child: QvPixelGlyph(
-                                      type: QvPixelGlyphType.close,
-                                      size: 14,
-                                      color: muted,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              const SizedBox(width: 8),
+                              const QvSheetCloseButton(),
                             ],
                           ),
                           const SizedBox(height: 6),

@@ -428,25 +428,16 @@ Future<void> showShortSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  if (iconPath != null) ...[
-                    Image.asset(iconPath,
+              QvSheetHeader(
+                title: title,
+                leading: iconPath == null
+                    ? null
+                    : Image.asset(iconPath,
                         width: 32,
                         height: 32,
                         fit: BoxFit.contain,
                         filterQuality: FilterQuality.none),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: Text(title,
-                        style: QvType.title
-                            .copyWith(color: colorScheme.onSurface)),
-                  ),
-                  const QvSheetCloseButton(),
-                ],
               ),
-              const SizedBox(height: 12),
               for (int i = 0; i < lines.length; i++) ...[
                 if (i > 0) const SizedBox(height: 4),
                 Text(lines[i], style: QvType.body.copyWith(color: muted)),
