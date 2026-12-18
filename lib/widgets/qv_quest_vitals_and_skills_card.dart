@@ -386,37 +386,6 @@ class _BubbleNormalContent extends StatelessWidget {
     final troughType = theme.isLight
         ? QvInsetBackgroundType.surface
         : QvInsetBackgroundType.surfaceContainer;
-    final troughColors = troughType.colorsFor(theme);
-
-    Widget motePip(MoteElement? element) {
-      if (element == null) {
-        return QvPixelBox(
-          style: style,
-          colors: troughColors,
-          kind: QvPixelBoxKind.inset,
-          compact: true,
-        );
-      }
-      final main =
-          element == MoteElement.ice ? ICE_MOTE_COLOR : FIRE_MOTE_COLOR;
-      return QvPixelBox(
-        style: style,
-        colors: QvPixelColors(
-          main: main,
-          light: Color.lerp(main, Colors.white, 0.4)!,
-          dark: Color.lerp(main, Colors.black, 0.35)!,
-        ),
-        compact: true,
-      );
-    }
-
-    MoteElement? moteAt(int index) {
-      if (motes == null) return null;
-      if (index < motes.fireMotes) return MoteElement.fire;
-      if (index < motes.fireMotes + motes.iceMotes) return MoteElement.ice;
-      return null;
-    }
-
     // The class resource gets a fixed share of the row (about 40% of what
     // health and it split), so another class's resource — a bar, more
     // pips, a counter — has room without re-laying out the panel.
@@ -428,7 +397,19 @@ class _BubbleNormalContent extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                child: SizedBox(height: 24, child: motePip(moteAt(i))),
+                // The same bar as on the to-do page's status card: a
+                // recessed track with a full or empty fill.
+                child: QvBar(
+                  currentValue: i < motes.fireMotes + motes.iceMotes ? 1 : 0,
+                  maxValue: 1,
+                  resource: i < motes.fireMotes
+                      ? QvBarResource.fire
+                      : QvBarResource.ice,
+                  insetBackgroundType: troughType,
+                  size: QvBarSize.mini,
+                  height: 22,
+                  child: const SizedBox.shrink(),
+                ),
               ),
             ),
         ],
@@ -448,7 +429,7 @@ class _BubbleNormalContent extends StatelessWidget {
                 resource: QvBarResource.health,
                 insetBackgroundType: troughType,
                 size: QvBarSize.mini,
-                height: 24,
+                height: 22,
                 child: Text(
                   '${character.currentHealth} / $maxHealth',
                   style: QvType.small.copyWith(
