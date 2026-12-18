@@ -91,32 +91,32 @@ class QuestTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     Widget iconButton(String iconPath, VoidCallback onTap) => QvButton(
-          width: 44,
-          height: 44,
+          width: 46,
+          height: 46,
           buttonColor: ButtonColor.surface,
           padding: EdgeInsets.zero,
           onTap: onTap,
           child: Center(
             child: Image.asset(iconPath,
-                width: 24,
-                height: 24,
+                width: 28,
+                height: 28,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.none),
           ),
         );
 
     return SizedBox(
-      height: 48,
+      height: 54,
       child: Row(
         children: [
           SizedBox(
-            width: 96,
+            width: 100,
             child: Align(
               alignment: Alignment.centerLeft,
               child: !isLiveCombat
                   ? null
                   : QvButton(
-                      height: 44,
+                      height: 46,
                       buttonColor: ButtonColor.surface,
                       padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
                       onTap: () =>
@@ -138,9 +138,14 @@ class QuestTopBar extends StatelessWidget {
                     ),
             ),
           ),
-          Expanded(child: Center(child: _ProgressChip(quest: quest))),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: _ProgressChip(quest: quest),
+            ),
+          ),
           SizedBox(
-            width: 96,
+            width: 100,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -165,7 +170,10 @@ class QuestTopBar extends StatelessWidget {
   }
 }
 
-/// "2 / 7" plus one pip per encounter on this floor: done, current, ahead.
+/// Where you are in the quest. "Fight 2 / 7" with one pip per encounter
+/// on this floor (done, current, ahead); the pips share the chip's width,
+/// so a 12-fight floor fits the same space. On a multi-floor quest the
+/// floor goes on the same line, ahead of the fight.
 class _ProgressChip extends StatelessWidget {
   final Quest quest;
 
@@ -180,35 +188,48 @@ class _ProgressChip extends StatelessWidget {
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     final total = quest.numEncountersCurFloor;
     final current = quest.curEncounterNum;
+    final floor = quest.curFloor;
+    final floors = quest.numFloors;
+    final text = QvType.body.copyWith(color: colorScheme.onSurface, height: 1);
     return QvPixelBox(
       style: style.withRadius(5),
       colors: theme.surfaceColors,
       compact: true,
-      padding: EdgeInsets.fromLTRB(10, 6, 10, 6 + depth),
+      padding: EdgeInsets.fromLTRB(10, 7, 10, 7 + depth),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            quest.numFloors > 1
-                ? 'Floor ${quest.curFloor}  ·  $current / $total'
-                : 'Fight $current / $total',
-            style:
-                QvType.small.copyWith(color: colorScheme.onSurface, height: 1),
+          // One line either way; scales down a touch if a long multi-floor
+          // label ("Floor 2/3  Fight 10/12") outgrows the chip.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (floors > 1) ...[
+                  Text('Floor $floor/$floors',
+                      style: text.copyWith(color: muted)),
+                  const SizedBox(width: 10),
+                  Text('Fight $current/$total', style: text),
+                ] else
+                  Text('Fight $current / $total', style: text),
+              ],
+            ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               for (int i = 1; i <= total; i++)
-                Container(
-                  width: 8,
-                  height: 6,
-                  margin: EdgeInsets.only(left: i == 1 ? 0 : 3),
-                  color: i < current
-                      ? muted
-                      : i == current
-                          ? colorScheme.primary
-                          : colorScheme.onSurface.withValues(alpha: 0.18),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    margin: EdgeInsets.only(left: i == 1 ? 0 : 3),
+                    color: i < current
+                        ? muted
+                        : i == current
+                            ? colorScheme.primary
+                            : colorScheme.onSurface.withValues(alpha: 0.18),
+                  ),
                 ),
             ],
           ),

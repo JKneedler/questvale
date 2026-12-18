@@ -183,11 +183,7 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
 
     return QvBackground(
       width: double.infinity,
-      // Soft Bubble: the card colour, so the recessed health track and
-      // empty mote pips show against it.
-      type: (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
-          ? QvBackgroundType.surfaceContainerNoBottom
-          : QvBackgroundType.surfaceNoBottom,
+      type: QvBackgroundType.surfaceNoBottom,
       // Top padding bumped from the original 10 — per feedback,
       // _SkillTargetContent's icon read too close to the top edge. This
       // is the whole card's own padding (every state's content sits
@@ -385,33 +381,32 @@ class _BubbleNormalContent extends StatelessWidget {
       playerSkills.activeSkillSlot5,
     ].whereType<BaseActiveSkill>().toList();
 
+    // The panel is the page colour (it joins the nav bar), so recessed
+    // tracks take the card colour on dark themes to stay visible.
+    final troughType = theme.isLight
+        ? QvInsetBackgroundType.surface
+        : QvInsetBackgroundType.surfaceContainer;
+    final troughColors = troughType.colorsFor(theme);
+
     Widget motePip(MoteElement? element) {
       if (element == null) {
-        return SizedBox(
-          width: 18,
-          height: 22,
-          child: QvPixelBox(
-            style: style.withRadius(3),
-            colors: theme.wellColors,
-            kind: QvPixelBoxKind.inset,
-            compact: true,
-          ),
+        return QvPixelBox(
+          style: style.withRadius(3),
+          colors: troughColors,
+          kind: QvPixelBoxKind.inset,
+          compact: true,
         );
       }
       final main =
           element == MoteElement.ice ? ICE_MOTE_COLOR : FIRE_MOTE_COLOR;
-      return SizedBox(
-        width: 18,
-        height: 22,
-        child: QvPixelBox(
-          style: style.withRadius(3),
-          colors: QvPixelColors(
-            main: main,
-            light: Color.lerp(main, Colors.white, 0.4)!,
-            dark: Color.lerp(main, Colors.black, 0.35)!,
-          ),
-          compact: true,
+      return QvPixelBox(
+        style: style.withRadius(3),
+        colors: QvPixelColors(
+          main: main,
+          light: Color.lerp(main, Colors.white, 0.4)!,
+          dark: Color.lerp(main, Colors.black, 0.35)!,
         ),
+        compact: true,
       );
     }
 
@@ -422,16 +417,36 @@ class _BubbleNormalContent extends StatelessWidget {
       return null;
     }
 
+    // The class resource gets a fixed share of the row (about 40% of what
+    // health and it split), so another class's resource — a bar, more
+    // pips, a counter — has room without re-laying out the panel.
+    Widget? resource;
+    if (character.characterClass == CharacterClass.mage && motes != null) {
+      resource = Row(
+        children: [
+          for (int i = 0; i < MOTE_CAP; i++)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                child: SizedBox(height: 24, child: motePip(moteAt(i))),
+              ),
+            ),
+        ],
+      );
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
             Expanded(
+              flex: 3,
               child: QvBar(
                 currentValue: character.currentHealth,
                 maxValue: maxHealth,
                 resource: QvBarResource.health,
+                insetBackgroundType: troughType,
                 size: QvBarSize.mini,
                 height: 24,
                 child: Text(
@@ -449,14 +464,9 @@ class _BubbleNormalContent extends StatelessWidget {
                 ),
               ),
             ),
-            if (character.characterClass == CharacterClass.mage &&
-                motes != null) ...[
+            if (resource != null) ...[
               const SizedBox(width: 12),
-              for (int i = 0; i < MOTE_CAP; i++)
-                Padding(
-                  padding: const EdgeInsets.only(left: 3),
-                  child: motePip(moteAt(i)),
-                ),
+              Expanded(flex: 2, child: resource),
             ],
             const SizedBox(width: 12),
             QvPixelBox(

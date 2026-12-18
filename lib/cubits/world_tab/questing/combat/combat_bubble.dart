@@ -87,13 +87,16 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
                       constraints:
                           BoxConstraints(minHeight: constraints.maxHeight),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        // Grouped around the middle, level with the
+                        // player, rather than spread over the full height.
+                        mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           for (int i = 0; i < combatState.enemies.length; i++)
                             Padding(
                               // The middle enemy steps forward a little.
                               padding: EdgeInsets.only(
+                                  top: i == 0 ? 0 : 12,
                                   right:
                                       combatState.enemies.length == 3 && i == 1
                                           ? 28
@@ -155,7 +158,7 @@ class _BubbleEnemy extends StatelessWidget {
     required this.isTargeted,
   });
 
-  static const double _plateWidth = 128;
+  static const double _plateWidth = 116;
 
   @override
   Widget build(BuildContext context) {
@@ -225,8 +228,8 @@ class _BubbleEnemy extends StatelessWidget {
 }
 
 /// Health bar with its number, then the next attack: a blade in the
-/// attack's damage-type colour, the damage, a bar that fills as the attack
-/// gets closer, and the time left.
+/// attack's damage-type colour with the damage on the left, the time left
+/// on the right (red when it's close).
 class _Nameplate extends StatelessWidget {
   final Enemy enemy;
   final EnemyData enemyData;
@@ -254,16 +257,11 @@ class _Nameplate extends StatelessWidget {
         ? null
         : enemyData.attacks.firstWhereOrNull((a) => a.name == timer.payload);
     Duration? remaining;
-    double charge = 0;
     if (timer != null) {
       final now = DateTime.now();
       remaining = timer.nextTriggerAt.isAfter(now)
           ? timer.nextTriggerAt.difference(now)
           : Duration.zero;
-      if (attack != null && attack.cooldown > 0) {
-        final totalSeconds = attack.cooldown * 3600;
-        charge = (1 - remaining.inSeconds / totalSeconds).clamp(0.0, 1.0);
-      }
     }
     final soon = remaining != null && remaining.inMinutes < 10;
     final typeColor = attack?.damageType.color ?? muted;
@@ -312,9 +310,10 @@ class _Nameplate extends StatelessWidget {
                 Text(attack == null ? '?' : '${attack.damage}',
                     style: QvType.small
                         .copyWith(color: colorScheme.onSurface, height: 1)),
-                const SizedBox(width: 6),
-                Expanded(child: bar(charge, typeColor, 4)),
-                const SizedBox(width: 6),
+                const Spacer(),
+                Icon(Symbols.timer_rounded,
+                    size: 13, fill: 1, color: soon ? HEALTH_COLOR : muted),
+                const SizedBox(width: 3),
                 Text(DataFormatters.formatCountdown(remaining!),
                     style: QvType.small.copyWith(
                         color: soon ? HEALTH_COLOR : muted, height: 1)),
