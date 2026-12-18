@@ -74,7 +74,6 @@ flutter:
   assets:
     - images/
     - images/pixel-icons/
-    - images/ui/icons/
     - images/icons/
     - images/characters/
     - images/enemies/
