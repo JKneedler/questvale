@@ -445,6 +445,7 @@ class _EnemyCombatBlock extends StatelessWidget {
       child: QvCardBorder(
         rarityBorderAssetPath:
             (enemyData?.rarity ?? Rarity.common).borderAssetPath,
+        rarityColors: (enemyData?.rarity ?? Rarity.common).pixelColors,
         bgColor: colorScheme.surface,
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
         child: SizedBox(

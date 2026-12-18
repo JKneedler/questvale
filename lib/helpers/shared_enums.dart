@@ -43,6 +43,24 @@ enum Rarity {
     }
   }
 
+  // The rarity's Main/Light/Dark tones (the vault's Color Palette "Rarity
+  // Level Colors" table), for code-drawn UI styles that paint a rarity
+  // frame instead of using borderAssetPath's texture.
+  QvPixelColors get pixelColors {
+    switch (this) {
+      case Rarity.common:
+        return QvPixelColors.rarityCommon;
+      case Rarity.uncommon:
+        return QvPixelColors.rarityUncommon;
+      case Rarity.rare:
+        return QvPixelColors.rarityRare;
+      case Rarity.epic:
+        return QvPixelColors.rarityEpic;
+      case Rarity.legendary:
+        return QvPixelColors.rarityLegendary;
+    }
+  }
+
   String get borderAssetPath {
     switch (this) {
       case Rarity.common:
