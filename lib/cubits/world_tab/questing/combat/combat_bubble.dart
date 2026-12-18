@@ -8,6 +8,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_rewards_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_sheets_bubble.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
@@ -67,14 +69,14 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
             Expanded(
               child: Center(
                 child: GestureDetector(
-                  onTap: () => context.read<CombatCubit>().onPlayerTap(context),
-                  child: Image.asset(
-                    'images/characters/mage.png',
-                    filterQuality: FilterQuality.none,
-                    width: 104,
-                    height: 104,
-                    fit: BoxFit.contain,
-                  ),
+                  // A sheet rather than Classic's panel state, and only
+                  // when nothing else is being chosen.
+                  onTap: () {
+                    if (combatState.status == CombatStatus.idle) {
+                      showPlayerSheet(context);
+                    }
+                  },
+                  child: const QuestPlayerSprite(),
                 ),
               ),
             ),

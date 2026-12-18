@@ -3,7 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/helpers/constants.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class QvEquipmentItem extends StatelessWidget {
   final Equipment? equipment;
@@ -13,6 +15,11 @@ class QvEquipmentItem extends StatelessWidget {
   final bool changeEquippedColor;
   final bool showName;
 
+  /// Soft Bubble only: adds a chip comparing this item's headline number
+  /// with [compareTo], the item worn in its slot (null = slot empty).
+  final bool showComparison;
+  final Equipment? compareTo;
+
   const QvEquipmentItem({
     super.key,
     required this.equipment,
@@ -21,6 +28,8 @@ class QvEquipmentItem extends StatelessWidget {
     this.showEquippedTag = false,
     this.changeEquippedColor = false,
     this.showName = false,
+    this.showComparison = false,
+    this.compareTo,
   });
 
   @override
@@ -223,6 +232,8 @@ class QvEquipmentItem extends StatelessWidget {
                         _ItemChip(label: 'Attack ${e.attackPower}'),
                       if (e.armorValue > 0)
                         _ItemChip(label: 'Armor ${e.armorValue}'),
+                      if (showComparison)
+                        _ComparisonChip(item: e, worn: compareTo),
                       if (isEquipped &&
                           (showEquippedTag || changeEquippedColor))
                         const _ItemChip(label: 'Equipped'),
@@ -252,8 +263,11 @@ class QvEquipmentItem extends StatelessWidget {
 class _ItemChip extends StatelessWidget {
   final String label;
   final Color? swatch;
+  final IconData? icon;
+  final Color? iconColor;
 
-  const _ItemChip({required this.label, this.swatch});
+  const _ItemChip(
+      {required this.label, this.swatch, this.icon, this.iconColor});
 
   @override
   Widget build(BuildContext context) {
@@ -272,10 +286,44 @@ class _ItemChip extends StatelessWidget {
             Container(width: 6, height: 6, color: swatch),
             const SizedBox(width: 5),
           ],
+          if (icon != null) ...[
+            Icon(icon, size: 13, weight: 700, color: iconColor),
+            const SizedBox(width: 3),
+          ],
           Text(label,
               style: QvType.small.copyWith(color: colorScheme.onSurface)),
         ],
       ),
+    );
+  }
+}
+
+/// "+3 Armor" against what's worn, with a green or red arrow.
+class _ComparisonChip extends StatelessWidget {
+  final Equipment item;
+  final Equipment? worn;
+
+  const _ComparisonChip({required this.item, required this.worn});
+
+  static const _better = Color(0xFF4CAF50);
+
+  @override
+  Widget build(BuildContext context) {
+    final worn = this.worn;
+    if (worn == null) return const _ItemChip(label: 'Slot empty');
+    if (worn.id == item.id) return const _ItemChip(label: 'Equipped');
+    final isAttack = item.attackPower > 0;
+    final diff = isAttack
+        ? item.attackPower - worn.attackPower
+        : item.armorValue - worn.armorValue;
+    final stat = isAttack ? 'Attack' : 'Armor';
+    if (diff == 0) return _ItemChip(label: 'Same $stat');
+    return _ItemChip(
+      label: '${diff > 0 ? '+' : ''}$diff $stat',
+      icon: diff > 0
+          ? Symbols.arrow_upward_rounded
+          : Symbols.arrow_downward_rounded,
+      iconColor: diff > 0 ? _better : HEALTH_COLOR,
     );
   }
 }

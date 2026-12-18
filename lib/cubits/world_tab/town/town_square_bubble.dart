@@ -399,6 +399,20 @@ Future<void> showComingSoonSheet(
   required String title,
   String? iconPath,
   String? note,
+}) =>
+    showShortSheet(
+      context,
+      title: title,
+      iconPath: iconPath,
+      lines: ['Coming soon.', if (note != null) note],
+    );
+
+/// A sheet only as tall as the line or two it has to say.
+Future<void> showShortSheet(
+  BuildContext context, {
+  required String title,
+  required List<String> lines,
+  String? iconPath,
 }) {
   return showNavAwareModalSheet<void>(
     context,
@@ -433,10 +447,9 @@ Future<void> showComingSoonSheet(
                 ],
               ),
               const SizedBox(height: 12),
-              Text('Coming soon.', style: QvType.body.copyWith(color: muted)),
-              if (note != null) ...[
-                const SizedBox(height: 4),
-                Text(note, style: QvType.body.copyWith(color: muted)),
+              for (int i = 0; i < lines.length; i++) ...[
+                if (i > 0) const SizedBox(height: 4),
+                Text(lines[i], style: QvType.body.copyWith(color: muted)),
               ],
               const SizedBox(height: 12),
             ],

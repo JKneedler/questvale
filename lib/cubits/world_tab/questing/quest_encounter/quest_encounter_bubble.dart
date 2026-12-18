@@ -6,6 +6,7 @@ import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/background_page.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_sheets_bubble.dart';
 import 'package:questvale/cubits/world_tab/town/town_square_bubble.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/widgets/qv_quest_vitals_and_skills_card.dart';
@@ -33,6 +34,7 @@ class QuestEncounterBubbleLayout extends StatelessWidget {
     final inEncounter =
         questState.questStatus == QuestStatus.encounterInProgress ||
             questState.questStatus == QuestStatus.encounterCompleted;
+    final isSummary = questState.questStatus == QuestStatus.questCompleted;
     // The scene's sky sits under the status bar: dark clock and icons.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -61,6 +63,9 @@ class QuestEncounterBubbleLayout extends StatelessWidget {
                       child: QuestTopBar(
                         quest: questState.quest,
                         isLiveCombat: isLiveCombat,
+                        isChest: questState.encounter?.encounterType
+                                .isChestEncounter() ??
+                            false,
                       ),
                     ),
                   Expanded(child: content),
@@ -68,7 +73,14 @@ class QuestEncounterBubbleLayout extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(left: 0, right: 0, bottom: 0, child: vitalsPanel),
+          Positioned(
+            // The summary is full height, leaving just the player in view.
+            top: isSummary ? MediaQuery.of(context).padding.top + 106 : null,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: vitalsPanel,
+          ),
         ],
       ),
     );
@@ -80,11 +92,13 @@ class QuestEncounterBubbleLayout extends StatelessWidget {
 class QuestTopBar extends StatelessWidget {
   final Quest quest;
   final bool isLiveCombat;
+  final bool isChest;
 
   const QuestTopBar({
     super.key,
     required this.quest,
     required this.isLiveCombat,
+    required this.isChest,
   });
 
   @override
@@ -109,39 +123,38 @@ class QuestTopBar extends StatelessWidget {
       height: 54,
       child: Row(
         children: [
-          SizedBox(
-            width: 100,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: !isLiveCombat
-                  ? null
-                  : QvButton(
-                      height: 46,
-                      buttonColor: ButtonColor.surface,
-                      padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
-                      onTap: () =>
-                          context.read<CombatCubit>().onFleeButtonTap(),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Image.asset('images/pixel-icons/running-man.png',
-                              width: 22,
-                              height: 22,
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.none),
-                          const SizedBox(width: 6),
-                          Text('Flee',
-                              style: QvType.body.copyWith(
-                                  color: colorScheme.onSurface, height: 1)),
-                        ],
-                      ),
-                    ),
+          // No Flee outside a fight: the progress chip takes its space.
+          if (isLiveCombat)
+            SizedBox(
+              width: 100,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: QvButton(
+                  height: 46,
+                  buttonColor: ButtonColor.surface,
+                  padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
+                  onTap: () => context.read<CombatCubit>().onFleeButtonTap(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset('images/pixel-icons/running-man.png',
+                          width: 22,
+                          height: 22,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.none),
+                      const SizedBox(width: 6),
+                      Text('Flee',
+                          style: QvType.body.copyWith(
+                              color: colorScheme.onSurface, height: 1)),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: _ProgressChip(quest: quest),
+              padding: EdgeInsets.only(left: isLiveCombat ? 8 : 0, right: 8),
+              child: _ProgressChip(quest: quest, isChest: isChest),
             ),
           ),
           SizedBox(
@@ -158,8 +171,7 @@ class QuestTopBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 iconButton(
                   'images/pixel-icons/bag.png',
-                  () => showComingSoonSheet(context,
-                      title: 'Bag', iconPath: 'images/pixel-icons/bag.png'),
+                  () => showQuestBagSheet(context, quest),
                 ),
               ],
             ),
@@ -176,8 +188,9 @@ class QuestTopBar extends StatelessWidget {
 /// floor goes on the same line, ahead of the fight.
 class _ProgressChip extends StatelessWidget {
   final Quest quest;
+  final bool isChest;
 
-  const _ProgressChip({required this.quest});
+  const _ProgressChip({required this.quest, required this.isChest});
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +203,7 @@ class _ProgressChip extends StatelessWidget {
     final current = quest.curEncounterNum;
     final floor = quest.curFloor;
     final floors = quest.numFloors;
+    final kind = isChest ? 'Chest' : 'Fight';
     final text = QvType.body.copyWith(color: colorScheme.onSurface, height: 1);
     return QvPixelBox(
       style: style.withRadius(5),
@@ -210,9 +224,9 @@ class _ProgressChip extends StatelessWidget {
                   Text('Floor $floor/$floors',
                       style: text.copyWith(color: muted)),
                   const SizedBox(width: 10),
-                  Text('Fight $current/$total', style: text),
+                  Text('$kind $current/$total', style: text),
                 ] else
-                  Text('Fight $current / $total', style: text),
+                  Text('$kind $current / $total', style: text),
               ],
             ),
           ),

@@ -138,8 +138,14 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
     final isTargetingSkill = combatState != null &&
         combatState.status == CombatStatus.targetingSkill;
 
+    final bubble = QvPixelStyleScope.of(context)?.bubbleLayout ?? false;
+
     final Widget content;
-    if (isInspectingEnemy) {
+    if (bubble && isConfirmingFlee) {
+      content = const _BubbleFleeContent();
+    } else if (bubble && chestRarity != null) {
+      content = _BubbleChestContent(onOpen: onOpenChest!);
+    } else if (isInspectingEnemy) {
       content = SizedBox(
         height: _detailHeight,
         child: _EnemyDetailContent(
@@ -165,7 +171,7 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
         height: _chestHeight,
         child: _ChestFoundContent(rarity: chestRarity!, onOpen: onOpenChest!),
       );
-    } else if (QvPixelStyleScope.of(context)?.bubbleLayout ?? false) {
+    } else if (bubble) {
       content = _BubbleNormalContent(
         character: character,
         mageMotes: mageMotes,
@@ -906,6 +912,92 @@ class _ChestFoundContent extends StatelessWidget {
             child: Text('Open',
                 style:
                     QvTextStyles.title.copyWith(color: colorScheme.secondary)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Soft Bubble flee confirmation: sized to its content, with the leaving
+/// button in red since it ends the quest.
+class _BubbleFleeContent extends StatelessWidget {
+  const _BubbleFleeContent();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Text('Flee the quest?',
+            style:
+                QvType.title.copyWith(color: colorScheme.onSurface, height: 1)),
+        const SizedBox(height: 10),
+        Text('You keep your loot. The quest ends here.',
+            style: QvType.body
+                .copyWith(color: colorScheme.onSurface.withValues(alpha: 0.6))),
+        const SizedBox(height: 16),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: QvButton(
+                height: 52,
+                buttonColor: ButtonColor.surfaceContainer,
+                onTap: () => context.read<CombatCubit>().setIdle(),
+                child: Center(
+                  child: Text('Cancel',
+                      style:
+                          QvType.body.copyWith(color: colorScheme.onSurface)),
+                ),
+              ),
+            ),
+            Expanded(
+              child: QvButton(
+                height: 52,
+                buttonColor: ButtonColor.fireRed,
+                onTap: () => context.read<QuestEncounterCubit>().fleeQuest(),
+                child: Center(
+                  child: Text('Flee',
+                      style: QvType.body.copyWith(color: Colors.white)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BubbleChestContent extends StatelessWidget {
+  final VoidCallback onOpen;
+
+  const _BubbleChestContent({required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Text('You found a chest',
+            style:
+                QvType.title.copyWith(color: colorScheme.onSurface, height: 1)),
+        const SizedBox(height: 14),
+        QvButton(
+          width: double.infinity,
+          height: 56,
+          buttonColor: ButtonColor.primary,
+          onTap: onOpen,
+          child: Center(
+            child: Text('Open chest',
+                style: QvType.title.copyWith(color: colorScheme.onPrimary)),
           ),
         ),
       ],

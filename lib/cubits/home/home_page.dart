@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
@@ -70,57 +71,65 @@ class HomeView extends StatelessWidget {
         return const Center(child: CircularProgressIndicator());
       }
       return BlocBuilder<NavCubit, NavState>(builder: (context, navState) {
-        return Scaffold(
-          body: IndexedStack(
-            index: navState.tab,
-            children: [
-              _TabNavigator(
-                navigatorKey: _navigatorKeys[0],
-                rootPage: WorldPage(),
-              ),
-              _TabNavigator(
-                navigatorKey: _navigatorKeys[1],
-                rootPage: TodosOverviewPage(),
-              ),
-              _TabNavigator(
-                navigatorKey: _navigatorKeys[2],
-                rootPage: SettingsPage(),
-              ),
-            ],
-          ),
-          // UI style experiment: the nav bar follows the previewed style
-          // on every tab. The textured combat background is Classic only.
-          bottomNavigationBar: QvPixelStyleScope(
-            style: context.watch<UiStyleCubit>().state,
-            child: NavBar(
-              items: [
-                NavBarItem(
-                  iconName: 'sword',
-                  label: 'World',
-                  selected: navState.tab == 0,
+        // The clock and status icons follow the theme on every page. A page
+        // with its own idea (the quest scene) overrides this while it shows;
+        // without this, its choice would stick after leaving it.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: context.watch<ThemeCubit>().state.theme.isLight
+              ? SystemUiOverlayStyle.dark
+              : SystemUiOverlayStyle.light,
+          child: Scaffold(
+            body: IndexedStack(
+              index: navState.tab,
+              children: [
+                _TabNavigator(
+                  navigatorKey: _navigatorKeys[0],
+                  rootPage: WorldPage(),
                 ),
-                NavBarItem(
-                  iconName: 'house',
-                  label: 'Home',
-                  selected: navState.tab == 1,
+                _TabNavigator(
+                  navigatorKey: _navigatorKeys[1],
+                  rootPage: TodosOverviewPage(),
                 ),
-                NavBarItem(
-                  iconName: 'player',
-                  label: 'Player',
-                  selected: navState.tab == 2,
+                _TabNavigator(
+                  navigatorKey: _navigatorKeys[2],
+                  rootPage: SettingsPage(),
                 ),
               ],
-              currentIndex: navState.tab,
-              onTap: (index) => context.read<NavCubit>().changeTab(index),
-              // Also requires tab == 0 (World) — showCombatNavBackground
-              // alone isn't enough. IndexedStack below keeps every tab
-              // mounted at once so switching tabs mid-quest never disposes
-              // QuestEncounterView (only actually leaving the quest does),
-              // so the flag itself stays true globally the whole time a
-              // quest is in progress, on every tab — not just World's.
-              useCombatBackground: navState.showCombatNavBackground &&
-                  navState.tab == 0 &&
-                  context.watch<UiStyleCubit>().state == null,
+            ),
+            // UI style experiment: the nav bar follows the previewed style
+            // on every tab. The textured combat background is Classic only.
+            bottomNavigationBar: QvPixelStyleScope(
+              style: context.watch<UiStyleCubit>().state,
+              child: NavBar(
+                items: [
+                  NavBarItem(
+                    iconName: 'sword',
+                    label: 'World',
+                    selected: navState.tab == 0,
+                  ),
+                  NavBarItem(
+                    iconName: 'house',
+                    label: 'Home',
+                    selected: navState.tab == 1,
+                  ),
+                  NavBarItem(
+                    iconName: 'player',
+                    label: 'Player',
+                    selected: navState.tab == 2,
+                  ),
+                ],
+                currentIndex: navState.tab,
+                onTap: (index) => context.read<NavCubit>().changeTab(index),
+                // Also requires tab == 0 (World) — showCombatNavBackground
+                // alone isn't enough. IndexedStack below keeps every tab
+                // mounted at once so switching tabs mid-quest never disposes
+                // QuestEncounterView (only actually leaving the quest does),
+                // so the flag itself stays true globally the whole time a
+                // quest is in progress, on every tab — not just World's.
+                useCombatBackground: navState.showCombatNavBackground &&
+                    navState.tab == 0 &&
+                    context.watch<UiStyleCubit>().state == null,
+              ),
             ),
           ),
         );
