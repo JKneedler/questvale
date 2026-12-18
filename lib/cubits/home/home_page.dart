@@ -89,10 +89,12 @@ class HomeView extends StatelessWidget {
             ],
           ),
           // UI style experiment: the nav bar follows the previewed style
-          // only on the tabs converted to it so far (to-do and account).
+          // on the converted pages: to-do, account and Town Square (the World
+          // tab while no quest is running).
           bottomNavigationBar: QvPixelStyleScope(
-            style:
-                navState.tab != 0 ? context.watch<UiStyleCubit>().state : null,
+            style: navState.tab != 0 || !navState.showCombatNavBackground
+                ? context.watch<UiStyleCubit>().state
+                : null,
             child: NavBar(
               items: [
                 NavBarItem(
