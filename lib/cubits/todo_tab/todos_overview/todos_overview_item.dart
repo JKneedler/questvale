@@ -148,7 +148,13 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                         Text(
                           widget.todo.name,
                           softWrap: true,
-                          style: QvTextStyles.itemTitle.copyWith(
+                          // Bubble: Jersey has a single weight, and
+                          // synthesized bold smears it, so hierarchy
+                          // comes from size instead.
+                          style: (bubble
+                                  ? QvTextStyles.detail
+                                  : QvTextStyles.itemTitle)
+                              .copyWith(
                             color: widget.todo.isCompleted
                                 ? colorScheme.onSurface.withValues(alpha: 0.5)
                                 : colorScheme.onSurface,
@@ -260,8 +266,7 @@ class _MetaChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: QvTextStyles.caption.copyWith(
-              fontWeight: FontWeight.bold,
+            style: QvTextStyles.body.copyWith(
               color: labelColor ?? color,
               height: 1,
             ),
@@ -305,10 +310,8 @@ class MultiCheckIndicator extends StatelessWidget {
             ),
             Text(
               '$count',
-              style: QvTextStyles.caption.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                  height: 1),
+              style: QvTextStyles.body
+                  .copyWith(color: colorScheme.onSurface, height: 1),
             ),
           ],
         ),

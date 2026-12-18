@@ -197,7 +197,6 @@ class _SectionHeader extends StatelessWidget {
               child: Text(
                 label,
                 style: QvTextStyles.body.copyWith(
-                  fontWeight: FontWeight.bold,
                   height: 1,
                   color: colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
@@ -409,7 +408,10 @@ class _SkillCooldownSlot extends StatelessWidget {
         child: onCooldown
             ? Text(
                 DataFormatters.formatCountdown(remaining),
-                style: QvTextStyles.itemTitle.copyWith(color: Colors.white),
+                style: ((QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                        ? QvTextStyles.detail
+                        : QvTextStyles.itemTitle)
+                    .copyWith(color: Colors.white),
               )
             : (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
                 ? const QvPixelCheckMark(size: 18, color: Colors.white)
@@ -658,7 +660,7 @@ class _BubbleEnemyCard extends StatelessWidget {
                     : countdown == null
                         ? '--:--'
                         : DataFormatters.formatCountdown(countdown),
-                style: QvTextStyles.itemTitle.copyWith(
+                style: QvTextStyles.detail.copyWith(
                   color: isDead
                       ? dimmed
                       : countdown != null && countdown < _imminent
@@ -722,9 +724,8 @@ class _BubbleVitals extends StatelessWidget {
                   children: [
                     Text(
                       '${character.actionPoints}',
-                      style: QvTextStyles.banner.copyWith(
+                      style: QvTextStyles.impact.copyWith(
                         color: colorScheme.onPrimary,
-                        fontWeight: FontWeight.bold,
                         height: 1,
                       ),
                     ),
@@ -732,7 +733,6 @@ class _BubbleVitals extends StatelessWidget {
                       'AP',
                       style: QvTextStyles.body.copyWith(
                         color: colorScheme.onPrimary,
-                        fontWeight: FontWeight.bold,
                         height: 1.1,
                       ),
                     ),
@@ -810,9 +810,8 @@ class _BubbleVitals extends StatelessWidget {
                 height: _barHeight,
                 child: Text(
                   '${character.currentHealth} / $maxHealth',
-                  style: QvTextStyles.body.copyWith(
+                  style: QvTextStyles.note.copyWith(
                     color: Colors.white,
-                    fontWeight: FontWeight.bold,
                     height: 1,
                     // A full outline, so the number reads over the red
                     // fill and over an empty track in any theme.
