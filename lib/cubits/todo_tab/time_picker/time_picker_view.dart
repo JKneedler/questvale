@@ -10,7 +10,13 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 /// role QvSegmentedControl's sliding highlight plays), with hairline column
 /// dividers instead of a boxed card.
 class TimePickerView extends StatelessWidget {
-  const TimePickerView({super.key});
+  const TimePickerView({
+    super.key,
+    this.insetType = QvInsetBackgroundType.secondary,
+  });
+
+  /// Colour of the highlighted centre band.
+  final QvInsetBackgroundType insetType;
 
   static const double _columnWidth = 80;
   static const double _itemExtent = 40;
@@ -30,7 +36,7 @@ class TimePickerView extends StatelessWidget {
             children: [
               Center(
                 child: QvInsetBackground(
-                  type: QvInsetBackgroundType.secondary,
+                  type: insetType,
                   width: _columnWidth * 3,
                   height: _itemExtent,
                   padding: EdgeInsets.zero,
@@ -123,9 +129,12 @@ class _WheelColumn extends StatelessWidget {
             return Center(
               child: Text(
                 labelBuilder(index),
-                style:
-                    (isSelected ? QvTextStyles.emphasis : QvTextStyles.subtitle)
-                        .copyWith(
+                style: ((QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                        ? (isSelected ? QvType.title : QvType.body)
+                        : (isSelected
+                            ? QvTextStyles.emphasis
+                            : QvTextStyles.subtitle))
+                    .copyWith(
                   color: isSelected
                       ? colorScheme.primary
                       : colorScheme.onSurface.withValues(alpha: 0.35),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
+import 'package:questvale/cubits/world_tab/town/forging/forge/forge_bubble.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_state.dart';
 import 'package:questvale/cubits/world_tab/town/forging/select_equipment/select_equipment_page.dart';
@@ -54,6 +55,9 @@ class ForgeView extends StatelessWidget {
     // Renders inside the Forge TownVisitSheet's non-scrollable body slot —
     // the sheet's own arrival header already says "Forge", so no Scaffold
     // of its own is needed here.
+    if (QvPixelStyleScope.of(context)?.bubbleLayout ?? false) {
+      return const ForgeBubble();
+    }
     return BlocBuilder<ForgeCubit, ForgeState>(builder: (context, forgeState) {
       return QvAnimatedTransition(
         duration: const Duration(milliseconds: 200),

@@ -10,6 +10,8 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.da
 import 'package:questvale/cubits/todo_tab/add_todo/add_todo_page.dart';
 import 'package:questvale/cubits/todo_tab/todos_calendar/todos_calendar_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_calendar/todos_calendar_view.dart';
+import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/tag.dart';
 import 'package:questvale/data/models/todo.dart';
@@ -25,103 +27,145 @@ class TodosOverviewView extends StatelessWidget {
   Widget build(BuildContext context) {
     final todoCubit = context.read<TodosOverviewCubit>();
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    // UI style experiment: only this page (and the nav bar while this tab
+    // is showing) is drawn in the previewed style; sheets opened from here
+    // are separate routes and stay Classic.
+    final uiStyle = context.watch<UiStyleCubit>().state;
 
-    return MultiBlocListener(
-      listeners: [
-        BlocListener<NavCubit, NavState>(
-          // The World tab is where combat actually happens, and
-          // IndexedStack keeps every tab mounted forever —
-          // TodosOverviewCubit's quest/encounter snapshot (feeding
-          // CombatStatusCard's enemy row) would otherwise go stale the
-          // moment the player leaves and returns.
-          listenWhen: (previous, current) =>
-              current.tab == _todoTabIndex && previous.tab != _todoTabIndex,
-          listener: (context, state) => todoCubit.loadCharacter(),
-        ),
-        BlocListener<TodosOverviewCubit, TodosOverviewState>(
-          listenWhen: (previous, current) =>
-              current.lastEnemyDamageTaken != null &&
-              current.lastEnemyDamageTaken != previous.lastEnemyDamageTaken,
-          listener: (context, state) =>
-              showDamageToast(context, state.lastEnemyDamageTaken!),
-        ),
-      ],
-      child: Scaffold(
-        floatingActionButton: QvButton(
-          width: 60,
-          height: 60,
-          onTap: () async {
-            Character? character = todoCubit.state.character;
-            if (character != null) {
-              final isCalendarView =
-                  todoCubit.state.viewMode == TodosViewMode.calendar;
-              await AddTodoPage.showModal(
-                context,
-                () => todoCubit.loadCharacter(),
-                character.id,
-                initialDueDate: isCalendarView
-                    ? context.read<TodosCalendarCubit>().state.selectedDate
-                    : null,
-              );
-            }
-          },
-          child: Center(
-            child: Image.asset(
-              'images/pixel-icons/plus.png',
-              filterQuality: FilterQuality.none,
-              width: 40,
-              height: 40,
+    final bubble = uiStyle?.bubbleLayout ?? false;
+
+    return UiStyleScope(
+      child: Builder(
+        builder: (context) => MultiBlocListener(
+          listeners: [
+            BlocListener<NavCubit, NavState>(
+              // The World tab is where combat actually happens, and
+              // IndexedStack keeps every tab mounted forever —
+              // TodosOverviewCubit's quest/encounter snapshot (feeding
+              // CombatStatusCard's enemy row) would otherwise go stale the
+              // moment the player leaves and returns.
+              listenWhen: (previous, current) =>
+                  current.tab == _todoTabIndex && previous.tab != _todoTabIndex,
+              listener: (context, state) => todoCubit.loadCharacter(),
             ),
-          ),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        body: Column(
-          children: [
-            QvAppBar(
-              trailingButton: QvAppBarButton(
-                button: '⋯',
-                onTap: () => showModalBottomSheet(
-                  context: context,
-                  backgroundColor: Colors.transparent,
-                  builder: (context) => BlocProvider.value(
-                    value: todoCubit,
-                    child: const TodosOverviewMenuSheet(),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                ),
-                child: BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
-                    builder: (context, todosOverviewState) {
-                  if (todosOverviewState.viewMode == TodosViewMode.calendar) {
-                    return const TodosCalendarBody();
-                  }
-                  final visibleTodos = todosOverviewState.visibleTodos;
-                  return QvFadingScrollable(
-                    child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: visibleTodos.length + 1,
-                        padding: const EdgeInsets.only(
-                            left: 6, right: 6, top: 10, bottom: 10),
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return const CombatStatusCard();
-                          }
-                          final todo = visibleTodos[index - 1];
-                          return TodosOverviewItem(
-                              key: ValueKey(todo.id), todo: todo);
-                        }),
-                  );
-                }),
-              ),
+            BlocListener<TodosOverviewCubit, TodosOverviewState>(
+              listenWhen: (previous, current) =>
+                  current.lastEnemyDamageTaken != null &&
+                  current.lastEnemyDamageTaken != previous.lastEnemyDamageTaken,
+              listener: (context, state) =>
+                  showDamageToast(context, state.lastEnemyDamageTaken!),
             ),
           ],
+          child: Scaffold(
+            floatingActionButton: QvButton(
+              width: 60,
+              height: 60,
+              onTap: () async {
+                Character? character = todoCubit.state.character;
+                if (character != null) {
+                  final isCalendarView =
+                      todoCubit.state.viewMode == TodosViewMode.calendar;
+                  await AddTodoPage.showModal(
+                    context,
+                    () => todoCubit.loadCharacter(),
+                    character.id,
+                    initialDueDate: isCalendarView
+                        ? context.read<TodosCalendarCubit>().state.selectedDate
+                        : null,
+                  );
+                }
+              },
+              child: Center(
+                child: bubble
+                    ? QvPixelGlyph(
+                        type: QvPixelGlyphType.plus,
+                        size: 24,
+                        color: colorScheme.onPrimary,
+                      )
+                    : Image.asset(
+                        'images/pixel-icons/plus.png',
+                        filterQuality: FilterQuality.none,
+                        width: 40,
+                        height: 40,
+                      ),
+              ),
+            ),
+            floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+            body: Column(
+              children: [
+                QvAppBar(
+                  // Temporary: cycles the previewed UI style without leaving
+                  // the page. Remove once a style is chosen.
+                  leading: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => context.read<UiStyleCubit>().cycle(),
+                    child: SizedBox(
+                      width: 60,
+                      height: 40,
+                      child: Center(
+                        child: Text(
+                          uiStyle?.displayName.split(' ').last ?? 'Classic',
+                          style: QvTextStyles.caption.copyWith(
+                              color:
+                                  colorScheme.onSurface.withValues(alpha: 0.5)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  trailingButton: QvAppBarButton(
+                    button: '⋯',
+                    onTap: () => showModalBottomSheet(
+                      context: context,
+                      backgroundColor: Colors.transparent,
+                      builder: (context) => BlocProvider.value(
+                        value: todoCubit,
+                        child: const TodosOverviewMenuSheet(),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
+                    ),
+                    child: BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
+                        builder: (context, todosOverviewState) {
+                      if (todosOverviewState.viewMode ==
+                          TodosViewMode.calendar) {
+                        return const TodosCalendarBody();
+                      }
+                      final visibleTodos = todosOverviewState.visibleTodos;
+                      final list = QvFadingScrollable(
+                        child: ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: visibleTodos.length + 1,
+                            padding: EdgeInsets.symmetric(
+                                horizontal: bubble ? 10 : 6, vertical: 10),
+                            itemBuilder: (context, index) {
+                              if (index == 0) {
+                                return const CombatStatusCard();
+                              }
+                              final todo = visibleTodos[index - 1];
+                              return TodosOverviewItem(
+                                  key: ValueKey(todo.id), todo: todo);
+                            }),
+                      );
+                      if (!bubble) return list;
+                      return Column(
+                        children: [
+                          const _BubbleFilterBar(),
+                          Expanded(child: list),
+                        ],
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: colorScheme.surface,
+          ),
         ),
-        backgroundColor: colorScheme.surface,
       ),
     );
   }
@@ -133,31 +177,36 @@ class TodosOverviewMenuSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<TodosOverviewCubit>();
-    return QvBackground(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+    // Soft Bubble has its filters as chips above the list instead.
+    final bubble = context.watch<UiStyleCubit>().state?.bubbleLayout ?? false;
+    return _SheetBackground(
+      title: 'List options',
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _MenuRow(
-                icon: Symbols.filter_alt,
-                label: 'Filter',
-                hint: cubit.state.filter == TodoFilter.none
-                    ? null
-                    : cubit.state.filter.name,
-                onTap: () => showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => BlocProvider.value(
-                        value: cubit,
-                        child: const TodosFilterSheet(),
-                      ),
-                    )),
-            const _MenuDivider(),
+            if (!bubble) ...[
+              _MenuRow(
+                  icon: Symbols.filter_alt,
+                  bubbleIcon: Symbols.filter_alt_rounded,
+                  label: 'Filter',
+                  hint: cubit.state.filter == TodoFilter.none
+                      ? null
+                      : cubit.state.filter.name,
+                  onTap: () => showModalBottomSheet(
+                        context: context,
+                        backgroundColor: Colors.transparent,
+                        builder: (context) => BlocProvider.value(
+                          value: cubit,
+                          child: const TodosFilterSheet(),
+                        ),
+                      )),
+              const _MenuDivider(),
+            ],
             _MenuRow(
                 icon: Symbols.sort,
+                bubbleIcon: Symbols.sort_rounded,
                 label: 'Sort',
                 hint: cubit.state.sort == TodoSort.dueDate
                     ? null
@@ -175,6 +224,9 @@ class TodosOverviewMenuSheet extends StatelessWidget {
                 icon: cubit.state.viewMode == TodosViewMode.calendar
                     ? Symbols.list
                     : Symbols.calendar_month,
+                bubbleIcon: cubit.state.viewMode == TodosViewMode.calendar
+                    ? Symbols.list_rounded
+                    : Symbols.calendar_month_rounded,
                 label: cubit.state.viewMode == TodosViewMode.calendar
                     ? 'Swap to List View'
                     : 'Swap to Calendar View',
@@ -194,7 +246,12 @@ class TodosOverviewMenuSheet extends StatelessWidget {
 }
 
 class TodosFilterSheet extends StatefulWidget {
-  const TodosFilterSheet({super.key});
+  /// Soft Bubble: show only this filter's choices (tag or priority). The
+  /// quick filters are chips above the list there, so the sheet is just
+  /// the second step.
+  final TodoFilter? only;
+
+  const TodosFilterSheet({super.key, this.only});
 
   @override
   State<TodosFilterSheet> createState() => _TodosFilterSheetState();
@@ -213,9 +270,59 @@ class _TodosFilterSheetState extends State<TodosFilterSheet> {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
 
-    return QvBackground(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+    if (widget.only != null) {
+      final byTag = widget.only == TodoFilter.byTag;
+      return _SheetBackground(
+        title: byTag ? 'Filter by tag' : 'Filter by priority',
+        child: SafeArea(
+          top: false,
+          child: Builder(builder: (context) {
+            final colorScheme = Theme.of(context).colorScheme;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (byTag && state.availableTags.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text(
+                      'No tags yet. Add one from a task.',
+                      style: QvType.body.copyWith(
+                          color: colorScheme.onSurface.withValues(alpha: 0.6)),
+                    ),
+                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: byTag
+                      ? [
+                          for (final tag in state.availableTags)
+                            _ChoiceChip(
+                              label: tag.name,
+                              isSelected: state.filterTag?.characterTagId ==
+                                  tag.characterTagId,
+                              onTap: () => apply(TodoFilter.byTag, tag: tag),
+                            ),
+                        ]
+                      : [
+                          for (final p in PriorityLevel.values)
+                            _ChoiceChip(
+                              label: p.name,
+                              isSelected: state.filterPriority == p,
+                              onTap: () =>
+                                  apply(TodoFilter.byPriority, priority: p),
+                            ),
+                        ],
+                ),
+                const SizedBox(height: 8),
+              ],
+            );
+          }),
+        ),
+      );
+    }
+    return _SheetBackground(
+      title: 'Filter',
       child: SafeArea(
         top: false,
         child: Column(
@@ -297,9 +404,8 @@ class TodosSortSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<TodosOverviewCubit>();
     final state = cubit.state;
-    return QvBackground(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+    return _SheetBackground(
+      title: 'Sort by',
       child: SafeArea(
         top: false,
         child: Column(
@@ -323,6 +429,61 @@ class TodosSortSheet extends StatelessWidget {
   }
 }
 
+/// Backing panel shared by the 3-dot menu sheets. Each sheet is its own
+/// route, so this is also where it opts into the previewed UI style.
+class _SheetBackground extends StatelessWidget {
+  /// Soft Bubble only; Classic's menu sheets have no header.
+  final String? title;
+  final Widget child;
+
+  const _SheetBackground({this.title, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return UiStyleScope(
+      child: QvBackground(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        child: Builder(
+          builder: (context) => title == null || !UiStyleScope.isBubble(context)
+              ? child
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [QvSheetHeader(title: title!), child],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A recessed well holding one tappable row of a 3-dot menu sheet — the
+/// Soft Bubble style's version of a plain row between hairlines.
+class _BubbleRowWell extends StatelessWidget {
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _BubbleRowWell({required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: QvPixelBox(
+        style: style.withRadius(5),
+        colors: theme.wellColors,
+        kind: QvPixelBoxKind.inset,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Thin hairline separating adjacent rows within a 3-dot menu sheet
 /// (TodosOverviewMenuSheet, TodosFilterSheet, TodosSortSheet).
 class _MenuDivider extends StatelessWidget {
@@ -330,6 +491,8 @@ class _MenuDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Soft Bubble: rows are separate wells, so a gap replaces the line.
+    if (UiStyleScope.isBubble(context)) return const SizedBox(height: 8);
     return Container(
       height: 1,
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -352,6 +515,26 @@ class _FilterOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    if (UiStyleScope.isBubble(context)) {
+      return _BubbleRowWell(
+        onTap: onTap,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: QvType.body.copyWith(
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurface),
+              ),
+            ),
+            if (isSelected)
+              QvPixelCheckMark(size: 18, color: colorScheme.primary),
+          ],
+        ),
+      );
+    }
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -382,15 +565,47 @@ class _ChoiceChip extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// True when the chip sits directly on the page rather than inside a
+  /// card or sheet: an unselected chip is then a small raised card instead
+  /// of a recessed well, which would vanish against the page colour.
+  final bool onPage;
+
   const _ChoiceChip({
     required this.label,
     required this.isSelected,
     required this.onTap,
+    this.onPage = false,
   });
 
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context);
+    if (style != null && style.bubbleLayout) {
+      final theme = context.watch<ThemeCubit>().state.theme;
+      return GestureDetector(
+        onTap: onTap,
+        child: QvPixelBox(
+          style: style.withRadius(5),
+          colors: isSelected
+              ? theme.primaryColors
+              : onPage
+                  ? theme.surfaceContainerColors
+                  : theme.wellColors,
+          kind: isSelected || onPage
+              ? QvPixelBoxKind.raised
+              : QvPixelBoxKind.inset,
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: Text(
+            label,
+            style: QvType.small.copyWith(
+              color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+            ),
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -420,8 +635,12 @@ class _MenuRow extends StatelessWidget {
   /// active filter/sort) — null hides it, leaving just the plain label.
   final String? hint;
 
+  /// Rounded cut of [icon], drawn filled in the Soft Bubble style.
+  final IconData bubbleIcon;
+
   const _MenuRow(
       {required this.icon,
+      required this.bubbleIcon,
       required this.label,
       required this.onTap,
       this.hint});
@@ -429,6 +648,29 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    if (UiStyleScope.isBubble(context)) {
+      return _BubbleRowWell(
+        onTap: onTap,
+        child: Row(
+          children: [
+            Icon(bubbleIcon, color: colorScheme.primary, size: 20, fill: 1),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: QvType.body.copyWith(color: colorScheme.onSurface),
+              ),
+            ),
+            if (hint != null)
+              Text(
+                hint!,
+                style: QvType.small.copyWith(
+                    color: colorScheme.onSurface.withValues(alpha: 0.5)),
+              ),
+          ],
+        ),
+      );
+    }
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -452,6 +694,85 @@ class _MenuRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Soft Bubble: the list's filters as a row of chips pinned above it, one
+/// tap each, instead of a menu that opens a second sheet. Tag and Priority
+/// need a further choice, so those two open the filter sheet.
+class _BubbleFilterBar extends StatelessWidget {
+  const _BubbleFilterBar();
+
+  static String _label(TodoFilter filter) =>
+      filter == TodoFilter.none ? 'To Do' : filter.name;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
+      builder: (context, state) {
+        final cubit = context.read<TodosOverviewCubit>();
+        void openSheet(TodoFilter only) => showModalBottomSheet(
+              context: context,
+              backgroundColor: Colors.transparent,
+              builder: (context) => BlocProvider.value(
+                value: cubit,
+                child: TodosFilterSheet(only: only),
+              ),
+            );
+        Widget chip(String label, bool selected, VoidCallback onTap) =>
+            // The chip itself is small; the padded detector around it
+            // gives a full-height tap target.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Center(
+                  child: IgnorePointer(
+                    child: _ChoiceChip(
+                      label: label,
+                      isSelected: selected,
+                      onPage: true,
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+        return SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            children: [
+              for (final f in [
+                TodoFilter.none,
+                TodoFilter.today,
+                TodoFilter.thisWeek,
+                TodoFilter.all,
+                TodoFilter.completed,
+              ])
+                chip(_label(f), state.filter == f, () => cubit.setFilter(f)),
+              chip(
+                state.filter == TodoFilter.byTag && state.filterTag != null
+                    ? 'Tag: ${state.filterTag!.name}'
+                    : 'Tag',
+                state.filter == TodoFilter.byTag,
+                () => openSheet(TodoFilter.byTag),
+              ),
+              chip(
+                state.filter == TodoFilter.byPriority &&
+                        state.filterPriority != null
+                    ? 'Priority: ${state.filterPriority!.name}'
+                    : 'Priority',
+                state.filter == TodoFilter.byPriority,
+                () => openSheet(TodoFilter.byPriority),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

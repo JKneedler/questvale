@@ -1,0 +1,701 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/cubits/home/nav_cubit.dart';
+import 'package:questvale/cubits/home/nav_state.dart';
+import 'package:questvale/cubits/settings/settings_cubit.dart';
+import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
+import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/character_stats.dart';
+import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:sqflite/sqflite.dart';
+
+/// Soft Bubble version of the third tab: an account page laid out like a
+/// phone's settings app — grouped sections of rows. See the vault's
+/// "Account Page" note.
+class AccountView extends StatelessWidget {
+  final Character character;
+
+  const AccountView({super.key, required this.character});
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<SettingsCubit>();
+    final activeTheme = context.watch<ThemeCubit>().state.theme;
+    final activeStyle = context.watch<UiStyleCubit>().state;
+
+    void confirm({
+      required String title,
+      required String description,
+      required String confirmLabel,
+      required Future<void> Function() onConfirm,
+    }) =>
+        QvConfirmationModal.showModal(
+          context,
+          title: title,
+          description: description,
+          confirmLabel: confirmLabel,
+          destructive: true,
+          onConfirm: onConfirm,
+        );
+
+    // Runs a developer action, then says what it did. The message is built
+    // from the character before and after, so an action that had nothing
+    // to do (no skill points, nothing to unlock) says so instead of
+    // claiming success.
+    VoidCallback run(
+      Future<void> Function() action,
+      String Function(Character before, Character after) message,
+    ) =>
+        () async {
+          final before = cubit.state.character;
+          await action();
+          if (!context.mounted) return;
+          _showToast(context, message(before, cubit.state.character));
+        };
+
+    return Column(
+      children: [
+        const QvAppBar(title: 'Account'),
+        Expanded(
+          child: QvFadingScrollable(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 24),
+              children: [
+                const _Section(
+                  label: 'Account',
+                  children: [_LocalAccountRow()],
+                ),
+                _Section(
+                  label: 'Appearance',
+                  children: [
+                    _Row(
+                      label: 'Theme',
+                      value: activeTheme.displayName,
+                      swatch: activeTheme.primaryMain,
+                      chevron: true,
+                      onTap: () => _showSheet(
+                        context,
+                        BlocProvider.value(
+                          value: cubit,
+                          child: const _ThemeSheet(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                _Section(
+                  label: 'Statistics',
+                  children: [_StatsRows(character: character)],
+                ),
+                _Section(
+                  label: 'Developer',
+                  children: [
+                    _Row(
+                      label: 'UI style',
+                      value: activeStyle?.displayName ?? 'Classic',
+                      chevron: true,
+                      onTap: () => _showSheet(context, const _UiStyleSheet()),
+                    ),
+                    _Row(
+                      label: 'Generate 10 loot',
+                      onTap: run(cubit.generateLoot,
+                          (_, __) => 'Added 10 items to your inventory'),
+                    ),
+                    _Row(
+                      label: 'Add 10 AP',
+                      value: '${character.actionPoints} AP',
+                      onTap: run(() => cubit.addAp(10),
+                          (_, after) => 'Now ${after.actionPoints} AP'),
+                    ),
+                    _Row(
+                      label: 'Reset AP and daily AP to 0',
+                      onTap: run(cubit.resetAp, (_, __) => 'AP reset to 0'),
+                    ),
+                    _Row(
+                      label: 'Level up',
+                      value: 'LVL ${character.level}',
+                      onTap: run(
+                        cubit.levelUp,
+                        (before, after) => after.level > before.level
+                            ? 'Now level ${after.level}'
+                            : 'Level unchanged',
+                      ),
+                    ),
+                    _Row(
+                      label: 'Unlock next skill',
+                      value: '${character.skillPoints} pts',
+                      onTap: run(
+                        cubit.unlockNextSkill,
+                        (before, after) =>
+                            after.skills.length > before.skills.length
+                                ? 'Skill unlocked'
+                                : 'Nothing to unlock',
+                      ),
+                    ),
+                    _Row(
+                      label: 'Upgrade first owned skill',
+                      onTap: run(
+                        cubit.upgradeFirstSkill,
+                        (before, after) =>
+                            after.skillPoints < before.skillPoints
+                                ? 'Skill upgraded'
+                                : 'Nothing to upgrade',
+                      ),
+                    ),
+                    _Row(
+                      label: 'Defeat all enemies in this fight',
+                      onTap: () async {
+                        final defeated = await cubit.defeatAllEnemies();
+                        if (!context.mounted) return;
+                        _showToast(
+                          context,
+                          defeated == 0
+                              ? 'No fight in progress'
+                              : 'Defeated $defeated '
+                                  '${defeated == 1 ? 'enemy' : 'enemies'}',
+                        );
+                      },
+                    ),
+                    _Row(
+                      label: 'Reset all skill cooldowns',
+                      destructive: true,
+                      onTap: () => confirm(
+                        title: 'Reset skill cooldowns?',
+                        description: 'Clears every skill\'s cooldown so '
+                            'they\'re all ready to cast again immediately. '
+                            'This can\'t be undone.',
+                        confirmLabel: 'Reset',
+                        onConfirm: cubit.resetAllSkillCooldowns,
+                      ),
+                    ),
+                    _Row(
+                      label: 'Cancel the current quest',
+                      destructive: true,
+                      onTap: () => confirm(
+                        title: 'Cancel the current quest?',
+                        description: 'Ends your active quest and deletes any '
+                            'progress in it. This can\'t be undone.',
+                        confirmLabel: 'Cancel Quest',
+                        onConfirm: cubit.cancelQuest,
+                      ),
+                    ),
+                    _Row(
+                      label: 'Delete all tasks and habits',
+                      destructive: true,
+                      onTap: () => confirm(
+                        title: 'Delete all tasks?',
+                        description: 'Deletes every task and habit, along '
+                            'with their reminders and tag assignments. Your '
+                            'tags themselves are kept. This can\'t be undone.',
+                        confirmLabel: 'Delete',
+                        onConfirm: cubit.deleteAllTodos,
+                      ),
+                    ),
+                    _Row(
+                      label: 'Delete all tags',
+                      destructive: true,
+                      onTap: () => confirm(
+                        title: 'Delete all tags?',
+                        description: 'Removes every tag you\'ve created and '
+                            'untags all tasks. This can\'t be undone.',
+                        confirmLabel: 'Delete',
+                        onConfirm: cubit.deleteAllTags,
+                      ),
+                    ),
+                    _Row(
+                      label: 'Delete all equipment',
+                      destructive: true,
+                      onTap: () => confirm(
+                        title: 'Delete all equipment?',
+                        description: 'Unequips and deletes every piece of '
+                            'gear you own, worn or not. This can\'t be '
+                            'undone.',
+                        confirmLabel: 'Delete',
+                        onConfirm: cubit.deleteAllEquipment,
+                      ),
+                    ),
+                    _Row(
+                      label: 'Reset character',
+                      destructive: true,
+                      onTap: () => confirm(
+                        title: 'Reset character?',
+                        description: 'Resets level progress, gold, exp, AP, '
+                            'equipment, and skills back to a fresh start. '
+                            'Your tasks and name are kept. This can\'t be '
+                            'undone.',
+                        confirmLabel: 'Reset',
+                        onConfirm: cubit.resetCharacter,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A short message that rises and fades just above the nav bar.
+void _showToast(BuildContext context, String message) {
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final themes = InheritedTheme.capture(from: context, to: overlay.context);
+  late OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => themes.wrap(
+      _MessageToast(message: message, onDone: () => entry.remove()),
+    ),
+  );
+  overlay.insert(entry);
+}
+
+class _MessageToast extends StatefulWidget {
+  final String message;
+  final VoidCallback onDone;
+
+  const _MessageToast({required this.message, required this.onDone});
+
+  @override
+  State<_MessageToast> createState() => _MessageToastState();
+}
+
+class _MessageToastState extends State<_MessageToast>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..forward().whenComplete(widget.onDone);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context);
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final depth = style == null
+        ? 0.0
+        : ((style.lip + style.shadow) * style.px).toDouble();
+    return Positioned(
+      left: 24,
+      right: 24,
+      bottom: MediaQuery.of(context).padding.bottom + 96,
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final t = _controller.value;
+            // Quick fade in, hold, fade out over the last fifth.
+            final opacity = t < 0.1 ? t / 0.1 : (t > 0.8 ? (1 - t) / 0.2 : 1.0);
+            return Opacity(
+              opacity: opacity.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, t < 0.1 ? 8 * (1 - t / 0.1) : 0),
+                child: child,
+              ),
+            );
+          },
+          child: Center(
+            child: Material(
+              type: MaterialType.transparency,
+              child: QvPixelBox(
+                style: style ?? QV_PIXEL_STYLES.first,
+                colors: theme.primaryColors,
+                padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + depth),
+                child: Text(
+                  widget.message,
+                  textAlign: TextAlign.center,
+                  style: QvType.body.copyWith(
+                    fontFamily: UiStyleScope.bubbleFont,
+                    color: theme.bubbleColorScheme.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _showSheet(BuildContext context, Widget child) =>
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      useRootNavigator: true,
+      builder: (_) => UiStyleScope(child: child),
+    );
+
+/// A muted label above one raised card whose rows are split by thin lines.
+class _Section extends StatelessWidget {
+  final String label;
+  final List<Widget> children;
+
+  const _Section({required this.label, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final depth = (style.lip + style.shadow) * style.px;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+          child: Text(
+            label,
+            style: QvType.body
+                .copyWith(color: colorScheme.onSurface.withValues(alpha: 0.6)),
+          ),
+        ),
+        QvPixelBox(
+          style: style,
+          colors: theme.surfaceContainerColors,
+          padding: EdgeInsets.fromLTRB(0, 4, 0, 4 + depth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const _RowDivider(),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 2,
+        margin: const EdgeInsets.symmetric(horizontal: 14),
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+      );
+}
+
+/// One settings row: label on the left; value, colour swatch and chevron
+/// on the right. Dims while pressed, since most rows act immediately.
+class _Row extends StatefulWidget {
+  final String label;
+  final String? value;
+  final Color? swatch;
+  final bool chevron;
+  final bool destructive;
+  final VoidCallback? onTap;
+
+  const _Row({
+    required this.label,
+    this.value,
+    this.swatch,
+    this.chevron = false,
+    this.destructive = false,
+    this.onTap,
+  });
+
+  @override
+  State<_Row> createState() => _RowState();
+}
+
+class _RowState extends State<_Row> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      onTapDown:
+          widget.onTap == null ? null : (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      child: Opacity(
+        opacity: _pressed ? 0.5 : 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    style: QvType.body.copyWith(
+                      color: widget.destructive
+                          ? colorScheme.error
+                          : colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (widget.swatch != null) ...[
+                  Container(width: 10, height: 10, color: widget.swatch),
+                  const SizedBox(width: 8),
+                ],
+                if (widget.value != null)
+                  Text(widget.value!,
+                      style: QvType.body.copyWith(color: muted)),
+                if (widget.chevron) ...[
+                  const SizedBox(width: 4),
+                  Icon(Symbols.chevron_right_rounded,
+                      color: muted, size: 22, weight: 700),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder for the signed-in account, until cloud sync and sign-in
+/// exist.
+class _LocalAccountRow extends StatelessWidget {
+  const _LocalAccountRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      child: Row(
+        children: [
+          QvPixelBox(
+            style: style.withRadius(5),
+            colors: theme.wellColors,
+            kind: QvPixelBoxKind.inset,
+            padding: const EdgeInsets.all(10),
+            child:
+                Icon(Symbols.person_rounded, fill: 1, size: 28, color: muted),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Not signed in',
+                    style: QvType.body.copyWith(color: colorScheme.onSurface)),
+                const SizedBox(height: 4),
+                Text('Your data is stored on this device only',
+                    style: QvType.small.copyWith(color: muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The statistics rows. Reloads whenever the character changes or the tab
+/// is shown again, since tasks are completed on another tab.
+class _StatsRows extends StatefulWidget {
+  final Character character;
+
+  const _StatsRows({required this.character});
+
+  @override
+  State<_StatsRows> createState() => _StatsRowsState();
+}
+
+class _StatsRowsState extends State<_StatsRows> {
+  CharacterStats? _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_StatsRows oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.character != widget.character) _load();
+  }
+
+  Future<void> _load() async {
+    final stats = await CharacterRepository(db: context.read<Database>())
+        .getCharacterStats(widget.character.id);
+    if (mounted) setState(() => _stats = stats);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = _stats;
+    return BlocListener<NavCubit, NavState>(
+      listenWhen: (a, b) => a.tab != b.tab,
+      listener: (_, __) => _load(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Row(
+            label: 'Tasks completed',
+            value: stats == null ? '-' : '${stats.totalCompleted}',
+          ),
+          const _RowDivider(),
+          _Row(
+            label: 'Longest streak',
+            value: stats == null ? '-' : '${stats.longestStreakAchieved}',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetShell extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+
+  const _SheetShell({required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return QvBackground(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            QvSheetHeader(title: title),
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One selectable option in a sheet: a recessed well, ticked when chosen.
+class _OptionWell extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final List<Color> swatches;
+  final VoidCallback onTap;
+
+  const _OptionWell({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.swatches = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: QvPixelBox(
+        style: style.withRadius(5),
+        colors: theme.wellColors,
+        kind: QvPixelBoxKind.inset,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            for (final c in swatches)
+              Container(width: 12, height: 18, color: c),
+            if (swatches.isNotEmpty) const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: QvType.body.copyWith(
+                    color:
+                        selected ? colorScheme.primary : colorScheme.onSurface),
+              ),
+            ),
+            if (selected)
+              QvPixelCheckMark(size: 18, color: colorScheme.primary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeSheet extends StatelessWidget {
+  const _ThemeSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final active = context.watch<ThemeCubit>().state.theme;
+    return _SheetShell(
+      title: 'Theme',
+      children: [
+        for (final theme in APP_THEMES.values)
+          _OptionWell(
+            label: theme.displayName,
+            selected: theme.id == active.id,
+            swatches: [
+              theme.primaryMain,
+              theme.surfaceContainerMain,
+              theme.surfaceMain,
+            ],
+            onTap: () {
+              context.read<SettingsCubit>().setTheme(theme.id);
+              Navigator.pop(context);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _UiStyleSheet extends StatelessWidget {
+  const _UiStyleSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final active = context.watch<UiStyleCubit>().state;
+    return _SheetShell(
+      title: 'UI style',
+      children: [
+        _OptionWell(
+          label: 'Classic',
+          selected: active == null,
+          onTap: () {
+            context.read<UiStyleCubit>().setStyle(null);
+            Navigator.pop(context);
+          },
+        ),
+        for (final s in QV_PIXEL_STYLES)
+          _OptionWell(
+            label: s.displayName,
+            selected: active?.id == s.id,
+            onTap: () {
+              context.read<UiStyleCubit>().setStyle(s.id);
+              Navigator.pop(context);
+            },
+          ),
+      ],
+    );
+  }
+}

@@ -7,7 +7,9 @@ import 'package:questvale/cubits/world_tab/town/equipment_slot_sheet.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_page.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_page.dart';
 import 'package:questvale/cubits/world_tab/town/skills_row.dart';
+import 'package:questvale/cubits/world_tab/town/town_square_bubble.dart';
 import 'package:questvale/cubits/world_tab/town/town_visit_sheet.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -27,7 +29,15 @@ class TownPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const TownSquare();
+    // Soft Bubble has its own version of the page; Classic keeps the
+    // original below until Classic is removed.
+    return UiStyleScope(
+      child: Builder(
+        builder: (context) => UiStyleScope.isBubble(context)
+            ? const TownSquareBubble()
+            : const TownSquare(),
+      ),
+    );
   }
 }
 

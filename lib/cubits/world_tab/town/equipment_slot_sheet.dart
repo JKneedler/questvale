@@ -43,6 +43,61 @@ class _EquipmentSlotSheetBody extends StatelessWidget {
     return BlocBuilder<EquipmentGearUpCubit, EquipmentGearUpState>(
       builder: (context, state) {
         final cubit = context.read<EquipmentGearUpCubit>();
+        if (QvPixelStyleScope.of(context)?.bubbleLayout ?? false) {
+          final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+          Widget label(String text) => Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: Text(text, style: QvType.body.copyWith(color: muted)),
+              );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              label('Equipped'),
+              QvEquipmentItem(
+                equipment: cubit.selectedSlotEquippedItem,
+                isEquipped: true,
+                showName: true,
+              ),
+              const SizedBox(height: 16),
+              label('In your bag'),
+              Expanded(
+                child: state.inventoryEquipment.isEmpty
+                    ? Align(
+                        alignment: Alignment.topLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            'No other gear for this slot.',
+                            style: QvType.body
+                                .copyWith(color: colorScheme.onSurface),
+                          ),
+                        ),
+                      )
+                    : QvFadingScrollable(
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          itemCount: state.inventoryEquipment.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final equipment = state.inventoryEquipment[index];
+                            return QvEquipmentItem(
+                              equipment: equipment,
+                              showName: true,
+                              onTap: () async {
+                                await cubit.equipEquipment(equipment);
+                                if (!context.mounted) return;
+                                context.read<PlayerCubit>().loadCharacter();
+                                Navigator.of(context).pop();
+                              },
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

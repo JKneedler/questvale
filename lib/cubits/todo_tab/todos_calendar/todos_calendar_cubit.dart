@@ -10,6 +10,23 @@ class TodosCalendarCubit extends Cubit<TodosCalendarState> {
     ));
   }
 
+  /// Moves the selection by whole weeks, keeping the displayed month in
+  /// step with it (used by the one-week strip).
+  void stepWeek(int delta) {
+    final d = state.selectedDate;
+    final next = DateTime(d.year, d.month, d.day + 7 * delta);
+    emit(state.copyWith(
+      selectedDate: next,
+      displayedMonth: DateTime(next.year, next.month, 1),
+    ));
+  }
+
+  /// Brings the displayed month back to the one holding the selection.
+  void showSelectedMonth() {
+    final d = state.selectedDate;
+    emit(state.copyWith(displayedMonth: DateTime(d.year, d.month, 1)));
+  }
+
   void changeMonth(int delta) {
     final newMonth = DateTime(
       state.displayedMonth.year,

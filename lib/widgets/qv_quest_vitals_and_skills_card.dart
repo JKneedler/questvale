@@ -15,7 +15,9 @@ import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_character_vitals_row.dart';
@@ -119,6 +121,11 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
   // changes height.
   static const double collapsedHeight = 200;
 
+  // The Soft Bubble panel's own resting height (vitals row + skills with
+  // their AP costs) — shorter than Classic's, so the battlefield gets the
+  // difference.
+  static const double bubbleCollapsedHeight = 148;
+
   @override
   Widget build(BuildContext context) {
     final combatState = this.combatState;
@@ -132,8 +139,23 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
     final isTargetingSkill = combatState != null &&
         combatState.status == CombatStatus.targetingSkill;
 
+    final bubble = QvPixelStyleScope.of(context)?.bubbleLayout ?? false;
+
     final Widget content;
-    if (isInspectingEnemy) {
+    if (bubble && isConfirmingFlee) {
+      content = const _BubbleFleeContent();
+    } else if (bubble && isTargetingSkill) {
+      content = _BubbleSkillContent(
+        // A fresh state per skill, so nothing carries over between them.
+        key: ValueKey(combatState.targetingSkill!.id),
+        skill: combatState.targetingSkill!,
+        combatState: combatState,
+        actionPoints: character.actionPoints,
+        motes: mageMotes,
+      );
+    } else if (bubble && chestRarity != null) {
+      content = _BubbleChestContent(onOpen: onOpenChest!);
+    } else if (isInspectingEnemy) {
       content = SizedBox(
         height: _detailHeight,
         child: _EnemyDetailContent(
@@ -158,6 +180,13 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
       content = SizedBox(
         height: _chestHeight,
         child: _ChestFoundContent(rarity: chestRarity!, onOpen: onOpenChest!),
+      );
+    } else if (bubble) {
+      content = _BubbleNormalContent(
+        character: character,
+        mageMotes: mageMotes,
+        playerSkills: playerSkills,
+        combatState: combatState,
       );
     } else {
       content = _NormalContent(
@@ -329,6 +358,163 @@ class _NormalContent extends StatelessWidget {
           ),
         const SizedBox(height: 10),
         CharacterVitalsRow(character: character, mageMotes: mageMotes),
+      ],
+    );
+  }
+}
+
+/// Soft Bubble resting content: health, motes and AP on one line, then
+/// the skills with what each one costs.
+class _BubbleNormalContent extends StatelessWidget {
+  const _BubbleNormalContent({
+    required this.character,
+    required this.mageMotes,
+    required this.playerSkills,
+    required this.combatState,
+  });
+
+  final Character character;
+  final MageMotes? mageMotes;
+  final PlayerSkills playerSkills;
+  final CombatState? combatState;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final depth = ((style.lip + style.shadow) * style.px).toDouble();
+    final maxHealth =
+        context.watch<PlayerCubit>().state.playerCombatStats?.maxHealth ?? 0;
+    final combatState = this.combatState;
+    final motes = mageMotes;
+    final skills = [
+      playerSkills.activeSkillSlot1,
+      playerSkills.activeSkillSlot2,
+      playerSkills.activeSkillSlot3,
+      playerSkills.activeSkillSlot4,
+      playerSkills.activeSkillSlot5,
+    ].whereType<BaseActiveSkill>().toList();
+
+    // The panel is the page colour (it joins the nav bar), so recessed
+    // tracks take the card colour on dark themes to stay visible.
+    final troughType = theme.isLight
+        ? QvInsetBackgroundType.surface
+        : QvInsetBackgroundType.surfaceContainer;
+    // The class resource gets a fixed share of the row (about 40% of what
+    // health and it split), so another class's resource — a bar, more
+    // pips, a counter — has room without re-laying out the panel.
+    Widget? resource;
+    if (character.characterClass == CharacterClass.mage && motes != null) {
+      resource = Row(
+        children: [
+          for (int i = 0; i < MOTE_CAP; i++)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                // The same bar as on the to-do page's status card: a
+                // recessed track with a full or empty fill.
+                child: QvBar(
+                  currentValue: i < motes.fireMotes + motes.iceMotes ? 1 : 0,
+                  maxValue: 1,
+                  resource: i < motes.fireMotes
+                      ? QvBarResource.fire
+                      : QvBarResource.ice,
+                  insetBackgroundType: troughType,
+                  size: QvBarSize.mini,
+                  height: 22,
+                  child: const SizedBox.shrink(),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: QvBar(
+                currentValue: character.currentHealth,
+                maxValue: maxHealth,
+                resource: QvBarResource.health,
+                insetBackgroundType: troughType,
+                size: QvBarSize.mini,
+                height: 22,
+                child: Text(
+                  '${character.currentHealth} / $maxHealth',
+                  style: QvType.small.copyWith(
+                    color: Colors.white,
+                    height: 1,
+                    shadows: const [
+                      Shadow(color: Colors.black, offset: Offset(1, 1)),
+                      Shadow(color: Colors.black, offset: Offset(-1, 1)),
+                      Shadow(color: Colors.black, offset: Offset(1, -1)),
+                      Shadow(color: Colors.black, offset: Offset(-1, -1)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (resource != null) ...[
+              const SizedBox(width: 12),
+              Expanded(flex: 2, child: resource),
+            ],
+            const SizedBox(width: 12),
+            QvPixelBox(
+              style: style.withRadius(5),
+              colors: theme.primaryColors,
+              compact: true,
+              padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
+              child: Text(
+                '${character.actionPoints} AP',
+                style: QvType.body
+                    .copyWith(color: colorScheme.onPrimary, height: 1),
+              ),
+            ),
+          ],
+        ),
+        if (combatState != null) ...[
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final skill in skills)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CombatSkillButton(
+                      size: 62,
+                      onTap: () => context
+                          .read<CombatCubit>()
+                          .onSkillButtonTap(context, skill),
+                      skill: skill,
+                      darkened:
+                          (combatState.status == CombatStatus.targetingSkill &&
+                                  combatState.targetingSkill?.id != skill.id) ||
+                              (skill.data.apCost ?? 0) > character.actionPoints,
+                      cooldownTimer: combatState.skillCooldownFor(skill),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${skill.data.apCost ?? 0} AP',
+                      style: QvType.small.copyWith(
+                        height: 1,
+                        color: (skill.data.apCost ?? 0) > character.actionPoints
+                            ? colorScheme.error
+                            : muted,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -743,6 +929,341 @@ class _ChestFoundContent extends StatelessWidget {
   }
 }
 
+/// Soft Bubble flee confirmation: sized to its content, with the leaving
+/// button in red since it ends the quest.
+class _BubbleFleeContent extends StatelessWidget {
+  const _BubbleFleeContent();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Text('Flee the quest?',
+            style:
+                QvType.title.copyWith(color: colorScheme.onSurface, height: 1)),
+        const SizedBox(height: 10),
+        Text('You keep your loot. The quest ends here.',
+            style: QvType.body
+                .copyWith(color: colorScheme.onSurface.withValues(alpha: 0.6))),
+        const SizedBox(height: 16),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: QvButton(
+                height: 52,
+                buttonColor: ButtonColor.surfaceContainer,
+                onTap: () => context.read<CombatCubit>().setIdle(),
+                child: Center(
+                  child: Text('Cancel',
+                      style:
+                          QvType.body.copyWith(color: colorScheme.onSurface)),
+                ),
+              ),
+            ),
+            Expanded(
+              child: QvButton(
+                height: 52,
+                buttonColor: ButtonColor.fireRed,
+                onTap: () => context.read<QuestEncounterCubit>().fleeQuest(),
+                child: Center(
+                  child: Text('Flee',
+                      style: QvType.body.copyWith(color: Colors.white)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Soft Bubble skill panel: what the skill does and who it will hit, then
+/// Cancel and Cast. It stays in the panel rather than a sheet so the
+/// enemies stay in view and can be tapped to switch target. Kept short
+/// enough that three of them still fit above it.
+class _BubbleSkillContent extends StatefulWidget {
+  final BaseActiveSkill skill;
+  final CombatState combatState;
+  final int actionPoints;
+  final MageMotes? motes;
+
+  const _BubbleSkillContent({
+    super.key,
+    required this.skill,
+    required this.combatState,
+    required this.actionPoints,
+    required this.motes,
+  });
+
+  @override
+  State<_BubbleSkillContent> createState() => _BubbleSkillContentState();
+}
+
+class _BubbleSkillContentState extends State<_BubbleSkillContent> {
+  late final Timer _ticker;
+  bool _casting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  // A second tap before the first cast lands would pay for it twice.
+  Future<void> _cast() async {
+    if (_casting) return;
+    setState(() => _casting = true);
+    await context.read<CombatCubit>().onAttackButtonTap(context);
+    if (mounted) setState(() => _casting = false);
+  }
+
+  String _targetLabel(BuildContext context) {
+    final state = widget.combatState;
+    if (state.target == SkillTarget.self) return 'Yourself';
+    if (state.target == SkillTarget.all) return 'All enemies';
+    final index = state.target.getEnemyIndex();
+    if (index < 0 || index >= state.enemies.length) return 'No target';
+    final dataId = state.enemies[index].enemyDataId;
+    return context
+            .read<QuestEncounterCubit>()
+            .questZone
+            .enemies
+            .firstWhereOrNull((e) => e.id == dataId)
+            ?.name ??
+        'Enemy';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final style = QvPixelStyleScope.of(context)!;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final stats = context.watch<PlayerCubit>().state.playerCombatStats;
+    if (stats == null) return const SizedBox.shrink();
+
+    final skill = widget.skill;
+    final cost = skill.data.apCost ?? 0;
+    final left = widget.combatState
+        .skillCooldownFor(skill)
+        ?.nextTriggerAt
+        .difference(DateTime.now());
+    final onCooldown = left != null && left > Duration.zero;
+    final String? blocked = onCooldown
+        ? 'Ready in ${DataFormatters.formatCountdown(left)}'
+        : widget.actionPoints < cost
+            ? 'Needs $cost AP, you have ${widget.actionPoints}'
+            : null;
+    final wellColors =
+        theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
+
+    Widget chip(String label, {IconData? icon, Color? iconColor}) => QvPixelBox(
+          style: style.withRadius(5),
+          colors: wellColors,
+          kind: QvPixelBoxKind.inset,
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(8, 5, 9, 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, fill: 1, color: iconColor ?? muted),
+                const SizedBox(width: 4),
+              ],
+              Text(label,
+                  style: QvType.small
+                      .copyWith(color: colorScheme.onSurface, height: 1)),
+            ],
+          ),
+        );
+
+    final motes = widget.motes;
+    final element = skill.data.moteElement;
+    final int? moteCount =
+        skill.data.moteInteraction != MoteInteractionType.consume ||
+                motes == null
+            ? null
+            : element == MoteElement.fire
+                ? motes.fireMotes
+                : element == MoteElement.ice
+                    ? motes.iceMotes
+                    : motes.fireMotes + motes.iceMotes;
+    final moteColor = element == MoteElement.fire
+        ? FIRE_MOTE_COLOR
+        : element == MoteElement.ice
+            ? ICE_MOTE_COLOR
+            : null;
+
+    // Full-strength text on the muted description, not element colours:
+    // those are for bars and icons and don't read on a light theme.
+    final strong = TextStyle(color: colorScheme.onSurface);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            QvSkillButton(
+              skillIconPath: skill.data.iconPath,
+              skillButtonColor: skill.data.buttonColor,
+              width: 62,
+              height: 62,
+              darkened: blocked != null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(skill.data.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: QvType.title.copyWith(
+                                color: colorScheme.onSurface, height: 1.1)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('LVL ${skill.level}',
+                          style: QvType.small.copyWith(color: muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      // The same marker that blinks beside the target.
+                      chip(_targetLabel(context),
+                          icon: Symbols.play_arrow_rounded,
+                          iconColor: colorScheme.primary),
+                      if ((skill.data.cooldown ?? 0) > 0)
+                        chip(_cooldownText(skill.data.cooldown),
+                            icon: Symbols.timer_rounded),
+                      // What a mote-spending skill has to work with: at
+                      // 0 the cast would do nothing.
+                      if (moteCount != null)
+                        chip('$moteCount ${moteCount == 1 ? 'mote' : 'motes'}',
+                            icon: Symbols.square_rounded, iconColor: moteColor),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _highlightedDescription(
+          skill.combatDescription(stats),
+          QvType.small.copyWith(color: muted, height: 1.2),
+          [
+            for (final highlight in _descriptionHighlights(skill))
+              _DescriptionHighlight(highlight.pattern, strong),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              flex: 2,
+              child: QvButton(
+                height: 48,
+                buttonColor: ButtonColor.surfaceContainer,
+                onTap: () => context.read<CombatCubit>().setIdle(),
+                child: Center(
+                  child: Text('Cancel',
+                      style:
+                          QvType.body.copyWith(color: colorScheme.onSurface)),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: blocked != null
+                  ? SizedBox(
+                      height: 48,
+                      child: QvPixelBox(
+                        style: style,
+                        colors: wellColors,
+                        kind: QvPixelBoxKind.inset,
+                        child: Center(
+                          child: Text(blocked,
+                              style: QvType.body
+                                  .copyWith(color: muted, height: 1)),
+                        ),
+                      ),
+                    )
+                  : QvButton(
+                      height: 48,
+                      buttonColor: ButtonColor.primary,
+                      darkened: _casting,
+                      onTap: _casting ? null : _cast,
+                      child: Center(
+                        child: Text(cost > 0 ? 'Cast  ·  $cost AP' : 'Cast',
+                            style: QvType.body
+                                .copyWith(color: colorScheme.onPrimary)),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BubbleChestContent extends StatelessWidget {
+  final VoidCallback onOpen;
+
+  const _BubbleChestContent({required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Text('You found a chest',
+            style:
+                QvType.title.copyWith(color: colorScheme.onSurface, height: 1)),
+        const SizedBox(height: 14),
+        QvButton(
+          width: double.infinity,
+          height: 56,
+          buttonColor: ButtonColor.primary,
+          onTap: onOpen,
+          child: Center(
+            child: Text('Open chest',
+                style: QvType.title.copyWith(color: colorScheme.onPrimary)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 // SkillData.cooldown is in fractional hours (e.g. 0.5 for Firebolt) — see
 // its own doc comment. 0/null both mean "no cooldown" (Arcane Bolt).
 String _cooldownText(double? cooldownHours) {
@@ -1088,7 +1609,10 @@ class CombatSkillButton extends StatefulWidget {
     required this.skill,
     required this.darkened,
     this.cooldownTimer,
+    this.size = 65,
   });
+
+  final double size;
 
   @override
   State<CombatSkillButton> createState() => _CombatSkillButtonState();
@@ -1138,8 +1662,8 @@ class _CombatSkillButtonState extends State<CombatSkillButton> {
           // Previously untappable here, which hid a cooling-down skill's
           // description/effects entirely until it was ready.
           onTap: widget.onTap,
-          width: 65,
-          height: 65,
+          width: widget.size,
+          height: widget.size,
           skillButtonColor: widget.skill.data.buttonColor,
           darkened: widget.darkened || onCooldown,
         ),

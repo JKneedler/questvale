@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
+import 'package:questvale/cubits/home/player_state.dart';
 import 'package:questvale/cubits/settings/settings_state.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_skill.dart';
@@ -53,6 +56,20 @@ class SettingsCubit extends Cubit<SettingsState> {
     encounterRepository = EncounterRepository(db: db);
     todoRepository = TodoRepository(db: db);
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
+    // The actions below write the whole character row from this state, so a
+    // copy from before a quest would undo the exp and gold earned since.
+    _playerSubscription = playerCubit.stream.listen((playerState) {
+      final latest = playerState.character;
+      if (latest != null && !isClosed) emit(state.copyWith(character: latest));
+    });
+  }
+
+  late final StreamSubscription<PlayerState> _playerSubscription;
+
+  @override
+  Future<void> close() {
+    _playerSubscription.cancel();
+    return super.close();
   }
 
   void setTheme(String themeId) => themeCubit.setTheme(themeId);
@@ -76,6 +93,16 @@ class SettingsCubit extends Cubit<SettingsState> {
   Future<void> resetAp() async {
     final updated = await characterRepository.updateCharacter(
       state.character.copyWith(actionPoints: 0, dailyApEarned: 0),
+    );
+    emit(state.copyWith(character: updated));
+    await playerCubit.loadCharacter();
+  }
+
+  // Leaves dailyApEarned alone, so testing doesn't use up the day's AP.
+  Future<void> addAp(int amount) async {
+    final updated = await characterRepository.updateCharacter(
+      state.character
+          .copyWith(actionPoints: state.character.actionPoints + amount),
     );
     emit(state.copyWith(character: updated));
     await playerCubit.loadCharacter();
@@ -203,6 +230,35 @@ class SettingsCubit extends Cubit<SettingsState> {
         .deleteTimersByKind(ScheduledTimerKind.skillCooldown);
     await playerCubit.loadCharacter();
     navCubit.requestCombatRefresh();
+  }
+
+  // Drops every enemy in the fight in progress to 0 health and returns how
+  // many that was (0 when there's no fight). The live CombatCubit is then
+  // nudged to reload, so the win goes through the same path as a real one:
+  // it sees everyone down, completes the encounter and pays the reward.
+  Future<int> defeatAllEnemies() async {
+    final quests =
+        await questRepository.getQuestsForCharacter(state.character.id);
+    var defeated = 0;
+    for (final quest in quests) {
+      // A fled quest keeps its unfinished encounter; that fight is over.
+      if (quest.completedAt != null) continue;
+      final encounter =
+          await encounterRepository.getEncounterByQuestId(quest.id);
+      if (encounter == null ||
+          encounter.completedAt != null ||
+          !encounter.encounterType.isCombatEncounter()) {
+        continue;
+      }
+      for (final enemy in encounter.enemies) {
+        if (enemy.currentHealth <= 0) continue;
+        await encounterRepository.enemyRepository
+            .updateEnemy(enemy.copyWith(currentHealth: 0));
+        defeated++;
+      }
+    }
+    if (defeated > 0) navCubit.requestCombatRefresh();
+    return defeated;
   }
 
   Future<void> resetCharacter() async {

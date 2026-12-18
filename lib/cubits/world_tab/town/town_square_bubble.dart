@@ -1,0 +1,687 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
+import 'package:questvale/cubits/home/player_cubit.dart';
+import 'package:questvale/cubits/world_tab/town/equipment_slot_sheet.dart';
+import 'package:questvale/cubits/world_tab/town/forging/forge/forge_page.dart';
+import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_page.dart';
+import 'package:questvale/cubits/world_tab/town/skill_slot_sheet.dart';
+import 'package:questvale/cubits/world_tab/town/skills_row.dart';
+import 'package:questvale/cubits/world_tab/town/town_visit_sheet.dart';
+import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/widgets/qv_skill_button.dart';
+
+String _capitalized(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// Soft Bubble version of Town Square. Same content and order as the
+/// Classic page (character, Quest Board, destinations, skills, equipment,
+/// potions), rebuilt to the Bubble design standards.
+class TownSquareBubble extends StatelessWidget {
+  const TownSquareBubble({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final character = context.watch<PlayerCubit>().state.character;
+    return Scaffold(
+      backgroundColor: colorScheme.surface,
+      body: Column(
+        children: [
+          const QvAppBar(title: 'Town Square'),
+          Expanded(
+            child: QvFadingScrollable(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 24),
+                children: [
+                  const _CharacterCard(),
+                  const SizedBox(height: 10),
+                  const _QuestBoardButton(),
+                  const _SectionLabel('Town'),
+                  const _DestinationsGrid(),
+                  _SectionLabel(
+                    'Skills',
+                    actionLabel: 'Skill tree',
+                    onAction: () => showSkillsSheet(context),
+                  ),
+                  const _SkillsCard(),
+                  const _SectionLabel('Equipment'),
+                  if (character != null) _EquipmentCard(character: character),
+                  const _SectionLabel('Potions'),
+                  const _PotionsCard(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Muted label above a card, with an optional text action on the right.
+class _SectionLabel extends StatelessWidget {
+  final String label;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _SectionLabel(this.label, {this.actionLabel, this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 0, 0),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: QvType.body.copyWith(color: muted)),
+            ),
+            if (actionLabel != null)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onAction,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: Row(
+                    children: [
+                      Text(actionLabel!,
+                          style: QvType.body
+                              .copyWith(color: colorScheme.onSurface)),
+                      Icon(Symbols.chevron_right_rounded,
+                          color: muted, size: 22, weight: 700),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A raised card in the card colour.
+class _Card extends StatelessWidget {
+  final Widget child;
+
+  const _Card({required this.child});
+
+  static const padding = EdgeInsets.all(12);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final depth = ((style.lip + style.shadow) * style.px).toDouble();
+    return QvPixelBox(
+      style: style,
+      colors: theme.surfaceContainerColors,
+      padding: padding.copyWith(bottom: padding.bottom + depth),
+      child: child,
+    );
+  }
+}
+
+/// A recessed well in the page colour.
+class _Well extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  final double? width;
+  final double? height;
+
+  const _Well({
+    required this.child,
+    this.padding = EdgeInsets.zero,
+    this.width,
+    this.height,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: QvPixelBox(
+        style: style.withRadius(5),
+        colors: theme.wellColors,
+        kind: QvPixelBoxKind.inset,
+        padding: padding,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _CharacterCard extends StatelessWidget {
+  const _CharacterCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final playerState = context.watch<PlayerCubit>().state;
+    final character = playerState.character;
+    final stats = playerState.playerCombatStats;
+    if (character == null || stats == null) return const SizedBox.shrink();
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+
+    Widget stat(String label, String value) => Expanded(
+          child: _Well(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(value,
+                    style: QvType.body
+                        .copyWith(color: colorScheme.onSurface, height: 1)),
+                const SizedBox(height: 4),
+                Text(label,
+                    style: QvType.small.copyWith(color: muted, height: 1)),
+              ],
+            ),
+          ),
+        );
+
+    return _Card(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              _Well(
+                width: 64,
+                height: 64,
+                padding: const EdgeInsets.all(6),
+                child: Image.asset(
+                  // Only the Mage portrait exists today.
+                  'images/characters/mage.png',
+                  filterQuality: FilterQuality.none,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      character.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          QvType.title.copyWith(color: colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'LVL ${character.level} '
+                      '${_capitalized(character.characterClass.name)}',
+                      style: QvType.body.copyWith(color: muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            spacing: 8,
+            children: [
+              stat('Attack', stats.physicalAttackPower.round().toString()),
+              stat('Armor', stats.armor.round().toString()),
+              stat('Health', '${stats.maxHealth}'),
+              stat('Crit', '${(stats.critChance * 100).round()}%'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The page's one primary action: go again.
+class _QuestBoardButton extends StatelessWidget {
+  const _QuestBoardButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return QvButton(
+      buttonColor: ButtonColor.primary,
+      height: 64,
+      onTap: () => TownVisitSheet.showModal(
+        context,
+        title: 'Quest Board',
+        iconPath: 'images/pixel-icons/portal.png',
+        body: const QuestBoardPage(),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Image.asset('images/pixel-icons/portal.png',
+              width: 28,
+              height: 28,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.none),
+          const SizedBox(width: 10),
+          Text('Quest Board',
+              style: QvType.title.copyWith(color: colorScheme.onPrimary)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Destination {
+  final String title;
+  final String iconPath;
+  final int requiredLevel;
+  final Widget? body;
+
+  const _Destination(this.title, this.iconPath,
+      {this.requiredLevel = 0, this.body});
+}
+
+/// The six other destinations as compact tiles, three to a row. A locked
+/// one is dimmed and shows the level that opens it.
+class _DestinationsGrid extends StatelessWidget {
+  const _DestinationsGrid();
+
+  static const _destinations = [
+    _Destination('Shop', 'images/pixel-icons/all-coins-stack.png'),
+    _Destination('Guild Hall', 'images/pixel-icons/letter.png'),
+    _Destination('Forge', 'images/pixel-icons/anvil-hammer-star.png',
+        requiredLevel: 10, body: ForgePage()),
+    _Destination('Lab', 'images/pixel-icons/potion-star.png',
+        requiredLevel: 20),
+    _Destination('Gemforge', 'images/pixel-icons/jewel-star.png',
+        requiredLevel: 40),
+    _Destination('Reliquary', 'images/pixel-icons/artifact.png',
+        requiredLevel: 80),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final level = context.watch<PlayerCubit>().state.character?.level ?? 0;
+    return LayoutBuilder(builder: (context, constraints) {
+      const spacing = 8.0;
+      final width = (constraints.maxWidth - spacing * 2) / 3;
+      return Wrap(
+        spacing: spacing,
+        runSpacing: spacing,
+        children: [
+          for (final d in _destinations)
+            SizedBox(
+              width: width,
+              child: _DestinationTile(
+                destination: d,
+                unlocked: level >= d.requiredLevel,
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+class _DestinationTile extends StatelessWidget {
+  final _Destination destination;
+  final bool unlocked;
+
+  const _DestinationTile({required this.destination, required this.unlocked});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final d = destination;
+    return Opacity(
+      opacity: unlocked ? 1 : 0.5,
+      child: QvButton(
+        buttonColor: ButtonColor.surfaceContainer,
+        height: 88,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        onTap: () => d.body == null
+            ? showComingSoonSheet(
+                context,
+                title: d.title,
+                iconPath: d.iconPath,
+                note: unlocked ? null : 'Opens at level ${d.requiredLevel}.',
+              )
+            : TownVisitSheet.showModal(
+                context,
+                title: d.title,
+                iconPath: d.iconPath,
+                body: d.body!,
+              ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(d.iconPath,
+                width: 28,
+                height: 28,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.none),
+            const SizedBox(height: 6),
+            Text(
+              d.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  QvType.body.copyWith(color: colorScheme.onSurface, height: 1),
+            ),
+            if (!unlocked) ...[
+              const SizedBox(height: 3),
+              Text(
+                'LVL ${d.requiredLevel}',
+                style: QvType.small
+                    .copyWith(color: colorScheme.onSurface, height: 1),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A short sheet for anything not built yet: sized to its content rather
+/// than a near-full-height sheet holding one line.
+Future<void> showComingSoonSheet(
+  BuildContext context, {
+  required String title,
+  String? iconPath,
+  String? note,
+}) =>
+    showShortSheet(
+      context,
+      title: title,
+      iconPath: iconPath,
+      lines: ['Coming soon.', if (note != null) note],
+    );
+
+/// A sheet only as tall as the line or two it has to say.
+Future<void> showShortSheet(
+  BuildContext context, {
+  required String title,
+  required List<String> lines,
+  String? iconPath,
+}) {
+  return showNavAwareModalSheet<void>(
+    context,
+    builder: (context) {
+      final colorScheme = Theme.of(context).colorScheme;
+      final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+      return QvBackground(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              QvSheetHeader(
+                title: title,
+                leading: iconPath == null
+                    ? null
+                    : Image.asset(iconPath,
+                        width: 32,
+                        height: 32,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.none),
+              ),
+              for (int i = 0; i < lines.length; i++) ...[
+                if (i > 0) const SizedBox(height: 4),
+                Text(lines[i], style: QvType.body.copyWith(color: muted)),
+              ],
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The five-slot active skill loadout. Each slot opens its own picker.
+class _SkillsCard extends StatelessWidget {
+  const _SkillsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final playerSkills = context.watch<PlayerCubit>().state.playerSkills;
+    final List<BaseActiveSkill?> slots = [
+      playerSkills?.activeSkillSlot1,
+      playerSkills?.activeSkillSlot2,
+      playerSkills?.activeSkillSlot3,
+      playerSkills?.activeSkillSlot4,
+      playerSkills?.activeSkillSlot5,
+    ];
+    return _Card(
+      child: LayoutBuilder(builder: (context, constraints) {
+        const spacing = 8.0;
+        final size = (constraints.maxWidth - spacing * 4) / 5;
+        return Row(
+          spacing: spacing,
+          children: [
+            for (var i = 0; i < slots.length; i++)
+              if (slots[i] == null)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => showSkillSlotSheet(context, slotNumber: i + 1),
+                  child: _Well(
+                    width: size,
+                    height: size,
+                    child: Center(
+                      child: QvPixelGlyph(
+                        type: QvPixelGlyphType.plus,
+                        size: 16,
+                        color: colorScheme.onSurface.withValues(alpha: 0.35),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                QvSkillButton(
+                  width: size,
+                  height: size,
+                  skillIconPath: slots[i]!.data.iconPath,
+                  skillButtonColor: slots[i]!.data.buttonColor,
+                  onTap: () => showSkillSlotSheet(context, slotNumber: i + 1),
+                ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+/// Every equipment slot in one card: weapon and artifact as a wide pair on
+/// top, the seven armour and jewellery slots below. An empty slot names
+/// itself so it's clear what goes there.
+class _EquipmentCard extends StatelessWidget {
+  final Character character;
+
+  const _EquipmentCard({required this.character});
+
+  @override
+  Widget build(BuildContext context) {
+    final cls = character.characterClass;
+    return _Card(
+      child: LayoutBuilder(builder: (context, constraints) {
+        const spacing = 8.0;
+        const height = 68.0;
+        final half = (constraints.maxWidth - spacing) / 2;
+        final quarter = (constraints.maxWidth - spacing * 3) / 4;
+        Widget slot(double width, String label, EquipmentSlot slot,
+                Equipment? equipment,
+                {int? ringSlot}) =>
+            _EquipmentSlotBox(
+              width: width,
+              height: height,
+              label: label,
+              iconPath: equipment?.iconPath(cls),
+              rarity: equipment?.rarity,
+              onTap: () => showEquipmentSlotSheet(context,
+                  slot: slot, label: label, ringSlot: ringSlot),
+            );
+        return Column(
+          spacing: spacing,
+          children: [
+            Row(
+              spacing: spacing,
+              children: [
+                slot(half, 'Weapon', EquipmentSlot.weapon,
+                    character.equippedWeapon),
+                _EquipmentSlotBox(
+                  width: half,
+                  height: height,
+                  label: 'Artifact',
+                  dimmed: true,
+                  onTap: () => showComingSoonSheet(context, title: 'Artifact'),
+                ),
+              ],
+            ),
+            Row(
+              spacing: spacing,
+              children: [
+                slot(quarter, 'Helmet', EquipmentSlot.head,
+                    character.equippedHelmet),
+                slot(quarter, 'Chest', EquipmentSlot.body,
+                    character.equippedChestplate),
+                slot(quarter, 'Gloves', EquipmentSlot.hands,
+                    character.equippedGloves),
+                slot(quarter, 'Boots', EquipmentSlot.feet,
+                    character.equippedBoots),
+              ],
+            ),
+            Row(
+              spacing: spacing,
+              children: [
+                slot(quarter, 'Amulet', EquipmentSlot.neck,
+                    character.equippedAmulet),
+                slot(quarter, 'Ring', EquipmentSlot.ring,
+                    character.equippedRing1,
+                    ringSlot: 1),
+                slot(quarter, 'Ring', EquipmentSlot.ring,
+                    character.equippedRing2,
+                    ringSlot: 2),
+              ],
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+/// One equipment slot: the item's art in a rarity frame when filled, a
+/// recessed well naming the slot when empty.
+class _EquipmentSlotBox extends StatelessWidget {
+  final double width;
+  final double height;
+  final String label;
+  final String? iconPath;
+  final Rarity? rarity;
+  final bool dimmed;
+  final VoidCallback onTap;
+
+  const _EquipmentSlotBox({
+    required this.width,
+    required this.height,
+    required this.label,
+    required this.onTap,
+    this.iconPath,
+    this.rarity,
+    this.dimmed = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final Widget box;
+    if (iconPath != null && rarity != null) {
+      box = QvCardBorder(
+        width: width,
+        height: height,
+        rarityBorderAssetPath: rarity!.borderAssetPath,
+        rarityColors: rarity!.pixelColors,
+        bgColor: theme.wellColors.main,
+        padding: const EdgeInsets.all(10),
+        child: Image.asset(
+          iconPath!,
+          width: double.infinity,
+          height: double.infinity,
+          filterQuality: FilterQuality.none,
+          fit: BoxFit.contain,
+        ),
+      );
+    } else {
+      box = _Well(
+        width: width,
+        height: height,
+        child: Center(
+          child: Text(
+            dimmed ? '$label\nComing soon' : label,
+            textAlign: TextAlign.center,
+            style: QvType.small.copyWith(
+              color: colorScheme.onSurface.withValues(alpha: 0.45),
+              height: 1.3,
+            ),
+          ),
+        ),
+      );
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: box,
+    );
+  }
+}
+
+/// Potions aren't built yet, so they get one quiet row rather than four
+/// large empty slots.
+class _PotionsCard extends StatelessWidget {
+  const _PotionsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.45);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showComingSoonSheet(context, title: 'Potions'),
+      child: _Card(
+        child: Row(
+          spacing: 8,
+          children: [
+            for (var i = 0; i < 4; i++)
+              _Well(
+                width: 44,
+                height: 44,
+                padding: const EdgeInsets.all(8),
+                child: Opacity(
+                  opacity: 0.4,
+                  child: Image.asset('images/pixel-icons/potion-star.png',
+                      fit: BoxFit.contain, filterQuality: FilterQuality.none),
+                ),
+              ),
+            const Spacer(),
+            Text('Coming soon', style: QvType.body.copyWith(color: muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}

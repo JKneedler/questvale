@@ -1,0 +1,360 @@
+import 'dart:async';
+
+import 'package:collection/collection.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_rewards_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_sheets_bubble.dart';
+import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/models/scheduled_timer.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/helpers/constants.dart';
+import 'package:questvale/helpers/data_formatters.dart';
+
+/// Soft Bubble battlefield: the player on the left, enemies down the
+/// right, each with a nameplate that shows its health and its next attack
+/// (how hard, what type, how soon) without having to tap it.
+class BubbleBattlefield extends StatefulWidget {
+  const BubbleBattlefield({super.key});
+
+  @override
+  State<BubbleBattlefield> createState() => _BubbleBattlefieldState();
+}
+
+class _BubbleBattlefieldState extends State<BubbleBattlefield> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    // Ticks the nameplate countdowns once a second. When one reaches zero,
+    // reload through the cubit so the attack actually resolves.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final cubit = context.read<CombatCubit>();
+      final now = DateTime.now();
+      final due = cubit.state.attackTimers.values
+          .any((t) => !t.nextTriggerAt.isAfter(now));
+      if (due) {
+        cubit.reload();
+      } else {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  // Choosing a target while a skill is open, otherwise the enemy's sheet.
+  void _onEnemyTap(BuildContext context, CombatState state, int index,
+      List<EnemyData> zoneEnemies) {
+    final enemy = state.enemies[index];
+    if (enemy.currentHealth <= 0) return;
+    if (state.status == CombatStatus.targetingSkill) {
+      context.read<CombatCubit>().onEnemyTap(context, index);
+    } else if (state.status == CombatStatus.idle) {
+      showCombatEnemySheet(context, enemy,
+          zoneEnemies.firstWhere((d) => d.id == enemy.enemyDataId));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final combatState = context.watch<CombatCubit>().state;
+    final zone = context.read<QuestEncounterCubit>().questZone;
+    final dismissable = combatState.status == CombatStatus.inspectingPlayer ||
+        combatState.status == CombatStatus.inspectingEnemy ||
+        combatState.status == CombatStatus.confirmingFlee;
+
+    return Stack(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Center(
+                child: GestureDetector(
+                  // A sheet rather than Classic's panel state, and only
+                  // when nothing else is being chosen.
+                  onTap: () {
+                    if (combatState.status == CombatStatus.idle) {
+                      showPlayerSheet(context);
+                    }
+                  },
+                  child: const QuestPlayerSprite(),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),
+                child: LayoutBuilder(builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints:
+                          BoxConstraints(minHeight: constraints.maxHeight),
+                      child: Column(
+                        // Grouped around the middle, level with the
+                        // player, rather than spread over the full height.
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (int i = 0; i < combatState.enemies.length; i++)
+                            Padding(
+                              // The middle enemy steps forward a little.
+                              padding: EdgeInsets.only(
+                                  top: i == 0 ? 0 : 12,
+                                  right:
+                                      combatState.enemies.length == 3 && i == 1
+                                          ? 28
+                                          : 0),
+                              child: _BubbleEnemy(
+                                enemy: combatState.enemies[i],
+                                enemyData: zone.enemies.firstWhere((d) =>
+                                    d.id == combatState.enemies[i].enemyDataId),
+                                attackTimer: combatState
+                                    .attackTimerFor(combatState.enemies[i]),
+                                onTap: () => _onEnemyTap(
+                                    context, combatState, i, zone.enemies),
+                                isTargeted: combatState.status ==
+                                        CombatStatus.targetingSkill &&
+                                    (combatState.target.getEnemyIndex() == i ||
+                                        (combatState.target ==
+                                                SkillTarget.all &&
+                                            combatState
+                                                    .enemies[i].currentHealth >
+                                                0)),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
+        // While the panel shows a detail view, any tap on the battlefield
+        // dismisses it (same rule as Classic).
+        if (dismissable)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => context.read<CombatCubit>().setIdle(),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _BubbleEnemy extends StatelessWidget {
+  final Enemy enemy;
+  final EnemyData enemyData;
+  final ScheduledTimer? attackTimer;
+  final VoidCallback onTap;
+  final bool isTargeted;
+
+  const _BubbleEnemy({
+    required this.enemy,
+    required this.enemyData,
+    required this.attackTimer,
+    required this.onTap,
+    required this.isTargeted,
+  });
+
+  static const double _plateWidth = 116;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final defeated = enemy.currentHealth <= 0;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: _plateWidth,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: isTargeted
+                      ? QvBlinking(
+                          duration: const Duration(milliseconds: 500),
+                          minOpacity: 0.5,
+                          curve: Curves.bounceInOut,
+                          isBlinking: true,
+                          child: Icon(Symbols.play_arrow_rounded,
+                              size: 22,
+                              fill: 1,
+                              color: colorScheme.primary,
+                              shadows: const [
+                                Shadow(color: Colors.black, blurRadius: 0),
+                                Shadow(
+                                    color: Colors.black, offset: Offset(1, 1)),
+                              ]),
+                        )
+                      : null,
+                ),
+                Opacity(
+                  opacity: defeated ? 0.3 : 1,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.rotationY(3.1415926535),
+                    child: Image.asset(
+                      'images/enemies/${enemyData.id.toLowerCase()}.png',
+                      filterQuality: FilterQuality.none,
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 22),
+              ],
+            ),
+            const SizedBox(height: 2),
+            if (!defeated)
+              _Nameplate(
+                enemy: enemy,
+                enemyData: enemyData,
+                attackTimer: attackTimer,
+                isTargeted: isTargeted,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Health bar with its number, then the next attack: a blade in the
+/// attack's damage-type colour with the damage on the left, the time left
+/// on the right (red when it's close).
+class _Nameplate extends StatelessWidget {
+  final Enemy enemy;
+  final EnemyData enemyData;
+  final ScheduledTimer? attackTimer;
+  final bool isTargeted;
+
+  const _Nameplate({
+    required this.enemy,
+    required this.enemyData,
+    required this.attackTimer,
+    required this.isTargeted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final depth = ((style.lip + style.shadow) * style.px).toDouble();
+
+    final timer = attackTimer;
+    final attack = timer == null
+        ? null
+        : enemyData.attacks.firstWhereOrNull((a) => a.name == timer.payload);
+    Duration? remaining;
+    if (timer != null) {
+      final now = DateTime.now();
+      remaining = timer.nextTriggerAt.isAfter(now)
+          ? timer.nextTriggerAt.difference(now)
+          : Duration.zero;
+    }
+    final soon = remaining != null && remaining.inMinutes < 10;
+    final typeColor = attack?.damageType.color ?? muted;
+
+    return QvPixelBox(
+      style: style.withRadius(4),
+      // The target's plate gets a Primary rim: the blinking marker alone
+      // is easy to miss over the scene.
+      colors: isTargeted
+          ? QvPixelColors(
+              main: theme.surfaceColors.main,
+              light: theme.primaryColors.main,
+              dark: theme.primaryColors.main)
+          : theme.surfaceColors,
+      compact: true,
+      padding: EdgeInsets.fromLTRB(8, 7, 8, 7 + depth),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                // The same rounded bar as the player's health, at a
+                // smaller corner radius to suit its height.
+                child: QvPixelStyleScope(
+                  style: style.withRadius(3),
+                  child: QvBar(
+                    currentValue: enemy.currentHealth,
+                    maxValue: enemyData.health,
+                    resource: QvBarResource.health,
+                    insetBackgroundType: theme.isLight
+                        ? QvInsetBackgroundType.surface
+                        : QvInsetBackgroundType.surfaceContainer,
+                    size: QvBarSize.mini,
+                    height: 12,
+                    child: const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              // As wide as this enemy's full health reads, so the bar
+              // doesn't change length as the number loses a digit.
+              Stack(
+                alignment: Alignment.centerRight,
+                children: [
+                  Opacity(
+                    opacity: 0,
+                    child: Text('${enemyData.health}',
+                        style: QvType.small.copyWith(height: 1)),
+                  ),
+                  Text('${enemy.currentHealth}',
+                      style: QvType.small
+                          .copyWith(color: colorScheme.onSurface, height: 1)),
+                ],
+              ),
+            ],
+          ),
+          if (timer != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Symbols.swords_rounded,
+                    size: 14, fill: 1, weight: 700, color: typeColor),
+                const SizedBox(width: 3),
+                Text(attack == null ? '?' : '${attack.damage}',
+                    style: QvType.small
+                        .copyWith(color: colorScheme.onSurface, height: 1)),
+                const Spacer(),
+                Icon(Symbols.timer_rounded,
+                    size: 13, fill: 1, color: soon ? HEALTH_COLOR : muted),
+                const SizedBox(width: 3),
+                Text(DataFormatters.formatCountdown(remaining!),
+                    style: QvType.small.copyWith(
+                        color: soon ? HEALTH_COLOR : muted, height: 1)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

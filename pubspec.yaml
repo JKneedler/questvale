@@ -118,6 +118,11 @@ flutter:
     - family: Pixel2
       fonts:
         - asset: fonts/Jersey15-Regular.ttf
+        # Jersey has one weight, and Flutter fakes a smeared bold for it.
+        # This is the same glyphs with the file's own weight flagged as
+        # bold, so "bold" text renders as clean regular Jersey instead.
+        - asset: fonts/Jersey15-BoldAlias.ttf
+          weight: 700
     - family: Pixel3
       fonts:
         - asset: fonts/Jersey20-Regular.ttf

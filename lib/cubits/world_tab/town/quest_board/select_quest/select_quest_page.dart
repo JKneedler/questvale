@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
+import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_bubble.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/select_quest/select_quest_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/select_quest/select_quest_state.dart';
@@ -26,6 +27,10 @@ class SelectQuestPage extends StatelessWidget {
 
     if (character == null) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (QvPixelStyleScope.of(context)?.bubbleLayout ?? false) {
+      return const QuestBoardBubble();
     }
 
     // No background fill of its own — sits directly on TownVisitSheet's own

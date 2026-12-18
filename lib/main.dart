@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:questvale/cubits/home/home_page.dart';
 import 'package:questvale/cubits/theme/character_theme_persistence.dart';
+import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
 import 'package:questvale/data/questvale_db.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/services/notification_service.dart';
@@ -28,12 +29,17 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => ThemeCubit(
-        persistence: CharacterThemePersistence(
-          characterRepository: CharacterRepository(db: questvaleDB),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => ThemeCubit(
+            persistence: CharacterThemePersistence(
+              characterRepository: CharacterRepository(db: questvaleDB),
+            ),
+          ),
         ),
-      ),
+        BlocProvider(create: (_) => UiStyleCubit()),
+      ],
       child: Provider(
         create: (_) => questvaleDB,
         child: BlocBuilder<ThemeCubit, ThemeState>(

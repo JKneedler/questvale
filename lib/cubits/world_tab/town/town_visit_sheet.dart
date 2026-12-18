@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/world_tab/world_cubit.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -119,23 +118,14 @@ class _TownVisitHeader extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: QvTextStyles.emphasis
+                style: ((QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                        ? QvType.title
+                        : QvTextStyles.emphasis)
                     .copyWith(color: colorScheme.onSurface),
               ),
             ),
             const SizedBox(width: 12),
-            QvButton(
-              width: _height,
-              height: _height,
-              buttonColor: ButtonColor.surfaceContainer,
-              onTap: () => Navigator.of(context).pop(),
-              child: Icon(
-                Symbols.close,
-                weight: 700,
-                size: 18,
-                color: colorScheme.onSurface,
-              ),
-            ),
+            const QvSheetCloseButton(size: _height),
           ],
         ),
       ),

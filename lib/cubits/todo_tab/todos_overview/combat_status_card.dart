@@ -8,6 +8,7 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.da
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -17,6 +18,7 @@ import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/widgets/qv_character_vitals_row.dart';
+import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 // Scaffold for the character/combat status block pinned above the todo
@@ -108,25 +110,33 @@ class _CombatStatusCardState extends State<CombatStatusCard> {
                   onTap: () => context
                       .read<TodosOverviewCubit>()
                       .toggleCombatStatusCardExpanded(),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          _ApBadge(character: character),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _ExperienceBar(
-                                character: character, isExpanded: isExpanded),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      CharacterVitalsRow(
-                          character: character, mageMotes: state.mageMotes),
-                    ],
-                  ),
+                  child: (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                      ? _BubbleVitals(
+                          character: character,
+                          mageMotes: state.mageMotes,
+                          isExpanded: isExpanded,
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                _ApBadge(character: character),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _ExperienceBar(
+                                      character: character,
+                                      isExpanded: isExpanded),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            CharacterVitalsRow(
+                                character: character,
+                                mageMotes: state.mageMotes),
+                          ],
+                        ),
                 ),
                 AnimatedSize(
                   duration: const Duration(milliseconds: 250),
@@ -170,6 +180,33 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final dividerColor = colorScheme.onSurface.withValues(alpha: 0.15);
+    final style = QvPixelStyleScope.of(context);
+    if (style != null && style.bubbleLayout) {
+      // Soft Bubble style: the label sits in its own inset pill.
+      final theme = context.watch<ThemeCubit>().state.theme;
+      return Row(
+        children: [
+          Expanded(child: Container(height: 2, color: dividerColor)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: QvPixelBox(
+              style: style.withRadius(5),
+              colors: theme.wellColors,
+              kind: QvPixelBoxKind.inset,
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              child: Text(
+                label,
+                style: QvType.small.copyWith(
+                  height: 1,
+                  color: colorScheme.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: Container(height: 2, color: dividerColor)),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(child: Container(height: 1, color: dividerColor)),
@@ -293,8 +330,7 @@ class _ApBadge extends StatelessWidget {
 class _SkillCooldownRow extends StatelessWidget {
   final List<BaseActiveSkill> skills;
   final Map<String, ScheduledTimer> skillCooldowns;
-  const _SkillCooldownRow(
-      {required this.skills, required this.skillCooldowns});
+  const _SkillCooldownRow({required this.skills, required this.skillCooldowns});
 
   @override
   Widget build(BuildContext context) {
@@ -372,9 +408,14 @@ class _SkillCooldownSlot extends StatelessWidget {
         child: onCooldown
             ? Text(
                 DataFormatters.formatCountdown(remaining),
-                style: QvTextStyles.itemTitle.copyWith(color: Colors.white),
+                style: ((QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                        ? QvType.body
+                        : QvTextStyles.itemTitle)
+                    .copyWith(color: Colors.white),
               )
-            : const Icon(Symbols.check, color: Colors.white, size: 20),
+            : (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                ? const QvPixelCheckMark(size: 18, color: Colors.white)
+                : const Icon(Symbols.check, color: Colors.white, size: 20),
       ),
     );
   }
@@ -390,6 +431,36 @@ class _CombatEnemiesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    if (state.isInActiveCombat &&
+        (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)) {
+      // Soft Bubble style: richer enemy cards that share the row's full
+      // width instead of fixed-width blocks.
+      final enemies = List<Enemy>.from(state.activeEncounter!.enemies)
+        ..sort((a, b) => a.position.compareTo(b.position));
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: IntrinsicHeight(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              for (final enemy in enemies)
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    child: _BubbleEnemyCard(
+                      enemy: enemy,
+                      enemyData: state.enemyDataFor(enemy),
+                      attackTimer: state.attackTimerFor(enemy),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
       child: state.isInActiveCombat
@@ -445,6 +516,7 @@ class _EnemyCombatBlock extends StatelessWidget {
       child: QvCardBorder(
         rarityBorderAssetPath:
             (enemyData?.rarity ?? Rarity.common).borderAssetPath,
+        rarityColors: (enemyData?.rarity ?? Rarity.common).pixelColors,
         bgColor: colorScheme.surface,
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
         child: SizedBox(
@@ -510,6 +582,346 @@ class _EnemyCombatBlock extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Soft Bubble style's enemy card, kept to the three things worth a glance
+// from the to-do list: which enemy (sprite), how hurt it is (a slim health
+// bar), and when it attacks next (countdown, red in the last minute).
+// Everything else lives in the enemy info modal, one tap away.
+class _BubbleEnemyCard extends StatelessWidget {
+  final Enemy enemy;
+  final EnemyData? enemyData;
+  final ScheduledTimer? attackTimer;
+  const _BubbleEnemyCard({
+    required this.enemy,
+    required this.enemyData,
+    required this.attackTimer,
+  });
+
+  static const _imminent = Duration(minutes: 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final data = enemyData;
+    final isDead = enemy.currentHealth <= 0;
+    final timer = attackTimer;
+    final now = DateTime.now();
+    final countdown = timer == null
+        ? null
+        : (timer.nextTriggerAt.isAfter(now)
+            ? timer.nextTriggerAt.difference(now)
+            : Duration.zero);
+    final dimmed = colorScheme.onSurface.withValues(alpha: 0.6);
+
+    final sprite = data == null
+        ? const SizedBox(width: 44, height: 44)
+        : Image.asset(
+            'images/enemies/${data.id.toLowerCase()}.png',
+            width: 44,
+            height: 44,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) =>
+                Icon(Symbols.question_mark_rounded, color: dimmed, size: 28),
+          );
+
+    return GestureDetector(
+      onTap:
+          data == null ? null : () => QvEnemyInfoModal.showModal(context, data),
+      child: Opacity(
+        opacity: isDead ? 0.45 : 1,
+        child: QvPixelBox(
+          style: style,
+          colors: theme.wellColors,
+          kind: QvPixelBoxKind.inset,
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              QVGrayFilter(isEnabled: isDead, child: sprite),
+              const SizedBox(height: 2),
+              QvBar(
+                currentValue: enemy.currentHealth,
+                maxValue: data?.health ?? 0,
+                size: QvBarSize.mini,
+                insetBackgroundType: QvInsetBackgroundType.secondary,
+                height: 12,
+                child: const SizedBox.shrink(),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isDead
+                    ? 'Defeated'
+                    : countdown == null
+                        ? '--:--'
+                        : DataFormatters.formatCountdown(countdown),
+                style: QvType.body.copyWith(
+                  color: isDead
+                      ? dimmed
+                      : countdown != null && countdown < _imminent
+                          ? colorScheme.error
+                          : colorScheme.onSurface,
+                  height: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Soft Bubble style's AP / level / health / motes block, cut down to two
+// rows: AP as the one raised, primary-colored hero next to a level chip
+// and slim exp bar, then health (value inside the bar) beside the mote
+// pips. Stat labels are dropped — each bar's color already says what it
+// is — and the exact exp numbers only show while the card is expanded.
+class _BubbleVitals extends StatelessWidget {
+  final Character character;
+  final MageMotes? mageMotes;
+  final bool isExpanded;
+  const _BubbleVitals({
+    required this.character,
+    required this.mageMotes,
+    required this.isExpanded,
+  });
+
+  static const double _barHeight = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final maxHealth =
+        context.watch<PlayerCubit>().state.playerCombatStats?.maxHealth ?? 0;
+    final expForNextLevel = LevelingService.expForLevel(character.level);
+    final motes =
+        character.characterClass == CharacterClass.mage ? mageMotes : null;
+    // Room for a raised box's lip and shadow under its content.
+    final depth = (style.lip + style.shadow) * style.px;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              QvPixelBox(
+                style: style,
+                colors: theme.primaryColors,
+                padding: EdgeInsets.fromLTRB(20, 6, 20, 6 + depth),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${character.actionPoints}',
+                      style: QvType.display.copyWith(
+                        color: colorScheme.onPrimary,
+                        height: 1,
+                      ),
+                    ),
+                    Text(
+                      'AP',
+                      style: QvType.small.copyWith(
+                        color: colorScheme.onPrimary,
+                        height: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        QvPixelBox(
+                          style: style.withRadius(5),
+                          colors: theme.wellColors,
+                          kind: QvPixelBoxKind.inset,
+                          padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+                          child: Text(
+                            'LVL ${character.level}',
+                            // Regular weight: synthesized bold turns
+                            // the V into a U.
+                            style: QvType.body.copyWith(
+                              // Plain text colour: exp yellow is unreadable on
+                              // light themes; the bar below carries the colour.
+                              color: colorScheme.onSurface,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (isExpanded)
+                          Text(
+                            '${character.currentExp} / $expForNextLevel',
+                            style: QvType.small.copyWith(
+                              color:
+                                  colorScheme.onSurface.withValues(alpha: 0.6),
+                              height: 1,
+                            ),
+                          ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          isExpanded
+                              ? Symbols.keyboard_arrow_up_rounded
+                              : Symbols.keyboard_arrow_down_rounded,
+                          color: colorScheme.onSurface.withValues(alpha: 0.6),
+                          size: 22,
+                          weight: 700,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    QvBar(
+                      currentValue: character.currentExp,
+                      maxValue: expForNextLevel,
+                      resource: QvBarResource.exp,
+                      size: QvBarSize.mini,
+                      height: 12,
+                      child: const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: QvBar(
+                currentValue: character.currentHealth,
+                maxValue: maxHealth,
+                resource: QvBarResource.health,
+                size: QvBarSize.mini,
+                height: _barHeight,
+                child: Text(
+                  '${character.currentHealth} / $maxHealth',
+                  style: QvType.small.copyWith(
+                    color: Colors.white,
+                    height: 1,
+                    // A full outline, so the number reads over the red
+                    // fill and over an empty track in any theme.
+                    shadows: const [
+                      Shadow(color: Colors.black, offset: Offset(1, 1)),
+                      Shadow(color: Colors.black, offset: Offset(-1, 1)),
+                      Shadow(color: Colors.black, offset: Offset(1, -1)),
+                      Shadow(color: Colors.black, offset: Offset(-1, -1)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (motes != null) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: Row(
+                  spacing: 4,
+                  children: [
+                    for (int i = 0; i < MOTE_CAP; i++)
+                      Expanded(
+                        child: QvBar(
+                          currentValue:
+                              i < motes.fireMotes + motes.iceMotes ? 1 : 0,
+                          maxValue: 1,
+                          resource: i < motes.fireMotes
+                              ? QvBarResource.fire
+                              : QvBarResource.ice,
+                          size: QvBarSize.mini,
+                          height: _barHeight,
+                          child: const SizedBox.shrink(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One-line AP / level / health summary, for to-do views that don't show
+/// the full [CombatStatusCard] (the calendar view).
+class CompactVitalsRow extends StatelessWidget {
+  const CompactVitalsRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context);
+    final character = context.watch<TodosOverviewCubit>().state.character;
+    if (style == null || character == null) return const SizedBox.shrink();
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final maxHealth =
+        context.watch<PlayerCubit>().state.playerCombatStats?.maxHealth ?? 0;
+    final depth = (style.lip + style.shadow) * style.px;
+
+    return QvPixelBox(
+      style: style,
+      colors: theme.surfaceContainerColors,
+      padding: EdgeInsets.fromLTRB(8, 8, 12, 8 + depth),
+      child: Row(
+        children: [
+          QvPixelBox(
+            style: style.withRadius(5),
+            colors: theme.primaryColors,
+            compact: true,
+            padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
+            child: Text(
+              '${character.actionPoints} AP',
+              style:
+                  QvType.body.copyWith(color: colorScheme.onPrimary, height: 1),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'LVL ${character.level}',
+            style:
+                QvType.body.copyWith(color: colorScheme.onSurface, height: 1),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: QvBar(
+              currentValue: character.currentHealth,
+              maxValue: maxHealth,
+              resource: QvBarResource.health,
+              size: QvBarSize.mini,
+              height: 22,
+              child: Text(
+                '${character.currentHealth} / $maxHealth',
+                style: QvType.small.copyWith(
+                  color: Colors.white,
+                  height: 1,
+                  shadows: const [
+                    Shadow(color: Colors.black, offset: Offset(1, 1)),
+                    Shadow(color: Colors.black, offset: Offset(-1, 1)),
+                    Shadow(color: Colors.black, offset: Offset(1, -1)),
+                    Shadow(color: Colors.black, offset: Offset(-1, -1)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

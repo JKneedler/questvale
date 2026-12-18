@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/combat_bubble.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
@@ -61,13 +63,15 @@ class CombatView extends StatelessWidget {
                 context.read<CombatCubit>().reload(),
           ),
         ],
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _CombatActionBar(),
-            BattleFieldDisplay(),
-          ],
-        ),
+        child: UiStyleScope.isBubble(context)
+            ? const BubbleBattlefield()
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _CombatActionBar(),
+                  BattleFieldDisplay(),
+                ],
+              ),
       );
     });
   }

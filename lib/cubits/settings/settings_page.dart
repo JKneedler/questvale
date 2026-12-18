@@ -4,8 +4,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
+import 'package:questvale/cubits/settings/account_view.dart';
 import 'package:questvale/cubits/settings/settings_cubit.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 import 'package:questvale/cubits/settings/settings_state.dart';
+import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -17,7 +20,10 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    // Soft Bubble: the tab is the account page (AccountView); Classic keeps
+    // the original settings list below until Classic is removed.
+    return UiStyleScope(
+        child: Scaffold(
       backgroundColor: colorScheme.surface,
       body: BlocBuilder<PlayerCubit, PlayerState>(
           builder: (context, characterDataState) {
@@ -31,6 +37,9 @@ class SettingsPage extends StatelessWidget {
               character: characterDataState.character!),
           child: BlocBuilder<SettingsCubit, SettingsState>(
               builder: (context, settingsState) {
+            if (UiStyleScope.isBubble(context)) {
+              return AccountView(character: characterDataState.character!);
+            }
             return SizedBox(
               width: MediaQuery.of(context).size.width,
               child: Column(
@@ -158,6 +167,15 @@ class SettingsPage extends StatelessWidget {
                                   ThemePicker(),
                                 ],
                               ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                      child: Text('UI Style (to-do page)',
+                                          style: QvTextStyles.label.copyWith(
+                                              color: colorScheme.onSurface))),
+                                  UiStylePicker(),
+                                ],
+                              ),
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text('Admin Actions',
@@ -272,7 +290,7 @@ class SettingsPage extends StatelessWidget {
           }),
         );
       }),
-    );
+    ));
   }
 }
 
@@ -335,6 +353,72 @@ class ThemePicker extends StatelessWidget {
         child: Text(activeTheme.displayName,
             style: QvTextStyles.note
                 .copyWith(color: Theme.of(context).colorScheme.onPrimary)),
+      ),
+    );
+  }
+}
+
+// UI style experiment: picks which code-drawn style the to-do page
+// previews. Same button + bottom-sheet pattern as ThemePicker above.
+class UiStylePicker extends StatelessWidget {
+  const UiStylePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final activeStyle = context.watch<UiStyleCubit>().state;
+    return QvButton(
+      width: 180,
+      height: 50,
+      buttonColor: ButtonColor.silver,
+      onTap: () => showModalBottomSheet(
+        context: context,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+        builder: (context) => const UiStyleSelectSheet(),
+      ),
+      child: Center(
+        child: Text(activeStyle?.displayName ?? 'Classic',
+            style: QvTextStyles.note
+                .copyWith(color: Theme.of(context).colorScheme.onPrimary)),
+      ),
+    );
+  }
+}
+
+class UiStyleSelectSheet extends StatelessWidget {
+  const UiStyleSelectSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final activeStyle = context.watch<UiStyleCubit>().state;
+    ColorScheme colorScheme = Theme.of(context).colorScheme;
+    Widget row(String label, String? styleId) {
+      final isSelected = activeStyle?.id == styleId;
+      final color = isSelected ? colorScheme.primary : colorScheme.onSurface;
+      return InkWell(
+        onTap: () {
+          context.read<UiStyleCubit>().setStyle(styleId);
+          Navigator.pop(context);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Symbols.style, color: color, size: 20),
+              const SizedBox(width: 14),
+              Text(label, style: QvTextStyles.note.copyWith(color: color)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          row('Classic', null),
+          for (final style in QV_PIXEL_STYLES) row(style.displayName, style.id),
+        ],
       ),
     );
   }
