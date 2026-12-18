@@ -540,8 +540,8 @@ class _EquipmentCard extends StatelessWidget {
             Row(
               spacing: spacing,
               children: [
-                slot(half, 'Weapon', GameIcons.slotWeapon, EquipmentSlot.weapon,
-                    character.equippedWeapon),
+                slot(half, 'Weapon', GameIcons.slotWeaponFor(cls),
+                    EquipmentSlot.weapon, character.equippedWeapon),
                 _EquipmentSlotBox(
                   width: half,
                   height: height,
@@ -555,10 +555,10 @@ class _EquipmentCard extends StatelessWidget {
             Row(
               spacing: spacing,
               children: [
-                slot(quarter, 'Helmet', GameIcons.slotHelmet,
+                slot(quarter, 'Helmet', GameIcons.slotHelmetFor(cls),
                     EquipmentSlot.head, character.equippedHelmet),
-                slot(quarter, 'Chest', GameIcons.slotChest, EquipmentSlot.body,
-                    character.equippedChestplate),
+                slot(quarter, 'Chest', GameIcons.slotChestFor(cls),
+                    EquipmentSlot.body, character.equippedChestplate),
                 slot(quarter, 'Gloves', GameIcons.slotGloves,
                     EquipmentSlot.hands, character.equippedGloves),
                 slot(quarter, 'Boots', GameIcons.slotBoots, EquipmentSlot.feet,

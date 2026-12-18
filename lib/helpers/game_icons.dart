@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/helpers/constants.dart';
 
@@ -30,7 +31,8 @@ abstract class GameIcons {
   static const navHouse = QvIconData('images/icons/nav-house.png', grid: 16);
   static const navPerson = QvIconData('images/icons/nav-person.png', grid: 16);
 
-  // Shown faintly in empty equipment slots.
+  // Shown faintly in empty equipment slots. The weapon, helmet and chest
+  // differ by class; the plain ones are the mage's.
   static const slotWeapon =
       QvIconData('images/icons/slot-weapon.png', grid: 16);
   static const slotArtifact =
@@ -44,6 +46,51 @@ abstract class GameIcons {
   static const slotAmulet =
       QvIconData('images/icons/slot-amulet.png', grid: 16);
   static const slotRing = QvIconData('images/icons/slot-ring.png', grid: 16);
+  static const slotWeaponRogue =
+      QvIconData('images/icons/slot-weapon-rogue.png', grid: 16);
+  static const slotHelmetRogue =
+      QvIconData('images/icons/slot-helmet-rogue.png', grid: 16);
+  static const slotChestRogue =
+      QvIconData('images/icons/slot-chest-rogue.png', grid: 16);
+  static const slotWeaponWarrior =
+      QvIconData('images/icons/slot-weapon-warrior.png', grid: 16);
+  static const slotHelmetWarrior =
+      QvIconData('images/icons/slot-helmet-warrior.png', grid: 16);
+  static const slotChestWarrior =
+      QvIconData('images/icons/slot-chest-warrior.png', grid: 16);
+
+  static QvIconData slotWeaponFor(CharacterClass classType) {
+    switch (classType) {
+      case CharacterClass.warrior:
+        return slotWeaponWarrior;
+      case CharacterClass.rogue:
+        return slotWeaponRogue;
+      case CharacterClass.mage:
+        return slotWeapon;
+    }
+  }
+
+  static QvIconData slotHelmetFor(CharacterClass classType) {
+    switch (classType) {
+      case CharacterClass.warrior:
+        return slotHelmetWarrior;
+      case CharacterClass.rogue:
+        return slotHelmetRogue;
+      case CharacterClass.mage:
+        return slotHelmet;
+    }
+  }
+
+  static QvIconData slotChestFor(CharacterClass classType) {
+    switch (classType) {
+      case CharacterClass.warrior:
+        return slotChestWarrior;
+      case CharacterClass.rogue:
+        return slotChestRogue;
+      case CharacterClass.mage:
+        return slotChest;
+    }
+  }
 
   static const all = [
     slotWeapon,
@@ -54,6 +101,12 @@ abstract class GameIcons {
     slotBoots,
     slotAmulet,
     slotRing,
+    slotWeaponRogue,
+    slotHelmetRogue,
+    slotChestRogue,
+    slotWeaponWarrior,
+    slotHelmetWarrior,
+    slotChestWarrior,
     navSword,
     navHouse,
     navPerson,
