@@ -71,12 +71,8 @@ class EditTodoView extends StatelessWidget {
               onMonthlyRepeatModeChanged: cubit.monthlyRepeatModeChanged,
             ),
           ),
-          // Builder: a context inside the sheet, so the confirmation it
-          // opens is drawn in the sheet's own UI style.
-          footer: Builder(
-            builder: (context) => TodoFormDeleteButton(
-              onTap: () => _confirmDelete(context, cubit),
-            ),
+          footer: TodoFormDeleteButton(
+            onTap: () => _confirmDelete(context, cubit),
           ),
         );
       },
@@ -84,51 +80,17 @@ class EditTodoView extends StatelessWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, EditTodoCubit cubit) async {
-    ColorScheme colorScheme = Theme.of(context).colorScheme;
-    // Soft Bubble: the app's own confirmation dialog instead of the plain
-    // system one.
-    if (QvPixelStyleScope.peek(context)?.bubbleLayout ?? false) {
-      await QvConfirmationModal.showModal(
-        context,
-        title: 'Delete Todo?',
-        description: "This can't be undone.",
-        confirmLabel: 'Delete',
-        destructive: true,
-        onConfirm: () async {
-          await cubit.deleteTodo();
-          if (context.mounted) Navigator.of(context).pop();
-        },
-      );
-      return;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: colorScheme.surfaceContainer,
-        title: Text(
-          'Delete Todo?',
-          style: TextStyle(color: colorScheme.onSurface),
-        ),
-        content: Text(
-          'This can\'t be undone.',
-          style: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.7)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child:
-                Text('Cancel', style: TextStyle(color: colorScheme.onSurface)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('Delete', style: TextStyle(color: colorScheme.error)),
-          ),
-        ],
-      ),
+    await QvConfirmationModal.showModal(
+      context,
+      title: 'Delete Todo?',
+      description: "This can't be undone.",
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () async {
+        await cubit.deleteTodo();
+        if (context.mounted) Navigator.of(context).pop();
+      },
     );
-    if (confirmed == true) {
-      await cubit.deleteTodo();
-      if (context.mounted) Navigator.of(context).pop();
-    }
+    return;
   }
 }

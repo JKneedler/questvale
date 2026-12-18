@@ -92,8 +92,8 @@ class CombatCubit extends Cubit<CombatState> {
     // reconciling (a cooldown expiring has no side effect to apply; it just
     // makes the skill castable again).
     final skillCooldowns = {
-      for (final timer in await scheduledTimerRepository
-          .getTimersByEncounterId(encounterId))
+      for (final timer
+          in await scheduledTimerRepository.getTimersByEncounterId(encounterId))
         if (timer.kind == ScheduledTimerKind.skillCooldown) timer.payload: timer
     };
 
@@ -112,7 +112,6 @@ class CombatCubit extends Cubit<CombatState> {
         status: newStatus,
         targetingSkill: null,
         target: SkillTarget.none,
-        inspectingEnemyIndex: -1,
         attackTimers: reconciliation.attackTimersByEnemyId,
         skillCooldowns: skillCooldowns,
         lastEnemyDamageTaken: reconciliation.totalDamageDealt > 0
@@ -126,14 +125,13 @@ class CombatCubit extends Cubit<CombatState> {
     emit(
       state.copyWith(
         status: CombatStatus.idle,
-        inspectingEnemyIndex: -1,
         targetingSkill: null,
         target: SkillTarget.none,
       ),
     );
   }
 
-  // Same toggle shape as onPlayerTap below: idle <-> confirmingFlee, a
+  // Toggles idle <-> confirmingFlee, a
   // no-op from any other status (mirrors QvButton's own guard that used to
   // live at the _CombatActionBar call site before the flee confirmation
   // moved into QuestVitalsAndSkillsCard).
@@ -148,47 +146,6 @@ class CombatCubit extends Cubit<CombatState> {
     }
 
     emit(state.copyWith(status: newStatus));
-  }
-
-  void onPlayerTap(BuildContext context) {
-    CombatStatus previousStatus = state.status;
-    CombatStatus newStatus = previousStatus;
-
-    if (previousStatus == CombatStatus.inspectingPlayer) {
-      newStatus = CombatStatus.idle;
-    } else if (previousStatus == CombatStatus.idle) {
-      newStatus = CombatStatus.inspectingPlayer;
-    }
-
-    emit(state.copyWith(status: newStatus));
-  }
-
-  void onEnemyTap(BuildContext context, int enemyIndex) {
-    final CombatState previousState = state;
-    CombatStatus newStatus = previousState.status;
-    SkillTarget newTarget = previousState.target;
-    int newInspectingEnemyIndex = previousState.inspectingEnemyIndex;
-
-    if (previousState.status == CombatStatus.inspectingEnemy) {
-      if (previousState.inspectingEnemyIndex == enemyIndex) {
-        newStatus = CombatStatus.idle;
-        newInspectingEnemyIndex = -1;
-      } else {
-        newInspectingEnemyIndex = enemyIndex;
-      }
-    } else if (previousState.status == CombatStatus.targetingSkill) {
-      if (previousState.target != SkillTarget.all &&
-          previousState.target.getEnemyIndex() != enemyIndex) {
-        newTarget = SkillTarget.getEnemyTarget(enemyIndex);
-      }
-    } else if (previousState.status == CombatStatus.idle) {
-      newStatus = CombatStatus.inspectingEnemy;
-      newInspectingEnemyIndex = enemyIndex;
-    }
-    emit(previousState.copyWith(
-        status: newStatus,
-        target: newTarget,
-        inspectingEnemyIndex: newInspectingEnemyIndex));
   }
 
   void onSkillButtonTap(BuildContext context, BaseActiveSkill tappedSkill) {
@@ -271,5 +228,14 @@ class CombatCubit extends Cubit<CombatState> {
       }
       reload();
     }
+  }
+
+  /// Aims the skill being cast at the enemy that was tapped.
+  void targetEnemy(int enemyIndex) {
+    if (state.status != CombatStatus.targetingSkill ||
+        state.target == SkillTarget.all) {
+      return;
+    }
+    emit(state.copyWith(target: SkillTarget.getEnemyTarget(enemyIndex)));
   }
 }

@@ -7,10 +7,8 @@ import 'package:questvale/cubits/todo_tab/time_picker/time_picker_view.dart';
 import 'package:questvale/data/models/tag.dart';
 import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
-import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 
 /// The mutable todo fields the shared form body renders — everything below
 /// the title/description text fields. Both AddTodoState and EditTodoState
@@ -274,18 +272,14 @@ class _TodoFormBodyState extends State<TodoFormBody>
     super.dispose();
   }
 
-  // Soft Bubble draws its panels without outlines, so a recessed field
-  // needs real contrast with the sheet behind it: the dark page colour,
+  // Panels are drawn without outlines, so a recessed field needs
+  // real contrast with the sheet behind it: the dark page colour,
   // with anything nested inside it stepping back up to the sheet's own.
   QvInsetBackgroundType _wellType(BuildContext context) =>
-      UiStyleScope.isBubble(context)
-          ? QvInsetBackgroundType.surface
-          : QvInsetBackgroundType.secondary;
+      QvInsetBackgroundType.surface;
 
   QvInsetBackgroundType _innerWellType(BuildContext context) =>
-      UiStyleScope.isBubble(context)
-          ? QvInsetBackgroundType.surfaceContainer
-          : QvInsetBackgroundType.secondary;
+      QvInsetBackgroundType.surfaceContainer;
 
   void _changeMonth(int delta) {
     setState(() {
@@ -294,84 +288,14 @@ class _TodoFormBodyState extends State<TodoFormBody>
     });
   }
 
+  // Grouped so a simple task fits without scrolling: name and description
+  // share one card, the three date rows share another, and difficulty and
+  // priority are single rows.
   @override
   Widget build(BuildContext context) {
     final fields = widget.fields;
     final callbacks = widget.callbacks;
 
-    if (UiStyleScope.isBubble(context)) {
-      return _buildBubbleForm(context, fields, callbacks);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Title
-        Row(
-          children: [
-            Expanded(
-              child: QvInsetBackground(
-                type: _wellType(context),
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: QvTextField(
-                  controller: _nameController,
-                  hint: 'Todo Name',
-                  onChanged: callbacks.onNameChanged,
-                  textInputAction: TextInputAction.done,
-                  maxLines: 1,
-                  textSize: 24,
-                  autofocus: widget.autofocusName,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        // Description
-        QvInsetBackground(
-          type: _wellType(context),
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: SizedBox(
-            height: 100,
-            child: QvTextField(
-              controller: _descriptionController,
-              hint: 'Description',
-              onChanged: callbacks.onDescriptionChanged,
-              textInputAction: TextInputAction.done,
-              maxLines: null,
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Details section
-        _buildDueDateRow(context, fields, callbacks),
-        if (fields.dueDate != null) ...[
-          _buildTimeRow(context, fields, callbacks),
-          _buildReminderRow(context, fields, callbacks),
-        ],
-        KeyedSubtree(
-          key: _repeatsSectionKey,
-          child: _buildHabitRow(context, fields, callbacks),
-        ),
-        _buildDifficultyRow(context, fields, callbacks),
-        _buildPriorityRow(context, fields, callbacks),
-
-        // Tags section
-        _buildTagsSection(context, fields, callbacks),
-      ],
-    );
-  }
-
-  // Soft Bubble layout: the same fields, grouped so a simple task fits
-  // without scrolling — name and description share one card, the three
-  // date rows share another, and difficulty / priority are single rows.
-  Widget _buildBubbleForm(BuildContext context, TodoFormFields fields,
-      TodoFormCallbacks callbacks) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -555,149 +479,6 @@ class _TodoFormBodyState extends State<TodoFormBody>
     );
   }
 
-  Widget _buildDueDateRow(BuildContext context, TodoFormFields fields,
-      TodoFormCallbacks callbacks) {
-    final hasDueDate = fields.dueDate != null;
-
-    return _buildSelectableSection(
-      context,
-      label: 'Due Date',
-      child: QvInsetBackground(
-        key: _dueDateSectionKey,
-        type: _wellType(context),
-        width: double.infinity,
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            _buildExpandableValueRow(
-              context,
-              value: hasDueDate
-                  ? DataFormatters.formatDateTime(fields.dueDate!, false)
-                  : 'None',
-              isSet: hasDueDate,
-              expanded: _dateExpanded,
-              onTap: () => setState(() {
-                _dateExpanded = !_dateExpanded;
-                if (_dateExpanded) {
-                  _scrollExpandedSectionIntoView(_dueDateSectionKey);
-                }
-              }),
-              onClear: hasDueDate ? callbacks.onDueDateCleared : null,
-            ),
-            if (_dateExpanded)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: QvMonthCalendar(
-                  insetType: _innerWellType(context),
-                  displayedMonth: _displayedMonth,
-                  selectedDate: fields.dueDate,
-                  onMonthChanged: _changeMonth,
-                  onDateSelected: callbacks.onDueDateDaySelected,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimeRow(BuildContext context, TodoFormFields fields,
-      TodoFormCallbacks callbacks) {
-    return _buildSelectableSection(
-      context,
-      label: 'Time',
-      child: QvInsetBackground(
-        key: _timeSectionKey,
-        type: _wellType(context),
-        width: double.infinity,
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            _buildExpandableValueRow(
-              context,
-              value: fields.hasTime
-                  ? DataFormatters.formatTime(fields.dueDate!)
-                  : 'None',
-              isSet: fields.hasTime,
-              expanded: _timeExpanded,
-              onTap: () => setState(() {
-                _timeExpanded = !_timeExpanded;
-                if (_timeExpanded) {
-                  _scrollExpandedSectionIntoView(_timeSectionKey);
-                }
-              }),
-              onClear: fields.hasTime ? callbacks.onDueDateTimeCleared : null,
-            ),
-            if (_timeExpanded)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: BlocProvider(
-                  create: (context) => TimePickerCubit(
-                    initialTime: fields.hasTime
-                        ? TimeOfDay(
-                            hour: fields.dueDate!.hour,
-                            minute: fields.dueDate!.minute)
-                        : TimeOfDay.now(),
-                    onTimeSelected: callbacks.onDueDateTimeSelected,
-                  ),
-                  child: TimePickerView(insetType: _innerWellType(context)),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReminderRow(BuildContext context, TodoFormFields fields,
-      TodoFormCallbacks callbacks) {
-    final hasReminders = fields.reminders.isNotEmpty;
-    final options = fields.hasTime
-        ? ReminderType.values.sublist(5, 10)
-        : ReminderType.values.sublist(0, 5);
-
-    return _buildSelectableSection(
-      context,
-      label: 'Reminders',
-      child: QvInsetBackground(
-        key: _remindersSectionKey,
-        type: _wellType(context),
-        width: double.infinity,
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            _buildExpandableValueRow(
-              context,
-              value: hasReminders
-                  ? fields.reminders.map((e) => e.name).join(', ')
-                  : 'None',
-              isSet: hasReminders,
-              expanded: _remindersExpanded,
-              onTap: () => setState(() {
-                _remindersExpanded = !_remindersExpanded;
-                if (_remindersExpanded) {
-                  _scrollExpandedSectionIntoView(_remindersSectionKey);
-                }
-              }),
-              onClear: hasReminders ? callbacks.onRemindersCleared : null,
-            ),
-            if (_remindersExpanded)
-              Padding(
-                padding: const EdgeInsets.only(left: 12, right: 12, bottom: 8),
-                child: Column(
-                  children: [
-                    for (final reminderType in options)
-                      _buildReminderOptionRow(
-                          context, reminderType, fields, callbacks),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildReminderOptionRow(
       BuildContext context,
       ReminderType reminderType,
@@ -710,18 +491,13 @@ class _TodoFormBodyState extends State<TodoFormBody>
       onTap: () => callbacks.onReminderToggled(reminderType),
       behavior: HitTestBehavior.translucent,
       child: Padding(
-        padding: EdgeInsets.symmetric(
-            vertical: UiStyleScope.isBubble(context) ? 11 : 6),
+        padding: EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
             Expanded(
               child: Text(
                 reminderType.name,
-                style: (UiStyleScope.isBubble(context)
-                        ? QvType.body
-                        : QvTextStyles.body)
-                    .copyWith(
-                  fontWeight: isChecked ? FontWeight.bold : FontWeight.w500,
+                style: QvType.body.copyWith(
                   color: isChecked
                       ? colorScheme.primary
                       : colorScheme.onSurface.withValues(alpha: 0.5),
@@ -729,9 +505,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
               ),
             ),
             if (isChecked)
-              UiStyleScope.isBubble(context)
-                  ? QvPixelCheckMark(size: 16, color: colorScheme.primary)
-                  : Icon(Symbols.check, color: colorScheme.primary, size: 18),
+              QvPixelCheckMark(size: 16, color: colorScheme.primary),
           ],
         ),
       ),
@@ -749,113 +523,60 @@ class _TodoFormBodyState extends State<TodoFormBody>
   }) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
 
-    if (UiStyleScope.isBubble(context)) {
-      final valueText = Text(
-        value,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: label == null ? TextAlign.start : TextAlign.end,
-        style: QvType.body.copyWith(
-          color: isSet
-              ? colorScheme.primary
-              : colorScheme.onSurface.withValues(alpha: 0.45),
-        ),
-      );
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(
-            padding: const EdgeInsets.only(left: 14, right: 10),
-            child: Row(
-              children: [
-                if (label != null) ...[
-                  Text(
-                    label,
-                    style: QvType.body.copyWith(color: colorScheme.onSurface),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(child: valueText),
-                if (onClear != null)
-                  // A 44pt target around a small pixel "x".
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onClear,
-                    child: SizedBox(
-                      width: 40,
-                      height: 44,
-                      child: Center(
-                        child: QvPixelGlyph(
-                          type: QvPixelGlyphType.close,
-                          size: 12,
-                          color: colorScheme.error,
-                        ),
+    final valueText = Text(
+      value,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: label == null ? TextAlign.start : TextAlign.end,
+      style: QvType.body.copyWith(
+        color: isSet
+            ? colorScheme.primary
+            : colorScheme.onSurface.withValues(alpha: 0.45),
+      ),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 14, right: 10),
+          child: Row(
+            children: [
+              if (label != null) ...[
+                Text(
+                  label,
+                  style: QvType.body.copyWith(color: colorScheme.onSurface),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(child: valueText),
+              if (onClear != null)
+                // A 44pt target around a small pixel "x".
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onClear,
+                  child: SizedBox(
+                    width: 40,
+                    height: 44,
+                    child: Center(
+                      child: QvPixelGlyph(
+                        type: QvPixelGlyphType.close,
+                        size: 12,
+                        color: colorScheme.error,
                       ),
                     ),
                   ),
-                SizedBox(
-                  width: 28,
-                  child: Icon(
-                    expanded
-                        ? Symbols.expand_less_rounded
-                        : Symbols.expand_more_rounded,
-                    color: colorScheme.onSurface.withValues(alpha: 0.6),
-                    size: 22,
-                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 54),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  value,
-                  style: QvTextStyles.itemTitle.copyWith(
-                    color: isSet
-                        ? colorScheme.primary
-                        : colorScheme.onSurface.withValues(alpha: 0.5),
-                    fontWeight: FontWeight.w600,
-                  ),
+              SizedBox(
+                width: 28,
+                child: Icon(
+                  expanded
+                      ? Symbols.expand_less_rounded
+                      : Symbols.expand_more_rounded,
+                  color: colorScheme.onSurface.withValues(alpha: 0.6),
+                  size: 22,
                 ),
-              ),
-              if (onClear != null) ...[
-                QvButton(
-                  width: 64,
-                  height: 36,
-                  buttonColor: ButtonColor.surfaceContainer,
-                  onTap: onClear,
-                  child: Center(
-                    child: Text(
-                      'Clear',
-                      style: QvTextStyles.caption.copyWith(
-                          color: colorScheme.error,
-                          fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Icon(
-                UiStyleScope.isBubble(context)
-                    ? (expanded
-                        ? Symbols.expand_less_rounded
-                        : Symbols.expand_more_rounded)
-                    : (expanded ? Symbols.expand_less : Symbols.expand_more),
-                color: colorScheme.onSurface,
-                size: 20,
               ),
             ],
           ),
@@ -871,14 +592,14 @@ class _TodoFormBodyState extends State<TodoFormBody>
       label: 'Difficulty',
       child: QvSegmentedControl<DifficultyLevel>(
         insetType: _wellType(context),
-        itemSize: UiStyleScope.isBubble(context) ? 44 : 76,
-        highlightWidthFraction: UiStyleScope.isBubble(context) ? 0.94 : null,
+        itemSize: 44,
+        highlightWidthFraction: 0.94,
         items: [
           for (final level in DifficultyLevel.values)
             QvSegmentedControlItem(
               value: level,
               label: _getDifficultyText(level),
-              icon: UiStyleScope.isBubble(context) ? null : DIFFICULTY_ICON,
+              icon: null,
               color: level.color,
             ),
         ],
@@ -895,14 +616,14 @@ class _TodoFormBodyState extends State<TodoFormBody>
       label: 'Priority',
       child: QvSegmentedControl<PriorityLevel>(
         insetType: _wellType(context),
-        itemSize: UiStyleScope.isBubble(context) ? 44 : 76,
-        highlightWidthFraction: UiStyleScope.isBubble(context) ? 0.94 : null,
+        itemSize: 44,
+        highlightWidthFraction: 0.94,
         items: [
           for (final level in PriorityLevel.values)
             QvSegmentedControlItem(
               value: level,
               label: _getPriorityText(level),
-              icon: UiStyleScope.isBubble(context) ? null : PRIORITY_ICON,
+              icon: null,
               color: level.color,
             ),
         ],
@@ -924,22 +645,15 @@ class _TodoFormBodyState extends State<TodoFormBody>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  UiStyleScope.isBubble(context)
-                      ? Symbols.local_fire_department_rounded
-                      : Symbols.local_fire_department,
+                  Symbols.local_fire_department_rounded,
                   color: colorScheme.primary,
                   size: 16,
-                  fill: UiStyleScope.isBubble(context) ? 1 : 0,
+                  fill: 1,
                 ),
                 const SizedBox(width: 3),
                 Text(
                   '${fields.currentStreak}',
-                  style: (UiStyleScope.isBubble(context)
-                          ? QvType.small
-                          : QvTextStyles.caption)
-                      .copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary),
+                  style: QvType.small.copyWith(color: colorScheme.primary),
                 ),
               ],
             )
@@ -948,8 +662,8 @@ class _TodoFormBodyState extends State<TodoFormBody>
         children: [
           QvSegmentedControl<HabitTimeframe?>(
             insetType: _wellType(context),
-            itemSize: UiStyleScope.isBubble(context) ? 44 : 40,
-            highlightWidthFraction: UiStyleScope.isBubble(context) ? 0.94 : 0.9,
+            itemSize: 44,
+            highlightWidthFraction: 0.94,
             items: [
               const QvSegmentedControlItem(
                 value: null,
@@ -1065,8 +779,8 @@ class _TodoFormBodyState extends State<TodoFormBody>
       children: [
         QvSegmentedControl<MonthlyRepeatMode>(
           insetType: _wellType(context),
-          itemSize: UiStyleScope.isBubble(context) ? 44 : 40,
-          highlightWidthFraction: UiStyleScope.isBubble(context) ? 0.94 : 0.9,
+          itemSize: 44,
+          highlightWidthFraction: 0.94,
           items: [
             for (final mode in MonthlyRepeatMode.values)
               QvSegmentedControlItem(
@@ -1080,11 +794,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
         const SizedBox(height: 6),
         Text(
           description,
-          style: (UiStyleScope.isBubble(context)
-                  ? QvType.small
-                  : QvTextStyles.caption)
-              .copyWith(
-            fontWeight: FontWeight.w500,
+          style: QvType.small.copyWith(
             color: colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
@@ -1099,10 +809,9 @@ class _TodoFormBodyState extends State<TodoFormBody>
     Widget? trailing,
   }) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final bubble = UiStyleScope.isBubble(context);
 
     return Padding(
-      padding: EdgeInsets.only(bottom: bubble ? 18 : 20),
+      padding: EdgeInsets.only(bottom: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1110,13 +819,10 @@ class _TodoFormBodyState extends State<TodoFormBody>
             children: [
               Text(
                 label,
-                // Bubble: the same size as the values below it, told
+                // The same size as the values below it, told
                 // apart by being muted.
-                style: bubble
-                    ? QvType.body.copyWith(
-                        color: colorScheme.onSurface.withValues(alpha: 0.6))
-                    : QvTextStyles.sectionHeader
-                        .copyWith(color: colorScheme.onSurface),
+                style: QvType.body.copyWith(
+                    color: colorScheme.onSurface.withValues(alpha: 0.6)),
               ),
               if (trailing != null) ...[
                 const Spacer(),
@@ -1124,7 +830,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
               ],
             ],
           ),
-          SizedBox(height: bubble ? 8 : 10),
+          SizedBox(height: 8),
           child,
         ],
       ),
@@ -1142,18 +848,14 @@ class _TodoFormBodyState extends State<TodoFormBody>
       child: Row(
         children: [
           QvCheckBox(
-            width: UiStyleScope.isBubble(context) ? 24 : 20,
-            height: UiStyleScope.isBubble(context) ? 24 : 20,
+            width: 24,
+            height: 24,
             isChecked: fields.allowsMultipleCompletions,
           ),
           const SizedBox(width: 12),
           Text(
             'Allow multiple completions',
-            style: (UiStyleScope.isBubble(context)
-                    ? QvType.body
-                    : QvTextStyles.itemTitle)
-                .copyWith(
-                    fontWeight: FontWeight.w500, color: colorScheme.onSurface),
+            style: QvType.body.copyWith(color: colorScheme.onSurface),
           ),
         ],
       ),
@@ -1199,19 +901,14 @@ class _TodoFormBodyState extends State<TodoFormBody>
       onTap: () => callbacks.onTagToggled(tag),
       behavior: HitTestBehavior.translucent,
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(minHeight: UiStyleScope.isBubble(context) ? 44 : 36),
+        constraints: BoxConstraints(minHeight: 44),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Text(
                 tag.name,
-                style: (UiStyleScope.isBubble(context)
-                        ? QvType.body
-                        : QvTextStyles.body)
-                    .copyWith(
-                  fontWeight: isChecked ? FontWeight.bold : FontWeight.w500,
+                style: QvType.body.copyWith(
                   color: isChecked
                       ? colorScheme.primary
                       : colorScheme.onSurface.withValues(alpha: 0.5),
@@ -1219,9 +916,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
               ),
             ),
             if (isChecked)
-              UiStyleScope.isBubble(context)
-                  ? QvPixelCheckMark(size: 16, color: colorScheme.primary)
-                  : Icon(Symbols.check, color: colorScheme.primary, size: 18),
+              QvPixelCheckMark(size: 16, color: colorScheme.primary),
           ],
         ),
       ),
@@ -1233,8 +928,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
     final hasText = _newTagController.text.trim().isNotEmpty;
 
     return ConstrainedBox(
-      constraints:
-          BoxConstraints(minHeight: UiStyleScope.isBubble(context) ? 44 : 36),
+      constraints: BoxConstraints(minHeight: 44),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -1247,41 +941,30 @@ class _TodoFormBodyState extends State<TodoFormBody>
               textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 hintText: 'New Tag',
-                hintStyle: (UiStyleScope.isBubble(context)
-                        ? QvType.body
-                        : QvTextStyles.body)
-                    .copyWith(
-                  fontWeight: FontWeight.w500,
+                hintStyle: QvType.body.copyWith(
                   color: colorScheme.onSurface.withValues(alpha: 0.5),
                 ),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
               ),
-              style: (UiStyleScope.isBubble(context)
-                      ? QvType.body
-                      : QvTextStyles.body)
-                  .copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: colorScheme.onSurface),
+              style: QvType.body.copyWith(color: colorScheme.onSurface),
             ),
           ),
           if (hasText) ...[
             const SizedBox(width: 8),
             QvButton(
               width: 46,
-              height: UiStyleScope.isBubble(context) ? 44 : 36,
+              height: 44,
               buttonColor: ButtonColor.primary,
               onTap: () => _submitNewTag(callbacks),
-              child: UiStyleScope.isBubble(context)
-                  ? Center(
-                      child: QvPixelGlyph(
-                        type: QvPixelGlyphType.plus,
-                        size: 14,
-                        color: colorScheme.onPrimary,
-                      ),
-                    )
-                  : Icon(Symbols.add, color: colorScheme.onPrimary, size: 20),
+              child: Center(
+                child: QvPixelGlyph(
+                  type: QvPixelGlyphType.plus,
+                  size: 14,
+                  color: colorScheme.onPrimary,
+                ),
+              ),
             ),
           ],
         ],

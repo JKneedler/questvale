@@ -5,8 +5,6 @@ import 'package:questvale/data/skills/base_active_skill.dart';
 
 enum CombatStatus {
   idle,
-  inspectingPlayer,
-  inspectingEnemy,
   targetingSkill,
   playingSkillAnimation,
   confirmingFlee,
@@ -43,7 +41,6 @@ class CombatState extends Equatable {
   final CombatStatus status;
   final SkillTarget target;
   final BaseActiveSkill? targetingSkill;
-  final int inspectingEnemyIndex;
 
   // Real enemy-attack timers for this encounter, keyed by Enemy.id —
   // reloaded alongside enemies in CombatCubit.reload().
@@ -65,7 +62,6 @@ class CombatState extends Equatable {
     this.status = CombatStatus.idle,
     this.target = SkillTarget.none,
     this.targetingSkill,
-    this.inspectingEnemyIndex = -1,
     this.attackTimers = const {},
     this.skillCooldowns = const {},
     this.lastEnemyDamageTaken,
@@ -86,7 +82,6 @@ class CombatState extends Equatable {
     CombatStatus? status,
     SkillTarget? target,
     BaseActiveSkill? targetingSkill,
-    int? inspectingEnemyIndex,
     Map<String, ScheduledTimer>? attackTimers,
     Map<String, ScheduledTimer>? skillCooldowns,
     int? lastEnemyDamageTaken,
@@ -96,8 +91,6 @@ class CombatState extends Equatable {
         status: status ?? this.status,
         target: target ?? this.target,
         targetingSkill: targetingSkill ?? this.targetingSkill,
-        inspectingEnemyIndex:
-            inspectingEnemyIndex ?? this.inspectingEnemyIndex,
         attackTimers: attackTimers ?? this.attackTimers,
         skillCooldowns: skillCooldowns ?? this.skillCooldowns,
         lastEnemyDamageTaken: lastEnemyDamageTaken);
@@ -109,7 +102,6 @@ class CombatState extends Equatable {
         status,
         target,
         targetingSkill,
-        inspectingEnemyIndex,
         attackTimers,
         skillCooldowns,
         lastEnemyDamageTaken,

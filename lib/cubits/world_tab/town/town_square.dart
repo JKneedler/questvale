@@ -19,11 +19,10 @@ import 'package:questvale/widgets/qv_skill_button.dart';
 String _capitalized(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-/// Soft Bubble version of Town Square. Same content and order as the
-/// Classic page (character, Quest Board, destinations, skills, equipment,
-/// potions), rebuilt to the Bubble design standards.
-class TownSquareBubble extends StatelessWidget {
-  const TownSquareBubble({super.key});
+/// Town Square's page: character, Quest Board, destinations, skills,
+/// equipment and potions.
+class TownSquare extends StatelessWidget {
+  const TownSquare({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +118,7 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     return QvPixelBox(
@@ -147,7 +146,7 @@ class _Well extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     return SizedBox(
       width: width,
@@ -614,7 +613,6 @@ class _EquipmentSlotBox extends StatelessWidget {
       box = QvCardBorder(
         width: width,
         height: height,
-        rarityBorderAssetPath: rarity!.borderAssetPath,
         rarityColors: rarity!.pixelColors,
         bgColor: theme.wellColors.main,
         padding: const EdgeInsets.all(10),

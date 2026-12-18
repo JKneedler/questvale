@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 
 class Quest extends Equatable {
   static const questTableName = 'Quests';

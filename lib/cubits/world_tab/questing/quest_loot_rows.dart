@@ -7,7 +7,7 @@ import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/widgets/qv_equipment_item.dart';
 
-/// Shared pieces for everywhere a quest shows loot in Soft Bubble: the
+/// Shared pieces for everywhere a quest shows loot: the
 /// rewards panel, the quest summary and the bag.
 
 /// Rarest first, then the biggest headline number.
@@ -39,7 +39,7 @@ class QuestFactChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     return QvPixelBox(
       style: style.withRadius(5),

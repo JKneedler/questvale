@@ -108,10 +108,6 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     return newEncounter;
   }
 
-  void toggleDarkened(bool darkened) {
-    emit(state.copyWith(darkened: darkened));
-  }
-
   Future<void> completeEncounter() async {
     final quest = state.quest;
     final character =

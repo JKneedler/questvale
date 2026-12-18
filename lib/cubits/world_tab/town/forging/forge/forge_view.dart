@@ -25,17 +25,17 @@ const _slotLabels = {
   EquipmentSlot.ring: 'Ring',
 };
 
-/// Soft Bubble Forge. Two steps in one place: pick a piece of gear from
+/// The Forge. Two steps in one place: pick a piece of gear from
 /// everything you own (filtered by slot with chips), then see exactly what
 /// forging it does and what it costs before spending anything.
-class ForgeBubble extends StatefulWidget {
-  const ForgeBubble({super.key});
+class ForgeView extends StatefulWidget {
+  const ForgeView({super.key});
 
   @override
-  State<ForgeBubble> createState() => _ForgeBubbleState();
+  State<ForgeView> createState() => _ForgeViewState();
 }
 
-class _ForgeBubbleState extends State<ForgeBubble> {
+class _ForgeViewState extends State<ForgeView> {
   List<Equipment>? _gear;
   EquipmentSlot? _slot;
   // What the last forge did, shown until another item is chosen.
@@ -94,7 +94,7 @@ class _ForgeBubbleState extends State<ForgeBubble> {
 
   Widget _goldChip(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final gold = context.watch<PlayerCubit>().state.character?.gold ?? 0;
     return QvPixelBox(
@@ -224,7 +224,7 @@ class _ForgeBubbleState extends State<ForgeBubble> {
 
   Widget _buildForge(BuildContext context, Equipment equipment) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final gold = context.watch<PlayerCubit>().state.character?.gold ?? 0;
@@ -393,7 +393,7 @@ class _SlotChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     // The chip is small; the padded detector gives a full-height target.

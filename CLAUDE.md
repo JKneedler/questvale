@@ -14,11 +14,11 @@ Flutter implementation of **Questvale**, a gamified to-do list / habit tracker w
   - `skills/` — skill implementations as Dart classes extending `base_active_skill.dart` / `base_passive_skill.dart`
   - `questvale_db.dart` — local SQLite database setup (`sqflite`), creates tables and seeds a default character on first run
 - **Services:** `lib/services/` — `combat_service.dart`, `equipment_service.dart`, `quest_service.dart`, `skill_service.dart` — business logic that sits between cubits and repositories
-- **Widgets:** `lib/widgets/` — shared UI components, prefixed `qv_` (`qv_button.dart`, `qv_card_border.dart`, `qv_equipment_item.dart`, etc.), matching the vault's pixel-art design system
+- **Widgets:** `lib/widgets/` — game-specific shared widgets, prefixed `qv_` (`qv_skill_button.dart`, `qv_equipment_item.dart`, etc.). The generic kit (buttons, cards, bars, sheets, themes, text sizes) is the sibling package `../jk_pixel_ui`; all UI is drawn in code, following the vault's `02_Design_System/Bubble Style.md`
 - **DB access:** `Database` instance created in `main.dart` and provided app-wide via `package:provider`
 
 ## Key dependencies (see `pubspec.yaml`)
-`flutter_bloc`, `sqflite`, `provider`, `equatable`, `uuid`, `flutter_slidable`, `google_fonts`, `material_symbols_icons`, `intl`, `collection`
+`flutter_bloc`, `sqflite`, `provider`, `equatable`, `uuid`, `flutter_slidable`, `material_symbols_icons`, `intl`, `collection`
 
 ## Working mode
 

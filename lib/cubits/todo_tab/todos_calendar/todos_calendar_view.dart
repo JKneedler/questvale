@@ -7,7 +7,6 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.da
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_item.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 
 // Rendered inline in TodosOverviewView when viewMode is calendar — no
 // Scaffold/QvAppBar of its own, so the three-dot menu stays put and swapping
@@ -20,15 +19,14 @@ class TodosCalendarBody extends StatefulWidget {
 }
 
 class _TodosCalendarBodyState extends State<TodosCalendarBody> {
-  // Soft Bubble shows one week by default, so the day's tasks get most of
+  // One week shows by default, so the day's tasks get most of
   // the page; tapping the month label opens the full month.
   bool _monthOpen = false;
 
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final pixelStyle = QvPixelStyleScope.of(context);
-    final bubble = UiStyleScope.isBubble(context);
+    const pixelStyle = QvPixelStyle.standard;
 
     return BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
       builder: (context, overviewState) {
@@ -49,30 +47,26 @@ class _TodosCalendarBodyState extends State<TodosCalendarBody> {
             }).toList();
 
             final cubit = context.read<TodosCalendarCubit>();
-            final weekOnly = bubble && !_monthOpen;
+            final weekOnly = !_monthOpen;
             final calendar = QvMonthCalendar(
               displayedMonth: calendarState.displayedMonth,
               selectedDate: calendarState.selectedDate,
               markedDates: dueDates,
               weekOnly: weekOnly,
-              cellAspectRatio: bubble ? 1.25 : 1,
-              onHeaderTap: bubble
-                  ? () {
-                      if (_monthOpen) cubit.showSelectedMonth();
-                      setState(() => _monthOpen = !_monthOpen);
-                    }
-                  : null,
+              cellAspectRatio: 1.25,
+              onHeaderTap: () {
+                if (_monthOpen) cubit.showSelectedMonth();
+                setState(() => _monthOpen = !_monthOpen);
+              },
               onMonthChanged: weekOnly ? cubit.stepWeek : cubit.changeMonth,
               onDateSelected: cubit.selectDate,
-              // Bubble: the calendar sits on a raised card, so its own
+              // The calendar sits on a raised card, so its own
               // recessed pieces use the dark page colour.
-              insetType: bubble
-                  ? QvInsetBackgroundType.surface
-                  : QvInsetBackgroundType.secondary,
+              insetType: QvInsetBackgroundType.surface,
             );
             return Column(
               children: [
-                if (bubble && pixelStyle != null) ...[
+                ...[
                   const Padding(
                     padding: EdgeInsets.fromLTRB(10, 10, 10, 0),
                     child: CompactVitalsRow(),
@@ -101,26 +95,21 @@ class _TodosCalendarBodyState extends State<TodosCalendarBody> {
                       ),
                     ),
                   ),
-                ] else ...[
-                  calendar,
-                  const SizedBox(height: 8),
-                  Container(height: 1, color: colorScheme.secondary),
                 ],
                 Expanded(
                   child: selectedDayTodos.isEmpty
                       ? Center(
                           child: Text(
                             'Nothing due this day',
-                            style: (bubble ? QvType.body : QvTextStyles.body)
-                                .copyWith(
-                                    color: colorScheme.onSurface
-                                        .withValues(alpha: 0.5)),
+                            style: QvType.body.copyWith(
+                                color: colorScheme.onSurface
+                                    .withValues(alpha: 0.5)),
                           ),
                         )
                       : QvFadingScrollable(
                           child: ListView.builder(
                             padding: EdgeInsets.symmetric(
-                                horizontal: bubble ? 10 : 6, vertical: 10),
+                                horizontal: 10, vertical: 10),
                             itemCount: selectedDayTodos.length,
                             itemBuilder: (context, index) => TodosOverviewItem(
                                 key: ValueKey(selectedDayTodos[index].id),

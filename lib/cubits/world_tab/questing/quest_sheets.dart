@@ -3,10 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
-import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_cubit.dart';
-import 'package:questvale/cubits/world_tab/questing/quest_loot_bubble.dart';
-import 'package:questvale/cubits/world_tab/town/town_square_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_loot_rows.dart';
+import 'package:questvale/cubits/world_tab/town/town_square.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -159,7 +158,7 @@ class _StatWell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     return QvPixelBox(
       style: style.withRadius(5),
@@ -202,7 +201,7 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     return QvPixelBox(
       style: style.withRadius(5),
@@ -270,10 +269,9 @@ class _FloorBannerState extends State<_FloorBanner>
 
   @override
   Widget build(BuildContext context) {
-    final style = QvPixelStyleScope.of(context);
-    if (style == null) return const SizedBox.shrink();
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
-    final colors = theme.bubbleColorScheme;
+    final colors = theme.colorScheme;
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     return Positioned(
       left: 24,
@@ -297,14 +295,11 @@ class _FloorBannerState extends State<_FloorBanner>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Floor ${widget.floor}',
-                        style: QvType.display.copyWith(
-                            fontFamily: UiStyleScope.bubbleFont,
-                            color: colors.onSurface,
-                            height: 1)),
+                        style: QvType.display
+                            .copyWith(color: colors.onSurface, height: 1)),
                     const SizedBox(height: 4),
                     Text('of ${widget.floors}',
                         style: QvType.body.copyWith(
-                            fontFamily: UiStyleScope.bubbleFont,
                             color: colors.onSurface.withValues(alpha: 0.6),
                             height: 1)),
                   ],

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_state.dart';
-import 'package:questvale/cubits/world_tab/town/quest_board/select_quest/select_quest_page.dart';
+import 'package:questvale/cubits/world_tab/town/quest_board/quest_board.dart';
 import 'package:questvale/cubits/world_tab/world_cubit.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -18,9 +18,6 @@ class QuestBoardPage extends StatelessWidget {
   }
 }
 
-// Just the zone list now — see QuestBoardCubit's own doc comment. No more
-// internal page-swap to a Gear Up step (gear/skills live on Town Square's
-// own list now), so this no longer needs QvAnimatedTransition either.
 class QuestBoardView extends StatelessWidget {
   const QuestBoardView({super.key});
 
@@ -37,7 +34,7 @@ class QuestBoardView extends StatelessWidget {
         // visible instead of sitting hidden underneath it.
         Navigator.of(context).pop();
       },
-      builder: (context, questBoardState) => const SelectQuestPage(),
+      builder: (context, questBoardState) => const QuestBoard(),
     );
   }
 }

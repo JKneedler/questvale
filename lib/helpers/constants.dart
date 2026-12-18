@@ -8,21 +8,10 @@ const CALENDAR_ICON = Symbols.calendar_clock;
 const ENCOUNTER_FIRST_PLAY_DELAY = 1000; // 1 second
 
 const HEALTH_COLOR = Color(0xffFF4646);
-// Mana is fully retired for Mage (replaced by Motes below) and no other
-// class has ever used it. Left defined in case a future class resource
-// reuses the asset slot; QvBarResource.mana/the mana-*.png bar assets are
-// otherwise dead as of the Mote rework.
-const MANA_COLOR = Color(0xff4679FF);
 const RAGE_COLOR = Color(0xffFF6231);
 const FOCUS_COLOR = Color(0xff5CE1A6);
 const FIRE_MOTE_COLOR = Color(0xffFF6B3D);
 const ICE_MOTE_COLOR = Color(0xff3DA9FF);
-// The Mote *system's* own color (label/count text on QvMoteDisplay) — kept
-// distinct from the two per-element pip colors above, which stay Fire/Ice
-// as normal. Reuses SkillButtonColor.arcanePurple's existing hex so the
-// "arcane" identity stays a single source of truth rather than a second
-// unrelated purple.
-const MOTE_LABEL_COLOR = Color(0xFF6A2BAA);
 const EXP_COLOR = Color(0xffFFD966);
 
 const GOLD_COLOR = Color(0xffFFD966);
@@ -55,9 +44,8 @@ const BASE_STATUS_EFFECT_CHANCE = .05;
 // — see the vault's Mage skill tree. A mote generated past this fizzles.
 const MOTE_CAP = 3;
 
-// AppTheme, APP_THEMES, DEFAULT_THEME_ID, the 9-slice geometry constants
-// (STANDARD_BORDER_*, METAL_CORNER_BORDER_*, SMALL_BAR_*, MINI_BAR_*),
-// GRAY_FILTER_MATRIX, and SCROLL_FADE_DISTANCE all moved to jk_pixel_ui's
+// AppTheme, APP_THEMES, DEFAULT_THEME_ID, GRAY_FILTER_MATRIX and
+// SCROLL_FADE_DISTANCE all moved to jk_pixel_ui's
 // own lib/src/constants.dart as part of the UI-kit extraction — they're
 // generic theming/geometry, not game data. Import
 // package:jk_pixel_ui/jk_pixel_ui.dart wherever this file's code used to

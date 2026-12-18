@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:questvale/cubits/home/home_page.dart';
 import 'package:questvale/cubits/theme/character_theme_persistence.dart';
-import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
 import 'package:questvale/data/questvale_db.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/services/notification_service.dart';
@@ -38,7 +37,6 @@ class MyApp extends StatelessWidget {
             ),
           ),
         ),
-        BlocProvider(create: (_) => UiStyleCubit()),
       ],
       child: Provider(
         create: (_) => questvaleDB,
@@ -49,7 +47,7 @@ class MyApp extends StatelessWidget {
               colorScheme: themeState.theme.colorScheme,
               useMaterial3: true,
               splashColor: Colors.transparent,
-              fontFamily: 'Pixel1',
+              fontFamily: 'Pixel2',
             ),
             home: HomePage(),
           ),
