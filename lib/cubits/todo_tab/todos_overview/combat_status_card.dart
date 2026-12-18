@@ -756,7 +756,9 @@ class _BubbleVitals extends StatelessWidget {
                             // Regular weight: synthesized bold turns
                             // the V into a U.
                             style: QvType.body.copyWith(
-                              color: EXP_COLOR,
+                              // Plain text colour: exp yellow is unreadable on
+                              // light themes; the bar below carries the colour.
+                              color: colorScheme.onSurface,
                               height: 1,
                             ),
                           ),
@@ -893,7 +895,8 @@ class CompactVitalsRow extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             'LVL ${character.level}',
-            style: QvType.body.copyWith(color: EXP_COLOR, height: 1),
+            style:
+                QvType.body.copyWith(color: colorScheme.onSurface, height: 1),
           ),
           const SizedBox(width: 12),
           Expanded(
