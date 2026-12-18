@@ -105,6 +105,12 @@ class AccountView extends StatelessWidget {
                           (_, __) => 'Added 10 items to your inventory'),
                     ),
                     _Row(
+                      label: 'Add 10 AP',
+                      value: '${character.actionPoints} AP',
+                      onTap: run(() => cubit.addAp(10),
+                          (_, after) => 'Now ${after.actionPoints} AP'),
+                    ),
+                    _Row(
                       label: 'Reset AP and daily AP to 0',
                       onTap: run(cubit.resetAp, (_, __) => 'AP reset to 0'),
                     ),
