@@ -89,10 +89,10 @@ class HomeView extends StatelessWidget {
             ],
           ),
           // UI style experiment: the nav bar follows the previewed style
-          // only while the to-do tab (the one page previewing it) is up.
+          // only on the tabs converted to it so far (to-do and account).
           bottomNavigationBar: QvPixelStyleScope(
             style:
-                navState.tab == 1 ? context.watch<UiStyleCubit>().state : null,
+                navState.tab != 0 ? context.watch<UiStyleCubit>().state : null,
             child: NavBar(
               items: [
                 NavBarItem(

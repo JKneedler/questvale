@@ -4,7 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
+import 'package:questvale/cubits/settings/account_view.dart';
 import 'package:questvale/cubits/settings/settings_cubit.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 import 'package:questvale/cubits/settings/settings_state.dart';
 import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -18,7 +20,10 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    // Soft Bubble: the tab is the account page (AccountView); Classic keeps
+    // the original settings list below until Classic is removed.
+    return UiStyleScope(
+        child: Scaffold(
       backgroundColor: colorScheme.surface,
       body: BlocBuilder<PlayerCubit, PlayerState>(
           builder: (context, characterDataState) {
@@ -32,6 +37,9 @@ class SettingsPage extends StatelessWidget {
               character: characterDataState.character!),
           child: BlocBuilder<SettingsCubit, SettingsState>(
               builder: (context, settingsState) {
+            if (UiStyleScope.isBubble(context)) {
+              return AccountView(character: characterDataState.character!);
+            }
             return SizedBox(
               width: MediaQuery.of(context).size.width,
               child: Column(
@@ -282,7 +290,7 @@ class SettingsPage extends StatelessWidget {
           }),
         );
       }),
-    );
+    ));
   }
 }
 

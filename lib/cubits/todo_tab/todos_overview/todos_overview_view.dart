@@ -245,7 +245,12 @@ class TodosOverviewMenuSheet extends StatelessWidget {
 }
 
 class TodosFilterSheet extends StatefulWidget {
-  const TodosFilterSheet({super.key});
+  /// Soft Bubble: show only this filter's choices (tag or priority). The
+  /// quick filters are chips above the list there, so the sheet is just
+  /// the second step.
+  final TodoFilter? only;
+
+  const TodosFilterSheet({super.key, this.only});
 
   @override
   State<TodosFilterSheet> createState() => _TodosFilterSheetState();
@@ -264,6 +269,63 @@ class _TodosFilterSheetState extends State<TodosFilterSheet> {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
 
+    if (widget.only != null) {
+      final byTag = widget.only == TodoFilter.byTag;
+      return _SheetBackground(
+        child: SafeArea(
+          top: false,
+          child: Builder(builder: (context) {
+            final colorScheme = Theme.of(context).colorScheme;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: Text(
+                    byTag ? 'Filter by tag' : 'Filter by priority',
+                    style: QvType.title.copyWith(color: colorScheme.onSurface),
+                  ),
+                ),
+                if (byTag && state.availableTags.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text(
+                      'No tags yet. Add one from a task.',
+                      style: QvType.body.copyWith(
+                          color: colorScheme.onSurface.withValues(alpha: 0.6)),
+                    ),
+                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: byTag
+                      ? [
+                          for (final tag in state.availableTags)
+                            _ChoiceChip(
+                              label: tag.name,
+                              isSelected: state.filterTag?.characterTagId ==
+                                  tag.characterTagId,
+                              onTap: () => apply(TodoFilter.byTag, tag: tag),
+                            ),
+                        ]
+                      : [
+                          for (final p in PriorityLevel.values)
+                            _ChoiceChip(
+                              label: p.name,
+                              isSelected: state.filterPriority == p,
+                              onTap: () =>
+                                  apply(TodoFilter.byPriority, priority: p),
+                            ),
+                        ],
+                ),
+                const SizedBox(height: 8),
+              ],
+            );
+          }),
+        ),
+      );
+    }
     return _SheetBackground(
       child: SafeArea(
         top: false,
@@ -643,12 +705,12 @@ class _BubbleFilterBar extends StatelessWidget {
     return BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
       builder: (context, state) {
         final cubit = context.read<TodosOverviewCubit>();
-        void openSheet() => showModalBottomSheet(
+        void openSheet(TodoFilter only) => showModalBottomSheet(
               context: context,
               backgroundColor: Colors.transparent,
               builder: (context) => BlocProvider.value(
                 value: cubit,
-                child: const TodosFilterSheet(),
+                child: TodosFilterSheet(only: only),
               ),
             );
         Widget chip(String label, bool selected, VoidCallback onTap) =>
@@ -690,7 +752,7 @@ class _BubbleFilterBar extends StatelessWidget {
                     ? 'Tag: ${state.filterTag!.name}'
                     : 'Tag',
                 state.filter == TodoFilter.byTag,
-                openSheet,
+                () => openSheet(TodoFilter.byTag),
               ),
               chip(
                 state.filter == TodoFilter.byPriority &&
@@ -698,7 +760,7 @@ class _BubbleFilterBar extends StatelessWidget {
                     ? 'Priority: ${state.filterPriority!.name}'
                     : 'Priority',
                 state.filter == TodoFilter.byPriority,
-                openSheet,
+                () => openSheet(TodoFilter.byPriority),
               ),
             ],
           ),
