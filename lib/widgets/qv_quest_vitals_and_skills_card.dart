@@ -391,7 +391,7 @@ class _BubbleNormalContent extends StatelessWidget {
     Widget motePip(MoteElement? element) {
       if (element == null) {
         return QvPixelBox(
-          style: style.withRadius(3),
+          style: style,
           colors: troughColors,
           kind: QvPixelBoxKind.inset,
           compact: true,
@@ -400,7 +400,7 @@ class _BubbleNormalContent extends StatelessWidget {
       final main =
           element == MoteElement.ice ? ICE_MOTE_COLOR : FIRE_MOTE_COLOR;
       return QvPixelBox(
-        style: style.withRadius(3),
+        style: style,
         colors: QvPixelColors(
           main: main,
           light: Color.lerp(main, Colors.white, 0.4)!,

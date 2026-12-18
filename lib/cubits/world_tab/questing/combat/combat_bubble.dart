@@ -250,7 +250,6 @@ class _Nameplate extends StatelessWidget {
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
-    final track = colorScheme.onSurface.withValues(alpha: 0.18);
 
     final timer = attackTimer;
     final attack = timer == null
@@ -266,16 +265,6 @@ class _Nameplate extends StatelessWidget {
     final soon = remaining != null && remaining.inMinutes < 10;
     final typeColor = attack?.damageType.color ?? muted;
 
-    Widget bar(double fraction, Color color, double height) => Container(
-          height: height,
-          color: track,
-          child: FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: fraction.clamp(0.0, 1.0),
-            child: Container(color: color),
-          ),
-        );
-
     return QvPixelBox(
       style: style.withRadius(4),
       colors: theme.surfaceColors,
@@ -287,16 +276,38 @@ class _Nameplate extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: bar(
-                    enemy.currentHealth / enemyData.health, HEALTH_COLOR, 8),
+                // The same rounded bar as the player's health, at a
+                // smaller corner radius to suit its height.
+                child: QvPixelStyleScope(
+                  style: style.withRadius(3),
+                  child: QvBar(
+                    currentValue: enemy.currentHealth,
+                    maxValue: enemyData.health,
+                    resource: QvBarResource.health,
+                    insetBackgroundType: theme.isLight
+                        ? QvInsetBackgroundType.surface
+                        : QvInsetBackgroundType.surfaceContainer,
+                    size: QvBarSize.mini,
+                    height: 12,
+                    child: const SizedBox.shrink(),
+                  ),
+                ),
               ),
-              const SizedBox(width: 6),
-              SizedBox(
-                width: 22,
-                child: Text('${enemy.currentHealth}',
-                    textAlign: TextAlign.right,
-                    style: QvType.small
-                        .copyWith(color: colorScheme.onSurface, height: 1)),
+              const SizedBox(width: 5),
+              // As wide as this enemy's full health reads, so the bar
+              // doesn't change length as the number loses a digit.
+              Stack(
+                alignment: Alignment.centerRight,
+                children: [
+                  Opacity(
+                    opacity: 0,
+                    child: Text('${enemyData.health}',
+                        style: QvType.small.copyWith(height: 1)),
+                  ),
+                  Text('${enemy.currentHealth}',
+                      style: QvType.small
+                          .copyWith(color: colorScheme.onSurface, height: 1)),
+                ],
               ),
             ],
           ),
