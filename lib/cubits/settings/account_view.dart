@@ -41,6 +41,21 @@ class AccountView extends StatelessWidget {
           onConfirm: onConfirm,
         );
 
+    // Runs a developer action, then says what it did. The message is built
+    // from the character before and after, so an action that had nothing
+    // to do (no skill points, nothing to unlock) says so instead of
+    // claiming success.
+    VoidCallback run(
+      Future<void> Function() action,
+      String Function(Character before, Character after) message,
+    ) =>
+        () async {
+          final before = cubit.state.character;
+          await action();
+          if (!context.mounted) return;
+          _showToast(context, message(before, cubit.state.character));
+        };
+
     return Column(
       children: [
         const QvAppBar(title: 'Account'),
@@ -84,23 +99,45 @@ class AccountView extends StatelessWidget {
                       chevron: true,
                       onTap: () => _showSheet(context, const _UiStyleSheet()),
                     ),
-                    _Row(label: 'Generate 10 loot', onTap: cubit.generateLoot),
                     _Row(
-                        label: 'Reset AP and daily AP to 0',
-                        onTap: cubit.resetAp),
+                      label: 'Generate 10 loot',
+                      onTap: run(cubit.generateLoot,
+                          (_, __) => 'Added 10 items to your inventory'),
+                    ),
+                    _Row(
+                      label: 'Reset AP and daily AP to 0',
+                      onTap: run(cubit.resetAp, (_, __) => 'AP reset to 0'),
+                    ),
                     _Row(
                       label: 'Level up',
                       value: 'LVL ${character.level}',
-                      onTap: cubit.levelUp,
+                      onTap: run(
+                        cubit.levelUp,
+                        (before, after) => after.level > before.level
+                            ? 'Now level ${after.level}'
+                            : 'Level unchanged',
+                      ),
                     ),
                     _Row(
                       label: 'Unlock next skill',
                       value: '${character.skillPoints} pts',
-                      onTap: cubit.unlockNextSkill,
+                      onTap: run(
+                        cubit.unlockNextSkill,
+                        (before, after) =>
+                            after.skills.length > before.skills.length
+                                ? 'Skill unlocked'
+                                : 'Nothing to unlock',
+                      ),
                     ),
                     _Row(
                       label: 'Upgrade first owned skill',
-                      onTap: cubit.upgradeFirstSkill,
+                      onTap: run(
+                        cubit.upgradeFirstSkill,
+                        (before, after) =>
+                            after.skillPoints < before.skillPoints
+                                ? 'Skill upgraded'
+                                : 'Nothing to upgrade',
+                      ),
                     ),
                     _Row(
                       label: 'Reset all skill cooldowns',
@@ -180,6 +217,92 @@ class AccountView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A short message that rises and fades just above the nav bar.
+void _showToast(BuildContext context, String message) {
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final themes = InheritedTheme.capture(from: context, to: overlay.context);
+  late OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => themes.wrap(
+      _MessageToast(message: message, onDone: () => entry.remove()),
+    ),
+  );
+  overlay.insert(entry);
+}
+
+class _MessageToast extends StatefulWidget {
+  final String message;
+  final VoidCallback onDone;
+
+  const _MessageToast({required this.message, required this.onDone});
+
+  @override
+  State<_MessageToast> createState() => _MessageToastState();
+}
+
+class _MessageToastState extends State<_MessageToast>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..forward().whenComplete(widget.onDone);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context);
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final depth = style == null
+        ? 0.0
+        : ((style.lip + style.shadow) * style.px).toDouble();
+    return Positioned(
+      left: 24,
+      right: 24,
+      bottom: MediaQuery.of(context).padding.bottom + 96,
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final t = _controller.value;
+            // Quick fade in, hold, fade out over the last fifth.
+            final opacity = t < 0.1 ? t / 0.1 : (t > 0.8 ? (1 - t) / 0.2 : 1.0);
+            return Opacity(
+              opacity: opacity.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, t < 0.1 ? 8 * (1 - t / 0.1) : 0),
+                child: child,
+              ),
+            );
+          },
+          child: Center(
+            child: Material(
+              type: MaterialType.transparency,
+              child: QvPixelBox(
+                style: style ?? QV_PIXEL_STYLES.first,
+                colors: theme.primaryColors,
+                padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + depth),
+                child: Text(
+                  widget.message,
+                  textAlign: TextAlign.center,
+                  style: QvType.body.copyWith(
+                    fontFamily: UiStyleScope.bubbleFont,
+                    color: theme.bubbleColorScheme.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
