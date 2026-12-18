@@ -6,6 +6,7 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.da
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_item.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 
 // Rendered inline in TodosOverviewView when viewMode is calendar — no
 // Scaffold/QvAppBar of its own, so the three-dot menu stays put and swapping
@@ -16,6 +17,8 @@ class TodosCalendarBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final pixelStyle = QvPixelStyleScope.of(context);
+    final bubble = UiStyleScope.isBubble(context);
 
     return BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
       builder: (context, overviewState) {
@@ -36,17 +39,45 @@ class TodosCalendarBody extends StatelessWidget {
             }).toList();
 
             final cubit = context.read<TodosCalendarCubit>();
+            final calendar = QvMonthCalendar(
+              displayedMonth: calendarState.displayedMonth,
+              selectedDate: calendarState.selectedDate,
+              markedDates: dueDates,
+              onMonthChanged: cubit.changeMonth,
+              onDateSelected: cubit.selectDate,
+              // Bubble: the calendar sits on a raised card, so its own
+              // recessed pieces use the dark page colour.
+              insetType: bubble
+                  ? QvInsetBackgroundType.surface
+                  : QvInsetBackgroundType.secondary,
+            );
             return Column(
               children: [
-                QvMonthCalendar(
-                  displayedMonth: calendarState.displayedMonth,
-                  selectedDate: calendarState.selectedDate,
-                  markedDates: dueDates,
-                  onMonthChanged: cubit.changeMonth,
-                  onDateSelected: cubit.selectDate,
-                ),
-                const SizedBox(height: 8),
-                Container(height: 1, color: colorScheme.secondary),
+                if (bubble && pixelStyle != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                    child: QvPixelBox(
+                      style: pixelStyle,
+                      colors: context
+                          .watch<ThemeCubit>()
+                          .state
+                          .theme
+                          .surfaceContainerColors,
+                      padding: EdgeInsets.fromLTRB(
+                          4,
+                          6,
+                          4,
+                          6 +
+                              (pixelStyle.lip + pixelStyle.shadow) *
+                                  pixelStyle.px),
+                      child: calendar,
+                    ),
+                  )
+                else ...[
+                  calendar,
+                  const SizedBox(height: 8),
+                  Container(height: 1, color: colorScheme.secondary),
+                ],
                 Expanded(
                   child: selectedDayTodos.isEmpty
                       ? Center(
@@ -59,8 +90,8 @@ class TodosCalendarBody extends StatelessWidget {
                         )
                       : QvFadingScrollable(
                           child: ListView.builder(
-                            padding: const EdgeInsets.only(
-                                left: 6, right: 6, top: 10, bottom: 10),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: bubble ? 10 : 6, vertical: 10),
                             itemCount: selectedDayTodos.length,
                             itemBuilder: (context, index) => TodosOverviewItem(
                                 key: ValueKey(selectedDayTodos[index].id),

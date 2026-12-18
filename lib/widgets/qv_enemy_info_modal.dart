@@ -48,6 +48,290 @@ class QvEnemyInfoModal extends StatelessWidget {
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
     final themeId = context.watch<ThemeCubit>().state.theme.id;
+    final pixelStyle = QvPixelStyleScope.of(context);
+    final bubble = pixelStyle?.bubbleLayout ?? false;
+    final dividerColor = bubble
+        ? colorScheme.onSurface.withValues(alpha: 0.12)
+        : colorScheme.secondary;
+    final content = Column(
+      spacing: 8,
+      children: [
+        Row(
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.only(left: 8),
+                height: 50,
+                child: _TexturedBox(
+                  width: 260,
+                  padding: const EdgeInsets.only(left: 16),
+                  assetPath: enemyData.rarity.buttonAssetPath,
+                  raisedColors: enemyData.rarity.pixelColors,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      enemyData.name,
+                      style: TextStyle(
+                        fontSize: bubble ? 26 : 32,
+                        color: bubble
+                            ? Colors.black.withValues(alpha: 0.8)
+                            : colorScheme.secondary,
+                      ),
+                      textAlign: TextAlign.start,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: SizedBox.shrink()),
+            GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: Container(
+                padding: const EdgeInsets.only(right: 12),
+                height: 50,
+                width: 40,
+                child: bubble
+                    ? Align(
+                        alignment: Alignment.centerRight,
+                        child: QvPixelGlyph(
+                          type: QvPixelGlyphType.close,
+                          size: 16,
+                          color: colorScheme.onSurface,
+                        ),
+                      )
+                    : Text(
+                        'x',
+                        style: QvTextStyles.display
+                            .copyWith(color: colorScheme.onSurface),
+                        textAlign: TextAlign.end,
+                      ),
+              ),
+            ),
+          ],
+        ),
+        Container(
+          padding: const EdgeInsets.only(left: 12, right: 12),
+          height: 120,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              QvCardBorder(
+                rarityBorderAssetPath: enemyData.rarity.borderAssetPath,
+                rarityColors: enemyData.rarity.pixelColors,
+                width: 100,
+                height: 140,
+                bgColor: bubble ? colorScheme.surface : colorScheme.secondary,
+                child: Image.asset(
+                  'images/enemies/${enemyData.id.toLowerCase()}.png',
+                  filterQuality: FilterQuality.none,
+                ),
+              ),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.only(left: 12, right: 12),
+                  height: 140,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      EnemyInfoLine(
+                          label: 'Type',
+                          value: enemyData.enemyType.name.toUpperCase()),
+                      Center(
+                        child: Container(
+                          height: 1.5,
+                          width: 175,
+                          color: dividerColor,
+                        ),
+                      ),
+                      EnemyInfoLine(
+                          label: 'Rarity',
+                          value: enemyData.rarity.name.toUpperCase()),
+                      Center(
+                        child: Container(
+                          height: 1.5,
+                          width: 175,
+                          color: dividerColor,
+                        ),
+                      ),
+                      EnemyInfoLine(
+                          label: 'Health', value: enemyData.health.toString()),
+                      Center(
+                        child: Container(
+                          height: 1.5,
+                          width: 175,
+                          color: dividerColor,
+                        ),
+                      ),
+                      EnemyInfoLine(
+                          label: 'Exp.',
+                          value: enemyData.experience.toString()),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.only(left: 12, right: 12),
+          height: 325,
+          width: 320,
+          child: QvFadingScrollable(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 320,
+                    height: 26 + // Title height
+                        10 + // Container padding
+                        _calculateMaxElementsHeight(),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      spacing: 8,
+                      children: [
+                        ElementsView(
+                          title: 'Immunities',
+                          elements: enemyData.immunities,
+                          height: 10 + _calculateMaxElementsHeight(),
+                        ),
+                        Container(
+                          width: 1.5,
+                          height: 26 + 10 + _calculateMaxElementsHeight() * .75,
+                          color: dividerColor,
+                        ),
+                        ElementsView(
+                          title: 'Resistances',
+                          elements: enemyData.resistances,
+                          height: 10 + _calculateMaxElementsHeight(),
+                        ),
+                        Container(
+                          width: 1.5,
+                          height: 26 + 10 + _calculateMaxElementsHeight() * .75,
+                          color: dividerColor,
+                        ),
+                        ElementsView(
+                          title: 'Weaknesses',
+                          elements: enemyData.weaknesses,
+                          height: 10 + _calculateMaxElementsHeight(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.only(left: 12, right: 12),
+                    height: 30,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Attacks',
+                            style: QvTextStyles.label
+                                .copyWith(color: colorScheme.onSecondary),
+                            textAlign: TextAlign.start,
+                          ),
+                        ),
+                        SizedBox(
+                            width: 50,
+                            child: Text(
+                              'DMG',
+                              style: QvTextStyles.body
+                                  .copyWith(color: colorScheme.onSecondary),
+                              textAlign: TextAlign.center,
+                            )),
+                        SizedBox(
+                            width: 50,
+                            child: Text(
+                              'SPD',
+                              style: QvTextStyles.body
+                                  .copyWith(color: colorScheme.onSecondary),
+                              textAlign: TextAlign.center,
+                            )),
+                        SizedBox(
+                            width: 50,
+                            child: Text(
+                              'TYPE',
+                              style: QvTextStyles.body
+                                  .copyWith(color: colorScheme.onSecondary),
+                              textAlign: TextAlign.center,
+                            )),
+                      ],
+                    ),
+                  ),
+                  _TexturedBox(
+                    height: enemyData.attacks.length * 53,
+                    assetPath:
+                        'images/ui/backgrounds/$themeId/background-secondary.png',
+                    child: ListView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: enemyData.attacks.length,
+                      itemBuilder: (context, index) {
+                        return EnemyAttackView(
+                          attack: enemyData.attacks[index],
+                          includeSeparator:
+                              index != enemyData.attacks.length - 1,
+                        );
+                      },
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.only(left: 12, right: 12),
+                    height: 30,
+                    child: Row(
+                      children: [
+                        Expanded(
+                            child: Text(
+                          'Drops',
+                          style: QvTextStyles.label
+                              .copyWith(color: colorScheme.onSecondary),
+                          textAlign: TextAlign.start,
+                        )),
+                        SizedBox(
+                            width: 80,
+                            child: Text(
+                              'USES',
+                              style: QvTextStyles.body
+                                  .copyWith(color: colorScheme.onSecondary),
+                              textAlign: TextAlign.center,
+                            )),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    width: 320,
+                    height: 82.0 * enemyData.drops.length,
+                    child: ListView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: enemyData.drops.length,
+                      itemBuilder: (context, index) {
+                        return EnemyDropView(
+                            enemyName: enemyData.name,
+                            drop: enemyData.drops[index]);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (bubble) {
+      return Center(
+        child: SizedBox(
+          width: 360,
+          height: 560,
+          child: QvMetalCornerBorder(
+            color: colorScheme.surfaceContainer,
+            padding: const EdgeInsets.all(6),
+            child: content,
+          ),
+        ),
+      );
+    }
     return Center(
       child: SizedBox(
         width: 360,
@@ -61,292 +345,7 @@ class QvEnemyInfoModal extends StatelessWidget {
                 child: Container(
                   color: colorScheme.surface,
                   padding: const EdgeInsets.all(6),
-                  child: Column(
-                    spacing: 8,
-                    children: [
-                      Row(
-                        children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.only(left: 8),
-                              height: 50,
-                              child: Container(
-                                width: 260,
-                                padding: const EdgeInsets.only(left: 16),
-                                decoration: BoxDecoration(
-                                  image: DecorationImage(
-                                    image: jkAsset(
-                                        enemyData.rarity.buttonAssetPath),
-                                    centerSlice: STANDARD_BORDER_SLICE,
-                                    fit: BoxFit.fill,
-                                    filterQuality: FilterQuality.none,
-                                  ),
-                                ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    enemyData.name,
-                                    style: TextStyle(
-                                      fontSize: 32,
-                                      color: colorScheme.secondary,
-                                    ),
-                                    textAlign: TextAlign.start,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(child: SizedBox.shrink()),
-                          GestureDetector(
-                            onTap: () => Navigator.pop(context),
-                            child: Container(
-                              padding: const EdgeInsets.only(right: 12),
-                              height: 50,
-                              width: 40,
-                              child: Text(
-                                'x',
-                                style: QvTextStyles.display
-                                    .copyWith(color: colorScheme.onSurface),
-                                textAlign: TextAlign.end,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.only(left: 12, right: 12),
-                        height: 120,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            QvCardBorder(
-                              rarityBorderAssetPath:
-                                  enemyData.rarity.borderAssetPath,
-                              width: 100,
-                              height: 140,
-                              bgColor: colorScheme.secondary,
-                              child: Image.asset(
-                                'images/enemies/${enemyData.id.toLowerCase()}.png',
-                                filterQuality: FilterQuality.none,
-                              ),
-                            ),
-                            Expanded(
-                              child: Container(
-                                padding:
-                                    const EdgeInsets.only(left: 12, right: 12),
-                                height: 140,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                    EnemyInfoLine(
-                                        label: 'Type',
-                                        value: enemyData.enemyType.name
-                                            .toUpperCase()),
-                                    Center(
-                                      child: Container(
-                                        height: 1.5,
-                                        width: 175,
-                                        color: colorScheme.secondary,
-                                      ),
-                                    ),
-                                    EnemyInfoLine(
-                                        label: 'Rarity',
-                                        value: enemyData.rarity.name
-                                            .toUpperCase()),
-                                    Center(
-                                      child: Container(
-                                        height: 1.5,
-                                        width: 175,
-                                        color: colorScheme.secondary,
-                                      ),
-                                    ),
-                                    EnemyInfoLine(
-                                        label: 'Health',
-                                        value: enemyData.health.toString()),
-                                    Center(
-                                      child: Container(
-                                        height: 1.5,
-                                        width: 175,
-                                        color: colorScheme.secondary,
-                                      ),
-                                    ),
-                                    EnemyInfoLine(
-                                        label: 'Exp.',
-                                        value: enemyData.experience.toString()),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.only(left: 12, right: 12),
-                        height: 325,
-                        width: 320,
-                        child: QvFadingScrollable(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(
-                                  width: 320,
-                                  height: 26 + // Title height
-                                      10 + // Container padding
-                                      _calculateMaxElementsHeight(),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    spacing: 8,
-                                    children: [
-                                      ElementsView(
-                                        title: 'Immunities',
-                                        elements: enemyData.immunities,
-                                        height:
-                                            10 + _calculateMaxElementsHeight(),
-                                      ),
-                                      Container(
-                                        width: 1.5,
-                                        height: 26 +
-                                            10 +
-                                            _calculateMaxElementsHeight() * .75,
-                                        color: colorScheme.secondary,
-                                      ),
-                                      ElementsView(
-                                        title: 'Resistances',
-                                        elements: enemyData.resistances,
-                                        height:
-                                            10 + _calculateMaxElementsHeight(),
-                                      ),
-                                      Container(
-                                        width: 1.5,
-                                        height: 26 +
-                                            10 +
-                                            _calculateMaxElementsHeight() * .75,
-                                        color: colorScheme.secondary,
-                                      ),
-                                      ElementsView(
-                                        title: 'Weaknesses',
-                                        elements: enemyData.weaknesses,
-                                        height:
-                                            10 + _calculateMaxElementsHeight(),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.only(
-                                      left: 12, right: 12),
-                                  height: 30,
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'Attacks',
-                                          style: QvTextStyles.label.copyWith(
-                                              color: colorScheme.onSecondary),
-                                          textAlign: TextAlign.start,
-                                        ),
-                                      ),
-                                      SizedBox(
-                                          width: 50,
-                                          child: Text(
-                                            'DMG',
-                                            style: QvTextStyles.body.copyWith(
-                                                color: colorScheme.onSecondary),
-                                            textAlign: TextAlign.center,
-                                          )),
-                                      SizedBox(
-                                          width: 50,
-                                          child: Text(
-                                            'SPD',
-                                            style: QvTextStyles.body.copyWith(
-                                                color: colorScheme.onSecondary),
-                                            textAlign: TextAlign.center,
-                                          )),
-                                      SizedBox(
-                                          width: 50,
-                                          child: Text(
-                                            'TYPE',
-                                            style: QvTextStyles.body.copyWith(
-                                                color: colorScheme.onSecondary),
-                                            textAlign: TextAlign.center,
-                                          )),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  height: enemyData.attacks.length * 53,
-                                  decoration: BoxDecoration(
-                                    image: DecorationImage(
-                                      image: jkAsset(
-                                        'images/ui/backgrounds/$themeId/background-secondary.png',
-                                      ),
-                                      centerSlice: STANDARD_BORDER_SLICE,
-                                      fit: BoxFit.fill,
-                                    ),
-                                  ),
-                                  child: ListView.builder(
-                                    physics:
-                                        const NeverScrollableScrollPhysics(),
-                                    itemCount: enemyData.attacks.length,
-                                    itemBuilder: (context, index) {
-                                      return EnemyAttackView(
-                                        attack: enemyData.attacks[index],
-                                        includeSeparator: index !=
-                                            enemyData.attacks.length - 1,
-                                      );
-                                    },
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.only(
-                                      left: 12, right: 12),
-                                  height: 30,
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                          child: Text(
-                                        'Drops',
-                                        style: QvTextStyles.label.copyWith(
-                                            color: colorScheme.onSecondary),
-                                        textAlign: TextAlign.start,
-                                      )),
-                                      SizedBox(
-                                          width: 80,
-                                          child: Text(
-                                            'USES',
-                                            style: QvTextStyles.body.copyWith(
-                                                color: colorScheme.onSecondary),
-                                            textAlign: TextAlign.center,
-                                          )),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 320,
-                                  height: 82.0 * enemyData.drops.length,
-                                  child: ListView.builder(
-                                    physics:
-                                        const NeverScrollableScrollPhysics(),
-                                    itemCount: enemyData.drops.length,
-                                    itemBuilder: (context, index) {
-                                      return EnemyDropView(
-                                          enemyName: enemyData.name,
-                                          drop: enemyData.drops[index]);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: content,
                 ),
               ),
             ),
@@ -430,17 +429,10 @@ class ElementsView extends StatelessWidget {
             style: QvTextStyles.detail.copyWith(color: colorScheme.onSecondary),
             textAlign: TextAlign.center,
           ),
-          Container(
+          _TexturedBox(
             height: height,
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: jkAsset(
-                    'images/ui/backgrounds/$themeId/background-secondary.png'),
-                centerSlice: Rect.fromLTWH(16, 16, 32, 32),
-                fit: BoxFit.fill,
-                filterQuality: FilterQuality.none,
-              ),
-            ),
+            assetPath:
+                'images/ui/backgrounds/$themeId/background-secondary.png',
             padding:
                 const EdgeInsets.only(left: 8, right: 8, top: 4, bottom: 6),
             child: elements.isNotEmpty
@@ -524,7 +516,9 @@ class EnemyAttackView extends StatelessWidget {
           Container(
             width: 240,
             height: 1.5,
-            color: colorScheme.surface,
+            color: (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                ? colorScheme.onSurface.withValues(alpha: 0.12)
+                : colorScheme.surface,
           ),
       ],
     );
@@ -541,11 +535,16 @@ class AttackAttributeSlice extends StatelessWidget {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: 50,
-      child: Text(
-        value,
-        style:
-            QvTextStyles.note.copyWith(color: color ?? colorScheme.onSecondary),
-        textAlign: TextAlign.center,
+      // Shrinks a long value ("Physical") to fit rather than wrapping it.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          style: QvTextStyles.note
+              .copyWith(color: color ?? colorScheme.onSecondary),
+          textAlign: TextAlign.center,
+          softWrap: false,
+        ),
       ),
     );
   }
@@ -577,27 +576,29 @@ class EnemyDropView extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 2),
       child: QvCardBorder(
         rarityBorderAssetPath: drop.rarity.borderAssetPath,
+        rarityColors: drop.rarity.pixelColors,
         height: 80,
         widthFactor: .96,
-        bgColor: colorScheme.secondary,
+        bgColor: (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+            ? colorScheme.surface
+            : colorScheme.secondary,
         padding: const EdgeInsets.only(left: 12, right: 12, top: 8, bottom: 12),
         child: Row(
           spacing: 8,
           children: [
             Center(
-              child: Container(
+              child: _TexturedBox(
                 width: 50,
                 height: 50,
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: jkAsset(
-                        'images/ui/backgrounds/$themeId/background-surface.png'),
-                    centerSlice: STANDARD_BORDER_SLICE,
-                    fit: BoxFit.fill,
-                    filterQuality: FilterQuality.none,
-                  ),
-                ),
+                assetPath:
+                    'images/ui/backgrounds/$themeId/background-surface.png',
+                // Sits inside a dark card already, so it steps back up.
+                insetColors: context
+                    .watch<ThemeCubit>()
+                    .state
+                    .theme
+                    .surfaceContainerColors,
                 child: discovered
                     ? Image.asset(
                         'images/enemies/drops/${enemyName.toLowerCase().replaceAll(' ', '-')}-${drop.itemName.toLowerCase().replaceAll(' ', '-')}.png',
@@ -650,6 +651,64 @@ class EnemyDropView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A 9-sliced texture box in the Classic look; in a code-drawn style, the
+/// painted equivalent: a recessed well by default, or a raised box when
+/// [raisedColors] is given.
+class _TexturedBox extends StatelessWidget {
+  final String assetPath;
+  final double? width;
+  final double? height;
+  final EdgeInsetsGeometry? padding;
+  final QvPixelColors? raisedColors;
+  final QvPixelColors? insetColors;
+  final Widget child;
+
+  const _TexturedBox({
+    required this.assetPath,
+    required this.child,
+    this.width,
+    this.height,
+    this.padding,
+    this.raisedColors,
+    this.insetColors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context);
+    if (style != null) {
+      final theme = context.watch<ThemeCubit>().state.theme;
+      return SizedBox(
+        width: width,
+        height: height,
+        child: QvPixelBox(
+          style: style.withRadius(5),
+          colors: raisedColors ?? insetColors ?? theme.surfaceColors,
+          kind: raisedColors != null
+              ? QvPixelBoxKind.raised
+              : QvPixelBoxKind.inset,
+          padding: padding ?? EdgeInsets.zero,
+          child: child,
+        ),
+      );
+    }
+    return Container(
+      width: width,
+      height: height,
+      padding: padding,
+      decoration: BoxDecoration(
+        image: DecorationImage(
+          image: jkAsset(assetPath),
+          centerSlice: STANDARD_BORDER_SLICE,
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.none,
+        ),
+      ),
+      child: child,
     );
   }
 }
