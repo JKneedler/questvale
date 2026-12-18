@@ -160,9 +160,7 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                           // Bubble: Jersey has a single weight, and
                           // synthesized bold smears it, so hierarchy
                           // comes from size instead.
-                          style: (bubble
-                                  ? QvTextStyles.detail
-                                  : QvTextStyles.itemTitle)
+                          style: (bubble ? QvType.body : QvTextStyles.itemTitle)
                               .copyWith(
                             height: bubble ? 1.1 : null,
                             color: widget.todo.isCompleted
@@ -176,10 +174,11 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                             softWrap: true,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: QvTextStyles.body.copyWith(
-                                height: bubble ? 1.1 : null,
-                                color: colorScheme.onSurface
-                                    .withValues(alpha: 0.5)),
+                            style: (bubble ? QvType.small : QvTextStyles.body)
+                                .copyWith(
+                                    height: bubble ? 1.1 : null,
+                                    color: colorScheme.onSurface
+                                        .withValues(alpha: 0.5)),
                           ),
                         if (bubble && chips.isNotEmpty)
                           Padding(
@@ -267,7 +266,7 @@ class _MetaChip extends StatelessWidget {
     final theme = context.watch<ThemeCubit>().state.theme;
     return QvPixelBox(
       style: style.withRadius(5),
-      colors: theme.surfaceColors,
+      colors: theme.wellColors,
       kind: QvPixelBoxKind.inset,
       padding: const EdgeInsets.fromLTRB(7, 4, 9, 4),
       child: Row(
@@ -277,7 +276,7 @@ class _MetaChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: QvTextStyles.body.copyWith(
+            style: QvType.small.copyWith(
               color: labelColor ?? color,
               height: 1,
             ),
@@ -321,7 +320,7 @@ class MultiCheckIndicator extends StatelessWidget {
             ),
             Text(
               '$count',
-              style: QvTextStyles.body
+              style: QvType.small
                   .copyWith(color: colorScheme.onSurface, height: 1),
             ),
           ],

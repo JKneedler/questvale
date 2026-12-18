@@ -6,7 +6,6 @@ import 'package:questvale/cubits/todo_tab/todo_form/todo_form_body.dart';
 import 'package:questvale/cubits/todo_tab/todo_form/todo_form_sheet.dart';
 import 'package:questvale/data/models/todo.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 
 class EditTodoView extends StatelessWidget {
   final Todo todo;
@@ -24,6 +23,7 @@ class EditTodoView extends StatelessWidget {
 
         return TodoFormSheet(
           header: TodoFormHeader(
+            title: 'Edit Task',
             onCancel: () => Navigator.of(context).pop(),
             onConfirm: () {
               cubit.submit();
@@ -71,8 +71,12 @@ class EditTodoView extends StatelessWidget {
               onMonthlyRepeatModeChanged: cubit.monthlyRepeatModeChanged,
             ),
           ),
-          footer: TodoFormDeleteButton(
-            onTap: () => _confirmDelete(context, cubit),
+          // Builder: a context inside the sheet, so the confirmation it
+          // opens is drawn in the sheet's own UI style.
+          footer: Builder(
+            builder: (context) => TodoFormDeleteButton(
+              onTap: () => _confirmDelete(context, cubit),
+            ),
           ),
         );
       },
@@ -83,12 +87,13 @@ class EditTodoView extends StatelessWidget {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
     // Soft Bubble: the app's own confirmation dialog instead of the plain
     // system one.
-    if (UiStyleScope.isBubble(context)) {
+    if (QvPixelStyleScope.peek(context)?.bubbleLayout ?? false) {
       await QvConfirmationModal.showModal(
         context,
         title: 'Delete Todo?',
         description: "This can't be undone.",
         confirmLabel: 'Delete',
+        destructive: true,
         onConfirm: () async {
           await cubit.deleteTodo();
           if (context.mounted) Navigator.of(context).pop();

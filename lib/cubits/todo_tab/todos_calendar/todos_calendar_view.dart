@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/todo_tab/todos_calendar/todos_calendar_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_calendar/todos_calendar_state.dart';
+import 'package:questvale/cubits/todo_tab/todos_overview/combat_status_card.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_item.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.dart';
@@ -11,8 +12,17 @@ import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 // Rendered inline in TodosOverviewView when viewMode is calendar — no
 // Scaffold/QvAppBar of its own, so the three-dot menu stays put and swapping
 // back to the list is just another state change, not a page pop.
-class TodosCalendarBody extends StatelessWidget {
+class TodosCalendarBody extends StatefulWidget {
   const TodosCalendarBody({super.key});
+
+  @override
+  State<TodosCalendarBody> createState() => _TodosCalendarBodyState();
+}
+
+class _TodosCalendarBodyState extends State<TodosCalendarBody> {
+  // Soft Bubble shows one week by default, so the day's tasks get most of
+  // the page; tapping the month label opens the full month.
+  bool _monthOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -39,11 +49,20 @@ class TodosCalendarBody extends StatelessWidget {
             }).toList();
 
             final cubit = context.read<TodosCalendarCubit>();
+            final weekOnly = bubble && !_monthOpen;
             final calendar = QvMonthCalendar(
               displayedMonth: calendarState.displayedMonth,
               selectedDate: calendarState.selectedDate,
               markedDates: dueDates,
-              onMonthChanged: cubit.changeMonth,
+              weekOnly: weekOnly,
+              cellAspectRatio: bubble ? 1.25 : 1,
+              onHeaderTap: bubble
+                  ? () {
+                      if (_monthOpen) cubit.showSelectedMonth();
+                      setState(() => _monthOpen = !_monthOpen);
+                    }
+                  : null,
+              onMonthChanged: weekOnly ? cubit.stepWeek : cubit.changeMonth,
               onDateSelected: cubit.selectDate,
               // Bubble: the calendar sits on a raised card, so its own
               // recessed pieces use the dark page colour.
@@ -53,9 +72,13 @@ class TodosCalendarBody extends StatelessWidget {
             );
             return Column(
               children: [
-                if (bubble && pixelStyle != null)
+                if (bubble && pixelStyle != null) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(10, 10, 10, 0),
+                    child: CompactVitalsRow(),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
                     child: QvPixelBox(
                       style: pixelStyle,
                       colors: context
@@ -70,10 +93,15 @@ class TodosCalendarBody extends StatelessWidget {
                           6 +
                               (pixelStyle.lip + pixelStyle.shadow) *
                                   pixelStyle.px),
-                      child: calendar,
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeInOut,
+                        alignment: Alignment.topCenter,
+                        child: calendar,
+                      ),
                     ),
-                  )
-                else ...[
+                  ),
+                ] else ...[
                   calendar,
                   const SizedBox(height: 8),
                   Container(height: 1, color: colorScheme.secondary),
@@ -83,9 +111,10 @@ class TodosCalendarBody extends StatelessWidget {
                       ? Center(
                           child: Text(
                             'Nothing due this day',
-                            style: QvTextStyles.body.copyWith(
-                                color: colorScheme.onSurface
-                                    .withValues(alpha: 0.5)),
+                            style: (bubble ? QvType.body : QvTextStyles.body)
+                                .copyWith(
+                                    color: colorScheme.onSurface
+                                        .withValues(alpha: 0.5)),
                           ),
                         )
                       : QvFadingScrollable(

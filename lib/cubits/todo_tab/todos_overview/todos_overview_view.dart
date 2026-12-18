@@ -136,7 +136,7 @@ class TodosOverviewView extends StatelessWidget {
                         return const TodosCalendarBody();
                       }
                       final visibleTodos = todosOverviewState.visibleTodos;
-                      return QvFadingScrollable(
+                      final list = QvFadingScrollable(
                         child: ListView.builder(
                             shrinkWrap: true,
                             itemCount: visibleTodos.length + 1,
@@ -150,6 +150,13 @@ class TodosOverviewView extends StatelessWidget {
                               return TodosOverviewItem(
                                   key: ValueKey(todo.id), todo: todo);
                             }),
+                      );
+                      if (!bubble) return list;
+                      return Column(
+                        children: [
+                          const _BubbleFilterBar(),
+                          Expanded(child: list),
+                        ],
                       );
                     }),
                   ),
@@ -170,28 +177,32 @@ class TodosOverviewMenuSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<TodosOverviewCubit>();
+    // Soft Bubble has its filters as chips above the list instead.
+    final bubble = context.watch<UiStyleCubit>().state?.bubbleLayout ?? false;
     return _SheetBackground(
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _MenuRow(
-                icon: Symbols.filter_alt,
-                bubbleIcon: Symbols.filter_alt_rounded,
-                label: 'Filter',
-                hint: cubit.state.filter == TodoFilter.none
-                    ? null
-                    : cubit.state.filter.name,
-                onTap: () => showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => BlocProvider.value(
-                        value: cubit,
-                        child: const TodosFilterSheet(),
-                      ),
-                    )),
-            const _MenuDivider(),
+            if (!bubble) ...[
+              _MenuRow(
+                  icon: Symbols.filter_alt,
+                  bubbleIcon: Symbols.filter_alt_rounded,
+                  label: 'Filter',
+                  hint: cubit.state.filter == TodoFilter.none
+                      ? null
+                      : cubit.state.filter.name,
+                  onTap: () => showModalBottomSheet(
+                        context: context,
+                        backgroundColor: Colors.transparent,
+                        builder: (context) => BlocProvider.value(
+                          value: cubit,
+                          child: const TodosFilterSheet(),
+                        ),
+                      )),
+              const _MenuDivider(),
+            ],
             _MenuRow(
                 icon: Symbols.sort,
                 bubbleIcon: Symbols.sort_rounded,
@@ -395,7 +406,7 @@ class _BubbleRowWell extends StatelessWidget {
       onTap: onTap,
       child: QvPixelBox(
         style: style.withRadius(5),
-        colors: theme.surfaceColors,
+        colors: theme.wellColors,
         kind: QvPixelBoxKind.inset,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         child: child,
@@ -443,8 +454,7 @@ class _FilterOptionRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: QvTextStyles.note.copyWith(
-                    height: 1.1,
+                style: QvType.body.copyWith(
                     color: isSelected
                         ? colorScheme.primary
                         : colorScheme.onSurface),
@@ -486,10 +496,16 @@ class _ChoiceChip extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// True when the chip sits directly on the page rather than inside a
+  /// card or sheet: an unselected chip is then a small raised card instead
+  /// of a recessed well, which would vanish against the page colour.
+  final bool onPage;
+
   const _ChoiceChip({
     required this.label,
     required this.isSelected,
     required this.onTap,
+    this.onPage = false,
   });
 
   @override
@@ -502,14 +518,19 @@ class _ChoiceChip extends StatelessWidget {
         onTap: onTap,
         child: QvPixelBox(
           style: style.withRadius(5),
-          colors: isSelected ? theme.primaryColors : theme.surfaceColors,
-          kind: isSelected ? QvPixelBoxKind.raised : QvPixelBoxKind.inset,
+          colors: isSelected
+              ? theme.primaryColors
+              : onPage
+                  ? theme.surfaceContainerColors
+                  : theme.wellColors,
+          kind: isSelected || onPage
+              ? QvPixelBoxKind.raised
+              : QvPixelBoxKind.inset,
           compact: true,
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: Text(
             label,
-            style: QvTextStyles.body.copyWith(
-              height: 1.1,
+            style: QvType.small.copyWith(
               color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
             ),
           ),
@@ -568,15 +589,13 @@ class _MenuRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: QvTextStyles.note
-                    .copyWith(height: 1.1, color: colorScheme.onSurface),
+                style: QvType.body.copyWith(color: colorScheme.onSurface),
               ),
             ),
             if (hint != null)
               Text(
                 hint!,
-                style: QvTextStyles.body.copyWith(
-                    height: 1.1,
+                style: QvType.small.copyWith(
                     color: colorScheme.onSurface.withValues(alpha: 0.5)),
               ),
           ],
@@ -606,6 +625,85 @@ class _MenuRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Soft Bubble: the list's filters as a row of chips pinned above it, one
+/// tap each, instead of a menu that opens a second sheet. Tag and Priority
+/// need a further choice, so those two open the filter sheet.
+class _BubbleFilterBar extends StatelessWidget {
+  const _BubbleFilterBar();
+
+  static String _label(TodoFilter filter) =>
+      filter == TodoFilter.none ? 'To Do' : filter.name;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
+      builder: (context, state) {
+        final cubit = context.read<TodosOverviewCubit>();
+        void openSheet() => showModalBottomSheet(
+              context: context,
+              backgroundColor: Colors.transparent,
+              builder: (context) => BlocProvider.value(
+                value: cubit,
+                child: const TodosFilterSheet(),
+              ),
+            );
+        Widget chip(String label, bool selected, VoidCallback onTap) =>
+            // The chip itself is small; the padded detector around it
+            // gives a full-height tap target.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Center(
+                  child: IgnorePointer(
+                    child: _ChoiceChip(
+                      label: label,
+                      isSelected: selected,
+                      onPage: true,
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+        return SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            children: [
+              for (final f in [
+                TodoFilter.none,
+                TodoFilter.today,
+                TodoFilter.thisWeek,
+                TodoFilter.all,
+                TodoFilter.completed,
+              ])
+                chip(_label(f), state.filter == f, () => cubit.setFilter(f)),
+              chip(
+                state.filter == TodoFilter.byTag && state.filterTag != null
+                    ? 'Tag: ${state.filterTag!.name}'
+                    : 'Tag',
+                state.filter == TodoFilter.byTag,
+                openSheet,
+              ),
+              chip(
+                state.filter == TodoFilter.byPriority &&
+                        state.filterPriority != null
+                    ? 'Priority: ${state.filterPriority!.name}'
+                    : 'Priority',
+                state.filter == TodoFilter.byPriority,
+                openSheet,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

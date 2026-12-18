@@ -191,12 +191,12 @@ class _SectionHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: QvPixelBox(
               style: style.withRadius(5),
-              colors: theme.surfaceColors,
+              colors: theme.wellColors,
               kind: QvPixelBoxKind.inset,
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
               child: Text(
                 label,
-                style: QvTextStyles.body.copyWith(
+                style: QvType.small.copyWith(
                   height: 1,
                   color: colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
@@ -409,7 +409,7 @@ class _SkillCooldownSlot extends StatelessWidget {
             ? Text(
                 DataFormatters.formatCountdown(remaining),
                 style: ((QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
-                        ? QvTextStyles.detail
+                        ? QvType.body
                         : QvTextStyles.itemTitle)
                     .copyWith(color: Colors.white),
               )
@@ -637,7 +637,7 @@ class _BubbleEnemyCard extends StatelessWidget {
         opacity: isDead ? 0.45 : 1,
         child: QvPixelBox(
           style: style,
-          colors: theme.surfaceColors,
+          colors: theme.wellColors,
           kind: QvPixelBoxKind.inset,
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(
@@ -660,7 +660,7 @@ class _BubbleEnemyCard extends StatelessWidget {
                     : countdown == null
                         ? '--:--'
                         : DataFormatters.formatCountdown(countdown),
-                style: QvTextStyles.detail.copyWith(
+                style: QvType.body.copyWith(
                   color: isDead
                       ? dimmed
                       : countdown != null && countdown < _imminent
@@ -724,14 +724,14 @@ class _BubbleVitals extends StatelessWidget {
                   children: [
                     Text(
                       '${character.actionPoints}',
-                      style: QvTextStyles.impact.copyWith(
+                      style: QvType.display.copyWith(
                         color: colorScheme.onPrimary,
                         height: 1,
                       ),
                     ),
                     Text(
                       'AP',
-                      style: QvTextStyles.body.copyWith(
+                      style: QvType.small.copyWith(
                         color: colorScheme.onPrimary,
                         height: 1.1,
                       ),
@@ -748,14 +748,14 @@ class _BubbleVitals extends StatelessWidget {
                       children: [
                         QvPixelBox(
                           style: style.withRadius(5),
-                          colors: theme.surfaceColors,
+                          colors: theme.wellColors,
                           kind: QvPixelBoxKind.inset,
                           padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
                           child: Text(
                             'LVL ${character.level}',
                             // Regular weight: synthesized bold turns
                             // the V into a U.
-                            style: QvTextStyles.detail.copyWith(
+                            style: QvType.body.copyWith(
                               color: EXP_COLOR,
                               height: 1,
                             ),
@@ -765,7 +765,7 @@ class _BubbleVitals extends StatelessWidget {
                         if (isExpanded)
                           Text(
                             '${character.currentExp} / $expForNextLevel',
-                            style: QvTextStyles.body.copyWith(
+                            style: QvType.small.copyWith(
                               color:
                                   colorScheme.onSurface.withValues(alpha: 0.6),
                               height: 1,
@@ -810,7 +810,7 @@ class _BubbleVitals extends StatelessWidget {
                 height: _barHeight,
                 child: Text(
                   '${character.currentHealth} / $maxHealth',
-                  style: QvTextStyles.note.copyWith(
+                  style: QvType.small.copyWith(
                     color: Colors.white,
                     height: 1,
                     // A full outline, so the number reads over the red
@@ -853,6 +853,73 @@ class _BubbleVitals extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// One-line AP / level / health summary, for to-do views that don't show
+/// the full [CombatStatusCard] (the calendar view).
+class CompactVitalsRow extends StatelessWidget {
+  const CompactVitalsRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context);
+    final character = context.watch<TodosOverviewCubit>().state.character;
+    if (style == null || character == null) return const SizedBox.shrink();
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final maxHealth =
+        context.watch<PlayerCubit>().state.playerCombatStats?.maxHealth ?? 0;
+    final depth = (style.lip + style.shadow) * style.px;
+
+    return QvPixelBox(
+      style: style,
+      colors: theme.surfaceContainerColors,
+      padding: EdgeInsets.fromLTRB(8, 8, 12, 8 + depth),
+      child: Row(
+        children: [
+          QvPixelBox(
+            style: style.withRadius(5),
+            colors: theme.primaryColors,
+            compact: true,
+            padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
+            child: Text(
+              '${character.actionPoints} AP',
+              style:
+                  QvType.body.copyWith(color: colorScheme.onPrimary, height: 1),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'LVL ${character.level}',
+            style: QvType.body.copyWith(color: EXP_COLOR, height: 1),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: QvBar(
+              currentValue: character.currentHealth,
+              maxValue: maxHealth,
+              resource: QvBarResource.health,
+              size: QvBarSize.mini,
+              height: 22,
+              child: Text(
+                '${character.currentHealth} / $maxHealth',
+                style: QvType.small.copyWith(
+                  color: Colors.white,
+                  height: 1,
+                  shadows: const [
+                    Shadow(color: Colors.black, offset: Offset(1, 1)),
+                    Shadow(color: Colors.black, offset: Offset(-1, 1)),
+                    Shadow(color: Colors.black, offset: Offset(1, -1)),
+                    Shadow(color: Colors.black, offset: Offset(-1, -1)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
+import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
@@ -11,6 +13,17 @@ class QvEnemyInfoModal extends StatelessWidget {
   const QvEnemyInfoModal({super.key, required this.enemyData});
 
   static Future<void> showModal(BuildContext context, EnemyData enemyData) {
+    // Soft Bubble: a bottom sheet sized to its content, with stats as
+    // chips, instead of a fixed-height centred dialog.
+    if (QvPixelStyleScope.peek(context)?.bubbleLayout ?? false) {
+      return showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        builder: (context) => _BubbleEnemySheet(enemyData: enemyData),
+      );
+    }
     return showDialog<void>(
       context: context,
       builder: (BuildContext context) {
@@ -687,7 +700,7 @@ class _TexturedBox extends StatelessWidget {
         height: height,
         child: QvPixelBox(
           style: style.withRadius(5),
-          colors: raisedColors ?? insetColors ?? theme.surfaceColors,
+          colors: raisedColors ?? insetColors ?? theme.wellColors,
           kind: raisedColors != null
               ? QvPixelBoxKind.raised
               : QvPixelBoxKind.inset,
@@ -709,6 +722,303 @@ class _TexturedBox extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+  }
+}
+
+String _capitalized(String s) =>
+    s.isEmpty ? s : s.substring(0, 1).toUpperCase() + s.substring(1);
+
+/// Soft Bubble version of the enemy info popup.
+class _BubbleEnemySheet extends StatelessWidget {
+  final EnemyData enemyData;
+
+  const _BubbleEnemySheet({required this.enemyData});
+
+  String _cooldown(double hours) {
+    final h = hours.floor();
+    final m = ((hours % 1) * 60).round();
+    return '$h:${m.toString().padLeft(2, '0')}';
+  }
+
+  String _dropAmount(EnemyDropData drop) {
+    final chance = '${(drop.dropChance * 100).toStringAsFixed(0)}%';
+    final amount = drop.itemQuantityMin == drop.itemQuantityMax
+        ? '${drop.itemQuantityMin}'
+        : '${drop.itemQuantityMin}-${drop.itemQuantityMax}';
+    return '$chance chance  ·  x$amount';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final style = QvPixelStyleScope.of(context)!;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+
+    Widget sectionLabel(String text) => Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 8),
+          child: Text(text, style: QvType.body.copyWith(color: muted)),
+        );
+
+    Widget affinity(String label, List<DamageType> types) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 76,
+                child: Text(label, style: QvType.small.copyWith(color: muted)),
+              ),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: types.isEmpty
+                      ? [const _InfoChip(label: 'None', dim: true)]
+                      : [
+                          for (final t in types)
+                            _InfoChip(
+                                label: _capitalized(t.name), color: t.color),
+                        ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return QvBackground(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.8),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    QvCardBorder(
+                      rarityBorderAssetPath: enemyData.rarity.borderAssetPath,
+                      rarityColors: enemyData.rarity.pixelColors,
+                      width: 84,
+                      height: 84,
+                      padding: const EdgeInsets.all(10),
+                      bgColor: theme.wellColors.main,
+                      child: Image.asset(
+                        'images/enemies/${enemyData.id.toLowerCase()}.png',
+                        filterQuality: FilterQuality.none,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  enemyData.name,
+                                  style: QvType.title
+                                      .copyWith(color: colorScheme.onSurface),
+                                ),
+                              ),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => Navigator.pop(context),
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 36,
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: QvPixelGlyph(
+                                      type: QvPixelGlyphType.close,
+                                      size: 14,
+                                      color: muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _InfoChip(
+                                label: _capitalized(enemyData.rarity.name),
+                                color: enemyData.rarity.pixelColors.main,
+                              ),
+                              _InfoChip(
+                                  label:
+                                      _capitalized(enemyData.enemyType.name)),
+                              _InfoChip(
+                                icon: Symbols.favorite_rounded,
+                                label: '${enemyData.health}',
+                                color: HEALTH_COLOR,
+                              ),
+                              _InfoChip(
+                                icon: Symbols.star_rounded,
+                                label: '${enemyData.experience} exp',
+                                color: EXP_COLOR,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                affinity('Immune', enemyData.immunities),
+                affinity('Resists', enemyData.resistances),
+                affinity('Weak to', enemyData.weaknesses),
+                sectionLabel('Attacks'),
+                for (final attack in enemyData.attacks)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: QvPixelBox(
+                      style: style.withRadius(5),
+                      colors: theme.wellColors,
+                      kind: QvPixelBoxKind.inset,
+                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              attack.name,
+                              style: QvType.body
+                                  .copyWith(color: colorScheme.onSurface),
+                            ),
+                          ),
+                          _InfoChip(
+                            raised: true,
+                            label:
+                                '${attack.damage} ${_capitalized(attack.damageType.name)}',
+                            color: attack.damageType.color,
+                          ),
+                          const SizedBox(width: 6),
+                          _InfoChip(
+                            raised: true,
+                            icon: Symbols.timer_rounded,
+                            label: _cooldown(attack.cooldown),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                sectionLabel('Drops'),
+                for (final drop in enemyData.drops)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: QvCardBorder(
+                      rarityBorderAssetPath: drop.rarity.borderAssetPath,
+                      rarityColors: drop.rarity.pixelColors,
+                      bgColor: theme.wellColors.main,
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Image.asset(
+                              'images/enemies/drops/${enemyData.name.toLowerCase().replaceAll(' ', '-')}-${drop.itemName.toLowerCase().replaceAll(' ', '-')}.png',
+                              filterQuality: FilterQuality.none,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  drop.itemName,
+                                  style: QvType.body
+                                      .copyWith(color: colorScheme.onSurface),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _dropAmount(drop),
+                                  style: QvType.small.copyWith(color: muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              for (final use in drop.useCases)
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 2),
+                                  child: Text(
+                                    _capitalized(use.name),
+                                    style: QvType.small.copyWith(color: muted),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One fact as a small pill: recessed by default, or a small raised card
+/// when it already sits inside a recessed row.
+class _InfoChip extends StatelessWidget {
+  final String label;
+  final Color? color;
+  final IconData? icon;
+  final bool dim;
+  final bool raised;
+
+  const _InfoChip({
+    required this.label,
+    this.color,
+    this.icon,
+    this.dim = false,
+    this.raised = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final style = QvPixelStyleScope.of(context)!;
+    final textColor = colorScheme.onSurface.withValues(alpha: dim ? 0.45 : 1);
+    return QvPixelBox(
+      style: style.withRadius(5),
+      colors: raised ? theme.surfaceContainerColors : theme.wellColors,
+      kind: raised ? QvPixelBoxKind.raised : QvPixelBoxKind.inset,
+      compact: true,
+      padding: EdgeInsets.fromLTRB(8, 5, 9, raised ? 7 : 5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, fill: 1, color: color ?? textColor),
+            const SizedBox(width: 4),
+          ] else if (color != null) ...[
+            Container(width: 6, height: 6, color: color),
+            const SizedBox(width: 5),
+          ],
+          Text(label, style: QvType.small.copyWith(color: textColor)),
+        ],
+      ),
     );
   }
 }

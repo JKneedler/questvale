@@ -48,7 +48,12 @@ class TodoFormHeader extends StatelessWidget {
     required this.onCancel,
     required this.onConfirm,
     this.confirmIcon = Symbols.check,
+    this.title,
   });
+
+  /// Names the sheet ("New Task" / "Edit Task") between the two buttons.
+  /// Only shown in the Soft Bubble style.
+  final String? title;
 
   final VoidCallback onCancel;
   final VoidCallback? onConfirm;
@@ -96,6 +101,14 @@ class TodoFormHeader extends StatelessWidget {
                     color: colorScheme.onSurface,
                   ),
           ),
+          if (bubble && title != null)
+            Expanded(
+              child: Text(
+                title!,
+                textAlign: TextAlign.center,
+                style: QvType.title.copyWith(color: colorScheme.onSurface),
+              ),
+            ),
           QvButton(
             width: _buttonWidth,
             height: _buttonHeight,
@@ -154,8 +167,11 @@ class TodoFormDeleteButton extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             'Delete Todo',
-            style: QvTextStyles.itemTitle.copyWith(
-                color: colorScheme.error, fontWeight: FontWeight.w600),
+            style: (UiStyleScope.isBubble(context)
+                    ? QvType.body
+                    : QvTextStyles.itemTitle)
+                .copyWith(
+                    color: colorScheme.error, fontWeight: FontWeight.w600),
           ),
         ],
       ),

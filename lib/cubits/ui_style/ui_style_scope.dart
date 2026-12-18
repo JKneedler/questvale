@@ -30,10 +30,15 @@ class UiStyleScope extends StatelessWidget {
       return QvPixelStyleScope(style: style, child: child);
     }
     final theme = Theme.of(context);
+    // Bubble has its own text colour per theme instead of tinting text
+    // with the accent (see AppTheme.bubbleColorScheme).
+    final colorScheme =
+        context.watch<ThemeCubit>().state.theme.bubbleColorScheme;
     return QvPixelStyleScope(
       style: style,
       child: Theme(
         data: theme.copyWith(
+            colorScheme: colorScheme,
             textTheme: theme.textTheme.apply(fontFamily: bubbleFont)),
         // A sheet's Material sits above this scope and has already set the
         // default text style, so the font has to be merged in here too.

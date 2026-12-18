@@ -25,6 +25,7 @@ class AddTodoView extends StatelessWidget {
           header: TodoFormHeader(
             onCancel: () => Navigator.of(context).pop(),
             confirmIcon: Symbols.add,
+            title: 'New Task',
             onConfirm: !canSubmit
                 ? null
                 : () async {
