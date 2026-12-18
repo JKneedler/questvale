@@ -140,6 +140,20 @@ class AccountView extends StatelessWidget {
                       ),
                     ),
                     _Row(
+                      label: 'Defeat all enemies in this fight',
+                      onTap: () async {
+                        final defeated = await cubit.defeatAllEnemies();
+                        if (!context.mounted) return;
+                        _showToast(
+                          context,
+                          defeated == 0
+                              ? 'No fight in progress'
+                              : 'Defeated $defeated '
+                                  '${defeated == 1 ? 'enemy' : 'enemies'}',
+                        );
+                      },
+                    ),
+                    _Row(
                       label: 'Reset all skill cooldowns',
                       destructive: true,
                       onTap: () => confirm(

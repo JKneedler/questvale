@@ -205,6 +205,35 @@ class SettingsCubit extends Cubit<SettingsState> {
     navCubit.requestCombatRefresh();
   }
 
+  // Drops every enemy in the fight in progress to 0 health and returns how
+  // many that was (0 when there's no fight). The live CombatCubit is then
+  // nudged to reload, so the win goes through the same path as a real one:
+  // it sees everyone down, completes the encounter and pays the reward.
+  Future<int> defeatAllEnemies() async {
+    final quests =
+        await questRepository.getQuestsForCharacter(state.character.id);
+    var defeated = 0;
+    for (final quest in quests) {
+      // A fled quest keeps its unfinished encounter; that fight is over.
+      if (quest.completedAt != null) continue;
+      final encounter =
+          await encounterRepository.getEncounterByQuestId(quest.id);
+      if (encounter == null ||
+          encounter.completedAt != null ||
+          !encounter.encounterType.isCombatEncounter()) {
+        continue;
+      }
+      for (final enemy in encounter.enemies) {
+        if (enemy.currentHealth <= 0) continue;
+        await encounterRepository.enemyRepository
+            .updateEnemy(enemy.copyWith(currentHealth: 0));
+        defeated++;
+      }
+    }
+    if (defeated > 0) navCubit.requestCombatRefresh();
+    return defeated;
+  }
+
   Future<void> resetCharacter() async {
     final c = state.character;
 
