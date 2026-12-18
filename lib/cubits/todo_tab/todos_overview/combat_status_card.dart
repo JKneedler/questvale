@@ -9,6 +9,7 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.da
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
@@ -17,6 +18,7 @@ import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/widgets/qv_character_vitals_row.dart';
+import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 // Scaffold for the character/combat status block pinned above the todo
@@ -419,6 +421,36 @@ class _CombatEnemiesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    if (state.isInActiveCombat &&
+        (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)) {
+      // Soft Bubble style: richer enemy cards that share the row's full
+      // width instead of fixed-width blocks.
+      final enemies = List<Enemy>.from(state.activeEncounter!.enemies)
+        ..sort((a, b) => a.position.compareTo(b.position));
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: IntrinsicHeight(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              for (final enemy in enemies)
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    child: _BubbleEnemyCard(
+                      enemy: enemy,
+                      enemyData: state.enemyDataFor(enemy),
+                      attackTimer: state.attackTimerFor(enemy),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
       child: state.isInActiveCombat
@@ -537,6 +569,172 @@ class _EnemyCombatBlock extends StatelessWidget {
                             ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Soft Bubble style's enemy card: who it is (sprite + name, framed in its
+// rarity color), how hurt it is (health bar with numbers), and what it
+// does next (attack name, damage, countdown). Tapping it opens the full
+// enemy info modal.
+class _BubbleEnemyCard extends StatelessWidget {
+  final Enemy enemy;
+  final EnemyData? enemyData;
+  final ScheduledTimer? attackTimer;
+  const _BubbleEnemyCard({
+    required this.enemy,
+    required this.enemyData,
+    required this.attackTimer,
+  });
+
+  // The countdown turns red once the attack is this close.
+  static const _imminent = Duration(minutes: 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final data = enemyData;
+    final maxHealth = data?.health ?? 0;
+    final isDead = enemy.currentHealth <= 0;
+    final timer = attackTimer;
+    final now = DateTime.now();
+    final countdown = timer == null
+        ? null
+        : (timer.nextTriggerAt.isAfter(now)
+            ? timer.nextTriggerAt.difference(now)
+            : Duration.zero);
+    EnemyAttackData? attack;
+    if (timer != null && data != null) {
+      for (final candidate in data.attacks) {
+        if (candidate.name == timer.payload) attack = candidate;
+      }
+    }
+    final dimmed = colorScheme.onSurface.withValues(alpha: 0.6);
+
+    final sprite = data == null
+        ? const SizedBox(width: 40, height: 40)
+        : Image.asset(
+            'images/enemies/${data.id.toLowerCase()}.png',
+            width: 40,
+            height: 40,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) =>
+                Icon(Symbols.question_mark_rounded, color: dimmed, size: 28),
+          );
+
+    return GestureDetector(
+      onTap:
+          data == null ? null : () => QvEnemyInfoModal.showModal(context, data),
+      child: Opacity(
+        opacity: isDead ? 0.45 : 1,
+        child: QvPixelBox(
+          style: style,
+          colors: (data?.rarity ?? Rarity.common).pixelColors,
+          kind: QvPixelBoxKind.frame,
+          frameFill: colorScheme.surface,
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              QVGrayFilter(isEnabled: isDead, child: sprite),
+              const SizedBox(height: 2),
+              Text(
+                data?.name ?? 'Unknown',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                // Regular weight: the font has no true bold, and the
+                // synthesized one makes a capital V read as a U.
+                style: QvTextStyles.note.copyWith(
+                  color: colorScheme.onSurface,
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(height: 5),
+              QvBar(
+                currentValue: enemy.currentHealth,
+                maxValue: maxHealth,
+                size: QvBarSize.mini,
+                insetBackgroundType: QvInsetBackgroundType.secondary,
+                height: 18,
+                child: Text(
+                  isDead ? 'Defeated' : '${enemy.currentHealth} / $maxHealth',
+                  style: QvTextStyles.micro.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    height: 1,
+                    shadows: const [
+                      Shadow(color: Colors.black, offset: Offset(1, 1)),
+                    ],
+                  ),
+                ),
+              ),
+              if (!isDead) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        timer?.payload ?? 'Waiting',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: QvTextStyles.micro.copyWith(
+                          color: dimmed,
+                          fontWeight: FontWeight.bold,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                    if (attack != null) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        '-${attack.damage}',
+                        style: QvTextStyles.micro.copyWith(
+                          color: HEALTH_COLOR,
+                          fontWeight: FontWeight.bold,
+                          height: 1,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                QvPixelBox(
+                  style: style.withRadius(5),
+                  colors: theme.surfaceContainerColors,
+                  kind: QvPixelBoxKind.inset,
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Symbols.timer_rounded,
+                          size: 14,
+                          fill: 1,
+                          color: countdown != null && countdown < _imminent
+                              ? colorScheme.error
+                              : dimmed),
+                      const SizedBox(width: 4),
+                      Text(
+                        countdown == null
+                            ? '--:--'
+                            : DataFormatters.formatCountdown(countdown),
+                        style: QvTextStyles.itemTitle.copyWith(
+                          color: countdown != null && countdown < _imminent
+                              ? colorScheme.error
+                              : colorScheme.onSurface,
+                          height: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
