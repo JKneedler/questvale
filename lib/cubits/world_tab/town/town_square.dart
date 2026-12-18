@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/equipment_slot_sheet.dart';
@@ -95,8 +94,8 @@ class _SectionLabel extends StatelessWidget {
                       Text(actionLabel!,
                           style: QvType.body
                               .copyWith(color: colorScheme.onSurface)),
-                      Icon(Symbols.chevron_right_rounded,
-                          color: muted, size: 22, weight: 700),
+                      const SizedBox(width: 6),
+                      QvIcon(QvIcons.chevronRight, color: muted, size: 12),
                     ],
                   ),
                 ),
@@ -481,8 +480,8 @@ class _SkillsCard extends StatelessWidget {
                     width: size,
                     height: size,
                     child: Center(
-                      child: QvPixelGlyph(
-                        type: QvPixelGlyphType.plus,
+                      child: QvIcon(
+                        QvIcons.plus,
                         size: 16,
                         color: colorScheme.onSurface.withValues(alpha: 0.35),
                       ),

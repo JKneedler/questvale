@@ -440,9 +440,8 @@ class _RowState extends State<_Row> {
                   Text(widget.value!,
                       style: QvType.body.copyWith(color: muted)),
                 if (widget.chevron) ...[
-                  const SizedBox(width: 4),
-                  Icon(Symbols.chevron_right_rounded,
-                      color: muted, size: 22, weight: 700),
+                  const SizedBox(width: 8),
+                  QvIcon(QvIcons.chevronRight, color: muted, size: 12),
                 ],
               ],
             ),
@@ -621,7 +620,7 @@ class _OptionWell extends StatelessWidget {
               ),
             ),
             if (selected)
-              QvPixelCheckMark(size: 18, color: colorScheme.primary),
+              QvIcon(QvIcons.tick, size: 16, color: colorScheme.primary),
           ],
         ),
       ),

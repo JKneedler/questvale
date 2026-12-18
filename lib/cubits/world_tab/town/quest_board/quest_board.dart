@@ -237,13 +237,11 @@ class _ZoneCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
-                  locked ? Symbols.lock_rounded : Symbols.chevron_right_rounded,
-                  color: muted,
-                  size: locked ? 18 : 22,
-                  weight: 700,
-                  fill: 1,
-                ),
+                if (locked)
+                  Icon(Symbols.lock_rounded,
+                      color: muted, size: 18, weight: 700, fill: 1)
+                else
+                  QvIcon(QvIcons.chevronRight, color: muted, size: 12),
                 const SizedBox(width: 4),
               ],
             ),
@@ -356,8 +354,8 @@ class _ZoneDetail extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Symbols.chevron_left_rounded,
-                      color: muted, size: 22, weight: 700),
+                  QvIcon(QvIcons.chevronLeft, color: muted, size: 12),
+                  const SizedBox(width: 6),
                   Text('All zones',
                       style:
                           QvType.body.copyWith(color: colorScheme.onSurface)),
@@ -553,8 +551,7 @@ class _EnemyRow extends StatelessWidget {
               style: QvType.body
                   .copyWith(color: colorScheme.onSurface, height: 1)),
           const SizedBox(width: 6),
-          Icon(Symbols.chevron_right_rounded,
-              color: muted, size: 22, weight: 700),
+          QvIcon(QvIcons.chevronRight, color: muted, size: 12),
         ],
       ),
     );

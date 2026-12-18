@@ -522,8 +522,7 @@ class _SkillDetail extends StatelessWidget {
             if (parts.length > 1 && parts[1] != parts.first) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Icon(Symbols.arrow_forward_rounded,
-                    size: 12, color: muted, weight: 700),
+                child: QvIcon(QvIcons.arrowRight, size: 12, color: muted),
               ),
               Text(parts[1],
                   style: QvType.small.copyWith(color: colorScheme.primary)),

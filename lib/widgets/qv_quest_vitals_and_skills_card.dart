@@ -395,7 +395,9 @@ class _SkillContentState extends State<_SkillContent> {
     final wellColors =
         theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
 
-    Widget chip(String label, {IconData? icon, Color? iconColor}) => QvPixelBox(
+    Widget chip(String label,
+            {IconData? icon, QvIconData? pixelIcon, Color? iconColor}) =>
+        QvPixelBox(
           style: style.withRadius(5),
           colors: wellColors,
           kind: QvPixelBoxKind.inset,
@@ -406,6 +408,10 @@ class _SkillContentState extends State<_SkillContent> {
             children: [
               if (icon != null) ...[
                 Icon(icon, size: 14, fill: 1, color: iconColor ?? muted),
+                const SizedBox(width: 4),
+              ],
+              if (pixelIcon != null) ...[
+                QvIcon(pixelIcon, size: 12, color: iconColor ?? muted),
                 const SizedBox(width: 4),
               ],
               Text(label,
@@ -478,7 +484,7 @@ class _SkillContentState extends State<_SkillContent> {
                     children: [
                       // The same marker that blinks beside the target.
                       chip(_targetLabel(context),
-                          icon: Symbols.play_arrow_rounded,
+                          pixelIcon: QvIcons.marker,
                           iconColor: colorScheme.primary),
                       if ((skill.data.cooldown ?? 0) > 0)
                         chip(_cooldownText(skill.data.cooldown),

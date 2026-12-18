@@ -270,7 +270,7 @@ class _SkillCooldownSlot extends StatelessWidget {
                 DataFormatters.formatCountdown(remaining),
                 style: QvType.body.copyWith(color: Colors.white),
               )
-            : const QvPixelCheckMark(size: 18, color: Colors.white),
+            : const QvIcon(QvIcons.tick, size: 16, color: Colors.white),
       ),
     );
   }
@@ -513,14 +513,11 @@ class _Vitals extends StatelessWidget {
                               height: 1,
                             ),
                           ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          isExpanded
-                              ? Symbols.keyboard_arrow_up_rounded
-                              : Symbols.keyboard_arrow_down_rounded,
+                        const SizedBox(width: 8),
+                        QvIcon(
+                          isExpanded ? QvIcons.chevronUp : QvIcons.chevronDown,
                           color: colorScheme.onSurface.withValues(alpha: 0.6),
-                          size: 22,
-                          weight: 700,
+                          size: 12,
                         ),
                       ],
                     ),

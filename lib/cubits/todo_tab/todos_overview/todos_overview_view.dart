@@ -67,8 +67,8 @@ class TodosOverviewView extends StatelessWidget {
               }
             },
             child: Center(
-              child: QvPixelGlyph(
-                type: QvPixelGlyphType.plus,
+              child: QvIcon(
+                QvIcons.plus,
                 size: 24,
                 color: colorScheme.onPrimary,
               ),
@@ -81,7 +81,7 @@ class TodosOverviewView extends StatelessWidget {
                 // Holds the title centred; the default leading pops.
                 leading: const SizedBox(width: 60),
                 trailingButton: QvAppBarButton(
-                  button: '⋯',
+                  icon: QvIcons.dots,
                   onTap: () => showModalBottomSheet(
                     context: context,
                     backgroundColor: Colors.transparent,
@@ -373,7 +373,7 @@ class _FilterOptionRow extends StatelessWidget {
             ),
           ),
           if (isSelected)
-            QvPixelCheckMark(size: 18, color: colorScheme.primary),
+            QvIcon(QvIcons.tick, size: 16, color: colorScheme.primary),
         ],
       ),
     );

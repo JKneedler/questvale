@@ -28,6 +28,10 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
+    // Decoded up front, so an icon never appears a frame after its button.
+    for (final icon in QvIcons.all) {
+      precacheImage(icon.image, context);
+    }
     return MultiBlocProvider(
       providers: [
         BlocProvider(

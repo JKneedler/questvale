@@ -257,8 +257,8 @@ class MultiCheckIndicator extends StatelessWidget {
               colors: theme.primaryColors,
               compact: true,
               child: Center(
-                child: Icon(Symbols.add_rounded,
-                    size: 18, weight: 900, color: colorScheme.onPrimary),
+                child: QvIcon(QvIcons.plus,
+                    size: 16, color: colorScheme.onPrimary),
               ),
             ),
           ),
