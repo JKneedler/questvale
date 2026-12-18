@@ -12,21 +12,21 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 /// of it, the same as AddTodo/EditTodo sitting on top of the Todo Overview
 /// page — including covering the bottom nav bar entirely while open (see
 /// showNavAwareModalSheet's own doc comment for the mechanics and the
-/// provider-scoping fallout that comes with it). [iconPath] and [title]
-/// reuse the same art/label already shown on the destination's row in
+/// provider-scoping fallout that comes with it). [icon] and [title]
+/// reuse the same icon/label already shown on the destination's row in
 /// Town Square's list, so the banner reads as a continuation of what was
 /// just tapped rather than a new, disconnected screen.
 class TownVisitSheet extends StatelessWidget {
   const TownVisitSheet({
     super.key,
     required this.title,
-    required this.iconPath,
+    required this.icon,
     required this.body,
     this.scrollableBody = false,
   });
 
   final String title;
-  final String iconPath;
+  final QvIconData icon;
   final Widget body;
 
   /// See QvDraggableSheet.scrollableBody. Defaults false because every
@@ -38,7 +38,7 @@ class TownVisitSheet extends StatelessWidget {
   static Future<void> showModal(
     BuildContext context, {
     required String title,
-    required String iconPath,
+    required QvIconData icon,
     required Widget body,
     bool scrollableBody = false,
   }) async {
@@ -59,7 +59,7 @@ class TownVisitSheet extends StatelessWidget {
         value: worldCubit,
         child: TownVisitSheet(
           title: title,
-          iconPath: iconPath,
+          icon: icon,
           scrollableBody: scrollableBody,
           body: body,
         ),
@@ -70,7 +70,7 @@ class TownVisitSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return QvDraggableSheet(
-      header: _TownVisitHeader(title: title, iconPath: iconPath),
+      header: _TownVisitHeader(title: title, icon: icon),
       headerHeight: _TownVisitHeader.totalHeight,
       scrollableBody: scrollableBody,
       body: body,
@@ -81,10 +81,10 @@ class TownVisitSheet extends StatelessWidget {
 /// Plain header — icon + title, a close button, nothing else. Matches
 /// QvPickerSheet's header, with the destination's icon in front.
 class _TownVisitHeader extends StatelessWidget {
-  const _TownVisitHeader({required this.title, required this.iconPath});
+  const _TownVisitHeader({required this.title, required this.icon});
 
   final String title;
-  final String iconPath;
+  final QvIconData icon;
 
   static const double _height = 44;
   static const double _bottomSpacing = 10;
@@ -104,12 +104,7 @@ class _TownVisitHeader extends StatelessWidget {
         height: _height,
         child: Row(
           children: [
-            Image.asset(
-              iconPath,
-              width: 32,
-              height: 32,
-              filterQuality: FilterQuality.none,
-            ),
+            QvIcon(icon, size: 32, color: colorScheme.onSurface),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

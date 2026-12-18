@@ -26,7 +26,7 @@ Future<void> showQuestBagSheet(BuildContext context, Quest quest) async {
     return showShortSheet(
       context,
       title: 'Quest bag',
-      iconPath: 'images/pixel-icons/bag.png',
+      icon: GameIcons.bag,
       lines: ['Nothing yet. Win fights and open chests to fill it.'],
     );
   }

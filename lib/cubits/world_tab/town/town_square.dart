@@ -259,17 +259,13 @@ class _QuestBoardButton extends StatelessWidget {
       onTap: () => TownVisitSheet.showModal(
         context,
         title: 'Quest Board',
-        iconPath: 'images/pixel-icons/portal.png',
+        icon: GameIcons.scroll,
         body: const QuestBoardPage(),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Image.asset('images/pixel-icons/portal.png',
-              width: 28,
-              height: 28,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.none),
+          QvIcon(GameIcons.scroll, size: 32, color: colorScheme.onPrimary),
           const SizedBox(width: 10),
           Text('Quest Board',
               style: QvType.title.copyWith(color: colorScheme.onPrimary)),
@@ -281,11 +277,11 @@ class _QuestBoardButton extends StatelessWidget {
 
 class _Destination {
   final String title;
-  final String iconPath;
+  final QvIconData icon;
   final int requiredLevel;
   final Widget? body;
 
-  const _Destination(this.title, this.iconPath,
+  const _Destination(this.title, this.icon,
       {this.requiredLevel = 0, this.body});
 }
 
@@ -295,16 +291,13 @@ class _DestinationsGrid extends StatelessWidget {
   const _DestinationsGrid();
 
   static const _destinations = [
-    _Destination('Shop', 'images/pixel-icons/all-coins-stack.png'),
-    _Destination('Guild Hall', 'images/pixel-icons/letter.png'),
-    _Destination('Forge', 'images/pixel-icons/anvil-hammer-star.png',
+    _Destination('Shop', GameIcons.coins),
+    _Destination('Guild Hall', GameIcons.letter),
+    _Destination('Forge', GameIcons.anvil,
         requiredLevel: 10, body: ForgePage()),
-    _Destination('Lab', 'images/pixel-icons/potion-star.png',
-        requiredLevel: 20),
-    _Destination('Gemforge', 'images/pixel-icons/jewel-star.png',
-        requiredLevel: 40),
-    _Destination('Reliquary', 'images/pixel-icons/artifact.png',
-        requiredLevel: 80),
+    _Destination('Lab', GameIcons.potion, requiredLevel: 20),
+    _Destination('Gemforge', GameIcons.jewel, requiredLevel: 40),
+    _Destination('Reliquary', GameIcons.artifact, requiredLevel: 80),
   ];
 
   @override
@@ -345,29 +338,25 @@ class _DestinationTile extends StatelessWidget {
       opacity: unlocked ? 1 : 0.5,
       child: QvButton(
         buttonColor: ButtonColor.surfaceContainer,
-        height: 88,
+        height: 96,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         onTap: () => d.body == null
             ? showComingSoonSheet(
                 context,
                 title: d.title,
-                iconPath: d.iconPath,
+                icon: d.icon,
                 note: unlocked ? null : 'Opens at level ${d.requiredLevel}.',
               )
             : TownVisitSheet.showModal(
                 context,
                 title: d.title,
-                iconPath: d.iconPath,
+                icon: d.icon,
                 body: d.body!,
               ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset(d.iconPath,
-                width: 28,
-                height: 28,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.none),
+            QvIcon(d.icon, size: 32, color: colorScheme.onSurface),
             const SizedBox(height: 6),
             Text(
               d.title,
@@ -396,13 +385,13 @@ class _DestinationTile extends StatelessWidget {
 Future<void> showComingSoonSheet(
   BuildContext context, {
   required String title,
-  String? iconPath,
+  QvIconData? icon,
   String? note,
 }) =>
     showShortSheet(
       context,
       title: title,
-      iconPath: iconPath,
+      icon: icon,
       lines: ['Coming soon.', if (note != null) note],
     );
 
@@ -411,7 +400,7 @@ Future<void> showShortSheet(
   BuildContext context, {
   required String title,
   required List<String> lines,
-  String? iconPath,
+  QvIconData? icon,
 }) {
   return showNavAwareModalSheet<void>(
     context,
@@ -429,13 +418,9 @@ Future<void> showShortSheet(
             children: [
               QvSheetHeader(
                 title: title,
-                leading: iconPath == null
+                leading: icon == null
                     ? null
-                    : Image.asset(iconPath,
-                        width: 32,
-                        height: 32,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.none),
+                    : QvIcon(icon, size: 32, color: colorScheme.onSurface),
               ),
               for (int i = 0; i < lines.length; i++) ...[
                 if (i > 0) const SizedBox(height: 4),
@@ -686,11 +671,12 @@ class _PotionsCard extends StatelessWidget {
               _Well(
                 width: 44,
                 height: 44,
-                padding: const EdgeInsets.all(8),
-                child: Opacity(
-                  opacity: 0.4,
-                  child: Image.asset('images/pixel-icons/potion-star.png',
-                      fit: BoxFit.contain, filterQuality: FilterQuality.none),
+                child: Center(
+                  child: QvIcon(
+                    GameIcons.potion,
+                    size: 32,
+                    color: colorScheme.onSurface.withValues(alpha: 0.35),
+                  ),
                 ),
               ),
             const Spacer(),

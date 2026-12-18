@@ -104,18 +104,14 @@ class QuestTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    Widget iconButton(String iconPath, VoidCallback onTap) => QvButton(
+    Widget iconButton(QvIconData icon, VoidCallback onTap) => QvButton(
           width: 46,
           height: 46,
           buttonColor: ButtonColor.surface,
           padding: EdgeInsets.zero,
           onTap: onTap,
           child: Center(
-            child: Image.asset(iconPath,
-                width: 28,
-                height: 28,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.none),
+            child: QvIcon(icon, size: 32, color: colorScheme.onSurface),
           ),
         );
 
@@ -160,14 +156,13 @@ class QuestTopBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 iconButton(
-                  'images/pixel-icons/potion-star.png',
+                  GameIcons.potion,
                   () => showComingSoonSheet(context,
-                      title: 'Potions',
-                      iconPath: 'images/pixel-icons/potion-star.png'),
+                      title: 'Potions', icon: GameIcons.potion),
                 ),
                 const SizedBox(width: 8),
                 iconButton(
-                  'images/pixel-icons/bag.png',
+                  GameIcons.bag,
                   () => showQuestBagSheet(context, quest),
                 ),
               ],

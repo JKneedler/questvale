@@ -31,6 +31,16 @@ abstract class GameIcons {
   static const navHouse = QvIconData('images/icons/nav-house.png', grid: 16);
   static const navPerson = QvIconData('images/icons/nav-person.png', grid: 16);
 
+  // Town and quest objects.
+  static const scroll = QvIconData('images/icons/scroll.png', grid: 16);
+  static const coins = QvIconData('images/icons/coins.png', grid: 16);
+  static const letter = QvIconData('images/icons/letter.png', grid: 16);
+  static const anvil = QvIconData('images/icons/anvil.png', grid: 16);
+  static const potion = QvIconData('images/icons/potion.png', grid: 16);
+  static const jewel = QvIconData('images/icons/jewel.png', grid: 16);
+  static const artifact = slotArtifact;
+  static const bag = QvIconData('images/icons/bag.png', grid: 16);
+
   // Shown faintly in empty equipment slots. The weapon, helmet and chest
   // differ by class; the plain ones are the mage's.
   static const slotWeapon =
@@ -93,6 +103,13 @@ abstract class GameIcons {
   }
 
   static const all = [
+    scroll,
+    coins,
+    letter,
+    anvil,
+    potion,
+    jewel,
+    bag,
     slotWeapon,
     slotArtifact,
     slotHelmet,
