@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_state.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
-import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_equipment_item.dart';
 import 'package:sqflite/sqflite.dart';
@@ -106,7 +105,7 @@ class _ForgeViewState extends State<ForgeView> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 8, height: 8, color: GOLD_COLOR),
+          QvIcon(GameIcons.goldCoin, size: 12, color: goldIconColor(context)),
           const SizedBox(width: 6),
           Text('$gold gold',
               style: QvType.body
@@ -276,8 +275,8 @@ class _ForgeViewState extends State<ForgeView> {
                 height: 44,
                 child: Row(
                   children: [
-                    Icon(Symbols.chevron_left_rounded,
-                        color: muted, size: 22, weight: 700),
+                    QvIcon(QvIcons.chevronLeft, color: muted, size: 12),
+                    const SizedBox(width: 6),
                     Text('Change gear',
                         style:
                             QvType.body.copyWith(color: colorScheme.onSurface)),
@@ -303,7 +302,7 @@ class _ForgeViewState extends State<ForgeView> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: QvPixelCheckMark(
+                        child: QvIcon(QvIcons.tick,
                             size: 16, color: colorScheme.primary),
                       ),
                       const SizedBox(width: 10),
@@ -329,8 +328,8 @@ class _ForgeViewState extends State<ForgeView> {
                           rarityChip(equipment.rarity),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(Symbols.arrow_forward_rounded,
-                                size: 18, color: muted, weight: 700),
+                            child: QvIcon(QvIcons.arrowRight,
+                                size: 16, color: muted),
                           ),
                           rarityChip(next!),
                         ],

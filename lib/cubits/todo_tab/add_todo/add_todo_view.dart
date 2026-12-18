@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/todo_tab/add_todo/add_todo_cubit.dart';
 import 'package:questvale/cubits/todo_tab/add_todo/add_todo_state.dart';
 import 'package:questvale/cubits/todo_tab/todo_form/todo_form_body.dart';
@@ -24,7 +24,7 @@ class AddTodoView extends StatelessWidget {
         return TodoFormSheet(
           header: TodoFormHeader(
             onCancel: () => Navigator.of(context).pop(),
-            confirmIcon: Symbols.add,
+            confirmIcon: QvIcons.plus,
             title: 'New Task',
             onConfirm: !canSubmit
                 ? null

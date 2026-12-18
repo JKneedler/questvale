@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/background_page.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
@@ -103,18 +104,14 @@ class QuestTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    Widget iconButton(String iconPath, VoidCallback onTap) => QvButton(
+    Widget iconButton(QvIconData icon, VoidCallback onTap) => QvButton(
           width: 46,
           height: 46,
           buttonColor: ButtonColor.surface,
           padding: EdgeInsets.zero,
           onTap: onTap,
           child: Center(
-            child: Image.asset(iconPath,
-                width: 28,
-                height: 28,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.none),
+            child: QvIcon(icon, size: 32, color: colorScheme.onSurface),
           ),
         );
 
@@ -136,11 +133,8 @@ class QuestTopBar extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Image.asset('images/pixel-icons/running-man.png',
-                          width: 22,
-                          height: 22,
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.none),
+                      QvIcon(GameIcons.flee,
+                          size: 20, color: colorScheme.onSurface),
                       const SizedBox(width: 6),
                       Text('Flee',
                           style: QvType.body.copyWith(
@@ -162,14 +156,13 @@ class QuestTopBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 iconButton(
-                  'images/pixel-icons/potion-star.png',
+                  GameIcons.potion,
                   () => showComingSoonSheet(context,
-                      title: 'Potions',
-                      iconPath: 'images/pixel-icons/potion-star.png'),
+                      title: 'Potions', icon: GameIcons.potion),
                 ),
                 const SizedBox(width: 8),
                 iconButton(
-                  'images/pixel-icons/bag.png',
+                  GameIcons.bag,
                   () => showQuestBagSheet(context, quest),
                 ),
               ],

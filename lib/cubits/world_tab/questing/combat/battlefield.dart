@@ -4,7 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet.dart';
@@ -195,15 +195,18 @@ class _Enemy extends StatelessWidget {
                           minOpacity: 0.5,
                           curve: Curves.bounceInOut,
                           isBlinking: true,
-                          child: Icon(Symbols.play_arrow_rounded,
-                              size: 22,
-                              fill: 1,
-                              color: colorScheme.primary,
-                              shadows: const [
-                                Shadow(color: Colors.black, blurRadius: 0),
-                                Shadow(
-                                    color: Colors.black, offset: Offset(1, 1)),
-                              ]),
+                          child: Stack(
+                            children: [
+                              // A hard shadow, so it shows on any scene.
+                              Transform.translate(
+                                offset: const Offset(1, 1),
+                                child: const QvIcon(QvIcons.marker,
+                                    size: 20, color: Colors.black),
+                              ),
+                              QvIcon(QvIcons.marker,
+                                  size: 20, color: colorScheme.primary),
+                            ],
+                          ),
                         )
                       : null,
                 ),
@@ -331,16 +334,15 @@ class _Nameplate extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(Symbols.swords_rounded,
-                    size: 14, fill: 1, weight: 700, color: typeColor),
-                const SizedBox(width: 3),
+                QvIcon(GameIcons.swords, size: 12, color: typeColor),
+                const SizedBox(width: 4),
                 Text(attack == null ? '?' : '${attack.damage}',
                     style: QvType.small
                         .copyWith(color: colorScheme.onSurface, height: 1)),
                 const Spacer(),
-                Icon(Symbols.timer_rounded,
-                    size: 13, fill: 1, color: soon ? HEALTH_COLOR : muted),
-                const SizedBox(width: 3),
+                QvIcon(GameIcons.timer,
+                    size: 12, color: soon ? HEALTH_COLOR : muted),
+                const SizedBox(width: 4),
                 Text(DataFormatters.formatCountdown(remaining!),
                     style: QvType.small.copyWith(
                         color: soon ? HEALTH_COLOR : muted, height: 1)),

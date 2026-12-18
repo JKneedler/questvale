@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
 import 'package:questvale/helpers/constants.dart';
@@ -143,14 +143,14 @@ class _EnemySheet extends StatelessWidget {
                                       _capitalized(enemyData.enemyType.name)),
                               if (liveStatus == null)
                                 QvInfoChip(
-                                  icon: Symbols.favorite_rounded,
+                                  icon: GameIcons.heart,
                                   label: '${enemyData.health}',
                                   color: HEALTH_COLOR,
                                 ),
                               QvInfoChip(
-                                icon: Symbols.star_rounded,
+                                icon: GameIcons.star,
                                 label: '${enemyData.experience} exp',
-                                color: EXP_COLOR,
+                                color: goldIconColor(context),
                               ),
                             ],
                           ),
@@ -191,7 +191,7 @@ class _EnemySheet extends StatelessWidget {
                           const SizedBox(width: 6),
                           QvInfoChip(
                             raised: true,
-                            icon: Symbols.timer_rounded,
+                            icon: GameIcons.timer,
                             label: _cooldown(attack.cooldown),
                           ),
                         ],
@@ -266,7 +266,7 @@ class _EnemySheet extends StatelessWidget {
 class QvInfoChip extends StatelessWidget {
   final String label;
   final Color? color;
-  final IconData? icon;
+  final QvIconData? icon;
   final bool dim;
   final bool raised;
 
@@ -295,7 +295,7 @@ class QvInfoChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, fill: 1, color: color ?? textColor),
+            QvIcon(icon!, size: 12, color: color ?? textColor),
             const SizedBox(width: 4),
           ] else if (color != null) ...[
             Container(width: 6, height: 6, color: color),

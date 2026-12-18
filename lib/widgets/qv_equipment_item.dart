@@ -4,7 +4,6 @@ import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 class QvEquipmentItem extends StatelessWidget {
   final Equipment? equipment;
@@ -144,7 +143,7 @@ class QvEquipmentItem extends StatelessWidget {
 class _ItemChip extends StatelessWidget {
   final String label;
   final Color? swatch;
-  final IconData? icon;
+  final QvIconData? icon;
   final Color? iconColor;
 
   const _ItemChip(
@@ -168,7 +167,7 @@ class _ItemChip extends StatelessWidget {
             const SizedBox(width: 5),
           ],
           if (icon != null) ...[
-            Icon(icon, size: 13, weight: 700, color: iconColor),
+            QvIcon(icon!, size: 12, color: iconColor ?? colorScheme.onSurface),
             const SizedBox(width: 3),
           ],
           Text(label,
@@ -201,9 +200,7 @@ class _ComparisonChip extends StatelessWidget {
     if (diff == 0) return _ItemChip(label: 'Same $stat');
     return _ItemChip(
       label: '${diff > 0 ? '+' : ''}$diff $stat',
-      icon: diff > 0
-          ? Symbols.arrow_upward_rounded
-          : Symbols.arrow_downward_rounded,
+      icon: diff > 0 ? QvIcons.arrowUp : QvIcons.arrowDown,
       iconColor: diff > 0 ? _better : HEALTH_COLOR,
     );
   }

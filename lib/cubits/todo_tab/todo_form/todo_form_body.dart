@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/todo_tab/time_picker/time_picker_cubit.dart';
 import 'package:questvale/cubits/todo_tab/time_picker/time_picker_view.dart';
 import 'package:questvale/data/models/tag.dart';
@@ -505,7 +505,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
               ),
             ),
             if (isChecked)
-              QvPixelCheckMark(size: 16, color: colorScheme.primary),
+              QvIcon(QvIcons.tick, size: 16, color: colorScheme.primary),
           ],
         ),
       ),
@@ -560,8 +560,8 @@ class _TodoFormBodyState extends State<TodoFormBody>
                     width: 40,
                     height: 44,
                     child: Center(
-                      child: QvPixelGlyph(
-                        type: QvPixelGlyphType.close,
+                      child: QvIcon(
+                        QvIcons.close,
                         size: 12,
                         color: colorScheme.error,
                       ),
@@ -570,12 +570,10 @@ class _TodoFormBodyState extends State<TodoFormBody>
                 ),
               SizedBox(
                 width: 28,
-                child: Icon(
-                  expanded
-                      ? Symbols.expand_less_rounded
-                      : Symbols.expand_more_rounded,
+                child: QvIcon(
+                  expanded ? QvIcons.chevronUp : QvIcons.chevronDown,
                   color: colorScheme.onSurface.withValues(alpha: 0.6),
-                  size: 22,
+                  size: 12,
                 ),
               ),
             ],
@@ -644,13 +642,12 @@ class _TodoFormBodyState extends State<TodoFormBody>
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Symbols.local_fire_department_rounded,
+                QvIcon(
+                  GameIcons.flame,
                   color: colorScheme.primary,
-                  size: 16,
-                  fill: 1,
+                  size: 12,
                 ),
-                const SizedBox(width: 3),
+                const SizedBox(width: 4),
                 Text(
                   '${fields.currentStreak}',
                   style: QvType.small.copyWith(color: colorScheme.primary),
@@ -916,7 +913,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
               ),
             ),
             if (isChecked)
-              QvPixelCheckMark(size: 16, color: colorScheme.primary),
+              QvIcon(QvIcons.tick, size: 16, color: colorScheme.primary),
           ],
         ),
       ),
@@ -959,9 +956,9 @@ class _TodoFormBodyState extends State<TodoFormBody>
               buttonColor: ButtonColor.primary,
               onTap: () => _submitNewTag(callbacks),
               child: Center(
-                child: QvPixelGlyph(
-                  type: QvPixelGlyphType.plus,
-                  size: 14,
+                child: QvIcon(
+                  QvIcons.plus,
+                  size: 16,
                   color: colorScheme.onPrimary,
                 ),
               ),

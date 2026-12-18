@@ -162,8 +162,8 @@ class SkillSlotAssignmentList extends StatelessWidget {
                           ),
                         ),
                         if (here)
-                          QvPixelCheckMark(
-                              size: 18, color: colorScheme.primary),
+                          QvIcon(QvIcons.tick,
+                              size: 16, color: colorScheme.primary),
                       ],
                     ),
                   );

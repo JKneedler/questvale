@@ -17,13 +17,17 @@ class NavBar extends StatelessWidget {
 
   // Width of the sliding QvInsetBackground highlight and the height of the
   // band it (and the icons) sit in — matches the old per-item
-  // QvInsetBackground's own width and its 28px icon + 16px padding.
+  // QvInsetBackground's own width and its icon and padding.
   static const double _highlightWidth = 100;
   static const double _bandHeight = 44;
 
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    // Secondary is nearly the bar's own shade on dark themes.
+    final unselectedColor = colorScheme.brightness == Brightness.light
+        ? colorScheme.secondary
+        : colorScheme.onSurface.withValues(alpha: 0.45);
 
     final Widget band = SafeArea(
       top: false,
@@ -34,9 +38,7 @@ class NavBar extends StatelessWidget {
           SizedBox(height: 8),
           SizedBox(
             width: MediaQuery.of(context).size.width + 20,
-            // 50 comfortably fits the icon slot's natural height (28px
-            // icon + 16px QvInsetBackground padding = 44px) above the
-            // centerSlice border's 36px minimum, with a little headroom.
+            // Fits the band with a little headroom above it.
             // The device's bottom safe-area inset (home indicator etc.)
             // is already handled by the SafeArea above — adding it here
             // too just pushed the row up with dead space above it rather
@@ -78,20 +80,12 @@ class NavBar extends StatelessWidget {
                               onTap: () => onTap(i),
                               behavior: HitTestBehavior.translucent,
                               child: Center(
-                                child: Image.asset(
-                                  'images/ui/icons/${items[i].iconName}-icon.png',
-                                  filterQuality: FilterQuality.none,
-                                  width: 28,
-                                  height: 28,
-                                  fit: BoxFit.contain,
-                                  // Icon PNGs are now plain white glyphs —
-                                  // tint at runtime to primary/secondary
-                                  // per role instead of relying on
-                                  // baked-in color variants.
+                                child: QvIcon(
+                                  items[i].icon,
+                                  size: 32,
                                   color: items[i].selected
                                       ? colorScheme.primary
-                                      : colorScheme.secondary,
-                                  colorBlendMode: BlendMode.srcIn,
+                                      : unselectedColor,
                                 ),
                               ),
                             ),
@@ -123,12 +117,12 @@ class NavBar extends StatelessWidget {
 
 class NavBarItem {
   const NavBarItem({
-    required this.iconName,
+    required this.icon,
     required this.label,
     this.selected = false,
   });
 
-  final String iconName;
+  final QvIconData icon;
   final String label;
   final bool selected;
 }

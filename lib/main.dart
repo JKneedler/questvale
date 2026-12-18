@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/home_page.dart';
 import 'package:questvale/cubits/theme/character_theme_persistence.dart';
 import 'package:questvale/data/questvale_db.dart';
@@ -28,6 +29,10 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
+    // Decoded up front, so an icon never appears a frame after its button.
+    for (final icon in [...QvIcons.all, ...GameIcons.all]) {
+      precacheImage(icon.image, context);
+    }
     return MultiBlocProvider(
       providers: [
         BlocProvider(

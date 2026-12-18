@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
 import 'package:questvale/cubits/settings/settings_cubit.dart';
@@ -440,9 +440,8 @@ class _RowState extends State<_Row> {
                   Text(widget.value!,
                       style: QvType.body.copyWith(color: muted)),
                 if (widget.chevron) ...[
-                  const SizedBox(width: 4),
-                  Icon(Symbols.chevron_right_rounded,
-                      color: muted, size: 22, weight: 700),
+                  const SizedBox(width: 8),
+                  QvIcon(QvIcons.chevronRight, color: muted, size: 12),
                 ],
               ],
             ),
@@ -472,9 +471,8 @@ class _LocalAccountRow extends StatelessWidget {
             style: style.withRadius(5),
             colors: theme.wellColors,
             kind: QvPixelBoxKind.inset,
-            padding: const EdgeInsets.all(10),
-            child:
-                Icon(Symbols.person_rounded, fill: 1, size: 28, color: muted),
+            padding: const EdgeInsets.all(8),
+            child: QvIcon(GameIcons.navPerson, size: 32, color: muted),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -621,7 +619,7 @@ class _OptionWell extends StatelessWidget {
               ),
             ),
             if (selected)
-              QvPixelCheckMark(size: 18, color: colorScheme.primary),
+              QvIcon(QvIcons.tick, size: 16, color: colorScheme.primary),
           ],
         ),
       ),

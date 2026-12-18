@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/equipment_slot_sheet.dart';
@@ -95,8 +95,8 @@ class _SectionLabel extends StatelessWidget {
                       Text(actionLabel!,
                           style: QvType.body
                               .copyWith(color: colorScheme.onSurface)),
-                      Icon(Symbols.chevron_right_rounded,
-                          color: muted, size: 22, weight: 700),
+                      const SizedBox(width: 6),
+                      QvIcon(QvIcons.chevronRight, color: muted, size: 12),
                     ],
                   ),
                 ),
@@ -259,17 +259,13 @@ class _QuestBoardButton extends StatelessWidget {
       onTap: () => TownVisitSheet.showModal(
         context,
         title: 'Quest Board',
-        iconPath: 'images/pixel-icons/portal.png',
+        icon: GameIcons.scroll,
         body: const QuestBoardPage(),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Image.asset('images/pixel-icons/portal.png',
-              width: 28,
-              height: 28,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.none),
+          QvIcon(GameIcons.scroll, size: 32, color: colorScheme.onPrimary),
           const SizedBox(width: 10),
           Text('Quest Board',
               style: QvType.title.copyWith(color: colorScheme.onPrimary)),
@@ -281,11 +277,11 @@ class _QuestBoardButton extends StatelessWidget {
 
 class _Destination {
   final String title;
-  final String iconPath;
+  final QvIconData icon;
   final int requiredLevel;
   final Widget? body;
 
-  const _Destination(this.title, this.iconPath,
+  const _Destination(this.title, this.icon,
       {this.requiredLevel = 0, this.body});
 }
 
@@ -295,16 +291,13 @@ class _DestinationsGrid extends StatelessWidget {
   const _DestinationsGrid();
 
   static const _destinations = [
-    _Destination('Shop', 'images/pixel-icons/all-coins-stack.png'),
-    _Destination('Guild Hall', 'images/pixel-icons/letter.png'),
-    _Destination('Forge', 'images/pixel-icons/anvil-hammer-star.png',
+    _Destination('Shop', GameIcons.coins),
+    _Destination('Guild Hall', GameIcons.letter),
+    _Destination('Forge', GameIcons.anvil,
         requiredLevel: 10, body: ForgePage()),
-    _Destination('Lab', 'images/pixel-icons/potion-star.png',
-        requiredLevel: 20),
-    _Destination('Gemforge', 'images/pixel-icons/jewel-star.png',
-        requiredLevel: 40),
-    _Destination('Reliquary', 'images/pixel-icons/artifact.png',
-        requiredLevel: 80),
+    _Destination('Lab', GameIcons.potion, requiredLevel: 20),
+    _Destination('Gemforge', GameIcons.jewel, requiredLevel: 40),
+    _Destination('Reliquary', GameIcons.artifact, requiredLevel: 80),
   ];
 
   @override
@@ -345,29 +338,25 @@ class _DestinationTile extends StatelessWidget {
       opacity: unlocked ? 1 : 0.5,
       child: QvButton(
         buttonColor: ButtonColor.surfaceContainer,
-        height: 88,
+        height: 96,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         onTap: () => d.body == null
             ? showComingSoonSheet(
                 context,
                 title: d.title,
-                iconPath: d.iconPath,
+                icon: d.icon,
                 note: unlocked ? null : 'Opens at level ${d.requiredLevel}.',
               )
             : TownVisitSheet.showModal(
                 context,
                 title: d.title,
-                iconPath: d.iconPath,
+                icon: d.icon,
                 body: d.body!,
               ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset(d.iconPath,
-                width: 28,
-                height: 28,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.none),
+            QvIcon(d.icon, size: 32, color: colorScheme.onSurface),
             const SizedBox(height: 6),
             Text(
               d.title,
@@ -396,13 +385,13 @@ class _DestinationTile extends StatelessWidget {
 Future<void> showComingSoonSheet(
   BuildContext context, {
   required String title,
-  String? iconPath,
+  QvIconData? icon,
   String? note,
 }) =>
     showShortSheet(
       context,
       title: title,
-      iconPath: iconPath,
+      icon: icon,
       lines: ['Coming soon.', if (note != null) note],
     );
 
@@ -411,7 +400,7 @@ Future<void> showShortSheet(
   BuildContext context, {
   required String title,
   required List<String> lines,
-  String? iconPath,
+  QvIconData? icon,
 }) {
   return showNavAwareModalSheet<void>(
     context,
@@ -429,13 +418,9 @@ Future<void> showShortSheet(
             children: [
               QvSheetHeader(
                 title: title,
-                leading: iconPath == null
+                leading: icon == null
                     ? null
-                    : Image.asset(iconPath,
-                        width: 32,
-                        height: 32,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.none),
+                    : QvIcon(icon, size: 32, color: colorScheme.onSurface),
               ),
               for (int i = 0; i < lines.length; i++) ...[
                 if (i > 0) const SizedBox(height: 4),
@@ -481,8 +466,8 @@ class _SkillsCard extends StatelessWidget {
                     width: size,
                     height: size,
                     child: Center(
-                      child: QvPixelGlyph(
-                        type: QvPixelGlyphType.plus,
+                      child: QvIcon(
+                        QvIcons.plus,
                         size: 16,
                         color: colorScheme.onSurface.withValues(alpha: 0.35),
                       ),
@@ -521,13 +506,14 @@ class _EquipmentCard extends StatelessWidget {
         const height = 68.0;
         final half = (constraints.maxWidth - spacing) / 2;
         final quarter = (constraints.maxWidth - spacing * 3) / 4;
-        Widget slot(double width, String label, EquipmentSlot slot,
-                Equipment? equipment,
+        Widget slot(double width, String label, QvIconData emptyIcon,
+                EquipmentSlot slot, Equipment? equipment,
                 {int? ringSlot}) =>
             _EquipmentSlotBox(
               width: width,
               height: height,
               label: label,
+              emptyIcon: emptyIcon,
               iconPath: equipment?.iconPath(cls),
               rarity: equipment?.rarity,
               onTap: () => showEquipmentSlotSheet(context,
@@ -539,12 +525,13 @@ class _EquipmentCard extends StatelessWidget {
             Row(
               spacing: spacing,
               children: [
-                slot(half, 'Weapon', EquipmentSlot.weapon,
-                    character.equippedWeapon),
+                slot(half, 'Weapon', GameIcons.slotWeaponFor(cls),
+                    EquipmentSlot.weapon, character.equippedWeapon),
                 _EquipmentSlotBox(
                   width: half,
                   height: height,
                   label: 'Artifact',
+                  emptyIcon: GameIcons.slotArtifact,
                   dimmed: true,
                   onTap: () => showComingSoonSheet(context, title: 'Artifact'),
                 ),
@@ -553,25 +540,25 @@ class _EquipmentCard extends StatelessWidget {
             Row(
               spacing: spacing,
               children: [
-                slot(quarter, 'Helmet', EquipmentSlot.head,
-                    character.equippedHelmet),
-                slot(quarter, 'Chest', EquipmentSlot.body,
-                    character.equippedChestplate),
-                slot(quarter, 'Gloves', EquipmentSlot.hands,
-                    character.equippedGloves),
-                slot(quarter, 'Boots', EquipmentSlot.feet,
+                slot(quarter, 'Helmet', GameIcons.slotHelmetFor(cls),
+                    EquipmentSlot.head, character.equippedHelmet),
+                slot(quarter, 'Chest', GameIcons.slotChestFor(cls),
+                    EquipmentSlot.body, character.equippedChestplate),
+                slot(quarter, 'Gloves', GameIcons.slotGloves,
+                    EquipmentSlot.hands, character.equippedGloves),
+                slot(quarter, 'Boots', GameIcons.slotBoots, EquipmentSlot.feet,
                     character.equippedBoots),
               ],
             ),
             Row(
               spacing: spacing,
               children: [
-                slot(quarter, 'Amulet', EquipmentSlot.neck,
-                    character.equippedAmulet),
-                slot(quarter, 'Ring', EquipmentSlot.ring,
+                slot(quarter, 'Amulet', GameIcons.slotAmulet,
+                    EquipmentSlot.neck, character.equippedAmulet),
+                slot(quarter, 'Ring', GameIcons.slotRing, EquipmentSlot.ring,
                     character.equippedRing1,
                     ringSlot: 1),
-                slot(quarter, 'Ring', EquipmentSlot.ring,
+                slot(quarter, 'Ring', GameIcons.slotRing, EquipmentSlot.ring,
                     character.equippedRing2,
                     ringSlot: 2),
               ],
@@ -589,6 +576,7 @@ class _EquipmentSlotBox extends StatelessWidget {
   final double width;
   final double height;
   final String label;
+  final QvIconData emptyIcon;
   final String? iconPath;
   final Rarity? rarity;
   final bool dimmed;
@@ -598,6 +586,7 @@ class _EquipmentSlotBox extends StatelessWidget {
     required this.width,
     required this.height,
     required this.label,
+    required this.emptyIcon,
     required this.onTap,
     this.iconPath,
     this.rarity,
@@ -625,17 +614,31 @@ class _EquipmentSlotBox extends StatelessWidget {
         ),
       );
     } else {
+      // The wide pair has room for its name beside the icon; the rest put it
+      // underneath.
+      final wide = width > height * 1.5;
       box = _Well(
         width: width,
         height: height,
         child: Center(
-          child: Text(
-            dimmed ? '$label\nComing soon' : label,
-            textAlign: TextAlign.center,
-            style: QvType.small.copyWith(
-              color: colorScheme.onSurface.withValues(alpha: 0.45),
-              height: 1.3,
-            ),
+          child: Flex(
+            direction: wide ? Axis.horizontal : Axis.vertical,
+            mainAxisSize: MainAxisSize.min,
+            spacing: wide ? 10 : 4,
+            children: [
+              QvIcon(
+                emptyIcon,
+                size: 32,
+                color: colorScheme.onSurface.withValues(alpha: 0.35),
+              ),
+              Text(
+                dimmed ? '$label\nComing soon' : label,
+                style: QvType.small.copyWith(
+                  color: colorScheme.onSurface.withValues(alpha: 0.45),
+                  height: wide ? 1.3 : 1,
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -668,11 +671,12 @@ class _PotionsCard extends StatelessWidget {
               _Well(
                 width: 44,
                 height: 44,
-                padding: const EdgeInsets.all(8),
-                child: Opacity(
-                  opacity: 0.4,
-                  child: Image.asset('images/pixel-icons/potion-star.png',
-                      fit: BoxFit.contain, filterQuality: FilterQuality.none),
+                child: Center(
+                  child: QvIcon(
+                    GameIcons.potion,
+                    size: 32,
+                    color: colorScheme.onSurface.withValues(alpha: 0.35),
+                  ),
                 ),
               ),
             const Spacer(),

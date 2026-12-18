@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/game_icons.dart';
 
 /// Shared modal-sheet chrome for the add-todo and edit-todo screens.
 /// Callers supply their own header (cancel/save actions differ between add
@@ -42,7 +42,7 @@ class TodoFormHeader extends StatelessWidget {
     super.key,
     required this.onCancel,
     required this.onConfirm,
-    this.confirmIcon = Symbols.check,
+    this.confirmIcon = QvIcons.tick,
     this.title,
   });
 
@@ -51,7 +51,7 @@ class TodoFormHeader extends StatelessWidget {
 
   final VoidCallback onCancel;
   final VoidCallback? onConfirm;
-  final IconData confirmIcon;
+  final QvIconData confirmIcon;
 
   static const double _buttonHeight = 44;
   static const double _buttonWidth = _buttonHeight * 2;
@@ -80,9 +80,9 @@ class TodoFormHeader extends StatelessWidget {
             buttonColor: ButtonColor.surface,
             onTap: onCancel,
             child: Center(
-              child: QvPixelGlyph(
-                type: QvPixelGlyphType.close,
-                size: 18,
+              child: QvIcon(
+                QvIcons.close,
+                size: 20,
                 color: colorScheme.onSurface,
               ),
             ),
@@ -101,13 +101,7 @@ class TodoFormHeader extends StatelessWidget {
             buttonColor: ButtonColor.primary,
             onTap: onConfirm,
             child: Center(
-              child: confirmIcon == Symbols.add
-                  ? QvPixelGlyph(
-                      type: QvPixelGlyphType.plus,
-                      size: 18,
-                      color: confirmColor,
-                    )
-                  : QvPixelCheckMark(size: 20, color: confirmColor),
+              child: QvIcon(confirmIcon, size: 20, color: confirmColor),
             ),
           ),
         ],
@@ -134,12 +128,10 @@ class TodoFormDeleteButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Symbols.delete_rounded,
+          QvIcon(
+            GameIcons.bin,
             color: colorScheme.error,
             size: 20,
-            weight: 600,
-            fill: 1,
           ),
           const SizedBox(width: 8),
           Text(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/combat_status_card.dart';
@@ -67,8 +67,8 @@ class TodosOverviewView extends StatelessWidget {
               }
             },
             child: Center(
-              child: QvPixelGlyph(
-                type: QvPixelGlyphType.plus,
+              child: QvIcon(
+                QvIcons.plus,
                 size: 24,
                 color: colorScheme.onPrimary,
               ),
@@ -81,7 +81,7 @@ class TodosOverviewView extends StatelessWidget {
                 // Holds the title centred; the default leading pops.
                 leading: const SizedBox(width: 60),
                 trailingButton: QvAppBarButton(
-                  button: '⋯',
+                  icon: QvIcons.dots,
                   onTap: () => showModalBottomSheet(
                     context: context,
                     backgroundColor: Colors.transparent,
@@ -151,7 +151,7 @@ class TodosOverviewMenuSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _MenuRow(
-                icon: Symbols.sort_rounded,
+                icon: GameIcons.sort,
                 label: 'Sort',
                 hint: cubit.state.sort == TodoSort.dueDate
                     ? null
@@ -167,8 +167,8 @@ class TodosOverviewMenuSheet extends StatelessWidget {
             const _MenuDivider(),
             _MenuRow(
                 icon: cubit.state.viewMode == TodosViewMode.calendar
-                    ? Symbols.list_rounded
-                    : Symbols.calendar_month_rounded,
+                    ? GameIcons.list
+                    : GameIcons.calendarMonth,
                 label: cubit.state.viewMode == TodosViewMode.calendar
                     ? 'Swap to List View'
                     : 'Swap to Calendar View',
@@ -373,7 +373,7 @@ class _FilterOptionRow extends StatelessWidget {
             ),
           ),
           if (isSelected)
-            QvPixelCheckMark(size: 18, color: colorScheme.primary),
+            QvIcon(QvIcons.tick, size: 16, color: colorScheme.primary),
         ],
       ),
     );
@@ -434,7 +434,7 @@ class _MenuRow extends StatelessWidget {
   /// active filter/sort) — null hides it, leaving just the plain label.
   final String? hint;
 
-  final IconData icon;
+  final QvIconData icon;
 
   const _MenuRow(
       {required this.icon,
@@ -449,7 +449,7 @@ class _MenuRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(icon, color: colorScheme.primary, size: 20, fill: 1),
+          QvIcon(icon, color: colorScheme.primary, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

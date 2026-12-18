@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_state.dart';
@@ -20,8 +20,7 @@ String _slug(String s) => s.toLowerCase().replaceAll(' ', '-');
 String _range(int min, int max) => min == max ? '$min' : '$min-$max';
 
 /// Each zone's own colour (the middle value of its row in the vault's
-/// Color Palette note). The zone's identity on the board: real zone emblems are still to
-/// be drawn.
+/// Color Palette note), behind its emblem on the board.
 const _zoneColors = <String, Color>{
   'fieldlands': Color(0xFFC49460),
   'verdant-hollow': Color(0xFF6A9E53),
@@ -70,7 +69,6 @@ class _QuestBoardState extends State<QuestBoard> {
           : _ZoneDetail(
               key: ValueKey(zone.id),
               zone: zone,
-              number: zones.indexOf(zone) + 1,
               level: level,
               onBack: () => setState(() => _zone = null),
             ),
@@ -78,19 +76,18 @@ class _QuestBoardState extends State<QuestBoard> {
   }
 }
 
-/// The zone's colour as a small raised tile holding its number.
+/// The zone's colour as a small raised tile holding its emblem.
 class _ZoneEmblem extends StatelessWidget {
   final QuestZone zone;
-  final int number;
 
   const _ZoneEmblem({
     required this.zone,
-    required this.number,
   });
 
   @override
   Widget build(BuildContext context) {
     const style = QvPixelStyle.standard;
+    final icon = GameIcons.zoneEmblems[zone.id];
     final main = _zoneColors[zone.id] ?? const Color(0xFF9A9A9A);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     return SizedBox(
@@ -105,8 +102,8 @@ class _ZoneEmblem extends StatelessWidget {
         ),
         padding: EdgeInsets.only(bottom: depth),
         child: Center(
-          child: Text('$number',
-              style: QvType.title.copyWith(color: _emblemInk, height: 1)),
+          child:
+              icon == null ? null : QvIcon(icon, size: 32, color: _emblemInk),
         ),
       ),
     );
@@ -171,7 +168,6 @@ class _ZoneList extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, index) => _ZoneCard(
                 zone: zones[index],
-                number: index + 1,
                 level: level,
                 onTap: () => onOpen(zones[index]),
               ),
@@ -185,13 +181,11 @@ class _ZoneList extends StatelessWidget {
 
 class _ZoneCard extends StatelessWidget {
   final QuestZone zone;
-  final int number;
   final int level;
   final VoidCallback onTap;
 
   const _ZoneCard({
     required this.zone,
-    required this.number,
     required this.level,
     required this.onTap,
   });
@@ -216,7 +210,7 @@ class _ZoneCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                _ZoneEmblem(zone: zone, number: number),
+                _ZoneEmblem(zone: zone),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -237,13 +231,10 @@ class _ZoneCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
-                  locked ? Symbols.lock_rounded : Symbols.chevron_right_rounded,
-                  color: muted,
-                  size: locked ? 18 : 22,
-                  weight: 700,
-                  fill: 1,
-                ),
+                if (locked)
+                  QvIcon(GameIcons.lock, color: muted, size: 16)
+                else
+                  QvIcon(QvIcons.chevronRight, color: muted, size: 12),
                 const SizedBox(width: 4),
               ],
             ),
@@ -281,14 +272,12 @@ class _ZoneCard extends StatelessWidget {
 
 class _ZoneDetail extends StatelessWidget {
   final QuestZone zone;
-  final int number;
   final int level;
   final VoidCallback onBack;
 
   const _ZoneDetail({
     super.key,
     required this.zone,
-    required this.number,
     required this.level,
     required this.onBack,
   });
@@ -316,7 +305,8 @@ class _ZoneDetail extends StatelessWidget {
           child: Text(text, style: QvType.body.copyWith(color: muted)),
         );
 
-    Widget chip(String label, {Color? dot}) => QvPixelBox(
+    Widget chip(String label, {QvIconData? icon, Color? iconColor}) =>
+        QvPixelBox(
           style: style.withRadius(5),
           colors: theme.wellColors,
           kind: QvPixelBoxKind.inset,
@@ -325,9 +315,9 @@ class _ZoneDetail extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (dot != null) ...[
-                Container(width: 8, height: 8, color: dot),
-                const SizedBox(width: 6),
+              if (icon != null) ...[
+                QvIcon(icon, size: 12, color: iconColor ?? muted),
+                const SizedBox(width: 5),
               ],
               Text(label,
                   style: QvType.small
@@ -356,8 +346,8 @@ class _ZoneDetail extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Symbols.chevron_left_rounded,
-                      color: muted, size: 22, weight: 700),
+                  QvIcon(QvIcons.chevronLeft, color: muted, size: 12),
+                  const SizedBox(width: 6),
                   Text('All zones',
                       style:
                           QvType.body.copyWith(color: colorScheme.onSurface)),
@@ -382,7 +372,7 @@ class _ZoneDetail extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          _ZoneEmblem(zone: zone, number: number),
+                          _ZoneEmblem(zone: zone),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -412,9 +402,12 @@ class _ZoneDetail extends StatelessWidget {
                           chip(encounters),
                           if (zone.maxGold > 0)
                             chip('${_range(zone.minGold, zone.maxGold)} gold',
-                                dot: GOLD_COLOR),
+                                icon: GameIcons.goldCoin,
+                                iconColor: goldIconColor(context)),
                           if (zone.experience > 0)
-                            chip('${zone.experience} exp', dot: EXP_COLOR),
+                            chip('${zone.experience} exp',
+                                icon: GameIcons.star,
+                                iconColor: goldIconColor(context)),
                         ],
                       ),
                     ],
@@ -546,15 +539,13 @@ class _EnemyRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Symbols.favorite_rounded,
-              size: 14, color: HEALTH_COLOR, fill: 1),
+          const QvIcon(GameIcons.heart, size: 12, color: HEALTH_COLOR),
           const SizedBox(width: 4),
           Text('${enemy.health}',
               style: QvType.body
                   .copyWith(color: colorScheme.onSurface, height: 1)),
           const SizedBox(width: 6),
-          Icon(Symbols.chevron_right_rounded,
-              color: muted, size: 22, weight: 700),
+          QvIcon(QvIcons.chevronRight, color: muted, size: 12),
         ],
       ),
     );

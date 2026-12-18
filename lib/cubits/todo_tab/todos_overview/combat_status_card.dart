@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.dart';
@@ -270,7 +270,7 @@ class _SkillCooldownSlot extends StatelessWidget {
                 DataFormatters.formatCountdown(remaining),
                 style: QvType.body.copyWith(color: Colors.white),
               )
-            : const QvPixelCheckMark(size: 18, color: Colors.white),
+            : const QvIcon(QvIcons.tick, size: 16, color: Colors.white),
       ),
     );
   }
@@ -367,8 +367,12 @@ class _EnemyCard extends StatelessWidget {
             width: 44,
             height: 44,
             filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) =>
-                Icon(Symbols.question_mark_rounded, color: dimmed, size: 28),
+            errorBuilder: (_, __, ___) => SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                    child:
+                        QvIcon(GameIcons.question, color: dimmed, size: 24))),
           );
 
     return GestureDetector(
@@ -513,14 +517,11 @@ class _Vitals extends StatelessWidget {
                               height: 1,
                             ),
                           ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          isExpanded
-                              ? Symbols.keyboard_arrow_up_rounded
-                              : Symbols.keyboard_arrow_down_rounded,
+                        const SizedBox(width: 8),
+                        QvIcon(
+                          isExpanded ? QvIcons.chevronUp : QvIcons.chevronDown,
                           color: colorScheme.onSurface.withValues(alpha: 0.6),
-                          size: 22,
-                          weight: 700,
+                          size: 12,
                         ),
                       ],
                     ),
