@@ -170,6 +170,34 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final dividerColor = colorScheme.onSurface.withValues(alpha: 0.15);
+    final style = QvPixelStyleScope.of(context);
+    if (style != null && style.bubbleLayout) {
+      // Soft Bubble style: the label sits in its own inset pill.
+      final theme = context.watch<ThemeCubit>().state.theme;
+      return Row(
+        children: [
+          Expanded(child: Container(height: 2, color: dividerColor)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: QvPixelBox(
+              style: style.withRadius(5),
+              colors: theme.surfaceColors,
+              kind: QvPixelBoxKind.inset,
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              child: Text(
+                label,
+                style: QvTextStyles.body.copyWith(
+                  fontWeight: FontWeight.bold,
+                  height: 1,
+                  color: colorScheme.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: Container(height: 2, color: dividerColor)),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(child: Container(height: 1, color: dividerColor)),
@@ -293,8 +321,7 @@ class _ApBadge extends StatelessWidget {
 class _SkillCooldownRow extends StatelessWidget {
   final List<BaseActiveSkill> skills;
   final Map<String, ScheduledTimer> skillCooldowns;
-  const _SkillCooldownRow(
-      {required this.skills, required this.skillCooldowns});
+  const _SkillCooldownRow({required this.skills, required this.skillCooldowns});
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +401,9 @@ class _SkillCooldownSlot extends StatelessWidget {
                 DataFormatters.formatCountdown(remaining),
                 style: QvTextStyles.itemTitle.copyWith(color: Colors.white),
               )
-            : const Icon(Symbols.check, color: Colors.white, size: 20),
+            : (QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
+                ? const QvPixelCheckMark(size: 18, color: Colors.white)
+                : const Icon(Symbols.check, color: Colors.white, size: 20),
       ),
     );
   }

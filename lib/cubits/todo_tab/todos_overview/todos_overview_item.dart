@@ -26,6 +26,32 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
     final todoCubit = context.read<TodosOverviewCubit>();
     final isPastDue = widget.todo.dueDate != null &&
         widget.todo.dueDate!.isBefore(DateTime.now());
+    // Soft Bubble style: metadata reads as pill chips rather than bare
+    // icons and text.
+    final bubble = QvPixelStyleScope.of(context)?.bubbleLayout ?? false;
+    final dimmed = colorScheme.onSurface.withValues(alpha: 0.5);
+    final chips = <Widget>[
+      if (widget.todo.isHabit)
+        _MetaChip(
+          icon: Symbols.local_fire_department_rounded,
+          label: '${widget.todo.currentStreak}',
+          color: colorScheme.primary,
+        ),
+      if (widget.todo.difficulty != DifficultyLevel.trivial)
+        _MetaChip(
+          icon: Symbols.trophy_rounded,
+          label: widget.todo.difficulty.name,
+          color: widget.todo.difficulty.color,
+          labelColor: dimmed,
+        ),
+      if (widget.todo.dueDate != null)
+        _MetaChip(
+          icon: Symbols.event_rounded,
+          label: DataFormatters.formatDateTime(
+              widget.todo.dueDate!, widget.todo.hasTime),
+          color: isPastDue ? colorScheme.error : dimmed,
+        ),
+    ];
 
     return AnimatedOpacity(
       opacity: _fadingOut ? 0 : 1,
@@ -138,49 +164,57 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                                 color: colorScheme.onSurface
                                     .withValues(alpha: 0.5)),
                           ),
-                        Row(
-                          children: [
-                            if (widget.todo.isHabit)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Symbols.local_fire_department,
-                                    color: colorScheme.primary,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '${widget.todo.currentStreak}',
-                                    style: QvTextStyles.caption.copyWith(
-                                      fontWeight: FontWeight.bold,
+                        if (bubble && chips.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2, right: 12),
+                            child: Wrap(
+                                spacing: 6, runSpacing: 6, children: chips),
+                          ),
+                        if (!bubble)
+                          Row(
+                            children: [
+                              if (widget.todo.isHabit)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Symbols.local_fire_department,
                                       color: colorScheme.primary,
+                                      size: 16,
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                ],
-                              ),
-                            if (widget.todo.difficulty !=
-                                DifficultyLevel.trivial)
-                              Icon(
-                                Symbols.trophy,
-                                color: widget.todo.difficulty.color,
-                                size: 18,
-                              ),
-                            const SizedBox(width: 6),
-                            if (widget.todo.dueDate != null)
-                              Text(
-                                DataFormatters.formatDateTime(
-                                    widget.todo.dueDate!, widget.todo.hasTime),
-                                style: QvTextStyles.body.copyWith(
-                                  color: isPastDue
-                                      ? colorScheme.error
-                                      : colorScheme.onSurface
-                                          .withValues(alpha: 0.5),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      '${widget.todo.currentStreak}',
+                                      style: QvTextStyles.caption.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                 ),
-                              ),
-                          ],
-                        ),
+                              if (widget.todo.difficulty !=
+                                  DifficultyLevel.trivial)
+                                Icon(
+                                  Symbols.trophy,
+                                  color: widget.todo.difficulty.color,
+                                  size: 18,
+                                ),
+                              const SizedBox(width: 6),
+                              if (widget.todo.dueDate != null)
+                                Text(
+                                  DataFormatters.formatDateTime(
+                                      widget.todo.dueDate!,
+                                      widget.todo.hasTime),
+                                  style: QvTextStyles.body.copyWith(
+                                    color: isPastDue
+                                        ? colorScheme.error
+                                        : colorScheme.onSurface
+                                            .withValues(alpha: 0.5),
+                                  ),
+                                ),
+                            ],
+                          ),
                       ],
                     ),
                   ),
@@ -194,6 +228,50 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
   }
 }
 
+// A small inset pill holding one piece of a to-do's metadata (streak,
+// difficulty, due date) — the Soft Bubble style's version of the plain
+// icon/text row.
+class _MetaChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color? labelColor;
+
+  const _MetaChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    this.labelColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = QvPixelStyleScope.of(context)!;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    return QvPixelBox(
+      style: style.withRadius(5),
+      colors: theme.surfaceColors,
+      kind: QvPixelBoxKind.inset,
+      padding: const EdgeInsets.fromLTRB(7, 4, 9, 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 14, fill: 1),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: QvTextStyles.caption.copyWith(
+              fontWeight: FontWeight.bold,
+              color: labelColor ?? color,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class MultiCheckIndicator extends StatelessWidget {
   final int count;
   const MultiCheckIndicator({super.key, required this.count});
@@ -201,6 +279,41 @@ class MultiCheckIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final style = QvPixelStyleScope.of(context);
+    if (style != null && style.bubbleLayout) {
+      // A small primary-colored "add one" bubble with the running count
+      // under it.
+      final theme = context.watch<ThemeCubit>().state.theme;
+      return SizedBox(
+        width: 24,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 3,
+          children: [
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: QvPixelBox(
+                style: style.withRadius(4),
+                colors: theme.primaryColors,
+                compact: true,
+                child: Center(
+                  child: Icon(Symbols.add_rounded,
+                      size: 18, weight: 900, color: colorScheme.onPrimary),
+                ),
+              ),
+            ),
+            Text(
+              '$count',
+              style: QvTextStyles.caption.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                  height: 1),
+            ),
+          ],
+        ),
+      );
+    }
     return SizedBox(
       width: 24,
       child: Column(

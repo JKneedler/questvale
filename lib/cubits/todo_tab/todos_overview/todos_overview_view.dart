@@ -19,6 +19,7 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 class TodosOverviewView extends StatelessWidget {
   static const _todoTabIndex = 1;
+  static const _bubbleFont = 'Pixel2';
 
   const TodosOverviewView({super.key});
 
@@ -31,122 +32,133 @@ class TodosOverviewView extends StatelessWidget {
     // are separate routes and stay Classic.
     final uiStyle = context.watch<UiStyleCubit>().state;
 
+    final bubble = uiStyle?.bubbleLayout ?? false;
+    final theme = Theme.of(context);
+
     return QvPixelStyleScope(
       style: uiStyle,
-      child: MultiBlocListener(
-        listeners: [
-          BlocListener<NavCubit, NavState>(
-            // The World tab is where combat actually happens, and
-            // IndexedStack keeps every tab mounted forever —
-            // TodosOverviewCubit's quest/encounter snapshot (feeding
-            // CombatStatusCard's enemy row) would otherwise go stale the
-            // moment the player leaves and returns.
-            listenWhen: (previous, current) =>
-                current.tab == _todoTabIndex && previous.tab != _todoTabIndex,
-            listener: (context, state) => todoCubit.loadCharacter(),
-          ),
-          BlocListener<TodosOverviewCubit, TodosOverviewState>(
-            listenWhen: (previous, current) =>
-                current.lastEnemyDamageTaken != null &&
-                current.lastEnemyDamageTaken != previous.lastEnemyDamageTaken,
-            listener: (context, state) =>
-                showDamageToast(context, state.lastEnemyDamageTaken!),
-          ),
-        ],
-        child: Scaffold(
-          floatingActionButton: QvButton(
-            width: 60,
-            height: 60,
-            onTap: () async {
-              Character? character = todoCubit.state.character;
-              if (character != null) {
-                final isCalendarView =
-                    todoCubit.state.viewMode == TodosViewMode.calendar;
-                await AddTodoPage.showModal(
-                  context,
-                  () => todoCubit.loadCharacter(),
-                  character.id,
-                  initialDueDate: isCalendarView
-                      ? context.read<TodosCalendarCubit>().state.selectedDate
-                      : null,
-                );
-              }
-            },
-            child: Center(
-              child: Image.asset(
-                'images/pixel-icons/plus.png',
-                filterQuality: FilterQuality.none,
-                width: 40,
-                height: 40,
+      // Soft Bubble style: a rounder cut of the same pixel typeface.
+      child: Theme(
+        data: bubble
+            ? theme.copyWith(
+                textTheme: theme.textTheme.apply(fontFamily: _bubbleFont))
+            : theme,
+        child: MultiBlocListener(
+          listeners: [
+            BlocListener<NavCubit, NavState>(
+              // The World tab is where combat actually happens, and
+              // IndexedStack keeps every tab mounted forever —
+              // TodosOverviewCubit's quest/encounter snapshot (feeding
+              // CombatStatusCard's enemy row) would otherwise go stale the
+              // moment the player leaves and returns.
+              listenWhen: (previous, current) =>
+                  current.tab == _todoTabIndex && previous.tab != _todoTabIndex,
+              listener: (context, state) => todoCubit.loadCharacter(),
+            ),
+            BlocListener<TodosOverviewCubit, TodosOverviewState>(
+              listenWhen: (previous, current) =>
+                  current.lastEnemyDamageTaken != null &&
+                  current.lastEnemyDamageTaken != previous.lastEnemyDamageTaken,
+              listener: (context, state) =>
+                  showDamageToast(context, state.lastEnemyDamageTaken!),
+            ),
+          ],
+          child: Scaffold(
+            floatingActionButton: QvButton(
+              width: 60,
+              height: 60,
+              onTap: () async {
+                Character? character = todoCubit.state.character;
+                if (character != null) {
+                  final isCalendarView =
+                      todoCubit.state.viewMode == TodosViewMode.calendar;
+                  await AddTodoPage.showModal(
+                    context,
+                    () => todoCubit.loadCharacter(),
+                    character.id,
+                    initialDueDate: isCalendarView
+                        ? context.read<TodosCalendarCubit>().state.selectedDate
+                        : null,
+                  );
+                }
+              },
+              child: Center(
+                child: Image.asset(
+                  'images/pixel-icons/plus.png',
+                  filterQuality: FilterQuality.none,
+                  width: 40,
+                  height: 40,
+                ),
               ),
             ),
-          ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          body: Column(
-            children: [
-              QvAppBar(
-                // Temporary: cycles the previewed UI style without leaving
-                // the page. Remove once a style is chosen.
-                leading: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => context.read<UiStyleCubit>().cycle(),
-                  child: SizedBox(
-                    width: 60,
-                    height: 40,
-                    child: Center(
-                      child: Text(
-                        uiStyle?.displayName.split(' ').last ?? 'Classic',
-                        style: QvTextStyles.caption.copyWith(
-                            color:
-                                colorScheme.onSurface.withValues(alpha: 0.5)),
+            floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+            body: Column(
+              children: [
+                QvAppBar(
+                  // Temporary: cycles the previewed UI style without leaving
+                  // the page. Remove once a style is chosen.
+                  leading: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => context.read<UiStyleCubit>().cycle(),
+                    child: SizedBox(
+                      width: 60,
+                      height: 40,
+                      child: Center(
+                        child: Text(
+                          uiStyle?.displayName.split(' ').last ?? 'Classic',
+                          style: QvTextStyles.caption.copyWith(
+                              color:
+                                  colorScheme.onSurface.withValues(alpha: 0.5)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  trailingButton: QvAppBarButton(
+                    button: '⋯',
+                    onTap: () => showModalBottomSheet(
+                      context: context,
+                      backgroundColor: Colors.transparent,
+                      builder: (context) => BlocProvider.value(
+                        value: todoCubit,
+                        child: const TodosOverviewMenuSheet(),
                       ),
                     ),
                   ),
                 ),
-                trailingButton: QvAppBarButton(
-                  button: '⋯',
-                  onTap: () => showModalBottomSheet(
-                    context: context,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => BlocProvider.value(
-                      value: todoCubit,
-                      child: const TodosOverviewMenuSheet(),
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
                     ),
+                    child: BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
+                        builder: (context, todosOverviewState) {
+                      if (todosOverviewState.viewMode ==
+                          TodosViewMode.calendar) {
+                        return const TodosCalendarBody();
+                      }
+                      final visibleTodos = todosOverviewState.visibleTodos;
+                      return QvFadingScrollable(
+                        child: ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: visibleTodos.length + 1,
+                            padding: EdgeInsets.symmetric(
+                                horizontal: bubble ? 10 : 6, vertical: 10),
+                            itemBuilder: (context, index) {
+                              if (index == 0) {
+                                return const CombatStatusCard();
+                              }
+                              final todo = visibleTodos[index - 1];
+                              return TodosOverviewItem(
+                                  key: ValueKey(todo.id), todo: todo);
+                            }),
+                      );
+                    }),
                   ),
                 ),
-              ),
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface,
-                  ),
-                  child: BlocBuilder<TodosOverviewCubit, TodosOverviewState>(
-                      builder: (context, todosOverviewState) {
-                    if (todosOverviewState.viewMode == TodosViewMode.calendar) {
-                      return const TodosCalendarBody();
-                    }
-                    final visibleTodos = todosOverviewState.visibleTodos;
-                    return QvFadingScrollable(
-                      child: ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: visibleTodos.length + 1,
-                          padding: const EdgeInsets.only(
-                              left: 6, right: 6, top: 10, bottom: 10),
-                          itemBuilder: (context, index) {
-                            if (index == 0) {
-                              return const CombatStatusCard();
-                            }
-                            final todo = visibleTodos[index - 1];
-                            return TodosOverviewItem(
-                                key: ValueKey(todo.id), todo: todo);
-                          }),
-                    );
-                  }),
-                ),
-              ),
-            ],
+              ],
+            ),
+            backgroundColor: colorScheme.surface,
           ),
-          backgroundColor: colorScheme.surface,
         ),
       ),
     );
