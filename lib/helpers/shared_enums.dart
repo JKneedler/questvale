@@ -44,8 +44,7 @@ enum Rarity {
   }
 
   // The rarity's Main/Light/Dark tones (the vault's Color Palette "Rarity
-  // Level Colors" table), for code-drawn UI styles that paint a rarity
-  // frame instead of using borderAssetPath's texture.
+  // Level Colors" table).
   QvPixelColors get pixelColors {
     switch (this) {
       case Rarity.common:
@@ -59,54 +58,6 @@ enum Rarity {
       case Rarity.legendary:
         return QvPixelColors.rarityLegendary;
     }
-  }
-
-  String get borderAssetPath {
-    switch (this) {
-      case Rarity.common:
-        return 'images/ui/borders/border-rarity-common-mini.png';
-      case Rarity.uncommon:
-        return 'images/ui/borders/border-rarity-uncommon-mini.png';
-      case Rarity.rare:
-        return 'images/ui/borders/border-rarity-rare-mini.png';
-      case Rarity.epic:
-        return 'images/ui/borders/border-rarity-epic-mini.png';
-      case Rarity.legendary:
-        return 'images/ui/borders/border-rarity-legendary-mini.png';
-    }
-  }
-
-  String get buttonAssetPath {
-    switch (this) {
-      case Rarity.common:
-        return 'images/ui/buttons/button-rarity-common.png';
-      case Rarity.uncommon:
-        return 'images/ui/buttons/button-rarity-uncommon.png';
-      case Rarity.rare:
-        return 'images/ui/buttons/button-rarity-rare.png';
-      case Rarity.epic:
-        return 'images/ui/buttons/button-rarity-epic.png';
-      case Rarity.legendary:
-        return 'images/ui/buttons/button-rarity-legendary.png';
-    }
-  }
-}
-
-// Was ButtonColor.getColor(Rarity) on qv_button.dart itself — moved here
-// (app-side) as part of the jk_pixel_ui extraction, since ButtonColor is
-// now a fully generic library enum with no knowledge of Questvale's Rarity.
-ButtonColor rarityButtonColor(Rarity rarity) {
-  switch (rarity) {
-    case Rarity.common:
-      return ButtonColor.common;
-    case Rarity.uncommon:
-      return ButtonColor.uncommon;
-    case Rarity.rare:
-      return ButtonColor.rare;
-    case Rarity.epic:
-      return ButtonColor.epic;
-    case Rarity.legendary:
-      return ButtonColor.legendary;
   }
 }
 

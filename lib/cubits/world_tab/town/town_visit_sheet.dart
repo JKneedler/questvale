@@ -78,12 +78,8 @@ class TownVisitSheet extends StatelessWidget {
   }
 }
 
-/// Plain header — icon + title, a close button, nothing else. Previously an
-/// ornate QvMetalCornerBorder "banner" box; simplified (per feedback, the
-/// fancy pixel-art border wasn't earning its keep on every single town
-/// destination) to match QvPickerSheet's own lighter header shape exactly,
-/// just with the destination's icon added in front of the title. The two
-/// sheet styles now share one header language instead of two.
+/// Plain header — icon + title, a close button, nothing else. Matches
+/// QvPickerSheet's header, with the destination's icon in front.
 class _TownVisitHeader extends StatelessWidget {
   const _TownVisitHeader({required this.title, required this.iconPath});
 
@@ -118,10 +114,7 @@ class _TownVisitHeader extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: ((QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
-                        ? QvType.title
-                        : QvTextStyles.emphasis)
-                    .copyWith(color: colorScheme.onSurface),
+                style: QvType.title.copyWith(color: colorScheme.onSurface),
               ),
             ),
             const SizedBox(width: 12),

@@ -8,7 +8,6 @@ import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_page.dart';
 import 'package:questvale/cubits/settings/settings_page.dart';
-import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/world_tab/world_page.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -96,40 +95,26 @@ class HomeView extends StatelessWidget {
                 ),
               ],
             ),
-            // UI style experiment: the nav bar follows the previewed style
-            // on every tab. The textured combat background is Classic only.
-            bottomNavigationBar: QvPixelStyleScope(
-              style: context.watch<UiStyleCubit>().state,
-              child: NavBar(
-                items: [
-                  NavBarItem(
-                    iconName: 'sword',
-                    label: 'World',
-                    selected: navState.tab == 0,
-                  ),
-                  NavBarItem(
-                    iconName: 'house',
-                    label: 'Home',
-                    selected: navState.tab == 1,
-                  ),
-                  NavBarItem(
-                    iconName: 'player',
-                    label: 'Player',
-                    selected: navState.tab == 2,
-                  ),
-                ],
-                currentIndex: navState.tab,
-                onTap: (index) => context.read<NavCubit>().changeTab(index),
-                // Also requires tab == 0 (World) — showCombatNavBackground
-                // alone isn't enough. IndexedStack below keeps every tab
-                // mounted at once so switching tabs mid-quest never disposes
-                // QuestEncounterView (only actually leaving the quest does),
-                // so the flag itself stays true globally the whole time a
-                // quest is in progress, on every tab — not just World's.
-                useCombatBackground: navState.showCombatNavBackground &&
-                    navState.tab == 0 &&
-                    context.watch<UiStyleCubit>().state == null,
-              ),
+            bottomNavigationBar: NavBar(
+              items: [
+                NavBarItem(
+                  iconName: 'sword',
+                  label: 'World',
+                  selected: navState.tab == 0,
+                ),
+                NavBarItem(
+                  iconName: 'house',
+                  label: 'Home',
+                  selected: navState.tab == 1,
+                ),
+                NavBarItem(
+                  iconName: 'player',
+                  label: 'Player',
+                  selected: navState.tab == 2,
+                ),
+              ],
+              currentIndex: navState.tab,
+              onTap: (index) => context.read<NavCubit>().changeTab(index),
             ),
           ),
         );

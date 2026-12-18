@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 class NavBar extends StatelessWidget {
@@ -9,22 +8,12 @@ class NavBar extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.showSeparator = false,
-    this.useCombatBackground = false,
   });
 
   final List<NavBarItem> items;
   final int currentIndex;
   final ValueChanged<int> onTap;
   final bool showSeparator;
-
-  // True for the whole quest-encounter flow (see
-  // NavState.showCombatNavBackground's own doc comment) — swaps the flat
-  // colorScheme.surface fill for a 9-sliced QvBackgroundType.
-  // surfaceNoTopNoBottom texture instead, so the nav bar's own left/right
-  // edge lines continue QuestVitalsAndSkillsCard's surfaceNoBottom texture
-  // right above it, rather than the border lines stopping dead where that
-  // card ends.
-  final bool useCombatBackground;
 
   // Width of the sliding QvInsetBackground highlight and the height of the
   // band it (and the icons) sit in — matches the old per-item
@@ -35,7 +24,6 @@ class NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final themeId = context.watch<ThemeCubit>().state.theme.id;
 
     final Widget band = SafeArea(
       top: false,
@@ -119,21 +107,6 @@ class NavBar extends StatelessWidget {
         ],
       ),
     );
-
-    if (useCombatBackground) {
-      return Container(
-        decoration: BoxDecoration(
-          image: DecorationImage(
-            image: jkAsset(
-                QvBackgroundType.surfaceNoTopNoBottom.assetPath(themeId)),
-            centerSlice: STANDARD_BORDER_SLICE,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.none,
-          ),
-        ),
-        child: band,
-      );
-    }
 
     // color here (not just the inner band Container below) is what was
     // missing before: Material has no color of its own by default, so the

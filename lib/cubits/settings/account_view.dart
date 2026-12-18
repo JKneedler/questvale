@@ -5,14 +5,12 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
 import 'package:questvale/cubits/settings/settings_cubit.dart';
-import 'package:questvale/cubits/ui_style/ui_style_cubit.dart';
-import 'package:questvale/cubits/ui_style/ui_style_scope.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_stats.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Soft Bubble version of the third tab: an account page laid out like a
+/// The third tab: an account page laid out like a
 /// phone's settings app — grouped sections of rows. See the vault's
 /// "Account Page" note.
 class AccountView extends StatelessWidget {
@@ -24,7 +22,6 @@ class AccountView extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<SettingsCubit>();
     final activeTheme = context.watch<ThemeCubit>().state.theme;
-    final activeStyle = context.watch<UiStyleCubit>().state;
 
     void confirm({
       required String title,
@@ -93,12 +90,6 @@ class AccountView extends StatelessWidget {
                 _Section(
                   label: 'Developer',
                   children: [
-                    _Row(
-                      label: 'UI style',
-                      value: activeStyle?.displayName ?? 'Classic',
-                      chevron: true,
-                      onTap: () => _showSheet(context, const _UiStyleSheet()),
-                    ),
                     _Row(
                       label: 'Generate 10 loot',
                       onTap: run(cubit.generateLoot,
@@ -279,11 +270,9 @@ class _MessageToastState extends State<_MessageToast>
 
   @override
   Widget build(BuildContext context) {
-    final style = QvPixelStyleScope.of(context);
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
-    final depth = style == null
-        ? 0.0
-        : ((style.lip + style.shadow) * style.px).toDouble();
+    final depth = ((style.lip + style.shadow) * style.px).toDouble();
     return Positioned(
       left: 24,
       right: 24,
@@ -307,15 +296,14 @@ class _MessageToastState extends State<_MessageToast>
             child: Material(
               type: MaterialType.transparency,
               child: QvPixelBox(
-                style: style ?? QV_PIXEL_STYLES.first,
+                style: style,
                 colors: theme.primaryColors,
                 padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + depth),
                 child: Text(
                   widget.message,
                   textAlign: TextAlign.center,
                   style: QvType.body.copyWith(
-                    fontFamily: UiStyleScope.bubbleFont,
-                    color: theme.bubbleColorScheme.onPrimary,
+                    color: theme.colorScheme.onPrimary,
                   ),
                 ),
               ),
@@ -332,7 +320,7 @@ Future<void> _showSheet(BuildContext context, Widget child) =>
       context: context,
       backgroundColor: Colors.transparent,
       useRootNavigator: true,
-      builder: (_) => UiStyleScope(child: child),
+      builder: (_) => child,
     );
 
 /// A muted label above one raised card whose rows are split by thin lines.
@@ -345,7 +333,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final depth = (style.lip + style.shadow) * style.px;
     return Column(
@@ -473,7 +461,7 @@ class _LocalAccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     return Padding(
@@ -609,7 +597,7 @@ class _OptionWell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -661,37 +649,6 @@ class _ThemeSheet extends StatelessWidget {
             ],
             onTap: () {
               context.read<SettingsCubit>().setTheme(theme.id);
-              Navigator.pop(context);
-            },
-          ),
-      ],
-    );
-  }
-}
-
-class _UiStyleSheet extends StatelessWidget {
-  const _UiStyleSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    final active = context.watch<UiStyleCubit>().state;
-    return _SheetShell(
-      title: 'UI style',
-      children: [
-        _OptionWell(
-          label: 'Classic',
-          selected: active == null,
-          onTap: () {
-            context.read<UiStyleCubit>().setStyle(null);
-            Navigator.pop(context);
-          },
-        ),
-        for (final s in QV_PIXEL_STYLES)
-          _OptionWell(
-            label: s.displayName,
-            selected: active?.id == s.id,
-            onTap: () {
-              context.read<UiStyleCubit>().setStyle(s.id);
               Navigator.pop(context);
             },
           ),

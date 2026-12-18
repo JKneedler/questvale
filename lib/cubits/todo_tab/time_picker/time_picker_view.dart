@@ -129,12 +129,7 @@ class _WheelColumn extends StatelessWidget {
             return Center(
               child: Text(
                 labelBuilder(index),
-                style: ((QvPixelStyleScope.of(context)?.bubbleLayout ?? false)
-                        ? (isSelected ? QvType.title : QvType.body)
-                        : (isSelected
-                            ? QvTextStyles.emphasis
-                            : QvTextStyles.subtitle))
-                    .copyWith(
+                style: ((isSelected ? QvType.title : QvType.body)).copyWith(
                   color: isSelected
                       ? colorScheme.primary
                       : colorScheme.onSurface.withValues(alpha: 0.35),

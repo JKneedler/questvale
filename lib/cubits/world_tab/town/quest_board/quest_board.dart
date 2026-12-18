@@ -20,8 +20,8 @@ String _slug(String s) => s.toLowerCase().replaceAll(' ', '-');
 String _range(int min, int max) => min == max ? '$min' : '$min-$max';
 
 /// Each zone's own colour (the middle value of its row in the vault's
-/// Color Palette note). The zone's identity on the board: the old noise
-/// texture PNGs were only this colour with grain.
+/// Color Palette note). The zone's identity on the board: real zone emblems are still to
+/// be drawn.
 const _zoneColors = <String, Color>{
   'fieldlands': Color(0xFFC49460),
   'verdant-hollow': Color(0xFF6A9E53),
@@ -39,18 +39,18 @@ const _zoneColors = <String, Color>{
 
 const _emblemInk = Color(0xFF1B1B1E);
 
-/// Soft Bubble Quest Board. Two steps in one place, like the Forge: the
+/// The Quest Board. Two steps in one place, like the Forge: the
 /// list of zones (what's open, what level each needs, who lives there),
 /// then one zone in full (quest length, rewards, each enemy and its drops) with the
 /// single Begin quest action pinned at the bottom.
-class QuestBoardBubble extends StatefulWidget {
-  const QuestBoardBubble({super.key});
+class QuestBoard extends StatefulWidget {
+  const QuestBoard({super.key});
 
   @override
-  State<QuestBoardBubble> createState() => _QuestBoardBubbleState();
+  State<QuestBoard> createState() => _QuestBoardState();
 }
 
-class _QuestBoardBubbleState extends State<QuestBoardBubble> {
+class _QuestBoardState extends State<QuestBoard> {
   QuestZone? _zone;
 
   @override
@@ -90,7 +90,7 @@ class _ZoneEmblem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final main = _zoneColors[zone.id] ?? const Color(0xFF9A9A9A);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     return SizedBox(
@@ -199,7 +199,7 @@ class _ZoneCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final locked = level < zone.requiredLevel;
@@ -296,7 +296,7 @@ class _ZoneDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
@@ -496,7 +496,6 @@ class _EnemyRow extends StatelessWidget {
       child: Row(
         children: [
           QvCardBorder(
-            rarityBorderAssetPath: enemy.rarity.borderAssetPath,
             rarityColors: enemy.rarity.pixelColors,
             width: 52,
             height: 52,

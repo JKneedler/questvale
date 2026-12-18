@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/equipment.dart';
-import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -15,7 +14,7 @@ class QvEquipmentItem extends StatelessWidget {
   final bool changeEquippedColor;
   final bool showName;
 
-  /// Soft Bubble only: adds a chip comparing this item's headline number
+  /// Adds a chip comparing this item's headline number
   /// with [compareTo], the item worn in its slot (null = slot empty).
   final bool showComparison;
   final Equipment? compareTo;
@@ -34,125 +33,8 @@ class QvEquipmentItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final character = context.read<PlayerCubit>().state.character!;
-    final pixelStyle = QvPixelStyleScope.of(context);
-    if (pixelStyle != null && pixelStyle.bubbleLayout) {
-      return _buildBubble(context, pixelStyle, character.characterClass);
-    }
-    final isExpandedForEquippedTag = showEquippedTag && isEquipped;
-    final nameHeight = showName && equipment != null ? 24.0 : 0.0;
-    final cardHeight = (isExpandedForEquippedTag ? 150 : 120) + nameHeight;
-
-    return GestureDetector(
-      onTap: onTap ?? () {},
-      child: QvCardBorder(
-        height: cardHeight,
-        widthFactor: .97,
-        type: equipment == null
-            ? QvCardBorderType.surface
-            : QvCardBorderType.rarity,
-        bgColor: equipment != null && isEquipped && changeEquippedColor
-            ? colorScheme.secondary
-            : colorScheme.surface,
-        rarityBorderAssetPath:
-            (equipment == null ? Rarity.common : equipment!.rarity)
-                .borderAssetPath,
-        padding: EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-        child: Builder(
-          builder: (context) {
-            if (equipment == null) {
-              return Center(
-                child:
-                    Text('Empty', style: QvTextStyles.note.copyWith(height: 1)),
-              );
-            }
-            return SizedBox(
-              height: cardHeight,
-              child: Column(
-                children: [
-                  isExpandedForEquippedTag
-                      ? SizedBox(
-                          height: 30,
-                          child: Text('Currently Equipped',
-                              style: QvTextStyles.label.copyWith(
-                                  height: 1, fontStyle: FontStyle.italic)),
-                        )
-                      : SizedBox(),
-                  if (showName)
-                    SizedBox(
-                      height: nameHeight,
-                      child: Center(
-                        child: Text(
-                          equipment!.itemName(
-                              equipment!.type, character.characterClass),
-                          style: QvTextStyles.note.copyWith(height: 1),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        QvInsetBackground(
-                          width: 90,
-                          type: isEquipped && changeEquippedColor
-                              ? QvInsetBackgroundType.surface
-                              : QvInsetBackgroundType.secondary,
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                          child: Center(
-                            child: SizedBox(
-                              height: 50,
-                              width: 50,
-                              child: Image.asset(
-                                equipment!.iconPath(character.characterClass),
-                                fit: BoxFit.fitHeight,
-                                filterQuality: FilterQuality.none,
-                                scale: .1,
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 6),
-                        if (equipment!.armorValue > 0)
-                          AttributeDisplay(
-                            attribute: 'Armor',
-                            value: '${equipment!.armorValue}',
-                            isEquipped: isEquipped && changeEquippedColor,
-                          ),
-                        if (equipment!.attackPower > 0)
-                          AttributeDisplay(
-                            attribute: 'Attack',
-                            value: '${equipment!.attackPower}',
-                            isEquipped: isEquipped && changeEquippedColor,
-                          ),
-                        if (equipment!.armorValue > 0 ||
-                            equipment!.attackPower > 0)
-                          SizedBox(width: 6),
-                        ModifiersDisplay(
-                            equipment: equipment!,
-                            isEquipped: isEquipped,
-                            changeEquippedColor: changeEquippedColor),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  // Soft Bubble: sized to its content. Art in a well on the left; name,
-  // then rarity and the headline numbers as chips, then the modifiers.
-  Widget _buildBubble(
-      BuildContext context, QvPixelStyle style, CharacterClass cls) {
+    const style = QvPixelStyle.standard;
+    final cls = context.read<PlayerCubit>().state.character!.characterClass;
     final colorScheme = Theme.of(context).colorScheme;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
@@ -177,7 +59,6 @@ class QvEquipmentItem extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: QvCardBorder(
-        rarityBorderAssetPath: e.rarity.borderAssetPath,
         rarityColors: e.rarity.pixelColors,
         bgColor: theme.wellColors.main,
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
@@ -272,7 +153,7 @@ class _ItemChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     return QvPixelBox(
       style: style.withRadius(5),
@@ -324,95 +205,6 @@ class _ComparisonChip extends StatelessWidget {
           ? Symbols.arrow_upward_rounded
           : Symbols.arrow_downward_rounded,
       iconColor: diff > 0 ? _better : HEALTH_COLOR,
-    );
-  }
-}
-
-class AttributeDisplay extends StatelessWidget {
-  final String attribute;
-  final String value;
-  final bool isEquipped;
-  const AttributeDisplay(
-      {super.key,
-      required this.attribute,
-      required this.value,
-      required this.isEquipped});
-
-  @override
-  Widget build(BuildContext context) {
-    ColorScheme colorScheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 60,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: QvInsetBackground(
-              type: isEquipped
-                  ? QvInsetBackgroundType.surface
-                  : QvInsetBackgroundType.secondary,
-              child: Center(
-                child: Text(
-                  value,
-                  style: TextStyle(
-                      fontSize: 32, height: 1, color: colorScheme.primary),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: 4),
-          Container(
-            height: 2,
-            width: 50,
-            color: colorScheme.primary,
-          ),
-          SizedBox(height: 4),
-          Text(
-            attribute,
-            style: QvTextStyles.label
-                .copyWith(height: 1, color: colorScheme.primary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class ModifiersDisplay extends StatelessWidget {
-  final Equipment equipment;
-  final bool isEquipped;
-  final bool changeEquippedColor;
-  const ModifiersDisplay(
-      {super.key,
-      required this.equipment,
-      required this.isEquipped,
-      required this.changeEquippedColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: QvInsetBackground(
-        type: isEquipped && changeEquippedColor
-            ? QvInsetBackgroundType.surface
-            : QvInsetBackgroundType.secondary,
-        child: ListView.builder(
-          padding: EdgeInsets.zero,
-          physics: NeverScrollableScrollPhysics(),
-          itemCount: equipment.statModifiers.length,
-          itemBuilder: (context, index) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                equipment.statModifiers[index].valueString(),
-                style: QvTextStyles.note.copyWith(height: 1),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 }

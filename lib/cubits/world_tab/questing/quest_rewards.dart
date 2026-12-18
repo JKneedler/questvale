@@ -7,7 +7,7 @@ import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_state.dart';
-import 'package:questvale/cubits/world_tab/questing/quest_loot_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_loot_rows.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
 import 'package:questvale/data/models/quest.dart';
@@ -68,7 +68,7 @@ class ChestScene extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
 
@@ -357,7 +357,7 @@ class LevelUpChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     return QvPixelBox(
       style: style.withRadius(5),
@@ -470,7 +470,6 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
                 insetBackgroundType: theme.isLight
                     ? QvInsetBackgroundType.surface
                     : QvInsetBackgroundType.surfaceContainer,
-                size: QvBarSize.mini,
                 height: 12,
                 child: const SizedBox.shrink(),
               ),

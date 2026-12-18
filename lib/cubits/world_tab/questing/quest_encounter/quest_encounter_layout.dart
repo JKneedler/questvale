@@ -6,22 +6,22 @@ import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/background_page.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
-import 'package:questvale/cubits/world_tab/questing/quest_sheets_bubble.dart';
-import 'package:questvale/cubits/world_tab/town/town_square_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
+import 'package:questvale/cubits/world_tab/town/town_square.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/widgets/qv_quest_vitals_and_skills_card.dart';
 
-/// Soft Bubble layout for the whole quest flow. The painted scene runs
+/// The layout for the whole quest flow. The painted scene runs
 /// edge to edge, up under the status bar; a slim row of raised chips
 /// floats over its top (Flee, progress, Potions, Bag), and the vitals and
 /// skills panel sits at the bottom, joined to the nav bar.
-class QuestEncounterBubbleLayout extends StatelessWidget {
+class QuestEncounterLayout extends StatelessWidget {
   final QuestEncounterState questState;
   final bool isLiveCombat;
   final Widget vitalsPanel;
   final Widget content;
 
-  const QuestEncounterBubbleLayout({
+  const QuestEncounterLayout({
     super.key,
     required this.questState,
     required this.isLiveCombat,
@@ -44,7 +44,6 @@ class QuestEncounterBubbleLayout extends StatelessWidget {
             child: BackgroundPage(
               fit: BoxFit.cover,
               zoneName: context.read<QuestEncounterCubit>().questZone.name,
-              darkened: questState.darkened,
               child: const SizedBox.shrink(),
             ),
           ),
@@ -52,7 +51,7 @@ class QuestEncounterBubbleLayout extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            bottom: QuestVitalsAndSkillsCard.bubbleCollapsedHeight,
+            bottom: QuestVitalsAndSkillsCard.collapsedHeight,
             child: SafeArea(
               bottom: false,
               child: Column(
@@ -195,7 +194,7 @@ class _ProgressChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();

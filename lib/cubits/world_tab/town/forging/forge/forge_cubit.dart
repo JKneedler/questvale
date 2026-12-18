@@ -34,12 +34,6 @@ class ForgeCubit extends Cubit<ForgeState> {
     }
   }
 
-  void setCurrentLocation(ForgePageLocation location) {
-    if (!isClosed) {
-      emit(state.copyWith(currentLocation: location));
-    }
-  }
-
   Future<void> upgradeEquipment() async {
     final character = await characterRepository.getCharacterById(characterId);
     final equipment = state.selectedEquipment;

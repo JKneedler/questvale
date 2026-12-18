@@ -21,17 +21,6 @@ enum SkillButtonColor {
   iceBlue,
   arcanePurple;
 
-  String get borderImagePath => {
-        SkillButtonColor.weaponType:
-            'images/ui/borders/skills/skill-border-weapon-type.png',
-        SkillButtonColor.fireRed:
-            'images/ui/borders/skills/skill-border-fire-red.png',
-        SkillButtonColor.iceBlue:
-            'images/ui/borders/skills/skill-border-ice-blue.png',
-        SkillButtonColor.arcanePurple:
-            'images/ui/borders/skills/skill-border-weapon-type.png',
-      }[this]!;
-
   Color get backgroundColor => {
         SkillButtonColor.weaponType: Color(0xFF200A2D),
         SkillButtonColor.fireRed: Color(0xFF4A0C0A),
@@ -39,9 +28,7 @@ enum SkillButtonColor {
         SkillButtonColor.arcanePurple: Color(0xFF200A2D),
       }[this]!;
 
-  // Dominant trim color sampled from each border PNG's most common opaque
-  // pixel (arcanePurple has no border art of its own yet, same as
-  // borderImagePath above, so it mirrors weaponType's).
+  // The button's rim. arcanePurple matches weaponType.
   Color get primaryColor => {
         SkillButtonColor.weaponType: Color(0xFF6A2BAA),
         SkillButtonColor.fireRed: Color(0xFFC22F27),

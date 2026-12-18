@@ -7,27 +7,27 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
-import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
-import 'package:questvale/cubits/world_tab/questing/quest_rewards_bubble.dart';
-import 'package:questvale/cubits/world_tab/questing/quest_sheets_bubble.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_rewards.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 
-/// Soft Bubble battlefield: the player on the left, enemies down the
+/// The battlefield: the player on the left, enemies down the
 /// right, each with a nameplate that shows its health and its next attack
 /// (how hard, what type, how soon) without having to tap it.
-class BubbleBattlefield extends StatefulWidget {
-  const BubbleBattlefield({super.key});
+class Battlefield extends StatefulWidget {
+  const Battlefield({super.key});
 
   @override
-  State<BubbleBattlefield> createState() => _BubbleBattlefieldState();
+  State<Battlefield> createState() => _BattlefieldState();
 }
 
-class _BubbleBattlefieldState extends State<BubbleBattlefield> {
+class _BattlefieldState extends State<Battlefield> {
   Timer? _ticker;
 
   @override
@@ -61,7 +61,7 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
     final enemy = state.enemies[index];
     if (enemy.currentHealth <= 0) return;
     if (state.status == CombatStatus.targetingSkill) {
-      context.read<CombatCubit>().onEnemyTap(context, index);
+      context.read<CombatCubit>().targetEnemy(index);
     } else if (state.status == CombatStatus.idle) {
       showCombatEnemySheet(context, enemy,
           zoneEnemies.firstWhere((d) => d.id == enemy.enemyDataId));
@@ -72,9 +72,7 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
   Widget build(BuildContext context) {
     final combatState = context.watch<CombatCubit>().state;
     final zone = context.read<QuestEncounterCubit>().questZone;
-    final dismissable = combatState.status == CombatStatus.inspectingPlayer ||
-        combatState.status == CombatStatus.inspectingEnemy ||
-        combatState.status == CombatStatus.confirmingFlee;
+    final dismissable = combatState.status == CombatStatus.confirmingFlee;
 
     return Stack(
       children: [
@@ -83,8 +81,7 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
             Expanded(
               child: Center(
                 child: GestureDetector(
-                  // A sheet rather than Classic's panel state, and only
-                  // when nothing else is being chosen.
+                  // Only when nothing else is being chosen.
                   onTap: () {
                     if (combatState.status == CombatStatus.idle) {
                       showPlayerSheet(context);
@@ -117,7 +114,7 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
                                       combatState.enemies.length == 3 && i == 1
                                           ? 28
                                           : 0),
-                              child: _BubbleEnemy(
+                              child: _Enemy(
                                 enemy: combatState.enemies[i],
                                 enemyData: zone.enemies.firstWhere((d) =>
                                     d.id == combatState.enemies[i].enemyDataId),
@@ -145,7 +142,7 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
           ],
         ),
         // While the panel shows a detail view, any tap on the battlefield
-        // dismisses it (same rule as Classic).
+        // dismisses it.
         if (dismissable)
           Positioned.fill(
             child: GestureDetector(
@@ -158,14 +155,14 @@ class _BubbleBattlefieldState extends State<BubbleBattlefield> {
   }
 }
 
-class _BubbleEnemy extends StatelessWidget {
+class _Enemy extends StatelessWidget {
   final Enemy enemy;
   final EnemyData enemyData;
   final ScheduledTimer? attackTimer;
   final VoidCallback onTap;
   final bool isTargeted;
 
-  const _BubbleEnemy({
+  const _Enemy({
     required this.enemy,
     required this.enemyData,
     required this.attackTimer,
@@ -261,7 +258,7 @@ class _Nameplate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
@@ -300,19 +297,16 @@ class _Nameplate extends StatelessWidget {
               Expanded(
                 // The same rounded bar as the player's health, at a
                 // smaller corner radius to suit its height.
-                child: QvPixelStyleScope(
-                  style: style.withRadius(3),
-                  child: QvBar(
-                    currentValue: enemy.currentHealth,
-                    maxValue: enemyData.health,
-                    resource: QvBarResource.health,
-                    insetBackgroundType: theme.isLight
-                        ? QvInsetBackgroundType.surface
-                        : QvInsetBackgroundType.surfaceContainer,
-                    size: QvBarSize.mini,
-                    height: 12,
-                    child: const SizedBox.shrink(),
-                  ),
+                child: QvBar(
+                  radius: 3,
+                  currentValue: enemy.currentHealth,
+                  maxValue: enemyData.health,
+                  resource: QvBarResource.health,
+                  insetBackgroundType: theme.isLight
+                      ? QvInsetBackgroundType.surface
+                      : QvInsetBackgroundType.surfaceContainer,
+                  height: 12,
+                  child: const SizedBox.shrink(),
                 ),
               ),
               const SizedBox(width: 5),

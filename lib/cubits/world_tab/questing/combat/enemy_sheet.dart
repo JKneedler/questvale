@@ -101,7 +101,7 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
   Widget _build(BuildContext context, CombatState state, Enemy enemy) {
     final colorScheme = Theme.of(context).colorScheme;
     final theme = context.watch<ThemeCubit>().state.theme;
-    final style = QvPixelStyleScope.of(context)!;
+    const style = QvPixelStyle.standard;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
 
     final timer = state.attackTimerFor(enemy);
@@ -122,7 +122,6 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
           maxValue: widget.enemyData.health,
           resource: QvBarResource.health,
           insetBackgroundType: QvInsetBackgroundType.surface,
-          size: QvBarSize.mini,
           height: 22,
           child: Text(
             '${enemy.currentHealth} / ${widget.enemyData.health}',

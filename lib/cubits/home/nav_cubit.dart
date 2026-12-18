@@ -8,10 +8,6 @@ class NavCubit extends Cubit<NavState> {
     emit(state.copyWith(tab: tab));
   }
 
-  void setShowCombatNavBackground(bool show) {
-    emit(state.copyWith(showCombatNavBackground: show));
-  }
-
   // See NavState.combatRefreshRequestId's doc comment — pings a live combat
   // encounter (if one is in progress in the World tab's own Navigator, kept
   // alive by HomeView's IndexedStack) to reload its CombatCubit. A no-op if
