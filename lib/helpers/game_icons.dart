@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/helpers/constants.dart';
 
 /// Questvale's own pixel icons, shown with [QvIcon]. The basic controls
@@ -16,7 +17,24 @@ abstract class GameIcons {
   static const goldCoin =
       QvIconData('images/icons/gold-coin.png', nudgeX: 0.5, nudgeY: 0.5);
 
+  static const flame = QvIconData('images/icons/flame.png');
+  static const trophy = QvIconData('images/icons/trophy.png');
+  static const calendarDay = QvIconData('images/icons/calendar-day.png');
+  static const calendarMonth = QvIconData('images/icons/calendar-month.png');
+  static const list = QvIconData('images/icons/list.png');
+  static const sort = QvIconData('images/icons/sort.png');
+  static const bell = QvIconData('images/icons/bell.png');
+  static const bin = QvIconData('images/icons/bin.png');
+
   static const all = [
+    flame,
+    trophy,
+    calendarDay,
+    calendarMonth,
+    list,
+    sort,
+    bell,
+    bin,
     heart,
     star,
     timer,
@@ -34,3 +52,13 @@ Color goldIconColor(BuildContext context) =>
     Theme.of(context).colorScheme.brightness == Brightness.light
         ? const Color(0xffD6980F)
         : GOLD_COLOR;
+
+/// The trophy tint for a difficulty: its own colour, or a deeper silver and
+/// gold on light themes, for the same reason as [goldIconColor].
+Color difficultyIconColor(BuildContext context, DifficultyLevel difficulty) {
+  if (Theme.of(context).colorScheme.brightness == Brightness.light) {
+    if (difficulty == DifficultyLevel.medium) return const Color(0xff8792A0);
+    if (difficulty == DifficultyLevel.hard) return goldIconColor(context);
+  }
+  return difficulty.color;
+}

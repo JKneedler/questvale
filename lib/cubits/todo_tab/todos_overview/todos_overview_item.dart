@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/cubits/todo_tab/edit_todo/edit_todo_page.dart';
@@ -30,20 +30,20 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
     final chips = <Widget>[
       if (widget.todo.isHabit)
         _MetaChip(
-          icon: Symbols.local_fire_department_rounded,
+          icon: GameIcons.flame,
           label: '${widget.todo.currentStreak}',
           color: colorScheme.primary,
         ),
       if (widget.todo.difficulty != DifficultyLevel.trivial)
         _MetaChip(
-          icon: Symbols.trophy_rounded,
+          icon: GameIcons.trophy,
           label: widget.todo.difficulty.name,
-          color: widget.todo.difficulty.color,
+          color: difficultyIconColor(context, widget.todo.difficulty),
           labelColor: dimmed,
         ),
       if (widget.todo.dueDate != null)
         _MetaChip(
-          icon: Symbols.event_rounded,
+          icon: GameIcons.calendarDay,
           label: DataFormatters.formatDateTime(
               widget.todo.dueDate!, widget.todo.hasTime),
           color: isPastDue ? colorScheme.error : dimmed,
@@ -193,7 +193,7 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
 // A small inset pill holding one piece of a to-do's metadata (streak,
 // difficulty, due date).
 class _MetaChip extends StatelessWidget {
-  final IconData icon;
+  final QvIconData icon;
   final String label;
   final Color color;
   final Color? labelColor;
@@ -217,7 +217,7 @@ class _MetaChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 14, fill: 1),
+          QvIcon(icon, color: color, size: 12),
           const SizedBox(width: 4),
           Text(
             label,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/game_icons.dart';
 
 /// Shared modal-sheet chrome for the add-todo and edit-todo screens.
 /// Callers supply their own header (cancel/save actions differ between add
@@ -128,12 +128,10 @@ class TodoFormDeleteButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Symbols.delete_rounded,
+          QvIcon(
+            GameIcons.bin,
             color: colorScheme.error,
             size: 20,
-            weight: 600,
-            fill: 1,
           ),
           const SizedBox(width: 8),
           Text(

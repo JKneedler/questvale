@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/todo_tab/time_picker/time_picker_cubit.dart';
 import 'package:questvale/cubits/todo_tab/time_picker/time_picker_view.dart';
 import 'package:questvale/data/models/tag.dart';
@@ -642,13 +642,12 @@ class _TodoFormBodyState extends State<TodoFormBody>
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Symbols.local_fire_department_rounded,
+                QvIcon(
+                  GameIcons.flame,
                   color: colorScheme.primary,
-                  size: 16,
-                  fill: 1,
+                  size: 12,
                 ),
-                const SizedBox(width: 3),
+                const SizedBox(width: 4),
                 Text(
                   '${fields.currentStreak}',
                   style: QvType.small.copyWith(color: colorScheme.primary),
