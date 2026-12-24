@@ -105,16 +105,12 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
           ? reconciliation.totalDamageDealt
           : null;
 
-      // Real skill-cooldown timers for this encounter, keyed by skill id —
-      // same "filter the encounter's mixed-kind timers down to one kind"
-      // idiom EnemyAttackSchedulingService.reconcile uses for enemyMove.
-      skillCooldowns = {
-        for (final timer in await enemyAttackSchedulingService
-            .scheduledTimerRepository
-            .getTimersByEncounterId(encounter.id))
-          if (timer.kind == ScheduledTimerKind.skillCooldown)
-            timer.payload: timer
-      };
+      // The character's skill cooldowns, keyed by skill id — read the same
+      // way CombatService.castSkill checks them (per character, from any
+      // encounter), so what's shown matches what's enforced.
+      skillCooldowns = await enemyAttackSchedulingService
+          .scheduledTimerRepository
+          .getSkillCooldownsForCharacter(character.id);
     }
 
     if (!isClosed) {

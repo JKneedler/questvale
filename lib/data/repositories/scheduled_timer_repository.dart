@@ -29,6 +29,24 @@ class ScheduledTimerRepository {
     return _getTimerFromMap(result.first);
   }
 
+  // GET A CHARACTER'S SKILL COOLDOWNS, KEYED BY SKILL ID
+  // Every skillCooldown timer the character owns (owner ids are
+  // '{characterId}:{skillId}', see CombatService.cooldownOwnerId), from any
+  // encounter. CombatService.castSkill checks cooldowns this way, so screens
+  // that show cooldowns read them this way too.
+  Future<Map<String, ScheduledTimer>> getSkillCooldownsForCharacter(
+      String characterId) async {
+    final result = await db.query(
+      ScheduledTimer.scheduledTimerTableName,
+      where:
+          '${ScheduledTimer.ownerIdColumnName} LIKE ? AND ${ScheduledTimer.kindColumnName} = ?',
+      whereArgs: ['$characterId:%', ScheduledTimerKind.skillCooldown.index],
+    );
+    return {
+      for (final timer in result.map(_getTimerFromMap)) timer.payload: timer
+    };
+  }
+
   // INSERT TIMER
   Future<void> insertTimer(ScheduledTimer timer) async {
     await db.insert(ScheduledTimer.scheduledTimerTableName, timer.toMap());

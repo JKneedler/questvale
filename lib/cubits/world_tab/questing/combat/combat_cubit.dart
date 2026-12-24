@@ -5,7 +5,6 @@ import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
-import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
@@ -88,17 +87,15 @@ class CombatCubit extends Cubit<CombatState> {
     encounter = await encounterRepository.getEncounterById(encounterId);
     await playerCubit.loadCharacter();
 
-    // Real skill-cooldown timers for this encounter, keyed by skill id.
-    // getTimersByEncounterId returns every kind sharing this encounter (see
-    // EnemyAttackSchedulingService.reconcile's own doc comment) — filter to
-    // skillCooldown, the one kind this cubit surfaces directly rather than
-    // reconciling (a cooldown expiring has no side effect to apply; it just
-    // makes the skill castable again).
-    final skillCooldowns = {
-      for (final timer
-          in await scheduledTimerRepository.getTimersByEncounterId(encounterId))
-        if (timer.kind == ScheduledTimerKind.skillCooldown) timer.payload: timer
-    };
+    // Real skill-cooldown timers, keyed by skill id — the one timer kind
+    // this cubit surfaces directly rather than reconciling (a cooldown
+    // expiring has no side effect to apply; it just makes the skill
+    // castable again). Read per character, not per encounter: CombatService.castSkill checks
+    // a cooldown the same way, so a cooldown armed in an earlier fight
+    // shows its countdown here instead of the button looking ready while
+    // the cast is refused.
+    final skillCooldowns = await scheduledTimerRepository
+        .getSkillCooldownsForCharacter(character.id);
 
     final enemies = encounter.enemies;
     CombatStatus newStatus = state.status;
