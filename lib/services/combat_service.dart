@@ -221,7 +221,7 @@ class CombatService {
   // nothing exists yet for it) is always ready. Pure — no DB.
   static bool isSkillReady(ScheduledTimer? cooldownTimer, DateTime now) {
     if (cooldownTimer == null) return true;
-    return !cooldownTimer.nextTriggerAt.isAfter(now);
+    return cooldownTimer.isDueAt(now);
   }
 
   // The damage-application seam (see the Skill System Foundations ticket,

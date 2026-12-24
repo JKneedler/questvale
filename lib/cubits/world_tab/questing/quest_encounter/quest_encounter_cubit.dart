@@ -14,6 +14,7 @@ import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/quest_service.dart';
+import 'package:questvale/services/skill_cooldown_service.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -27,6 +28,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   late EnemyAttackSchedulingService enemyAttackSchedulingService;
   late SkillService skillService;
   late StatusEffectService statusEffectService;
+  late SkillCooldownService skillCooldownService;
 
   final QuestZone questZone;
 
@@ -46,6 +48,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db);
     skillService = SkillService(gameData: gameData);
     statusEffectService = StatusEffectService(db: db);
+    skillCooldownService = SkillCooldownService(db: db);
     init();
   }
 
@@ -58,7 +61,11 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     if (quest == null) {
       throw Exception('Quest not found');
     }
-    final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
+    var encounter = await encounterRepository.getEncounterByQuestId(quest.id);
+    if (quest.completedAt == null) {
+      encounter ??= await _generateEncounter();
+      await _syncSkillCooldowns(quest.characterId, encounter);
+    }
     if (quest.completedAt != null) {
       emit(state.copyWith(
           questStatus: QuestStatus.questCompleted, quest: quest));
@@ -74,12 +81,20 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
             encounter: encounter,
             quest: quest));
       }
+    }
+  }
+
+  // Skill cooldowns only count down during a fight (vault: Quests/Action
+  // Points.md): running while a fight is in progress, paused in a chest
+  // room or once the fight is won.
+  Future<void> _syncSkillCooldowns(
+      String characterId, Encounter encounter) async {
+    final inFight = encounter.completedAt == null &&
+        encounter.encounterType.isCombatEncounter();
+    if (inFight) {
+      await skillCooldownService.resumeAll(characterId);
     } else {
-      final newEncounter = await _generateEncounter();
-      emit(state.copyWith(
-          questStatus: QuestStatus.encounterInProgress,
-          encounter: newEncounter,
-          quest: quest));
+      await skillCooldownService.pauseAll(characterId);
     }
   }
 
@@ -107,6 +122,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
 
   Future<void> completeEncounter() async {
     final quest = state.quest;
+    // The fight is won: cooldowns stop counting down until the next one.
+    await skillCooldownService.pauseAll(quest.characterId);
     final character =
         await characterRepository.getCharacterById(quest.characterId);
     if (state.encounter != null) {
@@ -138,6 +155,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final quest = state.quest;
     await _cleanEncounter();
     if (QuestService.isOnLastEncounter(quest)) {
+      await skillCooldownService.clearAll(quest.characterId);
       await questRepository.updateQuest(quest.copyWith(
           completedAt: DateTime.now(), endReason: QuestEndReason.completed));
     } else {
@@ -189,6 +207,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     // Vault design ("Post-Quest Recovery"): health restores whether a quest
     // is finished OR failed — fleeing counts as failing, same as finishQuest.
     await _healToFull(quest.characterId);
+    await skillCooldownService.clearAll(quest.characterId);
     // The fight is over: no more enemy attacks, warnings or status effects
     // (a lingering Shield would otherwise carry into the next quest). The
     // encounter row itself stays until finishQuest, like any finished quest.
@@ -228,6 +247,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   Future<void> finishQuest() async {
     final quest = state.quest;
     await _healToFull(quest.characterId);
+    await skillCooldownService.clearAll(quest.characterId);
     await questRepository.deleteQuest(quest);
     final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
     await encounterRepository.deleteEncounterRewardsByQuestId(quest.id);

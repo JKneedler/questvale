@@ -5,6 +5,7 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.da
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/cubits/todo_tab/edit_todo/edit_todo_page.dart';
 import 'package:questvale/widgets/qv_ap_toast.dart';
+import 'package:questvale/widgets/qv_message_toast.dart';
 import '../../../data/models/todo.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
@@ -99,8 +100,17 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
                       final apEarned = widget.todo.isHabit
                           ? await todoCubit.completeHabitOnce(widget.todo)
                           : await todoCubit.toggleCompletion(widget.todo);
-                      if (apEarned > 0 && mounted) {
-                        showApToast(context, apEarned);
+                      if (!mounted) return;
+                      if (apEarned.amount > 0) {
+                        showApToast(context, apEarned.amount);
+                      }
+                      if (apEarned.bankFull) {
+                        showMessageToast(
+                          context,
+                          apEarned.amount > 0
+                              ? 'AP full. The rest was lost.'
+                              : 'AP full. Spend some to earn more.',
+                        );
                       }
                     }
 

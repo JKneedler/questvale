@@ -64,11 +64,23 @@ class ScheduledTimerRepository {
         where: '${ScheduledTimer.ownerIdColumnName} = ?', whereArgs: [ownerId]);
   }
 
-  // DELETE ALL TIMERS FOR AN ENCOUNTER (e.g. on encounter completion)
+  // DELETE ALL TIMERS FOR AN ENCOUNTER (e.g. on encounter completion),
+  // EXCEPT SKILL COOLDOWNS. A cooldown records the fight it was armed in,
+  // but it belongs to the quest: it carries over to the next fight and is
+  // only cleared when the quest ends (deleteSkillCooldownsForCharacter).
   Future<void> deleteTimersByEncounterId(String encounterId) async {
     await db.delete(ScheduledTimer.scheduledTimerTableName,
-        where: '${ScheduledTimer.encounterIdColumnName} = ?',
-        whereArgs: [encounterId]);
+        where:
+            '${ScheduledTimer.encounterIdColumnName} = ? AND ${ScheduledTimer.kindColumnName} != ?',
+        whereArgs: [encounterId, ScheduledTimerKind.skillCooldown.index]);
+  }
+
+  // DELETE EVERY SKILL COOLDOWN A CHARACTER OWNS (e.g. when a quest ends)
+  Future<void> deleteSkillCooldownsForCharacter(String characterId) async {
+    await db.delete(ScheduledTimer.scheduledTimerTableName,
+        where:
+            '${ScheduledTimer.ownerIdColumnName} LIKE ? AND ${ScheduledTimer.kindColumnName} = ?',
+        whereArgs: ['$characterId:%', ScheduledTimerKind.skillCooldown.index]);
   }
 
   // DELETE EVERY TIMER OF A GIVEN KIND, REGARDLESS OF OWNER/ENCOUNTER — e.g.

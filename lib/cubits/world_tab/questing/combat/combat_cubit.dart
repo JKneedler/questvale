@@ -14,6 +14,7 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
+import 'package:questvale/services/skill_cooldown_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -28,6 +29,7 @@ class CombatCubit extends Cubit<CombatState> {
   late CombatService combatService;
   late EnemyAttackSchedulingService enemyAttackSchedulingService;
   late StatusEffectService statusEffectService;
+  late SkillCooldownService skillCooldownService;
 
   CombatCubit(
       {required this.encounterId,
@@ -42,6 +44,7 @@ class CombatCubit extends Cubit<CombatState> {
     combatService = CombatService(db: db);
     enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db);
     statusEffectService = StatusEffectService(db: db);
+    skillCooldownService = SkillCooldownService(db: db);
     init();
   }
 
@@ -90,10 +93,14 @@ class CombatCubit extends Cubit<CombatState> {
     // Real skill-cooldown timers, keyed by skill id — the one timer kind
     // this cubit surfaces directly rather than reconciling (a cooldown
     // expiring has no side effect to apply; it just makes the skill
-    // castable again). Read per character, not per encounter: CombatService.castSkill checks
-    // a cooldown the same way, so a cooldown armed in an earlier fight
-    // shows its countdown here instead of the button looking ready while
-    // the cast is refused.
+    // castable again). Read per character, not per encounter: cooldowns
+    // carry over from fight to fight within a quest, and
+    // CombatService.castSkill checks them the same way. They're paused the
+    // moment the fight is won (QuestEncounterCubit resumes them when the
+    // next fight starts), so time spent on the rewards doesn't count.
+    if (encounter.enemies.every((enemy) => enemy.currentHealth <= 0)) {
+      await skillCooldownService.pauseAll(character.id);
+    }
     final skillCooldowns = await scheduledTimerRepository
         .getSkillCooldownsForCharacter(character.id);
 

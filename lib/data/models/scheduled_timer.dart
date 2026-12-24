@@ -73,6 +73,46 @@ class ScheduledTimer {
     this.recurring = false,
   });
 
+  // A paused timer is a segment running at rate 0: remainingWorkMs holds
+  // exactly what's left, and nextTriggerAt is pushed out to a sentinel so
+  // any code that only looks at the deadline treats it as not due. Skill
+  // cooldowns pause between fights (vault: Quests/Action Points.md).
+  static final DateTime pausedDeadline = DateTime.utc(9999);
+
+  bool get isPaused => currentRate == 0;
+
+  // Time left, as of `now`. A paused timer's time left doesn't move.
+  Duration remainingAt(DateTime now) {
+    if (isPaused) return Duration(milliseconds: remainingWorkMs);
+    return nextTriggerAt.isAfter(now)
+        ? nextTriggerAt.difference(now)
+        : Duration.zero;
+  }
+
+  bool isDueAt(DateTime now) => remainingAt(now) == Duration.zero;
+
+  // Closes the running segment at `now` and opens a paused one. Already
+  // paused → unchanged.
+  ScheduledTimer pausedAt(DateTime now) {
+    if (isPaused) return this;
+    return copyWith(
+      remainingWorkMs: remainingAt(now).inMilliseconds,
+      segmentStartedAt: now,
+      currentRate: 0,
+      nextTriggerAt: pausedDeadline,
+    );
+  }
+
+  // Opens a new segment at rate 1 from `now`. Already running → unchanged.
+  ScheduledTimer resumedAt(DateTime now) {
+    if (!isPaused) return this;
+    return copyWith(
+      segmentStartedAt: now,
+      currentRate: 1.0,
+      nextTriggerAt: now.add(Duration(milliseconds: remainingWorkMs)),
+    );
+  }
+
   Map<String, Object?> toMap() {
     return {
       idColumnName: id,
