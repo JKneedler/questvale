@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:questvale/data/models/encounter.dart';
+import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -168,6 +170,33 @@ void main() {
       final result = StatusEffectService.resolveShieldAbsorption(0, 8);
       expect(result.absorbed, 0);
       expect(result.remainingDamage, 8);
+    });
+  });
+
+  group('effectOwnerIdsFor', () {
+    test('covers the player and every enemy in the encounter', () {
+      final encounter = Encounter(
+        id: 'encounter-1',
+        encounterType: EncounterType.genericCombat,
+        questId: 'quest-1',
+        createdAt: DateTime(2026, 1, 1),
+        enemies: const [
+          Enemy(
+              id: 'enemy-1',
+              enemyDataId: 'rat',
+              encounterId: 'encounter-1',
+              currentHealth: 5,
+              position: 0),
+          Enemy(
+              id: 'enemy-2',
+              enemyDataId: 'rat',
+              encounterId: 'encounter-1',
+              currentHealth: 5,
+              position: 1),
+        ],
+      );
+      expect(StatusEffectService.effectOwnerIdsFor(encounter, 'character-1'),
+          ['character-1', 'enemy-1', 'enemy-2']);
     });
   });
 }

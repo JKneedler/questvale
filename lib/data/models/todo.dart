@@ -125,6 +125,7 @@ class Todo {
   static const currentStreakColumnName = 'currentStreak';
   static const currentPeriodStartColumnName = 'currentPeriodStart';
   static const completionAwardedColumnName = 'completionAwarded';
+  static const completionCountedColumnName = 'completionCounted';
   static const repeatIntervalColumnName = 'repeatInterval';
   static const repeatWeekdaysColumnName = 'repeatWeekdays';
   static const monthlyRepeatModeColumnName = 'monthlyRepeatMode';
@@ -147,6 +148,7 @@ class Todo {
 			${Todo.currentStreakColumnName} INTEGER DEFAULT 0,
 			${Todo.currentPeriodStartColumnName} INTEGER,
 			${Todo.completionAwardedColumnName} BOOLEAN DEFAULT 0,
+			${Todo.completionCountedColumnName} BOOLEAN DEFAULT 0,
 			${Todo.repeatIntervalColumnName} INTEGER DEFAULT 1,
 			${Todo.repeatWeekdaysColumnName} INTEGER DEFAULT 0,
 			${Todo.monthlyRepeatModeColumnName} INTEGER DEFAULT 0
@@ -187,6 +189,12 @@ class Todo {
   // either one repeatedly. Not used for multi-check habits, where every
   // completion is genuinely new.
   final bool completionAwarded;
+  // Has this item's current single-check completion already been counted
+  // in CharacterStats.totalCompleted? Separate from completionAwarded
+  // because every completion counts, AP or not (outside combat, past the
+  // daily cap), while AP stays tied to its own latch. Same reset points as
+  // completionAwarded; unused for multi-check habits.
+  final bool completionCounted;
   // "Every N days/weeks/months" — meaningful whenever isHabit, applies to
   // whichever timeframe is set.
   final int repeatInterval;
@@ -216,6 +224,7 @@ class Todo {
     this.currentStreak = 0,
     this.currentPeriodStart,
     this.completionAwarded = false,
+    this.completionCounted = false,
     this.repeatInterval = 1,
     this.repeatWeekdays = const {},
     this.monthlyRepeatMode = MonthlyRepeatMode.dayOfMonth,
@@ -241,6 +250,7 @@ class Todo {
       Todo.currentPeriodStartColumnName:
           currentPeriodStart?.millisecondsSinceEpoch,
       Todo.completionAwardedColumnName: completionAwarded ? 1 : 0,
+      Todo.completionCountedColumnName: completionCounted ? 1 : 0,
       Todo.repeatIntervalColumnName: repeatInterval,
       Todo.repeatWeekdaysColumnName: Todo.weekdaysToBitmask(repeatWeekdays),
       Todo.monthlyRepeatModeColumnName: monthlyRepeatMode.index,
@@ -279,6 +289,7 @@ class Todo {
     int? currentStreak,
     DateTime? currentPeriodStart,
     bool? completionAwarded,
+    bool? completionCounted,
     int? repeatInterval,
     Set<int>? repeatWeekdays,
     MonthlyRepeatMode? monthlyRepeatMode,
@@ -304,6 +315,7 @@ class Todo {
       currentStreak: currentStreak ?? this.currentStreak,
       currentPeriodStart: currentPeriodStart ?? this.currentPeriodStart,
       completionAwarded: completionAwarded ?? this.completionAwarded,
+      completionCounted: completionCounted ?? this.completionCounted,
       repeatInterval: repeatInterval ?? this.repeatInterval,
       repeatWeekdays: repeatWeekdays ?? this.repeatWeekdays,
       monthlyRepeatMode: monthlyRepeatMode ?? this.monthlyRepeatMode,

@@ -64,10 +64,13 @@ class CombatCubit extends Cubit<CombatState> {
     // off playerCubit.state — that state reflects the *previous* reload
     // (playerCubit.loadCharacter() runs after this, further down), so
     // building fresh here avoids reconciling against a stale maxHealth.
+    // Passive skill modifiers included, same as PlayerCubit, so max HP
+    // here matches the rest of the app.
     final playerCombatStats = PlayerCombatStats(
       playerLevel: character.level,
       characterClass: character.characterClass,
       equipments: character.equippedEquipmentList,
+      passiveModifiers: playerCubit.skillService.passiveModifiersFor(character),
     );
     final reconciliation = await enemyAttackSchedulingService.reconcile(
       encounter: encounter,

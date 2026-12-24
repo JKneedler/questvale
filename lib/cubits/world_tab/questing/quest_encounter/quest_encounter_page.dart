@@ -30,7 +30,7 @@ class QuestEncounterPage extends StatelessWidget {
     return BlocProvider<QuestEncounterCubit>(
       create: (context) => QuestEncounterCubit(
         quest: quest,
-        initialQuestStatus: QuestStatus.questBegin,
+        initialQuestStatus: QuestStatus.loading,
         db: context.read<Database>(),
         gameData: gameData,
         questZone: questZone,

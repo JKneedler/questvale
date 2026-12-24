@@ -150,6 +150,7 @@ class TodoRepository {
               map[Todo.currentPeriodStartColumnName] as int)
           : null,
       completionAwarded: map[Todo.completionAwardedColumnName] == 1,
+      completionCounted: map[Todo.completionCountedColumnName] == 1,
       repeatInterval: map[Todo.repeatIntervalColumnName] as int? ?? 1,
       repeatWeekdays: Todo.bitmaskToWeekdays(
           map[Todo.repeatWeekdaysColumnName] as int? ?? 0),

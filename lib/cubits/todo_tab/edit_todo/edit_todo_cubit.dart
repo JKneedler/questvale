@@ -255,12 +255,14 @@ class EditTodoCubit extends Cubit<EditTodoState> {
     int completionsInCurrentPeriod;
     int currentStreak;
     bool completionAwarded;
+    bool completionCounted;
 
     if (!isNowHabit) {
       currentPeriodStart = null;
       completionsInCurrentPeriod = 0;
       currentStreak = 0;
       completionAwarded = false;
+      completionCounted = false;
     } else if (!wasHabit || repeatConfigChanged) {
       final anchorReference = (state.timeframe == HabitTimeframe.monthly &&
               state.monthlyRepeatMode == MonthlyRepeatMode.dayOfWeek &&
@@ -278,11 +280,13 @@ class EditTodoCubit extends Cubit<EditTodoState> {
       // an earned streak.
       currentStreak = wasHabit ? state.todo.currentStreak : 0;
       completionAwarded = false;
+      completionCounted = false;
     } else {
       currentPeriodStart = state.todo.currentPeriodStart;
       completionsInCurrentPeriod = state.todo.completionsInCurrentPeriod;
       currentStreak = state.todo.currentStreak;
       completionAwarded = state.todo.completionAwarded;
+      completionCounted = state.todo.completionCounted;
     }
 
     final updatedTodo = Todo(
@@ -304,6 +308,7 @@ class EditTodoCubit extends Cubit<EditTodoState> {
       completionsInCurrentPeriod: completionsInCurrentPeriod,
       currentStreak: currentStreak,
       completionAwarded: completionAwarded,
+      completionCounted: completionCounted,
       repeatInterval: state.repeatInterval,
       repeatWeekdays: state.repeatWeekdays,
       monthlyRepeatMode: state.monthlyRepeatMode,

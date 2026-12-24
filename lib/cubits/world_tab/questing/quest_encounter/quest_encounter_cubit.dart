@@ -15,6 +15,7 @@ import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/services/skill_service.dart';
+import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestEncounterCubit extends Cubit<QuestEncounterState> {
@@ -25,6 +26,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   late CharacterRepository characterRepository;
   late EnemyAttackSchedulingService enemyAttackSchedulingService;
   late SkillService skillService;
+  late StatusEffectService statusEffectService;
 
   final QuestZone questZone;
 
@@ -43,6 +45,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     questService = QuestService(db: db);
     enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db);
     skillService = SkillService(gameData: gameData);
+    statusEffectService = StatusEffectService(db: db);
     init();
   }
 
@@ -70,12 +73,6 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
             questStatus: QuestStatus.encounterInProgress,
             encounter: encounter,
             quest: quest));
-      }
-    } else if (quest.curEncounterNum == 0) {
-      if (quest.curFloor == 1) {
-        emit(state.copyWith(questStatus: QuestStatus.questBegin, quest: quest));
-      } else {
-        emit(state.copyWith(questStatus: QuestStatus.floorBegin, quest: quest));
       }
     } else {
       final newEncounter = await _generateEncounter();
@@ -178,6 +175,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final quest = state.quest;
     final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
     if (encounter != null) {
+      await statusEffectService.clearEncounterEffects(
+          encounter, quest.characterId);
       await enemyRepository.deleteEnemiesByEncounterId(encounter.id);
       await _clearEncounterTimers(encounter.id);
       await encounterRepository.deleteEncounter(encounter);
@@ -189,6 +188,15 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     // Vault design ("Post-Quest Recovery"): health restores whether a quest
     // is finished OR failed — fleeing counts as failing, same as finishQuest.
     await _healToFull(quest.characterId);
+    // The fight is over: no more enemy attacks, warnings or status effects
+    // (a lingering Shield would otherwise carry into the next quest). The
+    // encounter row itself stays until finishQuest, like any finished quest.
+    final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
+    if (encounter != null) {
+      await statusEffectService.clearEncounterEffects(
+          encounter, quest.characterId);
+      await _clearEncounterTimers(encounter.id);
+    }
     await questRepository
         .updateQuest(quest.copyWith(completedAt: DateTime.now()));
     emit(state.copyWith(questStatus: QuestStatus.questDeleted));
@@ -222,6 +230,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
     await encounterRepository.deleteEncounterRewardsByQuestId(quest.id);
     if (encounter != null) {
+      await statusEffectService.clearEncounterEffects(
+          encounter, quest.characterId);
       await encounterRepository.deleteEncounter(encounter);
       await enemyRepository.deleteEnemiesByEncounterId(encounter.id);
       await _clearEncounterTimers(encounter.id);

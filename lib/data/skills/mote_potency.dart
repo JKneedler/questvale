@@ -1,14 +1,11 @@
 import 'package:questvale/data/skills/base_passive_skill.dart';
 
-// Deliberately inert this pass (see the Skill System Foundations ticket,
-// subtask 5) — a real, constructible class registered in
-// SkillService.getPassiveSkillById. Its skills.json data has a
-// statModifier-kind effect component (so its description still shows the
-// right percentage via BasePassiveSkill's generic default), but that
-// component's statModifierType is left null, so
-// BasePassiveSkill.statModifiers contributes nothing yet. Wiring it in
-// later means setting statModifierType to motePotency in the data — no
-// code change needed (see subtask 6).
+// "Increase effect from consumed motes" (vault: Mage skill tree). Its
+// skills.json effect component carries statModifierType motePotency, so
+// BasePassiveSkill.statModifiers feeds it into the same
+// additionalMotePotencyPercentage that gear's Mote Potency modifier sums
+// into, and Ember Burst / Hoarfrost Burst scale their payoff by it
+// (BaseActiveSkill.motePotencyMultiplier).
 class MotePotency extends BasePassiveSkill {
   MotePotency({
     super.id = 'mage-1-mote_potency',

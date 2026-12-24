@@ -14,6 +14,7 @@ import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -227,10 +228,11 @@ class _NormalContent extends StatelessWidget {
                           .read<CombatCubit>()
                           .onSkillButtonTap(context, skill),
                       skill: skill,
-                      darkened:
-                          (combatState.status == CombatStatus.targetingSkill &&
-                                  combatState.targetingSkill?.id != skill.id) ||
-                              (skill.data.apCost ?? 0) > character.actionPoints,
+                      darkened: (combatState.status ==
+                                  CombatStatus.targetingSkill &&
+                              combatState.targetingSkill?.id != skill.id) ||
+                          (skill.data.apCost ?? 0) > character.actionPoints ||
+                          !MoteService.hasMotesFor(skill.data, motes),
                       cooldownTimer: combatState.skillCooldownFor(skill),
                     ),
                     const SizedBox(height: 4),
@@ -391,7 +393,9 @@ class _SkillContentState extends State<_SkillContent> {
         ? 'Ready in ${DataFormatters.formatCountdown(left)}'
         : widget.actionPoints < cost
             ? 'Needs $cost AP, you have ${widget.actionPoints}'
-            : null;
+            : !MoteService.hasMotesFor(skill.data, widget.motes)
+                ? 'Needs a ${skill.data.moteElement == MoteElement.ice ? 'Ice' : 'Fire'} mote'
+                : null;
     final wellColors =
         theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
 

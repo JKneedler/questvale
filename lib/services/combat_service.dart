@@ -8,6 +8,7 @@ import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_resource_resolver.dart';
 import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -43,7 +44,7 @@ class DamageResolution {
 // whether to reload combat state or surface a blocked-cast reason. Real UI
 // for the blocked reasons is its own pass (see the Skill System Foundations
 // ticket) — for now a block just means "nothing happened."
-enum SkillCastBlockReason { insufficientAp, onCooldown }
+enum SkillCastBlockReason { insufficientAp, onCooldown, noMotes }
 
 class SkillCastResult {
   final bool wasCast;
@@ -56,6 +57,8 @@ class SkillCastResult {
       wasCast: false, blockReason: SkillCastBlockReason.insufficientAp);
   static const onCooldown = SkillCastResult._(
       wasCast: false, blockReason: SkillCastBlockReason.onCooldown);
+  static const noMotes = SkillCastResult._(
+      wasCast: false, blockReason: SkillCastBlockReason.noMotes);
 }
 
 // Everything CombatService.castSkill resolved before handing control to the
@@ -137,6 +140,14 @@ class CombatService {
         ownerId, ScheduledTimerKind.skillCooldown);
     if (!isSkillReady(existingCooldown, now)) {
       return SkillCastResult.onCooldown;
+    }
+
+    if (character.characterClass == CharacterClass.mage &&
+        skillData.moteInteraction == MoteInteractionType.consume) {
+      final motes = await characterRepository.getMageMotes(character.id);
+      if (!MoteService.hasMotesFor(skillData, motes)) {
+        return SkillCastResult.noMotes;
+      }
     }
 
     final updatedCharacter = await characterRepository.updateCharacter(

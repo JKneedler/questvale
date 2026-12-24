@@ -36,6 +36,32 @@ enum ReminderType {
   }
 }
 
+// How long before the due moment each reminder type fires.
+extension ReminderTypeOffset on ReminderType {
+  Duration get offset {
+    switch (this) {
+      case ReminderType.atTimeWithoutTime:
+      case ReminderType.atTimeWithTime:
+        return Duration.zero;
+      case ReminderType.oneDayBeforeWithoutTime:
+      case ReminderType.oneDayBeforeWithTime:
+        return const Duration(days: 1);
+      case ReminderType.twoDaysBeforeWithoutTime:
+        return const Duration(days: 2);
+      case ReminderType.threeDeysBeforeWithoutTime:
+        return const Duration(days: 3);
+      case ReminderType.oneWeekBeforeWithoutTime:
+        return const Duration(days: 7);
+      case ReminderType.fiveMinutesBeforeWithTime:
+        return const Duration(minutes: 5);
+      case ReminderType.thirtyMinutesBeforeWithTime:
+        return const Duration(minutes: 30);
+      case ReminderType.oneHourBeforeWithTime:
+        return const Duration(hours: 1);
+    }
+  }
+}
+
 class TodoReminder {
   static const todoReminderTableName = 'TodoReminders';
 

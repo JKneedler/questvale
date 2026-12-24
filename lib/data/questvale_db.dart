@@ -227,6 +227,15 @@ class QuestvaleDB {
         await db.execute(
             'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.skillPointsColumnName} INTEGER NOT NULL DEFAULT 0');
       }
-    }, version: 15);
+      if (oldVersion < 16) {
+        // Statistics count every completion, not just AP-earning ones —
+        // see Todo.completionCounted. Anything already awarded AP was
+        // already counted, so it starts latched.
+        await db.execute(
+            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completionCountedColumnName} BOOLEAN DEFAULT 0');
+        await db.execute(
+            'UPDATE ${Todo.todoTableName} SET ${Todo.completionCountedColumnName} = ${Todo.completionAwardedColumnName}');
+      }
+    }, version: 16);
   }
 }

@@ -5,6 +5,7 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.da
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/todo.dart';
+import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/models/tag.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/todo_repository.dart';
@@ -50,6 +51,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         : null;
     var todos = await todoRepository.getTodosByCharacterId(character.id);
     todos = await Future.wait(todos.map(_advanceHabitPeriodIfNeeded));
+    todos = await Future.wait(todos.map(_rescheduleHabitReminders));
 
     // Stats tracking: longest streak ever achieved across all habits, kept
     // in sync whenever a period rollover changes a streak.
@@ -153,23 +155,67 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     return updated;
   }
 
+  // A notification is scheduled once per reminder, so a habit reminder
+  // that has already fired (or was set for a time already past) is moved
+  // to its next period here and scheduled again. Same checked-on-every-
+  // load idiom as _advanceHabitPeriodIfNeeded. Rescheduling under the same
+  // reminder id replaces any notification still pending for it.
+  Future<Todo> _rescheduleHabitReminders(Todo todo) async {
+    if (!todo.isHabit || todo.reminders.isEmpty) return todo;
+    final now = DateTime.now();
+    var changed = false;
+    final reminders = <TodoReminder>[];
+    for (final reminder in todo.reminders) {
+      if (reminder.dateTime.isAfter(now)) {
+        reminders.add(reminder);
+        continue;
+      }
+      final next = habitService.nextReminderTime(todo, reminder, now: now);
+      if (next == null) {
+        reminders.add(reminder);
+        continue;
+      }
+      final moved = TodoReminder(
+        id: reminder.id,
+        todoId: reminder.todoId,
+        dateTime: next,
+        reminderType: reminder.reminderType,
+      );
+      await todoRepository.updateReminder(moved);
+      await NotificationService().scheduleReminder(moved, title: todo.name);
+      reminders.add(moved);
+      changed = true;
+    }
+    return changed ? todo.copyWith(reminders: reminders) : todo;
+  }
+
   // Tasks stay freely completable/uncompletable — they just only ever earn
-  // AP + stats credit once (completionAwarded latches true and never resets
-  // for a one-time Task).
+  // AP once (completionAwarded latches true and never resets for a
+  // one-time Task), and only ever count once in Statistics
+  // (completionCounted, same shape).
   Future<int> toggleCompletion(Todo todo) async {
     final isCompleting = !todo.isCompleted;
 
     bool completionAwarded = todo.completionAwarded;
+    bool completionCounted = todo.completionCounted;
     int apEarned = 0;
-    if (isCompleting && !todo.completionAwarded) {
-      apEarned = await _grantCompletionRewards(todo.difficulty, isHabit: false);
-      if (apEarned > 0) completionAwarded = true;
+    if (isCompleting) {
+      if (!todo.completionCounted && await _countCompletion()) {
+        completionCounted = true;
+      }
+      if (!todo.completionAwarded) {
+        apEarned = await _grantCompletionAp(todo.difficulty, isHabit: false);
+        if (apEarned > 0) completionAwarded = true;
+      }
     }
 
     await todoRepository.updateTodo(
       todo.copyWith(
-          isCompleted: isCompleting, completionAwarded: completionAwarded),
+          isCompleted: isCompleting,
+          completionAwarded: completionAwarded,
+          completionCounted: completionCounted),
     );
+    await playerCubit.loadCharacter();
     await loadCharacter();
     return apEarned;
   }
@@ -182,37 +228,54 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       return 0;
     }
 
-    // Multi-check habits earn AP + stats credit every tap by design (each
-    // one is a genuinely new completion). Single-check habits toggle like
-    // a Task, so they get the same "only the first time" guard.
+    // Multi-check habits earn AP and a Statistics count every tap by design
+    // (each one is a genuinely new completion). Single-check habits toggle
+    // like a Task, so they get the same "only the first time" guards.
+    final multi = todo.allowsMultipleCompletions;
     bool completionAwarded = result.updated.completionAwarded;
+    bool completionCounted = result.updated.completionCounted;
+    if ((multi || !todo.completionCounted) && await _countCompletion()) {
+      if (!multi) completionCounted = true;
+    }
     int apEarned = 0;
-    if (todo.allowsMultipleCompletions || !todo.completionAwarded) {
-      apEarned = await _grantCompletionRewards(todo.difficulty, isHabit: true);
-      if (apEarned > 0 && !todo.allowsMultipleCompletions) {
-        completionAwarded = true;
-      }
+    if (multi || !todo.completionAwarded) {
+      apEarned = await _grantCompletionAp(todo.difficulty, isHabit: true);
+      if (apEarned > 0 && !multi) completionAwarded = true;
     }
 
     await todoRepository.updateTodo(result.updated.copyWith(
       completionAwarded: completionAwarded,
+      completionCounted: completionCounted,
     ));
+    await playerCubit.loadCharacter();
     await loadCharacter();
     return apEarned;
   }
 
-  // Grants AP (subject to the daily cap) and increments the totalCompleted
-  // stat together, as one bundled reward — callers gate repeat calls behind
-  // completionAwarded so re-toggling can't farm either one. Returns the AP
-  // amount actually granted (0 if blocked by the daily cap or the character
-  // isn't in combat — no AP outside combat, regardless of what the caller's
-  // own UI already confirmed with the player), so callers can decide
-  // whether to latch completionAwarded and whether to show feedback.
-  Future<int> _grantCompletionRewards(DifficultyLevel difficulty,
+  // Every completion counts toward CharacterStats.totalCompleted, whether
+  // or not it earns AP (outside combat, past the daily cap). Callers gate
+  // repeat calls behind completionCounted so re-toggling can't inflate it.
+  // Returns whether it was counted (false only before stats have loaded).
+  Future<bool> _countCompletion() async {
+    final stats = state.characterStats;
+    if (stats == null) return false;
+    await characterRepository.updateCharacterStats(
+      stats.copyWith(totalCompleted: stats.totalCompleted + 1),
+    );
+    return true;
+  }
+
+  // Grants AP, subject to the daily cap. Returns the AP actually granted:
+  // 0 if blocked by the daily cap or the character isn't in combat (no AP
+  // outside combat, regardless of what the caller's own UI already
+  // confirmed with the player), so callers can decide whether to latch
+  // completionAwarded and whether to show feedback. Callers reload
+  // PlayerCubit afterwards — it holds its own in-memory Character copy
+  // (used e.g. by world_tab's combat AP display).
+  Future<int> _grantCompletionAp(DifficultyLevel difficulty,
       {required bool isHabit}) async {
     final character = state.character;
-    final stats = state.characterStats;
-    if (character == null || stats == null) return 0;
+    if (character == null) return 0;
     if (!state.isInActiveCombat) return 0;
 
     final dailyEarned = apRewardService.currentDailyEarned(character);
@@ -226,13 +289,6 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       dailyApEarned: dailyEarned + awarded,
       dailyApEarnedDate: DateTime(today.year, today.month, today.day),
     ));
-    await characterRepository.updateCharacterStats(
-      stats.copyWith(totalCompleted: stats.totalCompleted + 1),
-    );
-    // PlayerCubit holds the canonical Character used elsewhere (e.g.
-    // world_tab's combat AP display) — it has its own separate in-memory
-    // copy, so it won't pick up this change until told to reload.
-    await playerCubit.loadCharacter();
     return awarded;
   }
 

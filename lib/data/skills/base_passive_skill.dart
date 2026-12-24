@@ -24,8 +24,8 @@ abstract class BasePassiveSkill {
   // StatModifierType.skillTierValue(level), the same call statModifiers()
   // below makes, so the description can never show a different number
   // than what's really being applied. Falls back to the component's flat
-  // baseValue when statModifierType is null (Mote Potency's
-  // deliberately-inert data — skillTierValue has no type to call).
+  // baseValue when statModifierType is null (skillTierValue has no type
+  // to call).
   //
   // Note this is a different (and, past level 1, numerically different)
   // curve than SkillEffectComponent.valueAtLevel, which governs active
@@ -52,11 +52,7 @@ abstract class BasePassiveSkill {
   // StatModifierType.skillTierValue the same way an equipped item's own
   // modifiers scale via equipmentTierValue.
   //
-  // Mote Potency's data deliberately leaves statModifierType null on its
-  // effect component (see its own skills.json entry) — not because this
-  // method can't handle it, but because that's the actual "stay inert"
-  // decision from subtask 5: wiring it in later is a pure data change
-  // (set statModifierType), no code required.
+  // A component with a null statModifierType contributes nothing.
   // Override this method if a future passive needs real conditional logic
   // instead of a flat per-level value (e.g. a stacking bonus).
   List<StatModifier> statModifiers(String characterId) {

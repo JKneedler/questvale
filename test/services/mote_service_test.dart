@@ -92,4 +92,36 @@ void main() {
       expect(result.motesConsumed, 0);
     });
   });
+
+  group('hasMotesFor', () {
+    final emberBurst = _skill(
+        moteInteraction: MoteInteractionType.consume,
+        moteElement: MoteElement.fire);
+
+    test('a consumer is blocked with no mote of its element banked', () {
+      const motes = MageMotes(characterId: characterId, iceMotes: 2);
+      expect(MoteService.hasMotesFor(emberBurst, motes), isFalse);
+    });
+
+    test('a consumer is allowed with one mote of its element banked', () {
+      const motes = MageMotes(characterId: characterId, fireMotes: 1);
+      expect(MoteService.hasMotesFor(emberBurst, motes), isTrue);
+    });
+
+    test('generators and plain skills are never blocked', () {
+      const empty = MageMotes(characterId: characterId);
+      expect(
+          MoteService.hasMotesFor(
+              _skill(
+                  moteInteraction: MoteInteractionType.generate,
+                  moteElement: MoteElement.fire),
+              empty),
+          isTrue);
+      expect(MoteService.hasMotesFor(_skill(), empty), isTrue);
+    });
+
+    test('a caster without a mote bank is not blocked', () {
+      expect(MoteService.hasMotesFor(emberBurst, null), isTrue);
+    });
+  });
 }
