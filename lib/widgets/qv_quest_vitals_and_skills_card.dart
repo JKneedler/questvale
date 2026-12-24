@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
@@ -206,7 +207,7 @@ class _NormalContent extends StatelessWidget {
               compact: true,
               padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
               child: Text(
-                '${character.actionPoints} AP',
+                '${character.actionPoints}/${context.read<GameData>().balance.apHoldingHardCap} AP',
                 style: QvType.body
                     .copyWith(color: colorScheme.onPrimary, height: 1),
               ),
@@ -384,10 +385,8 @@ class _SkillContentState extends State<_SkillContent> {
 
     final skill = widget.skill;
     final cost = skill.data.apCost ?? 0;
-    final left = widget.combatState
-        .skillCooldownFor(skill)
-        ?.nextTriggerAt
-        .difference(DateTime.now());
+    final left =
+        widget.combatState.skillCooldownFor(skill)?.remainingAt(DateTime.now());
     final onCooldown = left != null && left > Duration.zero;
     final String? blocked = onCooldown
         ? 'Ready in ${DataFormatters.formatCountdown(left)}'
@@ -691,9 +690,9 @@ class _CombatSkillButtonState extends State<CombatSkillButton> {
   Widget build(BuildContext context) {
     final timer = widget.cooldownTimer;
     final now = DateTime.now();
-    final remaining = timer != null && timer.nextTriggerAt.isAfter(now)
-        ? timer.nextTriggerAt.difference(now)
-        : null;
+    // Paused cooldowns (between fights) show their frozen time left.
+    final remaining =
+        timer != null && !timer.isDueAt(now) ? timer.remainingAt(now) : null;
     final onCooldown = remaining != null;
 
     return Stack(

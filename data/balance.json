@@ -8,5 +8,16 @@
   "habitApMultiplier": 0.8,
   "dailyApSoftCap": 20,
   "dailyApSoftCapEfficiency": 0.5,
-  "dailyApHardCap": 200
+  "dailyApHardCap": 200,
+  "apHoldingSoftCaps": [
+    {
+      "above": 10,
+      "efficiency": 0.75
+    },
+    {
+      "above": 20,
+      "efficiency": 0.5
+    }
+  ],
+  "apHoldingHardCap": 30
 }

@@ -189,19 +189,19 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   // AP once (completionAwarded latches true and never resets for a
   // one-time Task), and only ever count once in Statistics
   // (completionCounted, same shape).
-  Future<int> toggleCompletion(Todo todo) async {
+  Future<ApGrant> toggleCompletion(Todo todo) async {
     final isCompleting = !todo.isCompleted;
 
     bool completionAwarded = todo.completionAwarded;
     bool completionCounted = todo.completionCounted;
-    int apEarned = 0;
+    ApGrant apEarned = ApGrant.none;
     if (isCompleting) {
       if (!todo.completionCounted && await _countCompletion()) {
         completionCounted = true;
       }
       if (!todo.completionAwarded) {
         apEarned = await _grantCompletionAp(todo.difficulty, isHabit: false);
-        if (apEarned > 0) completionAwarded = true;
+        if (apEarned.amount > 0 || apEarned.bankFull) completionAwarded = true;
       }
     }
 
@@ -216,12 +216,12 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     return apEarned;
   }
 
-  Future<int> completeHabitOnce(Todo todo) async {
+  Future<ApGrant> completeHabitOnce(Todo todo) async {
     final result = habitService.completeOnce(todo);
     if (!result.isNewCompletion) {
       await todoRepository.updateTodo(result.updated);
       await loadCharacter();
-      return 0;
+      return ApGrant.none;
     }
 
     // Multi-check habits earn AP and a Statistics count every tap by design
@@ -233,10 +233,12 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     if ((multi || !todo.completionCounted) && await _countCompletion()) {
       if (!multi) completionCounted = true;
     }
-    int apEarned = 0;
+    ApGrant apEarned = ApGrant.none;
     if (multi || !todo.completionAwarded) {
       apEarned = await _grantCompletionAp(todo.difficulty, isHabit: true);
-      if (apEarned > 0 && !multi) completionAwarded = true;
+      if ((apEarned.amount > 0 || apEarned.bankFull) && !multi) {
+        completionAwarded = true;
+      }
     }
 
     await todoRepository.updateTodo(result.updated.copyWith(
@@ -261,31 +263,37 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     return true;
   }
 
-  // Grants AP, subject to the daily cap. Returns the AP actually granted:
-  // 0 if blocked by the daily cap or the character isn't in combat (no AP
-  // outside combat, regardless of what the caller's own UI already
-  // confirmed with the player), so callers can decide whether to latch
-  // completionAwarded and whether to show feedback. Callers reload
-  // PlayerCubit afterwards — it holds its own in-memory Character copy
-  // (used e.g. by world_tab's combat AP display).
-  Future<int> _grantCompletionAp(DifficultyLevel difficulty,
+  // Grants AP, subject to the daily earning cap and then the AP holding cap
+  // (vault: Quests/Action Points.md). Returns what actually landed in the
+  // bank, and whether some was lost to a full bank: nothing if the daily
+  // cap blocks it or the character isn't in combat (no AP outside combat,
+  // regardless of what the caller's own UI already confirmed with the
+  // player), so callers can decide whether to latch completionAwarded and
+  // what feedback to show. Only AP that landed counts toward the daily
+  // allowance. Callers reload PlayerCubit afterwards — it holds its own
+  // in-memory Character copy (used e.g. by world_tab's combat AP display).
+  Future<ApGrant> _grantCompletionAp(DifficultyLevel difficulty,
       {required bool isHabit}) async {
     final character = state.character;
-    if (character == null) return 0;
-    if (!state.isInActiveCombat) return 0;
+    if (character == null) return ApGrant.none;
+    if (!state.isInActiveCombat) return ApGrant.none;
 
     final dailyEarned = apRewardService.currentDailyEarned(character);
     final rawAmount = apRewardService.apForCompletion(difficulty, isHabit);
-    final awarded = apRewardService.applyDailyCap(dailyEarned, rawAmount);
-    if (awarded <= 0) return 0;
+    final afterDailyCap =
+        apRewardService.applyDailyCap(dailyEarned, rawAmount);
+    if (afterDailyCap <= 0) return ApGrant.none;
+    final grant = apRewardService.applyHoldingCap(
+        character.actionPoints, afterDailyCap);
+    if (grant.amount <= 0) return grant;
 
     final today = DateTime.now();
     await characterRepository.updateCharacter(character.copyWith(
-      actionPoints: character.actionPoints + awarded,
-      dailyApEarned: dailyEarned + awarded,
+      actionPoints: character.actionPoints + grant.amount,
+      dailyApEarned: dailyEarned + grant.amount,
       dailyApEarnedDate: DateTime(today.year, today.month, today.day),
     ));
-    return awarded;
+    return grant;
   }
 
   Future<void> deleteTodo(Todo todo) async {

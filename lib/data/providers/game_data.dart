@@ -127,6 +127,14 @@ class GameData {
       dailyApSoftCapEfficiency:
           (json['dailyApSoftCapEfficiency'] as num).toDouble(),
       dailyApHardCap: json['dailyApHardCap'] as int,
+      apHoldingSoftCaps: [
+        for (final cap in json['apHoldingSoftCaps'] as List<dynamic>)
+          ApHoldingSoftCap(
+            above: cap['above'] as int,
+            efficiency: (cap['efficiency'] as num).toDouble(),
+          ),
+      ]..sort((a, b) => a.above.compareTo(b.above)),
+      apHoldingHardCap: json['apHoldingHardCap'] as int,
     );
   }
 }

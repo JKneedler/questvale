@@ -8,6 +8,7 @@ import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
+import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -62,6 +63,11 @@ class QuestService {
     } catch (e) {
       return false;
     }
+    // Cooldowns are cleared whenever a quest ends; clearing them at the
+    // start too means nothing left over from an older build (or a quest
+    // cancelled some other way) can carry into this one.
+    await ScheduledTimerRepository(db: db)
+        .deleteSkillCooldownsForCharacter(character.id);
     return true;
   }
 

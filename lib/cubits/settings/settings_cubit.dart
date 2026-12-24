@@ -214,6 +214,9 @@ class SettingsCubit extends Cubit<SettingsState> {
       await encounterRepository.deleteEncounterRewardsByQuestId(quest.id);
     }
     await questRepository.deleteQuestsForCharacter(state.character.id);
+    // Ending a quest resets its skill cooldowns, cancelled or not.
+    await scheduledTimerRepository
+        .deleteSkillCooldownsForCharacter(state.character.id);
     await playerCubit.loadCharacter();
   }
 

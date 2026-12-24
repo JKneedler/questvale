@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_cubit.dart';
@@ -257,9 +258,9 @@ class _SkillCooldownSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final timer = cooldownTimer;
     final now = DateTime.now();
-    final remaining = timer != null && timer.nextTriggerAt.isAfter(now)
-        ? timer.nextTriggerAt.difference(now)
-        : null;
+    // Paused cooldowns (between fights) show their frozen time left.
+    final remaining =
+        timer != null && !timer.isDueAt(now) ? timer.remainingAt(now) : null;
     final onCooldown = remaining != null;
     return QvButton(
       buttonColor: _buttonColorForSkill(skill.data.buttonColor),
@@ -474,7 +475,7 @@ class _Vitals extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'AP',
+                      'of ${context.read<GameData>().balance.apHoldingHardCap} AP',
                       style: QvType.small.copyWith(
                         color: colorScheme.onPrimary,
                         height: 1.1,
@@ -625,7 +626,7 @@ class CompactVitalsRow extends StatelessWidget {
             compact: true,
             padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
             child: Text(
-              '${character.actionPoints} AP',
+              '${character.actionPoints}/${context.read<GameData>().balance.apHoldingHardCap} AP',
               style:
                   QvType.body.copyWith(color: colorScheme.onPrimary, height: 1),
             ),
