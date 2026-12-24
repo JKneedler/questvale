@@ -23,13 +23,19 @@ class HoarfrostBurst extends BaseActiveSkill {
   @override
   String combatDescription(PlayerCombatStats playerCombatStats) =>
       'Detonates every banked Ice mote on a single enemy, dealing '
-      '${realDamageAmount(playerCombatStats)} Ice Damage and granting a '
-      '${realShieldAmount(playerCombatStats)} HP shield, both per mote '
-      'consumed.';
+      '${_withPotency(realDamageAmount(playerCombatStats), playerCombatStats)} '
+      'Ice Damage and granting a '
+      '${_withPotency(realShieldAmount(playerCombatStats), playerCombatStats)} '
+      'HP shield, both per mote consumed.';
+
+  // Both halves of the payoff scale with Mote Potency.
+  static int _withPotency(int amount, PlayerCombatStats playerCombatStats) =>
+      (amount * BaseActiveSkill.motePotencyMultiplier(playerCombatStats))
+          .round();
 
   // Ice's mote payoff, symmetric with Ember Burst — damage scales with
-  // Ice motes consumed (see EmberBurst's doc comment for the 0-consumed
-  // case). The shield half (the shield-kind effect component, per mote
+  // Ice motes consumed, then by Mote Potency (see EmberBurst's doc
+  // comment). The shield half (the shield-kind effect component, per mote
   // consumed, same %-of-max-HP-per-mote shape as the damage half) is this
   // skill's second consumer of StatusEffectService.applyShield alongside
   // Frost Armor (Skill System Foundations, subtask 4) — reuses FrostArmor.
@@ -42,13 +48,15 @@ class HoarfrostBurst extends BaseActiveSkill {
       List<Enemy> targettedEnemies,
       SkillCastContext context) async {
     final motesConsumed = context.moteResult.motesConsumed;
+    final potency = BaseActiveSkill.motePotencyMultiplier(playerCombatStats);
     final multiplier =
-        (data.damageEffect?.valueAtLevel(level) ?? 0) * motesConsumed;
+        (data.damageEffect?.valueAtLevel(level) ?? 0) * motesConsumed * potency;
     await basicEnemyDamage(combatService, playerCombatStats, targettedEnemies,
         damageMultiplierOverride: multiplier);
 
     final shieldMagnitude = ((data.shieldEffect?.valueAtLevel(level) ?? 0) *
             motesConsumed *
+            potency *
             playerCombatStats.maxHealth)
         .round();
     await combatService.statusEffectService.applyShield(

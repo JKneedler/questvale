@@ -128,7 +128,8 @@ void main() {
       expect(modifiers.every((m) => m.characterId == 'character-1'), isTrue);
     });
 
-    test('Mote Potency is constructible but stays inert', () async {
+    test('Mote Potency contributes a motePotency modifier at its level',
+        () async {
       final gameData = await GameData.load();
       final skillService = SkillService(gameData: gameData);
       final character = _character(skills: [
@@ -138,7 +139,10 @@ void main() {
             skillId: 'mage-1-mote_potency',
             level: 1),
       ]);
-      expect(skillService.passiveModifiersFor(character), isEmpty);
+      final modifiers = skillService.passiveModifiersFor(character);
+      expect(modifiers, hasLength(1));
+      expect(modifiers.single.type, StatModifierType.motePotency);
+      expect(modifiers.single.tier, 1);
     });
   });
 }

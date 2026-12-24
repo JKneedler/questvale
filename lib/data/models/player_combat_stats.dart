@@ -128,10 +128,7 @@ class PlayerCombatStats {
   get iceImmunity => statModifierStats.isIceImmune;
   get poisonImmunity => statModifierStats.isPoisonImmune;
   // Bonus effect from consumed Motes (Ember Burst/Hoarfrost Burst), gear's
-  // Mote-axis analog to attackPower. Modeled through the stat layer same as
-  // every sibling getter above, but — like all of them — not yet actually
-  // applied in combat: CombatService.applyDamage is still a flat
-  // placeholder (see its own TODO) that doesn't consult playerCombatStats
-  // at all yet, for any stat, Mote Potency included.
+  // and the Mote Potency passive's Mote-axis analog to attackPower. Applied
+  // through BaseActiveSkill.motePotencyMultiplier.
   get motePotency => statModifierStats.additionalMotePotencyPercentage;
 }

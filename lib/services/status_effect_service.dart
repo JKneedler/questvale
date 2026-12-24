@@ -319,6 +319,24 @@ class StatusEffectService {
     }
   }
 
+  // Everyone who can carry a status effect in `encounter`: the player
+  // (effects like Shield are keyed by the character id) and every enemy.
+  // Pure — no DB.
+  static List<String> effectOwnerIdsFor(
+          Encounter encounter, String characterId) =>
+      [characterId, ...encounter.enemies.map((enemy) => enemy.id)];
+
+  // Deletes every StatusEffectInstance `encounter`'s participants carry.
+  // Their expiry/tick timers are cleared separately by encounter id, but
+  // the instances themselves aren't scoped to an encounter, so without this
+  // a player Shield would outlive the fight and absorb damage forever.
+  Future<void> clearEncounterEffects(
+      Encounter encounter, String characterId) async {
+    for (final ownerId in effectOwnerIdsFor(encounter, characterId)) {
+      await statusEffectRepository.deleteAllInstancesForOwner(ownerId);
+    }
+  }
+
   // Resolves `incomingDamage` against `targetId`'s active shield (if any),
   // returning however much gets through after absorption — CombatService.
   // applyEnemyAttackDamage calls this before touching the character's HP

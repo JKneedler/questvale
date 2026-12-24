@@ -118,12 +118,8 @@ class SkillEffectComponent {
   // this component's proc chance applies to.
   final StatusEffectType? statusEffectType;
   // Only meaningful for kind == statModifier — which stat this passive's
-  // bonus affects. Null is valid even for a real statModifier component
-  // (Mote Potency's data deliberately leaves this null even though
-  // StatModifierType.motePotency exists — see MotePotency's own doc
-  // comment) — the component still carries a baseValue for its
-  // description text even though nothing consumes statModifierType for
-  // it.
+  // bonus affects. Null is valid (the component then only supplies its
+  // baseValue for description text and contributes no stat).
   final StatModifierType? statModifierType;
 
   const SkillEffectComponent({

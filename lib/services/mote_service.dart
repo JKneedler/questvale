@@ -80,6 +80,21 @@ class MoteService {
     }
   }
 
+  // Whether `skillData` can be cast with `motes` banked. A mote consumer
+  // (Ember Burst, Hoarfrost Burst) needs at least one mote of its element:
+  // casting it on an empty bank would spend AP for no effect. Every other
+  // skill, and any caster without a mote bank (motes == null, i.e. not a
+  // Mage), is unaffected.
+  static bool hasMotesFor(SkillData skillData, MageMotes? motes) {
+    final element = skillData.moteElement;
+    if (skillData.moteInteraction != MoteInteractionType.consume ||
+        element == null ||
+        motes == null) {
+      return true;
+    }
+    return motes.countOf(element) > 0;
+  }
+
   Future<MoteInteractionResult> resolve(
       SkillData skillData, String characterId) async {
     if (skillData.moteInteraction == MoteInteractionType.none ||

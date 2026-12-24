@@ -1,4 +1,5 @@
 import 'package:questvale/data/models/todo.dart';
+import 'package:questvale/data/models/todo_reminder.dart';
 
 class HabitCompletionResult {
   // Whether this call represents a genuine new completion (as opposed to
@@ -119,7 +120,38 @@ class HabitService {
       currentPeriodStart: periodStart,
       isCompleted: false,
       completionAwarded: false,
+      completionCounted: false,
     );
+  }
+
+  // When a habit reminder should next fire after `now`, so reminders repeat
+  // every period instead of firing once. Keeps the reminder's time of day
+  // and its offset (e.g. "1 hour before"), and walks forward from the
+  // habit's current period to the first occurrence whose reminder time is
+  // still ahead. Null for anything that isn't a dated habit. Pure — the
+  // caller persists and schedules the result.
+  DateTime? nextReminderTime(Todo todo, TodoReminder reminder,
+      {DateTime? now}) {
+    if (!todo.isHabit ||
+        todo.timeframe == null ||
+        todo.currentPeriodStart == null) {
+      return null;
+    }
+    final currentTime = now ?? DateTime.now();
+    final offset = reminder.reminderType?.offset ?? Duration.zero;
+    // The due moment this reminder was set against; only its time of day
+    // carries over to later periods.
+    final due = reminder.dateTime.add(offset);
+    var periodStart = todo.currentPeriodStart!;
+    // Enough hops for the longest offset (a week) on the shortest period.
+    for (var i = 0; i < 16; i++) {
+      final fireAt = DateTime(periodStart.year, periodStart.month,
+              periodStart.day, due.hour, due.minute)
+          .subtract(offset);
+      if (fireAt.isAfter(currentTime)) return fireAt;
+      periodStart = _nextOccurrence(periodStart, todo);
+    }
+    return null;
   }
 
   DateTime _nextOccurrence(DateTime periodStart, Todo todo) {

@@ -46,6 +46,13 @@ abstract class BaseActiveSkill {
         .round();
   }
 
+  // How much a mote consumer's payoff is scaled per mote consumed: 1.0 plus
+  // the player's Mote Potency (gear modifiers and the Mote Potency passive,
+  // summed in PlayerStatModifierStats). Vault (Mage skill tree): "+X%
+  // effect from consumed motes", the mote-axis analog to Attack Power.
+  static double motePotencyMultiplier(PlayerCombatStats playerCombatStats) =>
+      1 + playerCombatStats.statModifierStats.additionalMotePotencyPercentage;
+
   // Shared rounding helper mirroring StatusEffectService.applyShield's own
   // magnitude math (see FrostArmor/HoarfrostBurst's execute()).
   int realShieldAmount(PlayerCombatStats playerCombatStats) {
