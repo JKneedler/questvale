@@ -1,7 +1,9 @@
 import 'package:questvale/data/models/encounter.dart';
+import 'package:questvale/data/models/character_material.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/equipment_encounter_reward.dart';
+import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -147,6 +149,15 @@ class EncounterRepository {
               .toMap());
       await equipmentRepository.insertEquipment(equipmentReward);
     }
+    for (final material in encounterReward.materialRewards) {
+      await db.insert(EncounterRewardMaterial.tableName, {
+        EncounterRewardMaterial.idColumnName: Uuid().v4(),
+        EncounterRewardMaterial.encounterRewardIdColumnName: encounterReward.id,
+        EncounterRewardMaterial.questIdColumnName: encounterReward.questId,
+        EncounterRewardMaterial.materialIdColumnName: material.materialId,
+        EncounterRewardMaterial.quantityColumnName: material.quantity,
+      });
+    }
     await db.insert(
         EncounterReward.encounterRewardTableName, encounterReward.toMap());
   }
@@ -175,6 +186,9 @@ class EncounterRepository {
 
   // DELETE ENCOUNTER REWARD BY QUEST ID
   Future<void> deleteEncounterRewardsByQuestId(String questId) async {
+    await db.delete(EncounterRewardMaterial.tableName,
+        where: '${EncounterRewardMaterial.questIdColumnName} = ?',
+        whereArgs: [questId]);
     await db.delete(EncounterReward.encounterRewardTableName,
         where: '${EncounterReward.questIdColumnName} = ?',
         whereArgs: [questId]);
@@ -185,6 +199,8 @@ class EncounterRepository {
       Map<String, Object?> map) async {
     final equipmentRewards = await _getEquipmentByEncounterRewardId(
         map[EncounterReward.idColumnName] as String);
+    final materialRewards = await _getMaterialsByEncounterRewardId(
+        map[EncounterReward.idColumnName] as String);
     return EncounterReward(
       id: map[EncounterReward.idColumnName] as String,
       encounterId: map[EncounterReward.encounterIdColumnName] as String,
@@ -192,7 +208,23 @@ class EncounterRepository {
       xp: map[EncounterReward.xpColumnName] as int,
       gold: map[EncounterReward.goldColumnName] as int,
       equipmentRewards: equipmentRewards,
+      materialRewards: materialRewards,
     );
+  }
+
+  Future<List<MaterialAmount>> _getMaterialsByEncounterRewardId(
+      String encounterRewardId) async {
+    final result = await db.query(EncounterRewardMaterial.tableName,
+        where: '${EncounterRewardMaterial.encounterRewardIdColumnName} = ?',
+        whereArgs: [encounterRewardId]);
+    return [
+      for (final row in result)
+        MaterialAmount(
+          materialId:
+              row[EncounterRewardMaterial.materialIdColumnName] as String,
+          quantity: row[EncounterRewardMaterial.quantityColumnName] as int,
+        ),
+    ];
   }
 
   Future<List<Equipment>> _getEquipmentByEncounterRewardId(

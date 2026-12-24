@@ -1,50 +1,46 @@
-import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/data/providers/game_data_models/material_data.dart';
 
-enum DropItemUseCase {
+/// What one entry in an enemy's drop table gives. Enemies drop only
+/// materials and gear (vault: Equipment/Overview, "Gear Drops"); potions are
+/// brewed from materials, never dropped.
+enum DropKind {
   material,
-  alchemy,
-  blacksmithing,
-  gemsmithing,
-  crafting,
+  gear,
 }
 
+/// One entry in an enemy's drop table, rolled on its own when the enemy is
+/// beaten. A material entry gives [quantityMin]–[quantityMax] of
+/// [material]; a gear entry gives one item whose rarity follows the
+/// enemy's rarity.
 class EnemyDropData {
-  final String itemName;
-  final int itemQuantityMin;
-  final int itemQuantityMax;
-  final List<DropItemUseCase> useCases;
-  final Rarity rarity;
+  final DropKind kind;
+  final MaterialData? material;
+  final int quantityMin;
+  final int quantityMax;
   final double dropChance;
 
   const EnemyDropData({
-    required this.itemName,
-    required this.itemQuantityMin,
-    required this.itemQuantityMax,
-    required this.useCases,
-    required this.rarity,
+    required this.kind,
+    this.material,
+    this.quantityMin = 1,
+    this.quantityMax = 1,
     required this.dropChance,
-  });
+  }) : assert(kind != DropKind.material || material != null);
+
+  const EnemyDropData.gear({required this.dropChance})
+      : kind = DropKind.gear,
+        material = null,
+        quantityMin = 1,
+        quantityMax = 1;
+
+  const EnemyDropData.material({
+    required MaterialData this.material,
+    required this.quantityMin,
+    required this.quantityMax,
+    required this.dropChance,
+  }) : kind = DropKind.material;
 
   @override
-  String toString() {
-    return 'EnemyDropData(itemName: $itemName, itemQuantityMin: $itemQuantityMin, itemQuantityMax: $itemQuantityMax, useCases: $useCases, rarity: $rarity, dropChance: $dropChance)';
-  }
-
-  EnemyDropData copyWith({
-    String? itemName,
-    int? itemQuantityMin,
-    int? itemQuantityMax,
-    List<DropItemUseCase>? useCases,
-    Rarity? rarity,
-    double? dropChance,
-  }) {
-    return EnemyDropData(
-      itemName: itemName ?? this.itemName,
-      itemQuantityMin: itemQuantityMin ?? this.itemQuantityMin,
-      itemQuantityMax: itemQuantityMax ?? this.itemQuantityMax,
-      useCases: useCases ?? this.useCases,
-      rarity: rarity ?? this.rarity,
-      dropChance: dropChance ?? this.dropChance,
-    );
-  }
+  String toString() =>
+      'EnemyDropData(kind: $kind, material: ${material?.id}, quantity: $quantityMin-$quantityMax, dropChance: $dropChance)';
 }

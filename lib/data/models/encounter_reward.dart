@@ -1,4 +1,5 @@
 import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/material_amount.dart';
 
 class EncounterReward {
   static const encounterRewardTableName = 'EncounterRewards';
@@ -25,6 +26,14 @@ class EncounterReward {
   final int xp;
   final int gold;
   final List<Equipment> equipmentRewards;
+  final List<MaterialAmount> materialRewards;
+
+  // The completion bonus is stored as a reward like any encounter's, under
+  // this made-up encounter id, so the bag and the summary add it in with
+  // everything else and can still pick it out.
+  static String completionEncounterId(String questId) => '$questId:completion';
+
+  bool get isCompletionBonus => encounterId == completionEncounterId(questId);
 
   const EncounterReward({
     required this.id,
@@ -33,6 +42,7 @@ class EncounterReward {
     required this.xp,
     required this.gold,
     required this.equipmentRewards,
+    this.materialRewards = const [],
   });
 
   Map<String, Object?> toMap() {
@@ -47,7 +57,7 @@ class EncounterReward {
 
   @override
   String toString() {
-    return 'EncounterReward(id: $id, encounterId: $encounterId, questId: $questId, xp: $xp, gold: $gold, equipmentRewards: $equipmentRewards)';
+    return 'EncounterReward(id: $id, encounterId: $encounterId, questId: $questId, xp: $xp, gold: $gold, equipmentRewards: $equipmentRewards, materialRewards: $materialRewards)';
   }
 
   EncounterReward copyWith({
@@ -57,6 +67,7 @@ class EncounterReward {
     int? xp,
     int? gold,
     List<Equipment>? equipmentRewards,
+    List<MaterialAmount>? materialRewards,
   }) {
     return EncounterReward(
       id: id ?? this.id,
@@ -65,6 +76,7 @@ class EncounterReward {
       xp: xp ?? this.xp,
       gold: gold ?? this.gold,
       equipmentRewards: equipmentRewards ?? this.equipmentRewards,
+      materialRewards: materialRewards ?? this.materialRewards,
     );
   }
 }

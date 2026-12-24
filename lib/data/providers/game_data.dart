@@ -1,15 +1,18 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:questvale/data/providers/game_data_models/balance_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
+import 'package:questvale/data/providers/game_data_models/material_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 
 class GameData {
+  late final List<MaterialData> materials;
   late final List<QuestZone> questZones;
   late final List<SkillData> skills;
   late final BalanceData balance;
@@ -18,11 +21,24 @@ class GameData {
 
   static Future<GameData> load() async {
     final gameData = GameData._();
+    // Materials first: enemy drop tables point at them by id.
+    gameData.materials = await gameData.loadMaterials();
     gameData.questZones = await gameData.loadQuestZones();
     gameData.skills = await gameData.loadSkills();
     gameData.balance = await gameData.loadBalanceData();
     return gameData;
   }
+
+  Future<List<MaterialData>> loadMaterials() async {
+    final materialsStr = await rootBundle.loadString('data/materials.json');
+    final materialsJson = jsonDecode(materialsStr) as List<dynamic>;
+    return materialsJson
+        .map((json) => MaterialData.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  MaterialData? materialById(String id) =>
+      materials.firstWhereOrNull((m) => m.id == id);
 
   Future<List<QuestZone>> loadQuestZones() async {
     final questZonesStr = await rootBundle.loadString('data/quest_zones.json');
@@ -40,9 +56,9 @@ class GameData {
       maxFloors: json['maxFloors'] as int,
       minEncountersPerFloor: json['minEncountersPerFloor'] as int,
       maxEncountersPerFloor: json['maxEncountersPerFloor'] as int,
-      minGold: json['minGold'] as int,
-      maxGold: json['maxGold'] as int,
-      experience: json['experience'] as int,
+      completionMinGold: json['completionMinGold'] as int,
+      completionMaxGold: json['completionMaxGold'] as int,
+      completionExp: json['completionExp'] as int,
       enemies: (json['enemies'] as List<dynamic>)
           .map((enemy) => enemyFromJson(enemy))
           .toList(),
@@ -89,15 +105,19 @@ class GameData {
   }
 
   EnemyDropData enemyDropFromJson(Map<String, dynamic> json) {
-    return EnemyDropData(
-      itemName: json['itemName'] as String,
-      itemQuantityMin: json['itemQuantityMin'] as int,
-      itemQuantityMax: json['itemQuantityMax'] as int,
-      useCases: (json['useCases'] as List<dynamic>)
-          .map((useCase) => DropItemUseCase.values[useCase as int])
-          .toList(),
-      rarity: Rarity.values[json['rarity'] as int],
-      dropChance: json['dropChance'] as double,
+    final kind = DropKind.values[json['kind'] as int];
+    final chance = (json['dropChance'] as num).toDouble();
+    if (kind == DropKind.gear) return EnemyDropData.gear(dropChance: chance);
+    final materialId = json['materialId'] as String;
+    final material = materialById(materialId);
+    if (material == null) {
+      throw StateError('Drop table names unknown material "$materialId"');
+    }
+    return EnemyDropData.material(
+      material: material,
+      quantityMin: json['quantityMin'] as int,
+      quantityMax: json['quantityMax'] as int,
+      dropChance: chance,
     );
   }
 

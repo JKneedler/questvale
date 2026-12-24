@@ -8,6 +8,7 @@ import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_state.da
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
+import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
@@ -326,6 +327,7 @@ class _ZoneDetail extends StatelessWidget {
           ),
         );
 
+    final expected = QuestService.expectedRun(zone);
     final floors = zone.minFloors == zone.maxFloors
         ? '${zone.minFloors} ${zone.minFloors == 1 ? 'floor' : 'floors'}'
         : '${zone.minFloors}-${zone.maxFloors} floors';
@@ -400,12 +402,14 @@ class _ZoneDetail extends StatelessWidget {
                         children: [
                           chip(floors),
                           chip(encounters),
-                          if (zone.maxGold > 0)
-                            chip('${_range(zone.minGold, zone.maxGold)} gold',
+                          // What a completed run pays on average, from the
+                          // same numbers the rewards are rolled from.
+                          if (expected.gold > 0)
+                            chip('~${expected.gold.round()} gold',
                                 icon: GameIcons.goldCoin,
                                 iconColor: goldIconColor(context)),
-                          if (zone.experience > 0)
-                            chip('${zone.experience} exp',
+                          if (expected.xp > 0)
+                            chip('~${expected.xp.round()} exp',
                                 icon: GameIcons.star,
                                 iconColor: goldIconColor(context)),
                         ],
@@ -531,8 +535,7 @@ class _EnemyRow extends StatelessWidget {
                     spacing: 12,
                     runSpacing: 4,
                     children: [
-                      for (final drop in enemy.drops)
-                        _DropLine(enemy: enemy, drop: drop),
+                      for (final drop in enemy.drops) _DropLine(drop: drop),
                     ],
                   ),
                 ],
@@ -554,31 +557,34 @@ class _EnemyRow extends StatelessWidget {
 
 /// One of an enemy's drops, inline on its row: art, name, chance.
 class _DropLine extends StatelessWidget {
-  final EnemyData enemy;
   final EnemyDropData drop;
 
-  const _DropLine({required this.enemy, required this.drop});
+  const _DropLine({required this.drop});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final material = drop.material;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           width: 20,
           height: 20,
-          child: Image.asset(
-            'images/enemies/drops/${_slug(enemy.name)}-${_slug(drop.itemName)}.png',
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.none,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-          ),
+          child: material == null
+              ? Center(
+                  child: QvIcon(GameIcons.slotWeapon, size: 16, color: muted))
+              : Image.asset(
+                  material.image,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.none,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
         ),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(drop.itemName,
+          child: Text(material?.name ?? 'Gear',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: QvType.small

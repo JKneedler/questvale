@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,7 +10,6 @@ import 'package:questvale/cubits/settings/settings_state.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/character_stats.dart';
-import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
@@ -17,6 +17,7 @@ import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
+import 'package:questvale/data/repositories/material_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/todo_repository.dart';
@@ -80,11 +81,17 @@ class SettingsCubit extends Cubit<SettingsState> {
   // until reloaded, regardless of whether the action touched the Character
   // row itself.
   Future<void> generateLoot() async {
-    final equipmentService = EquipmentService(db: db);
-    final questZones = gameData.questZones;
-    for (var i = 0; i < 10; i++) {
-      final equipment = equipmentService.generateRandomTestEquipment(
-          state.character, questZones[0], EncounterType.genericCombat);
+    // One of each rarity, then five more at random, made the way drops
+    // are, at Tier I.
+    final random = Random();
+    final rarities = [
+      ...Rarity.values,
+      for (var i = 0; i < 5; i++)
+        Rarity.values[random.nextInt(Rarity.values.length)],
+    ];
+    for (final rarity in rarities) {
+      final equipment = EquipmentService.generateDrop(state.character,
+          rarity: rarity, tier: 1, random: random);
       await equipmentRepository.insertEquipment(equipment);
     }
     await playerCubit.loadCharacter();
@@ -315,6 +322,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     );
     final updated = await characterRepository.updateCharacter(reset);
     await equipmentRepository.deleteAllEquipmentForCharacter(updated.id);
+    await MaterialRepository(db: db).deleteMaterialsForCharacter(updated.id);
     await characterRepository
         .updateCharacterStats(CharacterStats(characterId: updated.id));
     if (updated.characterClass == CharacterClass.mage) {

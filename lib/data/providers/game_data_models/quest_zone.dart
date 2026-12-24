@@ -1,36 +1,6 @@
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 
 class QuestZone {
-  static const questZoneTableName = 'QuestZones';
-
-  static const idColumnName = 'id';
-  static const nameColumnName = 'name';
-  static const requiredLevelColumnName = 'requiredLevel';
-  static const maxLevelColumnName = 'maxLevel';
-  static const minFloorsColumnName = 'minFloors';
-  static const maxFloorsColumnName = 'maxFloors';
-  static const minEncountersPerFloorColumnName = 'minEncountersPerFloor';
-  static const maxEncountersPerFloorColumnName = 'maxEncountersPerFloor';
-  static const minGoldColumnName = 'minGold';
-  static const maxGoldColumnName = 'maxGold';
-  static const experienceColumnName = 'experience';
-
-  static const createTableSQL = '''
-    CREATE TABLE ${QuestZone.questZoneTableName}(
-      ${QuestZone.idColumnName} VARCHAR PRIMARY KEY,
-      ${QuestZone.nameColumnName} VARCHAR NOT NULL,
-      ${QuestZone.requiredLevelColumnName} INTEGER NOT NULL,
-      ${QuestZone.maxLevelColumnName} INTEGER NOT NULL,
-      ${QuestZone.minFloorsColumnName} INTEGER NOT NULL,
-      ${QuestZone.maxFloorsColumnName} INTEGER NOT NULL,
-      ${QuestZone.minEncountersPerFloorColumnName} INTEGER NOT NULL,
-      ${QuestZone.maxEncountersPerFloorColumnName} INTEGER NOT NULL,
-      ${QuestZone.minGoldColumnName} INTEGER NOT NULL,
-      ${QuestZone.maxGoldColumnName} INTEGER NOT NULL,
-      ${QuestZone.experienceColumnName} INTEGER NOT NULL
-    );
-  ''';
-
   final String id;
   final String name;
   final int requiredLevel;
@@ -39,9 +9,13 @@ class QuestZone {
   final int maxFloors;
   final int minEncountersPerFloor;
   final int maxEncountersPerFloor;
-  final int minGold;
-  final int maxGold;
-  final int experience;
+
+  // The completion bonus, paid only when the last room of the last floor
+  // is cleared; fleeing or dying keeps everything else but not this
+  // (vault: Quests/Overview, "Completion Bonus and Chest Gold").
+  final int completionMinGold;
+  final int completionMaxGold;
+  final int completionExp;
   final List<EnemyData> enemies;
 
   QuestZone({
@@ -53,31 +27,20 @@ class QuestZone {
     required this.maxFloors,
     required this.minEncountersPerFloor,
     required this.maxEncountersPerFloor,
-    required this.minGold,
-    required this.maxGold,
-    required this.experience,
+    required this.completionMinGold,
+    required this.completionMaxGold,
+    required this.completionExp,
     this.enemies = const [],
   });
 
-  Map<String, Object?> toMap() {
-    return {
-      QuestZone.idColumnName: id,
-      QuestZone.nameColumnName: name,
-      QuestZone.requiredLevelColumnName: requiredLevel,
-      QuestZone.maxLevelColumnName: maxLevel,
-      QuestZone.minFloorsColumnName: minFloors,
-      QuestZone.maxFloorsColumnName: maxFloors,
-      QuestZone.minEncountersPerFloorColumnName: minEncountersPerFloor,
-      QuestZone.maxEncountersPerFloorColumnName: maxEncountersPerFloor,
-      QuestZone.minGoldColumnName: minGold,
-      QuestZone.maxGoldColumnName: maxGold,
-      QuestZone.experienceColumnName: experience,
-    };
-  }
+  // The tier of this zone's gear and material drops. Every zone is Tier I
+  // for now; the per-zone `tier` field (vault: Zone Design, "Per-zone
+  // data") replaces this in C8, and tier-scaled drops come with C2.
+  int get tier => 1;
 
   @override
   String toString() {
-    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, minGold: $minGold, maxGold: $maxGold, experience: $experience, enemies: $enemies)';
+    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, completionMinGold: $completionMinGold, completionMaxGold: $completionMaxGold, completionExp: $completionExp, enemies: $enemies)';
   }
 
   QuestZone copyWith({
@@ -88,9 +51,9 @@ class QuestZone {
     int? maxFloors,
     int? minEncountersPerFloor,
     int? maxEncountersPerFloor,
-    int? minGold,
-    int? maxGold,
-    int? experience,
+    int? completionMinGold,
+    int? completionMaxGold,
+    int? completionExp,
     List<EnemyData>? enemies,
   }) {
     return QuestZone(
@@ -104,9 +67,9 @@ class QuestZone {
           minEncountersPerFloor ?? this.minEncountersPerFloor,
       maxEncountersPerFloor:
           maxEncountersPerFloor ?? this.maxEncountersPerFloor,
-      minGold: minGold ?? this.minGold,
-      maxGold: maxGold ?? this.maxGold,
-      experience: experience ?? this.experience,
+      completionMinGold: completionMinGold ?? this.completionMinGold,
+      completionMaxGold: completionMaxGold ?? this.completionMaxGold,
+      completionExp: completionExp ?? this.completionExp,
       enemies: enemies ?? this.enemies,
     );
   }

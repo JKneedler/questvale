@@ -1,5 +1,6 @@
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:path/path.dart';
+import 'package:questvale/data/models/character_material.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/character_stats.dart';
@@ -88,6 +89,8 @@ class QuestvaleDB {
       await db.execute(Enemy.createTableSQL);
       await db.execute(ScheduledTimer.createTableSQL);
       await db.execute(StatusEffectInstance.createTableSQL);
+      await db.execute(CharacterMaterial.createTableSQL);
+      await db.execute(EncounterRewardMaterial.createTableSQL);
     }, onUpgrade: (db, oldVersion, newVersion) async {
       // TodoTag/CharacterTag were never added to a version-gated migration
       // block when the tags feature shipped, so any install that upgraded
@@ -242,6 +245,12 @@ class QuestvaleDB {
         await db.execute(
             'ALTER TABLE ${Quest.questTableName} ADD COLUMN ${Quest.endReasonColumnName} INTEGER');
       }
-    }, version: 17);
+      if (oldVersion < 18) {
+        // The materials inventory, and what each encounter reward gave
+        // (Quest Logic Pass, A4). Both are CREATE TABLE IF NOT EXISTS.
+        await db.execute(CharacterMaterial.createTableSQL);
+        await db.execute(EncounterRewardMaterial.createTableSQL);
+      }
+    }, version: 18);
   }
 }

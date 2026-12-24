@@ -1,0 +1,37 @@
+[
+  {
+    "id": "rat-tail",
+    "name": "Rat Tail",
+    "rarity": 0,
+    "useCases": [0, 1],
+    "image": "images/enemies/drops/field-rat-rat-tail.png"
+  },
+  {
+    "id": "slime-goo",
+    "name": "Slime Goo",
+    "rarity": 0,
+    "useCases": [0, 1],
+    "image": "images/enemies/drops/bog-slime-slime-goo.png"
+  },
+  {
+    "id": "wolf-pelt",
+    "name": "Wolf Pelt",
+    "rarity": 0,
+    "useCases": [0, 1],
+    "image": "images/enemies/drops/wild-wolf-wolf-pelt.png"
+  },
+  {
+    "id": "feather",
+    "name": "Feather",
+    "rarity": 0,
+    "useCases": [0, 1],
+    "image": "images/enemies/drops/field-hawk-feather.png"
+  },
+  {
+    "id": "venom-gland",
+    "name": "Venom Gland",
+    "rarity": 1,
+    "useCases": [0, 1],
+    "image": "images/enemies/drops/grass-viper-venom-gland.png"
+  }
+]

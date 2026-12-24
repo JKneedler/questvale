@@ -1,0 +1,179 @@
+import 'dart:math';
+
+import 'package:questvale/data/models/material_amount.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
+import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/helpers/shared_enums.dart';
+
+/// What an encounter (or the completion bonus) pays, before any gear is
+/// built: [gearRarities] holds one rarity per item to make.
+class RolledReward {
+  final int xp;
+  final int gold;
+  final List<MaterialAmount> materials;
+  final List<Rarity> gearRarities;
+
+  const RolledReward({
+    this.xp = 0,
+    this.gold = 0,
+    this.materials = const [],
+    this.gearRarities = const [],
+  });
+}
+
+/// The expected pay of one run of a zone, for the Quest Board.
+class ExpectedRunReward {
+  final double xp;
+  final double gold;
+  final double items;
+
+  const ExpectedRunReward(
+      {required this.xp, required this.gold, required this.items});
+}
+
+/// Quest reward rules (vault: Quests/Overview, "Completion Bonus and Chest
+/// Gold"; Equipment/Overview, "Gear Drops"; Fieldlands' numbers in
+/// Zones/01-Fieldlands). Pure, with an injectable Random, so it's unit
+/// testable without a database.
+class RewardService {
+  final Random random;
+
+  RewardService({Random? random}) : random = random ?? Random();
+
+  // Gold in a chest, by the chest's rarity. Chests give no exp.
+  static const Map<Rarity, int> chestGold = {
+    Rarity.common: 5,
+    Rarity.uncommon: 10,
+    Rarity.rare: 15,
+    Rarity.epic: 25,
+    Rarity.legendary: 40,
+  };
+
+  // The rarity of gear an enemy drops follows the enemy's own rarity. Only
+  // Common and Uncommon enemies exist so far; rarer enemies fall back to
+  // the Uncommon table until their content sets their own.
+  static const Map<Rarity, Map<Rarity, int>> gearRarityWeightsByEnemyRarity = {
+    Rarity.common: {Rarity.common: 60, Rarity.uncommon: 30, Rarity.rare: 10},
+    Rarity.uncommon: {Rarity.common: 30, Rarity.uncommon: 50, Rarity.rare: 20},
+  };
+
+  static Map<Rarity, int> gearRarityWeightsFor(Rarity enemyRarity) =>
+      gearRarityWeightsByEnemyRarity[enemyRarity] ??
+      gearRarityWeightsByEnemyRarity[Rarity.uncommon]!;
+
+  int _between(int min, int max) =>
+      max <= min ? min : min + random.nextInt(max - min + 1);
+
+  T _weighted<T>(Map<T, num> weights) {
+    final total = weights.values.fold<num>(0, (a, b) => a + b);
+    var roll = random.nextDouble() * total;
+    for (final entry in weights.entries) {
+      if (roll < entry.value) return entry.key;
+      roll -= entry.value;
+    }
+    return weights.keys.last;
+  }
+
+  /// One beaten enemy: its exp, a gold roll in its range, and each drop
+  /// table entry rolled on its own.
+  RolledReward rollEnemy(EnemyData enemy) {
+    final materials = <MaterialAmount>[];
+    final gear = <Rarity>[];
+    for (final drop in enemy.drops) {
+      if (random.nextDouble() >= drop.dropChance) continue;
+      switch (drop.kind) {
+        case DropKind.material:
+          materials.add(MaterialAmount(
+            materialId: drop.material!.id,
+            quantity: _between(drop.quantityMin, drop.quantityMax),
+          ));
+          break;
+        case DropKind.gear:
+          gear.add(_weighted(gearRarityWeightsFor(enemy.rarity)));
+          break;
+      }
+    }
+    return RolledReward(
+      xp: enemy.experience,
+      gold: _between(enemy.minGold, enemy.maxGold),
+      materials: materials,
+      gearRarities: gear,
+    );
+  }
+
+  /// A won fight: every enemy in it, added together.
+  RolledReward rollFight(List<EnemyData> enemies) {
+    final rolls = [for (final enemy in enemies) rollEnemy(enemy)];
+    return RolledReward(
+      xp: rolls.fold(0, (sum, r) => sum + r.xp),
+      gold: rolls.fold(0, (sum, r) => sum + r.gold),
+      materials: mergeMaterialAmounts(rolls.expand((r) => r.materials)),
+      gearRarities: [for (final r in rolls) ...r.gearRarities],
+    );
+  }
+
+  /// A chest: its gold and one item of its own rarity.
+  RolledReward rollChest(Rarity rarity) =>
+      RolledReward(gold: chestGold[rarity]!, gearRarities: [rarity]);
+
+  /// The completion bonus for clearing a zone's last room.
+  RolledReward rollCompletionBonus(QuestZone zone) => RolledReward(
+        xp: zone.completionExp,
+        gold: _between(zone.completionMinGold, zone.completionMaxGold),
+      );
+
+  static double _weightedAverage<T>(Map<T, num> weights, double Function(T) f) {
+    final total = weights.values.fold<num>(0, (a, b) => a + b);
+    if (total <= 0) return 0;
+    return weights.entries
+            .fold<double>(0, (sum, e) => sum + e.value * f(e.key)) /
+        total;
+  }
+
+  /// What a run of [zone] pays on average if it's completed, from the same
+  /// numbers the rolls use, so the Quest Board stays true when they're
+  /// retuned. [chestChance], [enemyCountWeights] and [chestRarityWeights]
+  /// are QuestService's structure numbers.
+  static ExpectedRunReward expectedRun(
+    QuestZone zone, {
+    required double chestChance,
+    required Map<int, int> enemyCountWeights,
+    required Map<Rarity, int> chestRarityWeights,
+  }) {
+    final floors = (zone.minFloors + zone.maxFloors) / 2;
+    final roomsPerFloor =
+        (zone.minEncountersPerFloor + zone.maxEncountersPerFloor) / 2;
+    final rooms = floors * roomsPerFloor;
+    // The quest's first room is always a fight; every other rolls.
+    final chests = rooms <= 0 ? 0.0 : (rooms - 1) * chestChance;
+    final fights = rooms - chests;
+    final enemiesPerFight =
+        _weightedAverage<int>(enemyCountWeights, (n) => n.toDouble());
+
+    final spawn = {
+      for (final e in zone.enemies) e: e.spawnRate,
+    };
+    final allZero = spawn.values.every((w) => w <= 0);
+    final weights = allZero ? {for (final e in zone.enemies) e: 1.0} : spawn;
+    double perEnemy(double Function(EnemyData) f) =>
+        zone.enemies.isEmpty ? 0 : _weightedAverage<EnemyData>(weights, f);
+
+    final enemies = fights * enemiesPerFight;
+    final enemyXp = perEnemy((e) => e.experience.toDouble());
+    final enemyGold = perEnemy((e) => (e.minGold + e.maxGold) / 2);
+    final enemyItems = perEnemy((e) => e.drops
+        .where((d) => d.kind == DropKind.gear)
+        .fold<double>(0, (sum, d) => sum + d.dropChance));
+    final chestGoldAverage = _weightedAverage<Rarity>(
+        chestRarityWeights, (r) => chestGold[r]!.toDouble());
+
+    return ExpectedRunReward(
+      xp: enemies * enemyXp + zone.completionExp,
+      gold: enemies * enemyGold +
+          chests * chestGoldAverage +
+          (zone.completionMinGold + zone.completionMaxGold) / 2,
+      items: enemies * enemyItems + chests,
+    );
+  }
+}
