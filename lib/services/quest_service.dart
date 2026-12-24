@@ -5,6 +5,7 @@ import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/data/models/player_stat_modifier_stats.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
@@ -210,6 +211,14 @@ class QuestService {
 
   EncounterReward _toReward(RolledReward rolled, Character character,
       String encounterId, Quest quest, QuestZone questZone) {
+    // Exp Gain and Gold Gain from worn gear (no passive grants either).
+    final gains = PlayerStatModifierStats.fromStatModifiers(
+        character.equippedEquipmentList);
+    rolled = RewardService.applyGainModifiers(
+      rolled,
+      expMultiplier: 1 + gains.expGainMultiplier,
+      goldMultiplier: 1 + gains.goldGainMultiplier,
+    );
     return EncounterReward(
       id: Uuid().v4(),
       encounterId: encounterId,

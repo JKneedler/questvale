@@ -24,6 +24,28 @@ void main() {
   });
 
   group('mergeBurnApplication', () {
+    test('stacks past the cap are lost and add no duration', () {
+      final capped = StatusEffectService.mergeBurnApplication(
+        oldRemainingMs: 1000,
+        oldStacks: 10,
+        applicationDurationMs: 21600000,
+        newStacks: 1,
+        stackCap: 10,
+      );
+      expect(capped.stacks, 10);
+      expect(capped.remainingMs, 1000);
+
+      final partial = StatusEffectService.mergeBurnApplication(
+        oldRemainingMs: 0,
+        oldStacks: 9,
+        applicationDurationMs: 1000,
+        newStacks: 3,
+        stackCap: 10,
+      );
+      expect(partial.stacks, 10);
+      expect(partial.remainingMs, 100); // only 1 of the 3 stacks fit
+    });
+
     test('a fresh application (no existing stacks) is just the full duration', () {
       final result = StatusEffectService.mergeBurnApplication(
         oldRemainingMs: 0,

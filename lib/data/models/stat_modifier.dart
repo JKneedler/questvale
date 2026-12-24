@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 
@@ -10,7 +12,6 @@ enum StatModifierType {
   critChance, // percentage crit chance addition
   critDamage, // percentage crit damage addition
   lifeSteal, // percentage life steal addition
-  apEfficiency, // percentage action point efficiency addition
   statusEffectChance, // percentage status effect chance addition
   statusEffectDuration, // percentage status effect duration addition
   armor, // flat armor addition
@@ -22,9 +23,14 @@ enum StatModifierType {
   blockChance, // percentage block chance addition
   expGain, // percentage exp gain addition
   goldGain, // percentage gold gain addition
-  fireImmunity, // boolean fire immunity addition
-  iceImmunity, // boolean ice immunity addition
-  poisonImmunity, // boolean poison immunity addition
+  // Resist % to one element (Helmet's Elemental Resist modifier). These
+  // took the old yes/no immunity entries' places — players can't be
+  // immune (vault: Combat Formulas, Resistance) — and AP Efficiency was
+  // removed from just above statusEffectChance (B6); the v19 migration in
+  // questvale_db.dart shifts saved rows to match.
+  fireResist, // percentage fire resist addition
+  iceResist, // percentage ice resist addition
+  poisonResist, // percentage poison resist addition
   // Mage's Mote-axis analog to attackPower (see the vault's Mage skill
   // tree) — percentage bonus to a mote-consumer skill's payoff. Added at
   // the end of this enum, not alongside attackPower above, since .index is
@@ -87,6 +93,11 @@ enum StatModifierType {
           StatModifierType.health,
           StatModifierType.cooldown,
           StatModifierType.resourceRegen,
+          // Elemental Resist: one modifier slot in the pool, three
+          // elements — see pickFromPool.
+          StatModifierType.fireResist,
+          StatModifierType.iceResist,
+          StatModifierType.poisonResist,
         ];
       case EquipmentSlot.body:
         return [
@@ -125,7 +136,6 @@ enum StatModifierType {
           StatModifierType.fireDamage,
           StatModifierType.iceDamage,
           StatModifierType.poisonDamage,
-          StatModifierType.apEfficiency,
           StatModifierType.expGain,
         ];
       case EquipmentSlot.ring:
@@ -133,7 +143,6 @@ enum StatModifierType {
           StatModifierType.critChance,
           StatModifierType.critDamage,
           StatModifierType.lifeSteal,
-          StatModifierType.apEfficiency,
           StatModifierType.physicalDamage,
           StatModifierType.fireDamage,
           StatModifierType.iceDamage,
@@ -162,8 +171,6 @@ enum StatModifierType {
         return tier * .1;
       case StatModifierType.lifeSteal:
         return tier * .04;
-      case StatModifierType.apEfficiency:
-        return tier * .1;
       case StatModifierType.statusEffectChance:
         return tier * .05;
       case StatModifierType.statusEffectDuration:
@@ -186,12 +193,10 @@ enum StatModifierType {
         return tier * .1;
       case StatModifierType.goldGain:
         return tier * .1;
-      case StatModifierType.fireImmunity:
-        return 1.0;
-      case StatModifierType.iceImmunity:
-        return 1.0;
-      case StatModifierType.poisonImmunity:
-        return 1.0;
+      case StatModifierType.fireResist:
+      case StatModifierType.iceResist:
+      case StatModifierType.poisonResist:
+        return elementalResistTierValue(tier);
       case StatModifierType.motePotency:
         return tier * .05;
       default:
@@ -217,8 +222,6 @@ enum StatModifierType {
         return tier * .1;
       case StatModifierType.lifeSteal:
         return tier * .04;
-      case StatModifierType.apEfficiency:
-        return tier * .1;
       case StatModifierType.statusEffectChance:
         return tier * .05;
       case StatModifierType.statusEffectDuration:
@@ -241,17 +244,54 @@ enum StatModifierType {
         return tier * .1;
       case StatModifierType.goldGain:
         return tier * .1;
-      case StatModifierType.fireImmunity:
-        return 1.0;
-      case StatModifierType.iceImmunity:
-        return 1.0;
-      case StatModifierType.poisonImmunity:
-        return 1.0;
+      case StatModifierType.fireResist:
+      case StatModifierType.iceResist:
+      case StatModifierType.poisonResist:
+        return elementalResistTierValue(tier);
       case StatModifierType.motePotency:
         return tier * .05;
       default:
         return 0.0;
     }
+  }
+
+  // Helmet's Elemental Resist: 10% at Tier I (user decision 2026-12-24),
+  // on the vault's percentage curve Base × (1 + (T − 1) × 0.5).
+  static double elementalResistTierValue(int tier) =>
+      0.10 * (1 + (tier - 1) * 0.5);
+
+  bool get isElementalResist =>
+      this == StatModifierType.fireResist ||
+      this == StatModifierType.iceResist ||
+      this == StatModifierType.poisonResist;
+
+  // The element a resist modifier protects against, or null.
+  DamageType? get resistDamageType {
+    switch (this) {
+      case StatModifierType.fireResist:
+        return DamageType.fire;
+      case StatModifierType.iceResist:
+        return DamageType.ice;
+      case StatModifierType.poisonResist:
+        return DamageType.poison;
+      default:
+        return null;
+    }
+  }
+
+  // Picks one modifier from a slot's pool, counting the three Elemental
+  // Resist entries as one choice (then picking the element), so a Helmet
+  // isn't three times as likely to roll resist as anything else.
+  static StatModifierType pickFromPool(
+      List<StatModifierType> pool, Random random) {
+    final resists = pool.where((t) => t.isElementalResist).toList();
+    final choices = <List<StatModifierType>>[
+      for (final type in pool)
+        if (!type.isElementalResist) [type],
+      if (resists.isNotEmpty) resists,
+    ];
+    final choice = choices[random.nextInt(choices.length)];
+    return choice[random.nextInt(choice.length)];
   }
 
   bool isPercentage() {
@@ -281,8 +321,6 @@ enum StatModifierType {
         return 'Crit Damage';
       case StatModifierType.lifeSteal:
         return 'Life Steal';
-      case StatModifierType.apEfficiency:
-        return 'AP Efficiency';
       case StatModifierType.statusEffectChance:
         return 'Status Effect Chance';
       case StatModifierType.statusEffectDuration:
@@ -305,12 +343,12 @@ enum StatModifierType {
         return 'Exp Gain';
       case StatModifierType.goldGain:
         return 'Gold Gain';
-      case StatModifierType.fireImmunity:
-        return 'Fire Immunity';
-      case StatModifierType.iceImmunity:
-        return 'Ice Immunity';
-      case StatModifierType.poisonImmunity:
-        return 'Poison Immunity';
+      case StatModifierType.fireResist:
+        return 'Fire Resist';
+      case StatModifierType.iceResist:
+        return 'Ice Resist';
+      case StatModifierType.poisonResist:
+        return 'Poison Resist';
       case StatModifierType.motePotency:
         return 'Mote Potency';
     }
@@ -387,11 +425,8 @@ class StatModifier {
     final numberString = type.isPercentage()
         ? '${(value * 100).toStringAsFixed(0)}%'
         : '${value.toInt()}';
-    final isImmunity = type == StatModifierType.fireImmunity ||
-        type == StatModifierType.iceImmunity ||
-        type == StatModifierType.poisonImmunity;
     final sign = type == StatModifierType.cooldown ? '-' : '+';
-    return '${isImmunity ? '' : '$sign$numberString '}${type.displayName}';
+    return '$sign$numberString ${type.displayName}';
   }
 
   @override

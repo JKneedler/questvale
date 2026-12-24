@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
-import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 
@@ -28,14 +27,17 @@ void main() {
       expect(EquipmentService.generateStarterWeapon(_character(CharacterClass.rogue)).type,
           EquipmentType.daggers);
       expect(EquipmentService.generateStarterWeapon(_character(CharacterClass.mage)).type,
-          EquipmentType.wandAndFocus);
+          EquipmentType.staff);
     });
 
-    test('always carries a guaranteed attackPower StatModifier — not a random pick', () {
+    test('is Common Tier I, base attack 6 (middle of 4–8), no modifiers', () {
       final weapon =
           EquipmentService.generateStarterWeapon(_character(CharacterClass.mage));
-      expect(weapon.statModifiers.length, 1);
-      expect(weapon.statModifiers.single.type, StatModifierType.attackPower);
+      expect(weapon.rarity, Rarity.common);
+      expect(weapon.tier, 1);
+      expect(weapon.attackPower, 6);
+      expect(weapon.damageType, DamageType.physical);
+      expect(weapon.statModifiers, isEmpty);
     });
 
     test('the resulting weapon gives a character non-zero attack power', () {
@@ -45,7 +47,7 @@ void main() {
           playerLevel: character.level,
           characterClass: character.characterClass,
           equipments: [weapon]);
-      expect(stats.physicalAttackPower, greaterThan(0));
+      expect(stats.physicalAttackPower, 6);
     });
 
     test('is deterministic, not randomized, across repeated calls', () {
@@ -55,7 +57,7 @@ void main() {
       expect(a.type, b.type);
       expect(a.rarity, b.rarity);
       expect(a.tier, b.tier);
-      expect(a.statModifiers.single.type, b.statModifiers.single.type);
+      expect(a.attackPower, b.attackPower);
     });
   });
 }

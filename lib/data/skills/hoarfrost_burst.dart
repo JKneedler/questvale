@@ -64,6 +64,7 @@ class HoarfrostBurst extends BaseActiveSkill {
       encounterId: context.encounterId,
       magnitude: shieldMagnitude,
       duration: FrostArmor.shieldDuration,
+      maxMagnitude: playerCombatStats.maxHealth,
     );
   }
 }

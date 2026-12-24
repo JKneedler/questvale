@@ -98,6 +98,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         playerCombatStats: playerCombatStats,
         enemyDataFor: (enemy) => questZone?.enemies
             .firstWhereOrNull((data) => data.id == enemy.enemyDataId),
+        zoneTier: questZone?.tier ?? 1,
       );
       reconciledCharacter = reconciliation.character;
       attackTimers = reconciliation.attackTimersByEnemyId;

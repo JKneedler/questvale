@@ -5,6 +5,7 @@ import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
@@ -134,20 +135,20 @@ void main() {
     });
   });
 
-  group('computeRawDamage', () {
+  group('computeHitDamage', () {
     test('multiplies the skill\'s damageMultiplier by the resolved attack power', () {
       final stats = _statsWithAttackPowerTier(1); // baseAttackPower = 4
       final damageData = DamageData(
           damageMultiplier: 1.5, damageType: SkillDamageType.physical);
-      expect(CombatService.computeRawDamage(damageData, stats), 6); // 1.5 * 4
+      expect(CombatService.computeHitDamage(damageData, stats), 6); // 1.5 * 4
     });
 
     test('selects attack power via the damage data\'s declared damage type', () {
       final stats = _statsWithAttackPowerTier(2); // baseAttackPower = 8
-      final physical = CombatService.computeRawDamage(
+      final physical = CombatService.computeHitDamage(
           DamageData(damageMultiplier: 1.0, damageType: SkillDamageType.physical),
           stats);
-      final fire = CombatService.computeRawDamage(
+      final fire = CombatService.computeHitDamage(
           DamageData(damageMultiplier: 1.0, damageType: SkillDamageType.fire),
           stats);
       // No elemental multiplier was rolled on this gear, so fire reads the
@@ -164,7 +165,48 @@ void main() {
           equipments: const []);
       final damageData = DamageData(
           damageMultiplier: 3.0, damageType: SkillDamageType.physical);
-      expect(CombatService.computeRawDamage(damageData, stats), 0);
+      expect(CombatService.computeHitDamage(damageData, stats), 0);
+    });
+
+    test('goes through the enemy\'s resist %, crit and Freeze', () {
+      final stats = _statsWithAttackPowerTier(2); // baseAttackPower = 8
+      const viper = EnemyData(
+        id: 'viper',
+        name: 'Viper',
+        rarity: Rarity.common,
+        enemyType: EnemyType.beast,
+        experience: 0,
+        health: 10,
+        minGold: 0,
+        maxGold: 0,
+        spawnRate: 1,
+        resists: {DamageType.fire: 0.5, DamageType.ice: -0.5},
+        attacks: [],
+        drops: [],
+      );
+      DamageData hit(SkillDamageType t) =>
+          DamageData(damageMultiplier: 1.0, damageType: t);
+      expect(
+          CombatService.computeHitDamage(hit(SkillDamageType.fire), stats,
+              enemyData: viper),
+          4); // 8 × (1 − 0.5)
+      expect(
+          CombatService.computeHitDamage(hit(SkillDamageType.ice), stats,
+              enemyData: viper),
+          12); // 8 × 1.5
+      expect(
+          CombatService.computeHitDamage(hit(SkillDamageType.ice), stats,
+              enemyData: viper, isCrit: true),
+          18); // 8 × 1.5 crit × 1.5 weak
+      expect(
+          CombatService.computeHitDamage(hit(SkillDamageType.ice), stats,
+              enemyData: viper, targetFrozen: true),
+          9); // 12 × 0.75
+      // Physical ignores resist; this enemy has no Armor.
+      expect(
+          CombatService.computeHitDamage(hit(SkillDamageType.physical), stats,
+              enemyData: viper),
+          8);
     });
 
     test('rounds rather than truncates', () {
@@ -172,7 +214,7 @@ void main() {
       // 1.375 * 4 = 5.5 -> rounds to 6, not truncated to 5.
       final damageData = DamageData(
           damageMultiplier: 1.375, damageType: SkillDamageType.physical);
-      expect(CombatService.computeRawDamage(damageData, stats), 6);
+      expect(CombatService.computeHitDamage(damageData, stats), 6);
     });
   });
 

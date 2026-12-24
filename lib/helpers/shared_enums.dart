@@ -129,6 +129,15 @@ enum StatusEffectType {
   // far — a rate modifier, a stat modifier, or a shield, not a DoT).
   bool get ticks => this == StatusEffectType.burn;
 
+  // The most stacks a stacking effect can hold (vault: Status Effects,
+  // Burn). Each effect sets its own; 10 is the default and Burn's.
+  int get stackCap => 10;
+
+  // The element a ticking effect's damage is, so each tick can go through
+  // the target's resist % (B6). Null for effects that deal no damage.
+  DamageType? get damageType =>
+      this == StatusEffectType.burn ? DamageType.fire : null;
+
   // Capitalized label for matching a skill's own description text (e.g.
   // "20% chance to apply Burn") — deliberately not the same as this enum's
   // built-in `.name`, which stays the raw lowercase value already

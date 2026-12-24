@@ -41,7 +41,7 @@ class CombatCubit extends Cubit<CombatState> {
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
     encounterRepository = EncounterRepository(db: db);
     characterRepository = CharacterRepository(db: db);
-    combatService = CombatService(db: db);
+    combatService = CombatService(db: db, questZone: questZone);
     enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db);
     statusEffectService = StatusEffectService(db: db);
     skillCooldownService = SkillCooldownService(db: db);
@@ -80,13 +80,23 @@ class CombatCubit extends Cubit<CombatState> {
       playerCombatStats: playerCombatStats,
       enemyDataFor: (enemy) => questZone.enemies
           .firstWhereOrNull((data) => data.id == enemy.enemyDataId),
+      zoneTier: questZone.tier,
     );
     // Own reconcile pass for Burn ticks/Slow expiry — a separate call
     // rather than one unified dispatcher, since only these two non-
     // enemyMove kinds exist so far (see ScheduledTimerKind's doc comment).
     // May just have changed enemy HP (Burn), which the `encounter` fetched
     // above predates — re-fetch after it runs.
-    await statusEffectService.reconcile(encounter: encounter);
+    final burnLifesteal = await statusEffectService.reconcile(
+      encounter: encounter,
+      enemyDataFor: combatService.enemyDataFor,
+      zoneTier: questZone.tier,
+      lifeSteal: playerCombatStats.lifeSteal,
+    );
+    if (burnLifesteal > 0) {
+      await combatService.healCharacter(reconciliation.character,
+          burnLifesteal, playerCombatStats.maxHealth);
+    }
     encounter = await encounterRepository.getEncounterById(encounterId);
     await playerCubit.loadCharacter();
 

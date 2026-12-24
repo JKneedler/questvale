@@ -76,15 +76,13 @@ class GameData {
       minGold: json['minGold'] as int,
       maxGold: json['maxGold'] as int,
       spawnRate: json['spawnRate'] as double,
-      immunities: (json['immunities'] as List<dynamic>)
-          .map((immunity) => DamageType.values[immunity as int])
-          .toList(),
-      resistances: (json['resistances'] as List<dynamic>)
-          .map((resistance) => DamageType.values[resistance as int])
-          .toList(),
-      weaknesses: (json['weaknesses'] as List<dynamic>)
-          .map((weakness) => DamageType.values[weakness as int])
-          .toList(),
+      armor: (json['armor'] as int?) ?? 0,
+      // Keyed by DamageType name, e.g. {"fire": -0.5}.
+      resists: {
+        for (final entry
+            in ((json['resists'] as Map<String, dynamic>?) ?? {}).entries)
+          DamageType.values.byName(entry.key): (entry.value as num).toDouble(),
+      },
       attacks: (json['attacks'] as List<dynamic>)
           .map((attack) => enemyAttackFromJson(attack))
           .toList(),

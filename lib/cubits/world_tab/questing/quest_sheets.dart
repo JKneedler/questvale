@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/game_icons.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_cubit.dart';
@@ -113,13 +114,18 @@ class _PlayerBody extends StatelessWidget {
         '${_capitalized(stats.weaponDamageType.name)} attack',
         number(stats.attackPowerFor(SkillDamageType.weaponType)),
       ],
-      ['Armor', number(stats.armor as num)],
-      ['Crit chance', percent(stats.critChance as num)],
-      ['Crit damage', percent(stats.critDamage as num)],
-      [
-        'Cooldown reduction',
-        percent(1 - (stats.cooldownMultiplier as num)),
-      ],
+      ['Armor', number(stats.armor)],
+      ['Crit chance', percent(stats.critChance)],
+      ['Crit damage', percent(stats.critDamage)],
+      ['Cooldown reduction', percent(1 - stats.cooldownMultiplier)],
+      // Stats most gear doesn't have only show when something gives them.
+      for (final type in [DamageType.fire, DamageType.ice, DamageType.poison])
+        if (stats.resistFor(type) != 0)
+          ['${_capitalized(type.name)} resist', percent(stats.resistFor(type))],
+      if (stats.lifeSteal > 0) ['Lifesteal', percent(stats.lifeSteal)],
+      if (stats.blockChance > 0) ['Block chance', percent(stats.blockChance)],
+      if (stats.damageReflection > 0)
+        ['Reflection', percent(stats.damageReflection)],
     ];
     final gear = character.equippedEquipmentList;
 

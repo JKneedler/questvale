@@ -5,6 +5,7 @@ import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/damage_formula.dart';
 
 class PlayerCombatStats {
   late PlayerStatModifierStats statModifierStats;
@@ -80,19 +81,18 @@ class PlayerCombatStats {
         return poisonAttackPower;
     }
   }
-  get critChance =>
+  double get critChance =>
       BASE_CRIT_CHANCE + statModifierStats.additionalCritChancePercentage;
-  get critDamage =>
+  double get critDamage =>
       BASE_CRIT_DAMAGE_MULTIPLIER +
       statModifierStats.additionalCritDamagePercentage;
-  get lifeSteal => statModifierStats.lifeStealPercentage;
-  get apEfficiency => statModifierStats.apEfficiencyMultiplier;
+  double get lifeSteal => statModifierStats.lifeStealPercentage;
   get statusEffectChance =>
       BASE_STATUS_EFFECT_CHANCE +
       statModifierStats.additionalStatusEffectChancePercentage;
   get statusEffectDurationMultiplier =>
       1 + statModifierStats.additionalStatusEffectDurationMultiplier;
-  get armor => statModifierStats.baseArmor;
+  double get armor => statModifierStats.baseArmor;
   // The single source of truth for max HP (see the Skill System Foundations
   // ticket — this replaced the old, separate Character.maxHealth formula,
   // which was class-differentiated but completely gear-blind: gear's Health
@@ -113,20 +113,47 @@ class PlayerCombatStats {
               (BASE_HEALTH_PER_LEVEL * playerLevel) +
               statModifierStats.additionalHealth)
           .round();
-  get cooldownMultiplier => 1 - statModifierStats.cooldownReductionPercentage;
+  // Cooldown reduction, capped at 50% (DamageFormula.cooldownMultiplier).
+  double get cooldownMultiplier => DamageFormula.cooldownMultiplier(
+      statModifierStats.cooldownReductionPercentage);
   get resourceRegen =>
       BASE_RESOURCE_REGEN +
       (BASE_RESOURCE_REGEN_PER_LEVEL * playerLevel) +
       statModifierStats.additionalResourceRegen;
   get additionalFlaskPotencyPercentage =>
       statModifierStats.additionalFlaskPotencyPercentage;
-  get damageReflection => statModifierStats.damageReflectionPercentage;
-  get blockChance => statModifierStats.blockChancePercentage;
-  get expGainMultiplier => 1 + statModifierStats.expGainMultiplier;
-  get goldGainMultiplier => 1 + statModifierStats.goldGainMultiplier;
-  get fireImmunity => statModifierStats.isFireImmune;
-  get iceImmunity => statModifierStats.isIceImmune;
-  get poisonImmunity => statModifierStats.isPoisonImmune;
+  double get damageReflection => statModifierStats.damageReflectionPercentage;
+  double get blockChance => statModifierStats.blockChancePercentage;
+  double get expGainMultiplier => 1 + statModifierStats.expGainMultiplier;
+  double get goldGainMultiplier => 1 + statModifierStats.goldGainMultiplier;
+  // Resist % per element, clamped to the player's range (−100%..75%;
+  // players can't be immune). Physical uses Armor instead, so it's 0.
+  double resistFor(DamageType damageType) {
+    final raw = <DamageType, double>{
+          DamageType.fire: statModifierStats.fireResistPercentage,
+          DamageType.ice: statModifierStats.iceResistPercentage,
+          DamageType.poison: statModifierStats.poisonResistPercentage,
+        }[damageType] ??
+        0;
+    return DamageFormula.clampResist(raw, isPlayer: true);
+  }
+
+  // A skill's declared damage type as the element it actually deals —
+  // weaponType resolves to the equipped weapon's own type.
+  DamageType damageTypeFor(SkillDamageType damageType) {
+    switch (damageType) {
+      case SkillDamageType.weaponType:
+        return weaponDamageType;
+      case SkillDamageType.physical:
+        return DamageType.physical;
+      case SkillDamageType.fire:
+        return DamageType.fire;
+      case SkillDamageType.ice:
+        return DamageType.ice;
+      case SkillDamageType.poison:
+        return DamageType.poison;
+    }
+  }
   // Bonus effect from consumed Motes (Ember Burst/Hoarfrost Burst), gear's
   // and the Mote Potency passive's Mote-axis analog to attackPower. Applied
   // through BaseActiveSkill.motePotencyMultiplier.

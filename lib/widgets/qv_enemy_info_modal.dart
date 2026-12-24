@@ -61,7 +61,16 @@ class _EnemySheet extends StatelessWidget {
           child: Text(text, style: QvType.body.copyWith(color: muted)),
         );
 
-    Widget affinity(String label, List<DamageType> types) => Padding(
+    // Resist % per element, grouped the way players read it: immune
+    // (100%), resists (above 0) and weak to (below 0), each chip showing
+    // its percentage.
+    String pct(double v) => '${(v.abs() * 100).round()}%';
+    List<MapEntry<DamageType, double>> resistsWhere(bool Function(double) f) =>
+        enemyData.resists.entries.where((e) => f(e.value)).toList();
+
+    Widget affinity(String label, List<MapEntry<DamageType, double>> types,
+            {bool showPercent = true}) =>
+        Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(
             children: [
@@ -78,7 +87,10 @@ class _EnemySheet extends StatelessWidget {
                       : [
                           for (final t in types)
                             QvInfoChip(
-                                label: _capitalized(t.name), color: t.color),
+                                label: showPercent
+                                    ? '${_capitalized(t.key.name)} ${pct(t.value)}'
+                                    : _capitalized(t.key.name),
+                                color: t.key.color),
                         ],
                 ),
               ),
@@ -149,6 +161,8 @@ class _EnemySheet extends StatelessWidget {
                                   label: '${enemyData.health}',
                                   color: HEALTH_COLOR,
                                 ),
+                              if (enemyData.armor > 0)
+                                QvInfoChip(label: '${enemyData.armor} Armor'),
                               QvInfoChip(
                                 icon: GameIcons.star,
                                 label: '${enemyData.experience} exp',
@@ -163,9 +177,10 @@ class _EnemySheet extends StatelessWidget {
                 ),
                 if (liveStatus != null) liveStatus!,
                 const SizedBox(height: 16),
-                affinity('Immune', enemyData.immunities),
-                affinity('Resists', enemyData.resistances),
-                affinity('Weak to', enemyData.weaknesses),
+                affinity('Immune', resistsWhere((v) => v >= 1),
+                    showPercent: false),
+                affinity('Resists', resistsWhere((v) => v > 0 && v < 1)),
+                affinity('Weak to', resistsWhere((v) => v < 0)),
                 sectionLabel('Attacks'),
                 for (final attack in enemyData.attacks)
                   Padding(

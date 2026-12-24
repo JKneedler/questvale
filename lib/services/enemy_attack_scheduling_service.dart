@@ -192,6 +192,7 @@ class EnemyAttackSchedulingService {
     required Character character,
     required PlayerCombatStats playerCombatStats,
     required EnemyData? Function(Enemy enemy) enemyDataFor,
+    int zoneTier = 1,
     Random? random,
   }) async {
     final enemiesById = {for (final e in encounter.enemies) e.id: e};
@@ -251,9 +252,25 @@ class EnemyAttackSchedulingService {
       );
 
       final damageResult = await combatService.applyEnemyAttackDamage(
-          attack, currentCharacter, playerCombatStats);
+          attack, currentCharacter, playerCombatStats,
+          zoneTier: zoneTier);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
+
+      // Damage Reflection (B6): the attacker takes its share straight off
+      // HP, ignoring its armor and resist. If that kills it, it doesn't
+      // get a next move.
+      if (damageResult.reflectedDamage > 0) {
+        final resolved = CombatService.resolveDamageAgainstEnemy(
+            damageResult.reflectedDamage, enemy);
+        await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
+        enemiesById[enemy.id] = resolved.updatedEnemy;
+        if (resolved.result.didKill) {
+          await NotificationService().cancelEnemyAttackWarning(due.id);
+          await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
+          continue;
+        }
+      }
 
       // Chain from `now`, not the missed deadline — see the reconcile()
       // doc-comment. This is what caps the enemy to one resolved attack per

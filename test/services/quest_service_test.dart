@@ -52,9 +52,6 @@ EnemyData _enemyData(String id, double spawnRate) => EnemyData(
       minGold: 0,
       maxGold: 0,
       spawnRate: spawnRate,
-      immunities: const [],
-      resistances: const [],
-      weaknesses: const [],
       attacks: const [],
       drops: const [],
     );

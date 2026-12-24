@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:path/path.dart';
 import 'package:questvale/data/models/character_material.dart';
@@ -20,6 +22,8 @@ import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/data/repositories/equipment_repository.dart';
+import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -56,6 +60,11 @@ class QuestvaleDB {
         characterClass: CharacterClass.mage,
         equipments: const [],
       ).maxHealth;
+      // Every new character starts with their class's Tier I weapon
+      // equipped (vault: Equipment/Overview, "Starting Gear"); its row is
+      // inserted once the Equipment table exists, below.
+      final starterWeapon =
+          EquipmentService.starterWeaponFor(characterId, CharacterClass.mage);
       characterRepo.insertCharacter(
         Character(
           id: characterId,
@@ -68,6 +77,7 @@ class QuestvaleDB {
           actionPoints: 10,
           skills: [],
           activeSkillSlot1: activeSkillSlot1,
+          equippedWeapon: starterWeapon,
         ),
       );
       await db.insert(CharacterStats.characterStatsTableName,
@@ -85,6 +95,7 @@ class QuestvaleDB {
       await db.execute(Equipment.createTableSQL);
       await db.execute(EquipmentEncounterReward.createTableSQL);
       await db.execute(StatModifier.createTableSQL);
+      await EquipmentRepository(db: db).insertEquipment(starterWeapon);
 
       await db.execute(Enemy.createTableSQL);
       await db.execute(ScheduledTimer.createTableSQL);
@@ -251,6 +262,75 @@ class QuestvaleDB {
         await db.execute(CharacterMaterial.createTableSQL);
         await db.execute(EncounterRewardMaterial.createTableSQL);
       }
-    }, version: 18);
+      if (oldVersion < 19) {
+        await migrateRemoveApEfficiency(db);
+      }
+    }, version: 19);
+  }
+
+  // Version 19 (Quest Logic Pass, A5): AP Efficiency is removed from the
+  // game (vault: Equipment Modifiers). It was StatModifierType index 8, so
+  // every saved modifier above it moves down one, and each saved AP
+  // Efficiency modifier is re-rolled from its item's slot pool (skipping
+  // types the item already has) so items keep one modifier per rarity
+  // step. A modifier with no item, or with nothing left to roll, is
+  // deleted. The old immunity entries (20–22) become the resist entries
+  // (19–21); nothing ever rolled them.
+  static Future<void> migrateRemoveApEfficiency(DatabaseExecutor db,
+      {Random? random}) async {
+    const oldApEfficiencyIndex = 8;
+    const s = StatModifier.statModifierTableName;
+    const e = Equipment.equipmentTableName;
+    const c = Character.characterTableName;
+    final apRows = await db.rawQuery('''
+      SELECT $s.${StatModifier.idColumnName} AS id,
+        $s.${StatModifier.equipmentIdColumnName} AS equipmentId,
+        $e.${Equipment.typeColumnName} AS equipmentType,
+        $c.${Character.characterClassColumnName} AS characterClass
+      FROM $s
+      LEFT JOIN $e ON $e.${Equipment.idColumnName} = $s.${StatModifier.equipmentIdColumnName}
+      LEFT JOIN $c ON $c.${Character.idColumnName} = $e.${Equipment.characterIdColumnName}
+      WHERE $s.${StatModifier.typeColumnName} = $oldApEfficiencyIndex
+    ''');
+    await db.rawUpdate(
+        'UPDATE $s SET ${StatModifier.typeColumnName} = ${StatModifier.typeColumnName} - 1 '
+        'WHERE ${StatModifier.typeColumnName} > $oldApEfficiencyIndex');
+
+    final rng = random ?? Random();
+    for (final row in apRows) {
+      final id = row['id'] as String;
+      final equipmentType = row['equipmentType'] as int?;
+      final classIndex = row['characterClass'] as int?;
+      if (equipmentType == null) {
+        await db.delete(s,
+            where: '${StatModifier.idColumnName} = ?', whereArgs: [id]);
+        continue;
+      }
+      final existing = (await db.query(s,
+              columns: [StatModifier.typeColumnName],
+              where:
+                  '${StatModifier.equipmentIdColumnName} = ? AND ${StatModifier.idColumnName} != ?',
+              whereArgs: [row['equipmentId'], id]))
+          .map((r) => r[StatModifier.typeColumnName] as int)
+          .toSet();
+      final pool = StatModifierType.availableStatModifierTypes(
+              EquipmentType.values[equipmentType].slot,
+              CharacterClass.values[classIndex ?? CharacterClass.mage.index])
+          .where((t) => !existing.contains(t.index))
+          .toList();
+      if (pool.isEmpty) {
+        await db.delete(s,
+            where: '${StatModifier.idColumnName} = ?', whereArgs: [id]);
+        continue;
+      }
+      await db.update(
+          s,
+          {
+            StatModifier.typeColumnName:
+                StatModifierType.pickFromPool(pool, rng).index
+          },
+          where: '${StatModifier.idColumnName} = ?',
+          whereArgs: [id]);
+    }
   }
 }

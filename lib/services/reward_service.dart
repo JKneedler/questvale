@@ -113,6 +113,22 @@ class RewardService {
     );
   }
 
+  /// Gear's Exp Gain and Gold Gain modifiers ([expMultiplier] and
+  /// [goldMultiplier], 1.0 = none) applied to a roll, rounded to the
+  /// nearest whole number. Applied wherever a roll becomes a reward, so
+  /// the shown reward and what's paid match.
+  static RolledReward applyGainModifiers(
+    RolledReward rolled, {
+    required double expMultiplier,
+    required double goldMultiplier,
+  }) =>
+      RolledReward(
+        xp: (rolled.xp * expMultiplier).round(),
+        gold: (rolled.gold * goldMultiplier).round(),
+        materials: rolled.materials,
+        gearRarities: rolled.gearRarities,
+      );
+
   /// A chest: its gold and one item of its own rarity.
   RolledReward rollChest(Rarity rarity) =>
       RolledReward(gold: chestGold[rarity]!, gearRarities: [rarity]);
