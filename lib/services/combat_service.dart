@@ -1,8 +1,13 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
@@ -10,6 +15,7 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_resource_resolver.dart';
+import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -25,8 +31,10 @@ class DamageData {
 class DamageResult {
   final int damageDone;
   final bool didKill;
+  final bool isCrit;
 
-  DamageResult({required this.damageDone, required this.didKill});
+  DamageResult(
+      {required this.damageDone, required this.didKill, this.isCrit = false});
 }
 
 // Bundles resolveDamageAgainstEnemy's two outputs — the DamageResult a
@@ -103,12 +111,21 @@ class SkillCastContext {
 
 class CombatService {
   final Database db;
+  // The zone the fight is in: its tier sets the Armor constant K, and its
+  // enemy list supplies each enemy's Armor and resist %. Null (outside a
+  // quest) means Tier I and no enemy defenses.
+  final QuestZone? questZone;
+  // Crit and block rolls; injectable for tests.
+  final Random random;
+  // Lifesteal banked by applyDamage during one cast, healed by castSkill.
+  int _pendingLifestealHeal = 0;
   late CharacterRepository characterRepository;
   late EnemyRepository enemyRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
   late StatusEffectService statusEffectService;
 
-  CombatService({required this.db}) {
+  CombatService({required this.db, this.questZone, Random? random})
+      : random = random ?? Random() {
     characterRepository = CharacterRepository(db: db);
     enemyRepository = EnemyRepository(db: db);
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
@@ -162,6 +179,7 @@ class CombatService {
       final timer = buildCooldownTimer(
         character: character,
         skillData: skillData,
+        cooldownMultiplier: playerCombatStats.cooldownMultiplier,
         encounterId: encounterId,
         now: now,
         id: existingCooldown?.id ?? const Uuid().v4(),
@@ -182,7 +200,14 @@ class CombatService {
       cooldownTimer: cooldownTimer,
     );
 
+    _pendingLifestealHeal = 0;
     await skill.execute(this, playerCombatStats, targets, context);
+    if (_pendingLifestealHeal > 0) {
+      final current = await characterRepository.getCharacterById(character.id);
+      await healCharacter(
+          current, _pendingLifestealHeal, playerCombatStats.maxHealth);
+    }
+    _pendingLifestealHeal = 0;
 
     return SkillCastResult.success;
   }
@@ -194,15 +219,20 @@ class CombatService {
       '$characterId:$skillId';
 
   // Pure — no DB, unit testable on its own (see combat_service_test.dart).
+  // [cooldownMultiplier] is the caster's cooldown reduction
+  // (PlayerCombatStats.cooldownMultiplier, already capped at 50%).
   static ScheduledTimer buildCooldownTimer({
     required Character character,
     required SkillData skillData,
     required String encounterId,
     required DateTime now,
     required String id,
+    double cooldownMultiplier = 1.0,
   }) {
-    final cooldownMs =
-        ((skillData.cooldown ?? 0) * Duration.millisecondsPerHour).round();
+    final cooldownMs = ((skillData.cooldown ?? 0) *
+            cooldownMultiplier *
+            Duration.millisecondsPerHour)
+        .round();
     return ScheduledTimer(
       id: id,
       ownerId: cooldownOwnerId(character.id, skillData.id),
@@ -224,34 +254,34 @@ class CombatService {
     return cooldownTimer.isDueAt(now);
   }
 
-  // The damage-application seam (see the Skill System Foundations ticket,
-  // subtask 2). Base attack power — selected by the skill's declared
-  // SkillDamageType via PlayerCombatStats.attackPowerFor — is the one stat
-  // wired live here. Every other StatModifierType has an equally obvious
-  // slot to be added at, right where this multiplies damageMultiplier by
-  // attackPower, but none of them are consulted yet:
-  //   - crit: roll playerCombatStats.critChance; on a hit, multiply by
-  //     playerCombatStats.critDamage
-  //   - armor: mitigate against the enemy's armor stat (no such field
-  //     exists on Enemy yet either)
-  //   - elemental resistance/weakness/immunity: consult the enemy's
-  //     immunities/resistances/weaknesses against damageData.damageType
-  //   - Mote Potency: scale a mote-consumer skill's damage by
-  //     playerCombatStats.motePotency (deferred to its own pass —
-  //     Ember Burst/Hoarfrost Burst stay unaffected by gear this pass)
-  // damageReflection/lifeSteal/blockChance apply to the player-facing side
-  // of combat (enemy attacks, healing), not here.
+  // The outgoing hit (player → enemy), steps 1–6 of the vault's Combat
+  // Formulas: attack power for the skill's damage type (element bonus %
+  // included) × the skill's multiplier, × crit on a crit, then the
+  // target's Armor (Physical) or resist % (elemental), Freeze, and
+  // rounding with a minimum of 1. [enemyData] null means no defenses.
   //
-  // Pure — no DB — so it's unit testable on its own (see
-  // combat_service_test.dart). A fresh/ungeared character has 0 base
-  // attack power and so deals 0 damage until they roll attackPower on
-  // gear — an intentional consequence of wiring the real formula, not a
-  // bug; no artificial floor is added, since that would be balance
-  // tuning this ticket deliberately leaves out.
-  static int computeRawDamage(
-      DamageData damageData, PlayerCombatStats playerCombatStats) {
-    final attackPower = playerCombatStats.attackPowerFor(damageData.damageType);
-    return (damageData.damageMultiplier * attackPower).round();
+  // Pure — no DB, no dice (the crit roll is passed in) — so it's unit
+  // testable on its own (see combat_service_test.dart).
+  static int computeHitDamage(
+    DamageData damageData,
+    PlayerCombatStats playerCombatStats, {
+    EnemyData? enemyData,
+    int zoneTier = 1,
+    bool isCrit = false,
+    bool targetFrozen = false,
+  }) {
+    final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
+    return DamageFormula.outgoingHit(
+      attackPower: playerCombatStats.attackPowerFor(damageData.damageType),
+      damageMultiplier: damageData.damageMultiplier,
+      damageType: damageType,
+      isCrit: isCrit,
+      critMultiplier: playerCombatStats.critDamage,
+      targetArmor: (enemyData?.armor ?? 0).toDouble(),
+      targetResist: enemyData?.resistFor(damageType) ?? 0,
+      zoneTier: zoneTier,
+      targetFrozen: targetFrozen,
+    );
   }
 
   // The clamp-against-current-HP/did-this-kill-it math, factored out as a
@@ -277,31 +307,73 @@ class CombatService {
     );
   }
 
+  EnemyData? enemyDataFor(Enemy enemy) =>
+      questZone?.enemies.firstWhereOrNull((d) => d.id == enemy.enemyDataId);
+
+  int get zoneTier => questZone?.tier ?? 1;
+
+  // A player hit on one enemy: rolls crit, resolves the hit against the
+  // enemy's defenses, lets an enemy shield soak it, and banks lifesteal
+  // off the HP it removed (castSkill heals it once the cast is done).
   Future<DamageResult> applyDamage(DamageData damageData,
       PlayerCombatStats playerCombatStats, String enemyId) async {
-    final damage = computeRawDamage(damageData, playerCombatStats);
-    return _applyDamageAmount(damage, enemyId);
+    final enemy = await enemyRepository.getEnemyById(enemyId);
+    final isCrit = random.nextDouble() < playerCombatStats.critChance;
+    final damage = computeHitDamage(
+      damageData,
+      playerCombatStats,
+      enemyData: enemyDataFor(enemy),
+      zoneTier: zoneTier,
+      isCrit: isCrit,
+      targetFrozen: await statusEffectService.isFrozen(enemyId),
+    );
+    final afterShield = await statusEffectService.absorbDamage(enemyId, damage);
+    final resolved = resolveDamageAgainstEnemy(afterShield, enemy);
+    await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    _pendingLifestealHeal += DamageFormula.roundNoMinimum(
+        resolved.result.damageDone * max(0, playerCombatStats.lifeSteal));
+    return DamageResult(
+      damageDone: resolved.result.damageDone,
+      didKill: resolved.result.didKill,
+      isCrit: isCrit,
+    );
   }
 
-  Future<DamageResult> _applyDamageAmount(int damage, String enemyId) async {
-    final enemy = await enemyRepository.getEnemyById(enemyId);
-    final resolved = resolveDamageAgainstEnemy(damage, enemy);
-    await enemyRepository.updateEnemy(resolved.updatedEnemy);
-    return resolved.result;
+  // Heals [character] by [amount] (lifesteal), never past max HP and never
+  // from 0 HP. Returns the saved character.
+  Future<Character> healCharacter(
+      Character character, int amount, int maxHealth) async {
+    final heal = DamageFormula.lifestealHeal(
+      damageDone: amount,
+      lifeSteal: 1,
+      currentHealth: character.currentHealth,
+      maxHealth: maxHealth,
+    );
+    if (heal <= 0) return character;
+    return characterRepository.updateCharacter(
+        character.copyWith(currentHealth: character.currentHealth + heal));
   }
 
   // Enemy -> player direction, fired when a ScheduledTimer resolves (see
-  // EnemyAttackSchedulingService). Flat damage straight off the static
-  // attack data, matching applyDamage's existing lack of stat recalculation
-  // above rather than inventing a separate defense formula here — the one
-  // mitigation that IS applied is an active shield (Frost Armor,
-  // Hoarfrost Burst), consulted before anything touches HP. playerCombatStats
-  // is only consulted for maxHealth (the death clamp) — this is what makes
-  // gear's Health stat modifier actually matter, not just decorative.
+  // EnemyAttackSchedulingService). The vault's incoming hit order: the
+  // player's Armor (Physical) or resist % (elemental), then the block roll
+  // (stops the whole hit), then the shield, then HP. Enemies never crit.
+  // Reflection is worked out after the block, before the shield, and is
+  // returned for the caller to apply to the attacker.
   Future<EnemyAttackDamageResult> applyEnemyAttackDamage(EnemyAttackData attack,
-      Character character, PlayerCombatStats playerCombatStats) async {
+      Character character, PlayerCombatStats playerCombatStats,
+      {int zoneTier = 1}) async {
+    final hit = DamageFormula.incomingHit(
+      damage: attack.damage,
+      damageType: attack.damageType,
+      playerArmor: playerCombatStats.armor,
+      playerResist: playerCombatStats.resistFor(attack.damageType),
+      zoneTier: zoneTier,
+      blocked: random.nextDouble() < playerCombatStats.blockChance,
+      reflection: playerCombatStats.damageReflection,
+    );
     final mitigatedDamage =
-        await statusEffectService.absorbDamage(character.id, attack.damage);
+        await statusEffectService.absorbDamage(character.id, hit.toShield);
     final newHealth = (character.currentHealth - mitigatedDamage)
         .clamp(0, playerCombatStats.maxHealth)
         .toInt();
@@ -311,14 +383,25 @@ class CombatService {
     final updated = character.copyWith(currentHealth: newHealth);
     final persisted = await characterRepository.updateCharacter(updated);
     return EnemyAttackDamageResult(
-        character: persisted, damageDealt: damageDealt);
+      character: persisted,
+      damageDealt: damageDealt,
+      blocked: hit.blocked,
+      reflectedDamage: hit.reflected,
+    );
   }
 }
 
 class EnemyAttackDamageResult {
   final Character character;
   final int damageDealt;
+  final bool blocked;
+  // Damage Reflection owed to the attacker (ignores its armor and resist).
+  final int reflectedDamage;
 
-  EnemyAttackDamageResult(
-      {required this.character, required this.damageDealt});
+  EnemyAttackDamageResult({
+    required this.character,
+    required this.damageDealt,
+    this.blocked = false,
+    this.reflectedDamage = 0,
+  });
 }

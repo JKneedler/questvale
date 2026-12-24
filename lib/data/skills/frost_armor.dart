@@ -47,6 +47,7 @@ class FrostArmor extends BaseActiveSkill {
       encounterId: context.encounterId,
       magnitude: magnitude,
       duration: shieldDuration,
+      maxMagnitude: playerCombatStats.maxHealth,
     );
   }
 }

@@ -10,7 +10,6 @@ class PlayerStatModifierStats {
   final double additionalCritChancePercentage;
   final double additionalCritDamagePercentage;
   final double lifeStealPercentage;
-  final double apEfficiencyMultiplier;
   final double additionalStatusEffectChancePercentage;
   final double additionalStatusEffectDurationMultiplier;
   final double baseArmor;
@@ -22,9 +21,9 @@ class PlayerStatModifierStats {
   final double blockChancePercentage;
   final double expGainMultiplier;
   final double goldGainMultiplier;
-  final bool isFireImmune;
-  final bool isIceImmune;
-  final bool isPoisonImmune;
+  final double fireResistPercentage;
+  final double iceResistPercentage;
+  final double poisonResistPercentage;
   final double additionalMotePotencyPercentage;
 
   PlayerStatModifierStats({
@@ -36,7 +35,6 @@ class PlayerStatModifierStats {
     required this.additionalCritChancePercentage,
     required this.additionalCritDamagePercentage,
     required this.lifeStealPercentage,
-    required this.apEfficiencyMultiplier,
     required this.additionalStatusEffectChancePercentage,
     required this.additionalStatusEffectDurationMultiplier,
     required this.baseArmor,
@@ -48,9 +46,9 @@ class PlayerStatModifierStats {
     required this.blockChancePercentage,
     required this.expGainMultiplier,
     required this.goldGainMultiplier,
-    required this.isFireImmune,
-    required this.isIceImmune,
-    required this.isPoisonImmune,
+    required this.fireResistPercentage,
+    required this.iceResistPercentage,
+    required this.poisonResistPercentage,
     required this.additionalMotePotencyPercentage,
   });
 
@@ -74,7 +72,6 @@ class PlayerStatModifierStats {
     double additionalCritChancePercentage = 0;
     double additionalCritDamagePercentage = 0;
     double lifeStealPercentage = 0;
-    double apEfficiencyMultiplier = 0;
     double additionalStatusEffectChancePercentage = 0;
     double additionalStatusEffectDurationMultiplier = 0;
     double baseArmor = 0;
@@ -86,9 +83,9 @@ class PlayerStatModifierStats {
     double blockChancePercentage = 0;
     double expGainMultiplier = 0;
     double goldGainMultiplier = 0;
-    bool isFireImmune = false;
-    bool isIceImmune = false;
-    bool isPoisonImmune = false;
+    double fireResistPercentage = 0;
+    double iceResistPercentage = 0;
+    double poisonResistPercentage = 0;
     double additionalMotePotencyPercentage = 0;
 
     // One accumulation switch shared by both sources below — each source
@@ -120,9 +117,6 @@ class PlayerStatModifierStats {
           break;
         case StatModifierType.lifeSteal:
           lifeStealPercentage += value;
-          break;
-        case StatModifierType.apEfficiency:
-          apEfficiencyMultiplier += value;
           break;
         case StatModifierType.statusEffectChance:
           additionalStatusEffectChancePercentage += value;
@@ -157,14 +151,14 @@ class PlayerStatModifierStats {
         case StatModifierType.goldGain:
           goldGainMultiplier += value;
           break;
-        case StatModifierType.fireImmunity:
-          isFireImmune = true;
+        case StatModifierType.fireResist:
+          fireResistPercentage += value;
           break;
-        case StatModifierType.iceImmunity:
-          isIceImmune = true;
+        case StatModifierType.iceResist:
+          iceResistPercentage += value;
           break;
-        case StatModifierType.poisonImmunity:
-          isPoisonImmune = true;
+        case StatModifierType.poisonResist:
+          poisonResistPercentage += value;
           break;
         case StatModifierType.motePotency:
           additionalMotePotencyPercentage += value;
@@ -173,6 +167,10 @@ class PlayerStatModifierStats {
     }
 
     for (var equipment in equipments) {
+      // The item's own base Attack (weapons) and Armor (armor pieces) —
+      // these never reached combat before; only modifiers did.
+      baseAttackPower += equipment.attackPower;
+      baseArmor += equipment.armorValue;
       for (var statModifier in equipment.statModifiers) {
         accumulate(statModifier.type,
             statModifier.type.equipmentTierValue(equipment.tier));
@@ -192,7 +190,6 @@ class PlayerStatModifierStats {
       additionalCritChancePercentage: additionalCritChancePercentage,
       additionalCritDamagePercentage: additionalCritDamagePercentage,
       lifeStealPercentage: lifeStealPercentage,
-      apEfficiencyMultiplier: apEfficiencyMultiplier,
       additionalStatusEffectChancePercentage:
           additionalStatusEffectChancePercentage,
       additionalStatusEffectDurationMultiplier:
@@ -206,9 +203,9 @@ class PlayerStatModifierStats {
       blockChancePercentage: blockChancePercentage,
       expGainMultiplier: expGainMultiplier,
       goldGainMultiplier: goldGainMultiplier,
-      isFireImmune: isFireImmune,
-      isIceImmune: isIceImmune,
-      isPoisonImmune: isPoisonImmune,
+      fireResistPercentage: fireResistPercentage,
+      iceResistPercentage: iceResistPercentage,
+      poisonResistPercentage: poisonResistPercentage,
       additionalMotePotencyPercentage: additionalMotePotencyPercentage,
     );
   }

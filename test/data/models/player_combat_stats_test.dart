@@ -47,7 +47,73 @@ Equipment _attackPowerGear({double tierValue = 4}) {
   );
 }
 
+Equipment _gear(EquipmentType type,
+    {int attackPower = 0, int armorValue = 0, List<StatModifierType> mods = const []}) {
+  return Equipment(
+    id: 'gear-${type.name}',
+    characterId: 'character-1',
+    rarity: Rarity.common,
+    type: type,
+    tier: 1,
+    attackPower: attackPower,
+    damageType: DamageType.physical,
+    armorValue: armorValue,
+    statModifiers: [
+      for (final m in mods)
+        StatModifier(
+            id: 'mod-${m.name}',
+            location: StatModifierLocation.equipment,
+            type: m,
+            tier: 1),
+    ],
+  );
+}
+
 void main() {
+  group('gear base stats and new modifiers', () {
+    PlayerCombatStats stats(List<Equipment> gear) => PlayerCombatStats(
+        playerLevel: 1, characterClass: CharacterClass.mage, equipments: gear);
+
+    test('base Attack and Armor on gear count toward combat stats', () {
+      final s = stats([
+        _gear(EquipmentType.staff, attackPower: 6),
+        _gear(EquipmentType.helmet, armorValue: 5),
+        _gear(EquipmentType.chestplate, armorValue: 7),
+      ]);
+      expect(s.physicalAttackPower, 6);
+      expect(s.armor, 12);
+    });
+
+    test('Elemental Resist gives 10% at Tier I, capped at 75% for players',
+        () {
+      expect(
+          stats([
+            _gear(EquipmentType.helmet, mods: [StatModifierType.fireResist])
+          ]).resistFor(DamageType.fire),
+          closeTo(0.10, 1e-9));
+      final stacked = stats([
+        for (var i = 0; i < 9; i++)
+          _gear(EquipmentType.helmet, mods: [StatModifierType.iceResist])
+      ]);
+      expect(stacked.resistFor(DamageType.ice), 0.75);
+      expect(stacked.resistFor(DamageType.physical), 0);
+    });
+
+    test('crit is 5% at ×1.5 with no gear', () {
+      final s = stats(const []);
+      expect(s.critChance, 0.05);
+      expect(s.critDamage, 1.5);
+    });
+
+    test('cooldown reduction is capped at 50%', () {
+      final s = stats([
+        for (var i = 0; i < 20; i++)
+          _gear(EquipmentType.boots, mods: [StatModifierType.cooldown])
+      ]);
+      expect(s.cooldownMultiplier, 0.5);
+    });
+  });
+
   group('weaponDamageType', () {
     test('picks up the equipped weapon\'s DamageType', () {
       final stats = PlayerCombatStats(

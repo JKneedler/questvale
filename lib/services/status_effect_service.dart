@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:questvale/data/models/encounter.dart';
+import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
@@ -8,6 +10,7 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/status_effect_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
+import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -87,12 +90,18 @@ class StatusEffectService {
   // oldStacks is 0 (the oldRemaining×oldStacks term vanishes regardless of
   // oldRemaining's value) — callers don't need a separate fresh-vs-reapply
   // branch. Pure — no DB.
+  //
+  // Stack cap (vault: Status Effects, Burn): stacks past [stackCap] are
+  // lost, and the merge uses only the stacks that fit — so a capped Burn
+  // isn't refreshed by applications that add nothing.
   static BurnMergeResult mergeBurnApplication({
     required int oldRemainingMs,
     required int oldStacks,
     required int applicationDurationMs,
     required int newStacks,
+    int stackCap = 10,
   }) {
+    newStacks = min(newStacks, max(0, stackCap - oldStacks));
     final totalStacks = oldStacks + newStacks;
     if (totalStacks <= 0) {
       return const BurnMergeResult(remainingMs: 0, stacks: 0);
@@ -203,6 +212,7 @@ class StatusEffectService {
       oldStacks: existingInstance?.stacks ?? 0,
       applicationDurationMs: applicationDuration.inMilliseconds,
       newStacks: 1,
+      stackCap: StatusEffectType.burn.stackCap,
     );
 
     await statusEffectRepository.upsertInstance(StatusEffectInstance(
@@ -281,11 +291,16 @@ class StatusEffectService {
   // (12h), so recasting onto an already-shielded caster to stack more
   // absorb before the old one runs out reads as the intended loop, not an
   // edge case to guard against.
+  //
+  // Capped at the holder's max HP ([maxMagnitude]; vault: Status Effects,
+  // Shield), so recasting all day can't grow it without limit. Any
+  // combatant can hold one, not just the player.
   Future<void> applyShield({
     required String targetId,
     required String encounterId,
     required int magnitude,
     required Duration duration,
+    required int maxMagnitude,
     DateTime? now,
   }) async {
     if (magnitude <= 0) return;
@@ -296,7 +311,8 @@ class StatusEffectService {
     final existingTimer = await scheduledTimerRepository.getTimerForOwner(
         ownerId, ScheduledTimerKind.statusEffectExpiry);
 
-    final newMagnitude = (existingInstance?.magnitude ?? 0) + magnitude;
+    final newMagnitude = min(
+        (existingInstance?.magnitude ?? 0) + magnitude, maxMagnitude.toDouble());
     await statusEffectRepository.upsertInstance(StatusEffectInstance(
       ownerId: targetId,
       effectType: StatusEffectType.shield,
@@ -390,10 +406,21 @@ class StatusEffectService {
   // reasoning EnemyAttackSchedulingService.reconcile documents for enemy
   // moves, applied here so a week-long absence doesn't return a stack of
   // catch-up Burn damage all at once.
-  Future<void> reconcile({
+  //
+  // Each Burn tick runs the outgoing hit's steps 4–6 when it lands (B6):
+  // the target's resist % at that moment, Freeze, then rounding.
+  // [enemyDataFor] supplies the target's defenses (none if null) and
+  // [zoneTier] the Armor constant. Returns the lifesteal the player's
+  // ticks earned ([lifeSteal] × the HP each tick removed, each rounded
+  // with no minimum) for the caller to heal, clamped to max HP.
+  Future<int> reconcile({
     required Encounter encounter,
+    EnemyData? Function(Enemy enemy)? enemyDataFor,
+    int zoneTier = 1,
+    double lifeSteal = 0,
     DateTime? now,
   }) async {
+    var lifestealHeal = 0;
     final at = now ?? DateTime.now();
     var timers = (await scheduledTimerRepository
             .getTimersByEncounterId(encounter.id))
@@ -408,20 +435,37 @@ class StatusEffectService {
       timers = timers.where((t) => t.id != due.id).toList();
 
       if (due.kind == ScheduledTimerKind.statusEffectTick) {
-        await _resolveTick(due, at);
+        final damageDone = await _resolveTick(due, at,
+            enemyDataFor: enemyDataFor, zoneTier: zoneTier);
+        lifestealHeal += DamageFormula.roundNoMinimum(
+            damageDone * max(0, lifeSteal));
       } else {
         await _resolveExpiry(due, at);
       }
     }
+    return lifestealHeal;
   }
 
-  Future<void> _resolveTick(ScheduledTimer due, DateTime at) async {
+  // Whether [targetId] is Frozen right now (takes 25% less damage). Nothing
+  // applies Freeze yet; the check is here so hits honour it once it does.
+  Future<bool> isFrozen(String targetId) async =>
+      await statusEffectRepository.getInstance(
+          targetId, StatusEffectType.freeze) !=
+      null;
+
+  // Returns the HP the tick removed (0 if it didn't land).
+  Future<int> _resolveTick(
+    ScheduledTimer due,
+    DateTime at, {
+    EnemyData? Function(Enemy enemy)? enemyDataFor,
+    int zoneTier = 1,
+  }) async {
     if (due.payload != StatusEffectType.burn.name) {
       // No other tick-based effect exists yet — an unrecognized payload
       // means stale data from a removed effect type; drop it rather than
       // looping on it forever.
       await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
-      return;
+      return 0;
     }
 
     final targetId = targetIdFromTimerOwnerId(due.ownerId);
@@ -431,14 +475,25 @@ class StatusEffectService {
       // Instance already gone (e.g. the enemy died and was cleaned up by
       // some other path) — just drop the stale timer.
       await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
-      return;
+      return 0;
     }
 
     // The tick that just fired always deals its damage first — "all
     // stacks deplete together when the duration runs out" (vault) means
     // the final tick still lands, it just isn't followed by another one.
-    final tickDamage = (instance.magnitude * instance.stacks).round();
+    // The per-tick amount was fixed at application (steps 1–3, never a
+    // crit); steps 4–6 run now, against the target's current defenses.
     final enemy = await enemyRepository.getEnemyById(targetId);
+    final enemyData = enemyDataFor?.call(enemy);
+    final damageType = StatusEffectType.burn.damageType!;
+    final tickDamage = DamageFormula.landHit(
+      instance.magnitude * instance.stacks,
+      damageType,
+      targetArmor: (enemyData?.armor ?? 0).toDouble(),
+      targetResist: enemyData?.resistFor(damageType) ?? 0,
+      zoneTier: zoneTier,
+      targetFrozen: await isFrozen(targetId),
+    );
     final resolved =
         CombatService.resolveDamageAgainstEnemy(tickDamage, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
@@ -449,7 +504,7 @@ class StatusEffectService {
       await statusEffectRepository.deleteInstance(
           targetId, StatusEffectType.burn);
       await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
-      return;
+      return resolved.result.damageDone;
     }
 
     final rearmed = buildBurnTimer(
@@ -460,6 +515,7 @@ class StatusEffectService {
       id: due.id,
     );
     await scheduledTimerRepository.updateTimer(rearmed);
+    return resolved.result.damageDone;
   }
 
   Future<void> _resolveExpiry(ScheduledTimer due, DateTime at) async {

@@ -18,43 +18,42 @@ class EquipmentService {
     statModifiersRepository = StatModifiersRepository(db: db);
   }
 
-  // A deterministic tier-1 weapon (not randomized like
-  // generateRandomTestEquipment) carrying a guaranteed attackPower
-  // StatModifier, for admin actions that need a character to be able to
-  // deal real damage right away (see the Skill System Foundations ticket,
-  // subtask 2) — an unequipped character now has 0 base attack power and
-  // so deals 0 damage, which admin actions like "reset character" and
-  // "delete all equipment" would otherwise leave them stuck at.
-  // generateRandomTestEquipment's random type/stat pick isn't good enough
-  // here: it can land on a non-weapon slot or a stat modifier that isn't
-  // attackPower at all, still leaving damage at 0.
+  // Every new character's starting gear (vault: Equipment/Overview,
+  // "Starting Gear"): one Common Tier I weapon of their class, base attack
+  // at the middle of the Tier I range (6 of 4–8), Physical, no modifiers.
+  // The Mage's is the Oak Staff, the Warrior's a sword, the Rogue's
+  // daggers. Also re-equipped by the reset/delete-gear developer actions.
   //
-  // Pure — no DB — so it's static (matching this codebase's convention for
-  // pure logic, e.g. CombatService.computeRawDamage) and unit testable on
-  // its own (see equipment_service_test.dart).
-  static Equipment generateStarterWeapon(Character character) {
-    final weaponType = EquipmentType.availableEquipmentTypes(
-            character.characterClass)
-        .firstWhere((type) => type.slot == EquipmentSlot.weapon);
-    final equipmentId = Uuid().v4();
+  // Pure — no DB — so it's static and unit testable on its own (see
+  // equipment_service_test.dart).
+  static const starterWeaponAttackPower = (tierOneBaseMin + tierOneBaseMax) ~/ 2;
+
+  static EquipmentType starterWeaponType(CharacterClass characterClass) {
+    switch (characterClass) {
+      case CharacterClass.warrior:
+        return EquipmentType.swordAndShield;
+      case CharacterClass.rogue:
+        return EquipmentType.daggers;
+      case CharacterClass.mage:
+        return EquipmentType.staff;
+    }
+  }
+
+  static Equipment generateStarterWeapon(Character character) =>
+      starterWeaponFor(character.id, character.characterClass);
+
+  static Equipment starterWeaponFor(
+      String characterId, CharacterClass characterClass) {
     return Equipment(
-      id: equipmentId,
-      characterId: character.id,
+      id: Uuid().v4(),
+      characterId: characterId,
       rarity: Rarity.common,
-      type: weaponType,
+      type: starterWeaponType(characterClass),
       tier: 1,
-      attackPower: 0,
+      attackPower: starterWeaponAttackPower,
       damageType: DamageType.physical,
       armorValue: 0,
-      statModifiers: [
-        StatModifier(
-          id: Uuid().v4(),
-          equipmentId: equipmentId,
-          type: StatModifierType.attackPower,
-          location: StatModifierLocation.equipment,
-          tier: 1,
-        ),
-      ],
+      statModifiers: const [],
     );
   }
 
@@ -113,7 +112,8 @@ class EquipmentService {
     ];
     final modifiers = <StatModifier>[];
     for (var i = 0; i < rarity.index && pool.isNotEmpty; i++) {
-      final modifierType = pool.removeAt(rng.nextInt(pool.length));
+      final modifierType = StatModifierType.pickFromPool(pool, rng);
+      pool.remove(modifierType);
       modifiers.add(StatModifier(
         id: Uuid().v4(),
         equipmentId: equipmentId,
@@ -141,8 +141,8 @@ class EquipmentService {
     final availableStatModifierTypes =
         StatModifierType.availableStatModifierTypes(
             equipmentSlot, characterClass);
-    final statModifierType = availableStatModifierTypes[
-        Random().nextInt(availableStatModifierTypes.length)];
+    final statModifierType =
+        StatModifierType.pickFromPool(availableStatModifierTypes, Random());
     final statModifier = StatModifier(
       id: Uuid().v4(),
       equipmentId: equipmentId,

@@ -25,9 +25,12 @@ class EnemyData {
   final int minGold;
   final int maxGold;
   final double spawnRate;
-  final List<DamageType> immunities;
-  final List<DamageType> resistances;
-  final List<DamageType> weaknesses;
+  // Reduces Physical damage only (vault: Combat Formulas, Armor). Rare on
+  // enemies; most have 0.
+  final int armor;
+  // Resist % per element: −0.5 weak, 0.5 resistant, 1.0 immune. Elements
+  // not listed are 0. Replaces the old immunity/resistance/weakness lists.
+  final Map<DamageType, double> resists;
   final List<EnemyAttackData> attacks;
   final List<EnemyDropData> drops;
 
@@ -41,15 +44,21 @@ class EnemyData {
     required this.minGold,
     required this.maxGold,
     required this.spawnRate,
-    required this.immunities,
-    required this.resistances,
-    required this.weaknesses,
+    this.armor = 0,
+    this.resists = const {},
     required this.attacks,
     required this.drops,
   });
 
+  // This enemy's resist % to [damageType], clamped to the enemy range
+  // (−100%..100%). Physical uses Armor instead, so it's 0.
+  double resistFor(DamageType damageType) {
+    if (damageType == DamageType.physical) return 0;
+    return (resists[damageType] ?? 0).clamp(-1.0, 1.0).toDouble();
+  }
+
   @override
   String toString() {
-    return 'EnemyData(id: $id, name: $name, rarity: $rarity, enemyType: $enemyType, experience: $experience, health: $health, minGold: $minGold, maxGold: $maxGold, spawnRate: $spawnRate, immunities: $immunities, resistances: $resistances, weaknesses: $weaknesses, attacks: $attacks, drops: $drops)';
+    return 'EnemyData(id: $id, name: $name, rarity: $rarity, enemyType: $enemyType, experience: $experience, health: $health, minGold: $minGold, maxGold: $maxGold, spawnRate: $spawnRate, armor: $armor, resists: $resists, attacks: $attacks, drops: $drops)';
   }
 }

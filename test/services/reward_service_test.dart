@@ -57,9 +57,6 @@ EnemyData _enemy({
       minGold: minGold,
       maxGold: maxGold,
       spawnRate: spawnRate,
-      immunities: const [],
-      resistances: const [],
-      weaknesses: const [],
       attacks: const [],
       drops: drops,
     );
@@ -80,6 +77,18 @@ QuestZone _zone({List<EnemyData> enemies = const []}) => QuestZone(
     );
 
 void main() {
+  group('applyGainModifiers', () {
+    test('scales exp and gold and rounds to the nearest whole number', () {
+      final r = RewardService.applyGainModifiers(
+        const RolledReward(xp: 15, gold: 7),
+        expMultiplier: 1.1,
+        goldMultiplier: 1.5,
+      );
+      expect(r.xp, 17); // 16.5
+      expect(r.gold, 11); // 10.5
+    });
+  });
+
   group('rollEnemy', () {
     final drops = [
       const EnemyDropData.material(
