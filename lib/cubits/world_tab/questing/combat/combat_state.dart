@@ -9,6 +9,9 @@ enum CombatStatus {
   playingSkillAnimation,
   confirmingFlee,
   complete,
+  // The player's health hit 0: the quest ends (QuestEncounterCubit
+  // .onPlayerDefeated) with the loot earned so far kept.
+  defeated,
 }
 
 enum SkillTarget {

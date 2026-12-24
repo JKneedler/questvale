@@ -137,25 +137,14 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   Future<void> nextEncounter() async {
     final quest = state.quest;
     await _cleanEncounter();
-    final curEncounterNum = quest.curEncounterNum;
-    final numEncountersCurFloor = quest.numEncountersCurFloor;
-    if (curEncounterNum < numEncountersCurFloor) {
-      await questRepository
-          .updateQuest(quest.copyWith(curEncounterNum: curEncounterNum + 1));
-      loadQuest();
+    if (QuestService.isOnLastEncounter(quest)) {
+      await questRepository.updateQuest(quest.copyWith(
+          completedAt: DateTime.now(), endReason: QuestEndReason.completed));
     } else {
-      final curFloor = quest.curFloor;
-      final numFloors = quest.numFloors;
-      if (curFloor < numFloors) {
-        final updatedQuest = quest.copyWith(curFloor: curFloor + 1);
-        await questRepository.updateQuest(updatedQuest);
-        loadQuest();
-      } else {
-        await questRepository
-            .updateQuest(quest.copyWith(completedAt: DateTime.now()));
-        loadQuest();
-      }
+      // A new floor starts at its first room with its own room count.
+      await questRepository.updateQuest(questService.advance(quest, questZone));
     }
+    loadQuest();
   }
 
   // Cancels any still-pending attack-incoming notifications for `encounterId`
@@ -183,7 +172,19 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     }
   }
 
-  Future<void> fleeQuest() async {
+  // Fleeing and dying end the quest the same way: everything earned so far
+  // is kept and the quest summary is shown (vault: Quests/Overview,
+  // "Failure & Death"). "Return to town" there runs finishQuest.
+  Future<void> fleeQuest() => _endQuestEarly(QuestEndReason.fled);
+
+  // Called when the player's health reaches 0 in a fight.
+  Future<void> onPlayerDefeated() => _endQuestEarly(QuestEndReason.defeated);
+
+  bool _endingEarly = false;
+
+  Future<void> _endQuestEarly(QuestEndReason reason) async {
+    if (_endingEarly || state.quest.completedAt != null) return;
+    _endingEarly = true;
     final quest = state.quest;
     // Vault design ("Post-Quest Recovery"): health restores whether a quest
     // is finished OR failed — fleeing counts as failing, same as finishQuest.
@@ -197,9 +198,10 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
           encounter, quest.characterId);
       await _clearEncounterTimers(encounter.id);
     }
-    await questRepository
-        .updateQuest(quest.copyWith(completedAt: DateTime.now()));
-    emit(state.copyWith(questStatus: QuestStatus.questDeleted));
+    await questRepository.updateQuest(
+        quest.copyWith(completedAt: DateTime.now(), endReason: reason));
+    await loadQuest();
+    _endingEarly = false;
   }
 
   // Full heal when a quest ends (finished or fled — see finishQuest/

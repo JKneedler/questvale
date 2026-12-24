@@ -1,5 +1,10 @@
 import 'package:equatable/equatable.dart';
 
+// How a quest ended, for the summary page's title. Fleeing and dying both
+// end on the summary with every reward already earned kept (vault:
+// Quests/Overview, "Failure & Death"); only the wording differs.
+enum QuestEndReason { completed, fled, defeated }
+
 class Quest extends Equatable {
   static const questTableName = 'Quests';
 
@@ -12,6 +17,7 @@ class Quest extends Equatable {
   static const curEncounterNumColumnName = 'curEncounterNum';
   static const createdAtColumnName = 'createdAt';
   static const completedAtColumnName = 'completedAt';
+  static const endReasonColumnName = 'endReason';
 
   static const createTableSQL = '''
     CREATE TABLE ${Quest.questTableName}(
@@ -23,7 +29,8 @@ class Quest extends Equatable {
       ${Quest.curFloorColumnName} INTEGER NOT NULL,
       ${Quest.curEncounterNumColumnName} INTEGER NOT NULL,
       ${Quest.createdAtColumnName} INTEGER NOT NULL,
-      ${Quest.completedAtColumnName} INTEGER
+      ${Quest.completedAtColumnName} INTEGER,
+      ${Quest.endReasonColumnName} INTEGER
     );
   ''';
 
@@ -36,6 +43,9 @@ class Quest extends Equatable {
   final int curEncounterNum;
   final DateTime createdAt;
   final DateTime? completedAt;
+  // Set together with completedAt. Null on a quest still running (and on
+  // rows from before this column, which read as completed).
+  final QuestEndReason? endReason;
 
   const Quest({
     required this.id,
@@ -47,6 +57,7 @@ class Quest extends Equatable {
     required this.curEncounterNum,
     required this.createdAt,
     this.completedAt,
+    this.endReason,
   });
 
   Map<String, Object?> toMap() {
@@ -60,12 +71,13 @@ class Quest extends Equatable {
       Quest.curEncounterNumColumnName: curEncounterNum,
       Quest.createdAtColumnName: createdAt.millisecondsSinceEpoch,
       Quest.completedAtColumnName: completedAt?.millisecondsSinceEpoch,
+      Quest.endReasonColumnName: endReason?.index,
     };
   }
 
   @override
   String toString() {
-    return 'Quest(id: $id, zoneId: $zoneId, characterId: $characterId, numFloors: $numFloors, numEncountersCurFloor: $numEncountersCurFloor, curFloor: $curFloor, curEncounterNum: $curEncounterNum, createdAt: $createdAt, completedAt: $completedAt)';
+    return 'Quest(id: $id, zoneId: $zoneId, characterId: $characterId, numFloors: $numFloors, numEncountersCurFloor: $numEncountersCurFloor, curFloor: $curFloor, curEncounterNum: $curEncounterNum, createdAt: $createdAt, completedAt: $completedAt, endReason: $endReason)';
   }
 
   Quest copyWith({
@@ -77,6 +89,7 @@ class Quest extends Equatable {
     int? curEncounterNum,
     DateTime? createdAt,
     DateTime? completedAt,
+    QuestEndReason? endReason,
   }) {
     return Quest(
       id: id,
@@ -89,6 +102,7 @@ class Quest extends Equatable {
       curEncounterNum: curEncounterNum ?? this.curEncounterNum,
       createdAt: createdAt ?? this.createdAt,
       completedAt: completedAt ?? this.completedAt,
+      endReason: endReason ?? this.endReason,
     );
   }
 
@@ -102,6 +116,7 @@ class Quest extends Equatable {
         curFloor,
         curEncounterNum,
         createdAt,
-        completedAt
+        completedAt,
+        endReason,
       ];
 }
