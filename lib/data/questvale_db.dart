@@ -236,6 +236,12 @@ class QuestvaleDB {
         await db.execute(
             'UPDATE ${Todo.todoTableName} SET ${Todo.completionCountedColumnName} = ${Todo.completionAwardedColumnName}');
       }
-    }, version: 16);
+      if (oldVersion < 17) {
+        // How a quest ended (completed / fled / defeated), so the summary
+        // page can say so — see Quest.endReason. Null reads as completed.
+        await db.execute(
+            'ALTER TABLE ${Quest.questTableName} ADD COLUMN ${Quest.endReasonColumnName} INTEGER');
+      }
+    }, version: 17);
   }
 }

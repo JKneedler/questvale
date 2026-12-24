@@ -91,6 +91,9 @@ class QuestRepository {
           ? DateTime.fromMillisecondsSinceEpoch(
               map[Quest.completedAtColumnName] as int)
           : null,
+      endReason: map[Quest.endReasonColumnName] != null
+          ? QuestEndReason.values[map[Quest.endReasonColumnName] as int]
+          : null,
     );
   }
 }

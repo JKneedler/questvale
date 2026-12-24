@@ -31,6 +31,13 @@ class CombatView extends StatelessWidget {
           ),
           BlocListener<CombatCubit, CombatState>(
             listenWhen: (prev, next) =>
+                prev.status != CombatStatus.defeated &&
+                next.status == CombatStatus.defeated,
+            listener: (context, combatState) =>
+                context.read<QuestEncounterCubit>().onPlayerDefeated(),
+          ),
+          BlocListener<CombatCubit, CombatState>(
+            listenWhen: (prev, next) =>
                 next.lastEnemyDamageTaken != null &&
                 next.lastEnemyDamageTaken != prev.lastEnemyDamageTaken,
             listener: (context, combatState) =>

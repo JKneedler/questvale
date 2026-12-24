@@ -402,6 +402,18 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
     return '${d.inSeconds}s';
   }
 
+  String get _title {
+    switch (widget.quest.endReason) {
+      case QuestEndReason.fled:
+        return 'Fled from ${widget.zoneName}';
+      case QuestEndReason.defeated:
+        return 'Defeated in ${widget.zoneName}';
+      case QuestEndReason.completed:
+      case null:
+        return '${widget.zoneName} complete';
+    }
+  }
+
   Future<void> _leave() async {
     if (_leaving) return;
     setState(() => _leaving = true);
@@ -436,7 +448,7 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('${widget.zoneName} complete',
+            Text(_title,
                 textAlign: TextAlign.center,
                 style: QvType.display
                     .copyWith(color: colorScheme.onSurface, height: 1)),

@@ -99,9 +99,14 @@ class CombatCubit extends Cubit<CombatState> {
 
     final enemies = encounter.enemies;
     CombatStatus newStatus = state.status;
-    if (state.status != CombatStatus.complete) {
+    if (state.status != CombatStatus.complete &&
+        state.status != CombatStatus.defeated) {
       if (enemies.every((enemy) => enemy.currentHealth <= 0)) {
         newStatus = CombatStatus.complete;
+      } else if (reconciliation.character.currentHealth <= 0) {
+        // Includes a killing blow that landed while the app was closed or
+        // the player was on another tab: it's found on the next reload.
+        newStatus = CombatStatus.defeated;
       } else {
         newStatus = CombatStatus.idle;
       }

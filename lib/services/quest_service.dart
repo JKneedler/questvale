@@ -8,14 +8,17 @@ import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 class QuestService {
   final Database db;
+  final Random random;
 
-  QuestService({required this.db}) {
+  QuestService({required this.db, Random? random})
+      : random = random ?? Random() {
     questRepository = QuestRepository(db: db);
     equipmentService = EquipmentService(db: db);
   }
@@ -23,8 +26,36 @@ class QuestService {
   late QuestRepository questRepository;
   late EquipmentService equipmentService;
 
+  // Quest structure numbers (vault: Quests/Overview, "Quest structure
+  // numbers", decided 2026-12-24).
+
+  // Chance that a room after the quest's first is a chest instead of a
+  // fight. The first room is always a fight, so a quest can't be entered
+  // and fled just to farm chests.
+  static const double chestChance = 0.15;
+
+  // Weights for a normal fight having 1, 2 or 3 enemies.
+  static const Map<int, int> enemyCountWeights = {1: 25, 2: 50, 3: 25};
+
+  // Weights for a chest's rarity when one appears.
+  static const Map<Rarity, int> chestRarityWeights = {
+    Rarity.common: 50,
+    Rarity.uncommon: 30,
+    Rarity.rare: 15,
+    Rarity.epic: 4,
+    Rarity.legendary: 1,
+  };
+
+  // The zone's level requirement, enforced here as well as by the Quest
+  // Board's button, so no other path can start a quest the player is too
+  // low for.
+  static bool meetsLevelRequirement(Character character, QuestZone zone) =>
+      character.level >= zone.requiredLevel;
+
   Future<bool> beginQuestGeneration(
       Character character, QuestZone questZone) async {
+    if (!meetsLevelRequirement(character, questZone)) return false;
+    if (questZone.enemies.isEmpty) return false;
     final quest = generateQuest(character, questZone);
     try {
       await questRepository.insertQuest(quest);
@@ -34,68 +65,115 @@ class QuestService {
     return true;
   }
 
+  int _rollEncountersPerFloor(QuestZone questZone) =>
+      random.nextInt(questZone.maxEncountersPerFloor -
+          questZone.minEncountersPerFloor +
+          1) +
+      questZone.minEncountersPerFloor;
+
   Quest generateQuest(Character character, QuestZone questZone) {
     final numFloors =
-        Random().nextInt(questZone.maxFloors - questZone.minFloors + 1) +
+        random.nextInt(questZone.maxFloors - questZone.minFloors + 1) +
             questZone.minFloors;
-    final numEncountersCurFloor = Random().nextInt(
-            questZone.maxEncountersPerFloor -
-                questZone.minEncountersPerFloor +
-                1) +
-        questZone.minEncountersPerFloor;
     return Quest(
       id: Uuid().v4(),
       zoneId: questZone.id,
       characterId: character.id,
       numFloors: numFloors,
-      numEncountersCurFloor: numEncountersCurFloor,
+      numEncountersCurFloor: _rollEncountersPerFloor(questZone),
       curFloor: 1,
       curEncounterNum: 1,
       createdAt: DateTime.now(),
     );
   }
 
+  // Where the quest goes after its current encounter: the next room, the
+  // first room of the next floor (with that floor's own room count rolled),
+  // or done. Returns the quest unchanged when the last room of the last
+  // floor is finished; isQuestFinished tells those apart.
+  Quest advance(Quest quest, QuestZone questZone) {
+    if (quest.curEncounterNum < quest.numEncountersCurFloor) {
+      return quest.copyWith(curEncounterNum: quest.curEncounterNum + 1);
+    }
+    if (quest.curFloor < quest.numFloors) {
+      return quest.copyWith(
+        curFloor: quest.curFloor + 1,
+        curEncounterNum: 1,
+        numEncountersCurFloor: _rollEncountersPerFloor(questZone),
+      );
+    }
+    return quest;
+  }
+
+  static bool isOnLastEncounter(Quest quest) =>
+      quest.curFloor >= quest.numFloors &&
+      quest.curEncounterNum >= quest.numEncountersCurFloor;
+
+  static bool isFirstEncounter(Quest quest) =>
+      quest.curFloor == 1 && quest.curEncounterNum == 1;
+
+  EncounterType rollEncounterType(Quest quest) {
+    if (isFirstEncounter(quest)) return EncounterType.genericCombat;
+    return random.nextDouble() < chestChance
+        ? EncounterType.chest
+        : EncounterType.genericCombat;
+  }
+
+  T _weighted<T>(Map<T, num> weights) {
+    final total = weights.values.fold<num>(0, (a, b) => a + b);
+    var roll = random.nextDouble() * total;
+    for (final entry in weights.entries) {
+      if (roll < entry.value) return entry.key;
+      roll -= entry.value;
+    }
+    return weights.keys.last;
+  }
+
+  int rollEnemyCount() => _weighted(enemyCountWeights);
+
+  Rarity rollChestRarity() => _weighted(chestRarityWeights);
+
+  // Picks one enemy by its spawnRate. If a zone's rates are all zero, every
+  // enemy is equally likely.
+  EnemyData pickEnemy(List<EnemyData> enemies) {
+    final total = enemies.fold<double>(0, (a, e) => a + e.spawnRate);
+    if (total <= 0) return enemies[random.nextInt(enemies.length)];
+    return _weighted({for (final e in enemies) e: e.spawnRate});
+  }
+
   Future<Encounter> generateEncounter(Quest quest, QuestZone questZone) async {
     final String encounterId = Uuid().v4();
-    final List<EnemyData> enemyData = questZone.enemies;
-    final enemyData1 = enemyData[Random().nextInt(enemyData.length)];
-    final enemyData2 = enemyData[Random().nextInt(enemyData.length)];
-    final enemyData3 = enemyData[Random().nextInt(enemyData.length)];
+    final encounterType = rollEncounterType(quest);
+    if (encounterType.isChestEncounter()) {
+      return Encounter(
+        id: encounterId,
+        encounterType: encounterType,
+        questId: quest.id,
+        createdAt: DateTime.now(),
+        chestRarity: rollChestRarity(),
+      );
+    }
+    final count = rollEnemyCount();
     final enemies = [
-      Enemy(
-        id: Uuid().v4(),
-        encounterId: encounterId,
-        enemyDataId: enemyData1.id,
-        currentHealth: enemyData1.health,
-        position: 0,
-      ),
-      Enemy(
-        id: Uuid().v4(),
-        encounterId: encounterId,
-        enemyDataId: enemyData2.id,
-        currentHealth: enemyData2.health,
-        position: 1,
-      ),
-      Enemy(
-        id: Uuid().v4(),
-        encounterId: encounterId,
-        enemyDataId: enemyData3.id,
-        currentHealth: enemyData3.health,
-        position: 2,
-      ),
+      for (var position = 0; position < count; position++)
+        () {
+          final data = pickEnemy(questZone.enemies);
+          return Enemy(
+            id: Uuid().v4(),
+            encounterId: encounterId,
+            enemyDataId: data.id,
+            currentHealth: data.health,
+            position: position,
+          );
+        }(),
     ];
-    final encounterNum = quest.curEncounterNum;
-    final encounter = Encounter(
+    return Encounter(
       id: encounterId,
-      encounterType: encounterNum % 2 == 0
-          ? EncounterType.genericCombat
-          : EncounterType.chest,
+      encounterType: encounterType,
       questId: quest.id,
-      enemies: encounterNum % 2 == 0 ? enemies : [],
+      enemies: enemies,
       createdAt: DateTime.now(),
-      // chestRarity: Rarity.common,
     );
-    return encounter;
   }
 
   Future<EncounterReward> generateEncounterReward(Character character,
