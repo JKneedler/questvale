@@ -76,9 +76,9 @@ QuestZone _zone({
       maxFloors: maxFloors,
       minEncountersPerFloor: minEncounters,
       maxEncountersPerFloor: maxEncounters,
-      minGold: 0,
-      maxGold: 0,
-      experience: 0,
+      completionMinGold: 0,
+      completionMaxGold: 0,
+      completionExp: 0,
       enemies: enemies ?? [_enemyData('rat', 1)],
     );
 

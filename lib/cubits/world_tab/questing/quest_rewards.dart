@@ -326,7 +326,18 @@ class _QuestRewardsPanelState extends State<QuestRewardsPanel> {
               const SizedBox(height: 12),
               Flexible(
                 child: SingleChildScrollView(
-                  child: QuestLootList(equipment: reward.equipmentRewards),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (reward.materialRewards.isNotEmpty) ...[
+                        QuestMaterialList(materials: reward.materialRewards),
+                        if (reward.equipmentRewards.isNotEmpty)
+                          const SizedBox(height: 12),
+                      ],
+                      QuestLootList(equipment: reward.equipmentRewards),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -438,6 +449,7 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
         character == null ? 0 : LevelingService.expForLevel(character.level);
     final levels = character == null ? 0 : levelsGainedFrom(character, loot.xp);
     final count = loot.equipment.length;
+    final nothing = count == 0 && loot.materials.isEmpty;
 
     return _RiseIn(
       child: QvBackground(
@@ -466,6 +478,14 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
                 QuestFactChip(_duration),
               ],
             ),
+            if (loot.hasBonus) ...[
+              const SizedBox(height: 8),
+              Text(
+                  'Includes the completion bonus: '
+                  '+${loot.bonusGold} gold, +${loot.bonusXp} exp',
+                  textAlign: TextAlign.center,
+                  style: QvType.small.copyWith(color: muted, height: 1.1)),
+            ],
             if (character != null) ...[
               const SizedBox(height: 14),
               Row(
@@ -496,16 +516,27 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
             Padding(
               padding: const EdgeInsets.fromLTRB(2, 18, 2, 6),
               child: Text(
-                  count == 0
+                  nothing
                       ? 'No loot this time'
-                      : 'Loot  ·  $count ${count == 1 ? 'item' : 'items'}',
+                      : count == 0
+                          ? 'Loot'
+                          : 'Loot  ·  $count ${count == 1 ? 'item' : 'items'}',
                   style: QvType.body.copyWith(color: muted)),
             ),
             Expanded(
               child: QvFadingScrollable(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 4, bottom: 12),
-                  child: QuestLootList(equipment: loot.equipment),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (loot.materials.isNotEmpty) ...[
+                        QuestMaterialList(materials: loot.materials),
+                        if (count > 0) const SizedBox(height: 12),
+                      ],
+                      QuestLootList(equipment: loot.equipment),
+                    ],
+                  ),
                 ),
               ),
             ),

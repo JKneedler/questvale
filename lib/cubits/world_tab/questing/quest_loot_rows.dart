@@ -4,6 +4,9 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/material_amount.dart';
+import 'package:questvale/data/providers/game_data.dart';
+import 'package:questvale/data/providers/game_data_models/material_data.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/widgets/qv_equipment_item.dart';
 
@@ -90,6 +93,74 @@ class QuestLootList extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Materials as small recessed chips: art, name and how many.
+class QuestMaterialList extends StatelessWidget {
+  final List<MaterialAmount> materials;
+
+  const QuestMaterialList({super.key, required this.materials});
+
+  @override
+  Widget build(BuildContext context) {
+    final gameData = context.read<GameData>();
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final amount in materials)
+          _MaterialChip(
+              material: gameData.materialById(amount.materialId),
+              materialId: amount.materialId,
+              quantity: amount.quantity),
+      ],
+    );
+  }
+}
+
+class _MaterialChip extends StatelessWidget {
+  final MaterialData? material;
+  final String materialId;
+  final int quantity;
+
+  const _MaterialChip(
+      {required this.material,
+      required this.materialId,
+      required this.quantity});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    const style = QvPixelStyle.standard;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return QvPixelBox(
+      style: style.withRadius(5),
+      colors: theme.isLight ? theme.wellColors : theme.surfaceContainerColors,
+      kind: QvPixelBoxKind.inset,
+      compact: true,
+      padding: const EdgeInsets.fromLTRB(8, 4, 11, 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (material != null) ...[
+            Image.asset(material!.image,
+                width: 20,
+                height: 20,
+                filterQuality: FilterQuality.none,
+                errorBuilder: (_, __, ___) => const SizedBox(width: 20)),
+            const SizedBox(width: 6),
+          ],
+          Text(material?.name ?? materialId,
+              style: QvType.body
+                  .copyWith(color: colorScheme.onSurface, height: 1)),
+          const SizedBox(width: 6),
+          Text('x$quantity',
+              style: QvType.body.copyWith(color: muted, height: 1)),
+        ],
+      ),
     );
   }
 }

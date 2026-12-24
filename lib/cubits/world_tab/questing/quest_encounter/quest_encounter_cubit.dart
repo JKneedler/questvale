@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
 import 'package:questvale/data/models/encounter.dart';
+import 'package:questvale/data/models/encounter_reward.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -9,6 +10,7 @@ import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
+import 'package:questvale/data/repositories/material_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/leveling_service.dart';
@@ -29,6 +31,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   late SkillService skillService;
   late StatusEffectService statusEffectService;
   late SkillCooldownService skillCooldownService;
+  late MaterialRepository materialRepository;
 
   final QuestZone questZone;
 
@@ -49,6 +52,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     skillService = SkillService(gameData: gameData);
     statusEffectService = StatusEffectService(db: db);
     skillCooldownService = SkillCooldownService(db: db);
+    materialRepository = MaterialRepository(db: db);
     init();
   }
 
@@ -124,31 +128,53 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final quest = state.quest;
     // The fight is won: cooldowns stop counting down until the next one.
     await skillCooldownService.pauseAll(quest.characterId);
+    final encounter = state.encounter;
+    if (encounter == null) return;
+    // A second tap (or a reload mid-way) mustn't pay the encounter twice.
+    if (await encounterRepository
+            .getEncounterRewardByEncounterId(encounter.id) ==
+        null) {
+      final character =
+          await characterRepository.getCharacterById(quest.characterId);
+      await _payReward(questService.generateEncounterReward(
+          character, encounter, quest, questZone));
+    }
+    await encounterRepository
+        .updateEncounter(encounter.copyWith(completedAt: DateTime.now()));
+    loadQuest();
+  }
+
+  // Records a reward and puts it on the character: exp (with level-ups),
+  // gold, and materials into the inventory. Gear is inserted with the
+  // reward itself.
+  Future<void> _payReward(EncounterReward reward) async {
+    final character =
+        await characterRepository.getCharacterById(state.quest.characterId);
+    await encounterRepository.insertEncounterReward(reward);
+    await materialRepository.addMaterials(character.id, reward.materialRewards);
+    final levelUp = LevelingService.applyExp(
+      level: character.level,
+      currentExp: character.currentExp,
+      expGained: reward.xp,
+    );
+    await characterRepository.updateCharacter(character.copyWith(
+      level: levelUp.level,
+      currentExp: levelUp.currentExp,
+      gold: character.gold + reward.gold,
+      skillPoints: character.skillPoints + levelUp.skillPointsGained,
+    ));
+  }
+
+  // Clearing the last room pays the zone's completion bonus; fleeing and
+  // dying don't reach here (vault: Quests/Overview, "Completion Bonus").
+  Future<void> _payCompletionBonus(Quest quest) async {
+    final existing = await encounterRepository.getEncounterRewardByEncounterId(
+        EncounterReward.completionEncounterId(quest.id));
+    if (existing != null) return;
     final character =
         await characterRepository.getCharacterById(quest.characterId);
-    if (state.encounter != null) {
-      // encounterType (chest vs. combat) used to branch here, but both
-      // branches computed the exact same reward the exact same way —
-      // collapsed to one path rather than duplicating the new level-up
-      // logic below into two identical copies.
-      final encounterReward = await questService.generateEncounterReward(
-          character, state.encounter!, quest, questZone);
-      await encounterRepository.insertEncounterReward(encounterReward);
-      final levelUp = LevelingService.applyExp(
-        level: character.level,
-        currentExp: character.currentExp,
-        expGained: encounterReward.xp,
-      );
-      await characterRepository.updateCharacter(character.copyWith(
-        level: levelUp.level,
-        currentExp: levelUp.currentExp,
-        gold: character.gold + encounterReward.gold,
-        skillPoints: character.skillPoints + levelUp.skillPointsGained,
-      ));
-      await encounterRepository.updateEncounter(
-          state.encounter!.copyWith(completedAt: DateTime.now()));
-      loadQuest();
-    }
+    await _payReward(
+        questService.generateCompletionReward(character, quest, questZone));
   }
 
   Future<void> nextEncounter() async {
@@ -156,6 +182,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     await _cleanEncounter();
     if (QuestService.isOnLastEncounter(quest)) {
       await skillCooldownService.clearAll(quest.characterId);
+      await _payCompletionBonus(quest);
       await questRepository.updateQuest(quest.copyWith(
           completedAt: DateTime.now(), endReason: QuestEndReason.completed));
     } else {

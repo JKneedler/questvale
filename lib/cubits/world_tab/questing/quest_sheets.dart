@@ -67,6 +67,10 @@ class _QuestBagBody extends StatelessWidget {
             child: Text('Found on this quest',
                 style: QvType.body.copyWith(color: muted)),
           ),
+          if (loot.materials.isNotEmpty) ...[
+            QuestMaterialList(materials: loot.materials),
+            const SizedBox(height: 12),
+          ],
           QuestLootList(equipment: loot.equipment),
         ],
       ),

@@ -8,9 +8,9 @@
     "maxFloors": 1,
     "minEncountersPerFloor": 5,
     "maxEncountersPerFloor": 7,
-    "minGold": 50,
-    "maxGold": 100,
-    "experience": 150,
+    "completionMinGold": 40,
+    "completionMaxGold": 60,
+    "completionExp": 120,
     "enemies": [
       {
         "id": "field-rat",
@@ -37,12 +37,15 @@
         ],
         "drops": [
           {
-            "itemName": "Rat Tail",
-            "itemQuantityMin": 1,
-            "itemQuantityMax": 2,
-            "useCases": [0, 1],
-            "rarity": 0,
+            "kind": 0,
+            "materialId": "rat-tail",
+            "quantityMin": 1,
+            "quantityMax": 2,
             "dropChance": 0.65
+          },
+          {
+            "kind": 1,
+            "dropChance": 0.1
           }
         ]
       },
@@ -71,12 +74,15 @@
         ],
         "drops": [
           {
-            "itemName": "Slime Goo",
-            "itemQuantityMin": 1,
-            "itemQuantityMax": 3,
-            "useCases": [0, 1],
-            "rarity": 0,
+            "kind": 0,
+            "materialId": "slime-goo",
+            "quantityMin": 1,
+            "quantityMax": 3,
             "dropChance": 0.75
+          },
+          {
+            "kind": 1,
+            "dropChance": 0.12
           }
         ]
       },
@@ -105,12 +111,15 @@
         ],
         "drops": [
           {
-            "itemName": "Wolf Pelt",
-            "itemQuantityMin": 1,
-            "itemQuantityMax": 1,
-            "useCases": [0, 1],
-            "rarity": 0,
+            "kind": 0,
+            "materialId": "wolf-pelt",
+            "quantityMin": 1,
+            "quantityMax": 1,
             "dropChance": 0.55
+          },
+          {
+            "kind": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -139,12 +148,15 @@
         ],
         "drops": [
           {
-            "itemName": "Feather",
-            "itemQuantityMin": 1,
-            "itemQuantityMax": 2,
-            "useCases": [0, 1],
-            "rarity": 0,
+            "kind": 0,
+            "materialId": "feather",
+            "quantityMin": 1,
+            "quantityMax": 2,
             "dropChance": 0.65
+          },
+          {
+            "kind": 1,
+            "dropChance": 0.16
           }
         ]
       },
@@ -180,20 +192,15 @@
         ],
         "drops": [
           {
-            "itemName": "Venom Gland",
-            "itemQuantityMin": 1,
-            "itemQuantityMax": 1,
-            "useCases": [0, 1],
-            "rarity": 1,
-            "dropChance": 0.4
+            "kind": 0,
+            "materialId": "venom-gland",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.6
           },
           {
-            "itemName": "Venom Gland",
-            "itemQuantityMin": 1,
-            "itemQuantityMax": 1,
-            "useCases": [0, 1],
-            "rarity": 2,
-            "dropChance": 0.4
+            "kind": 1,
+            "dropChance": 0.3
           }
         ]
       }
@@ -208,9 +215,9 @@
     "maxFloors": 2,
     "minEncountersPerFloor": 5,
     "maxEncountersPerFloor": 8,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -222,9 +229,9 @@
     "maxFloors": 2,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 8,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -236,9 +243,9 @@
     "maxFloors": 2,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 9,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -250,9 +257,9 @@
     "maxFloors": 3,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 9,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -264,9 +271,9 @@
     "maxFloors": 3,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 10,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -278,9 +285,9 @@
     "maxFloors": 3,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 10,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -292,9 +299,9 @@
     "maxFloors": 4,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 10,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -306,9 +313,9 @@
     "maxFloors": 4,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 11,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -320,9 +327,9 @@
     "maxFloors": 5,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 11,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -334,9 +341,9 @@
     "maxFloors": 5,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 12,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   },
   {
@@ -348,9 +355,9 @@
     "maxFloors": 6,
     "minEncountersPerFloor": 8,
     "maxEncountersPerFloor": 12,
-    "minGold": 0,
-    "maxGold": 0,
-    "experience": 0,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
     "enemies": []
   }
 ]

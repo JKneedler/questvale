@@ -11,6 +11,7 @@ import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
+import 'package:questvale/services/reward_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -21,11 +22,11 @@ class QuestService {
   QuestService({required this.db, Random? random})
       : random = random ?? Random() {
     questRepository = QuestRepository(db: db);
-    equipmentService = EquipmentService(db: db);
+    rewardService = RewardService(random: this.random);
   }
 
   late QuestRepository questRepository;
-  late EquipmentService equipmentService;
+  late RewardService rewardService;
 
   // Quest structure numbers (vault: Quests/Overview, "Quest structure
   // numbers", decided 2026-12-24).
@@ -182,21 +183,53 @@ class QuestService {
     );
   }
 
-  Future<EncounterReward> generateEncounterReward(Character character,
-      Encounter encounter, Quest quest, QuestZone questZone) async {
-    final xp = encounter.encounterType.isCombatEncounter()
-        ? Random().nextInt(100) + 1
-        : 0;
-    final gold = Random().nextInt(100) + 1;
-    final equipmentReward = equipmentService.generateRandomTestEquipment(
-        character, questZone, encounter.encounterType);
+  // What a finished encounter pays (vault: Quests/Overview, "Rewards";
+  // Equipment/Overview, "Gear Drops"): a fight pays each of its enemies'
+  // exp, gold and drop table; a chest pays its gold and one item of its
+  // rarity. Gear is made at the zone's tier.
+  EncounterReward generateEncounterReward(Character character,
+      Encounter encounter, Quest quest, QuestZone questZone) {
+    final RolledReward rolled;
+    if (encounter.encounterType.isChestEncounter()) {
+      rolled = rewardService.rollChest(encounter.chestRarity ?? Rarity.common);
+    } else {
+      final enemies = [
+        for (final enemy in encounter.enemies)
+          ...questZone.enemies.where((d) => d.id == enemy.enemyDataId),
+      ];
+      rolled = rewardService.rollFight(enemies);
+    }
+    return _toReward(rolled, character, encounter.id, quest, questZone);
+  }
+
+  // The completion bonus, paid only when the last room is cleared.
+  EncounterReward generateCompletionReward(
+          Character character, Quest quest, QuestZone questZone) =>
+      _toReward(rewardService.rollCompletionBonus(questZone), character,
+          EncounterReward.completionEncounterId(quest.id), quest, questZone);
+
+  EncounterReward _toReward(RolledReward rolled, Character character,
+      String encounterId, Quest quest, QuestZone questZone) {
     return EncounterReward(
       id: Uuid().v4(),
-      encounterId: encounter.id,
-      questId: encounter.questId,
-      xp: xp,
-      gold: gold,
-      equipmentRewards: [equipmentReward],
+      encounterId: encounterId,
+      questId: quest.id,
+      xp: rolled.xp,
+      gold: rolled.gold,
+      equipmentRewards: [
+        for (final rarity in rolled.gearRarities)
+          EquipmentService.generateDrop(character,
+              rarity: rarity, tier: questZone.tier, random: random),
+      ],
+      materialRewards: rolled.materials,
     );
   }
+
+  // The Quest Board's figures: what a completed run of [zone] pays on
+  // average, from this service's structure numbers.
+  static ExpectedRunReward expectedRun(QuestZone zone) =>
+      RewardService.expectedRun(zone,
+          chestChance: chestChance,
+          enemyCountWeights: enemyCountWeights,
+          chestRarityWeights: chestRarityWeights);
 }

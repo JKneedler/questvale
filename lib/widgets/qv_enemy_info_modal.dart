@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
+import 'package:questvale/data/providers/game_data_models/material_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -41,9 +42,10 @@ class _EnemySheet extends StatelessWidget {
 
   String _dropAmount(EnemyDropData drop) {
     final chance = '${(drop.dropChance * 100).toStringAsFixed(0)}%';
-    final amount = drop.itemQuantityMin == drop.itemQuantityMax
-        ? '${drop.itemQuantityMin}'
-        : '${drop.itemQuantityMin}-${drop.itemQuantityMax}';
+    if (drop.kind == DropKind.gear) return '$chance chance  ·  one item';
+    final amount = drop.quantityMin == drop.quantityMax
+        ? '${drop.quantityMin}'
+        : '${drop.quantityMin}-${drop.quantityMax}';
     return '$chance chance  ·  x$amount';
   }
 
@@ -203,7 +205,10 @@ class _EnemySheet extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: QvCardBorder(
-                      rarityColors: drop.rarity.pixelColors,
+                      // Gear's rarity follows this enemy's, so its frame
+                      // takes the enemy's colour.
+                      rarityColors: (drop.material?.rarity ?? enemyData.rarity)
+                          .pixelColors,
                       bgColor: theme.wellColors.main,
                       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                       child: Row(
@@ -211,10 +216,14 @@ class _EnemySheet extends StatelessWidget {
                           SizedBox(
                             width: 36,
                             height: 36,
-                            child: Image.asset(
-                              'images/enemies/drops/${enemyData.name.toLowerCase().replaceAll(' ', '-')}-${drop.itemName.toLowerCase().replaceAll(' ', '-')}.png',
-                              filterQuality: FilterQuality.none,
-                            ),
+                            child: drop.material == null
+                                ? Center(
+                                    child: QvIcon(GameIcons.slotWeapon,
+                                        size: 32, color: muted))
+                                : Image.asset(
+                                    drop.material!.image,
+                                    filterQuality: FilterQuality.none,
+                                  ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -222,7 +231,7 @@ class _EnemySheet extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  drop.itemName,
+                                  drop.material?.name ?? 'Gear',
                                   style: QvType.body
                                       .copyWith(color: colorScheme.onSurface),
                                 ),
@@ -237,7 +246,8 @@ class _EnemySheet extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              for (final use in drop.useCases)
+                              for (final use in drop.material?.useCases ??
+                                  const <DropItemUseCase>[])
                                 Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 2),
