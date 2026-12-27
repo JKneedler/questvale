@@ -120,6 +120,13 @@ class ClassCombatHooks {
           StatusEffectService statuses, StatusEffectType type) async =>
       0;
 
+  // A damaging cast of [skillData] by [casterId] is starting: extra crit
+  // chance for every hit of this cast (Shadowstep's "your next hit"). A
+  // class that grants it once uses it up here.
+  Future<double> takeCastCritBonus(StatusEffectService statuses,
+          String casterId, SkillData skillData) async =>
+      0;
+
   // Damage-reduction sources on the player for an incoming enemy attack,
   // beyond the shared ones (Winter's Heart: per banked Ice mote).
   Future<List<double>> playerDamageReductionSources(

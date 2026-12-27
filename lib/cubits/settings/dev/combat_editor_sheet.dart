@@ -333,17 +333,21 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
   List<Widget> _markerSection(CombatState combat, Enemy enemy) {
     final colorScheme = Theme.of(context).colorScheme;
     final markers = combat.enemyMarkers[enemy.id] ?? const <CombatMarker>[];
-    Widget row(CombatMarkerType type, String onLabel, String offLabel) {
+    Widget row(CombatMarkerType type, String onLabel, String offLabel,
+        {int stacks = 1, String? label}) {
       final on = markers.any((m) => m.markerType == type);
       return _row(
-        '${type.label} · ${on ? onLabel : offLabel}',
+        '${label ?? type.label} · ${on ? onLabel : offLabel}',
         QvButton(
           buttonColor: ButtonColor.surfaceContainer,
           darkened: _busy || enemy.currentHealth <= 0,
           onTap: _busy || enemy.currentHealth <= 0
               ? null
               : () => _edit(() => _ok(widget.service.setMarker(_characterId,
-                  enemyId: enemy.id, markerType: type, on: !on))),
+                  enemyId: enemy.id,
+                  markerType: type,
+                  on: !on,
+                  stacks: stacks))),
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
           child: Text(on ? 'Clear' : 'Set',
               style: QvType.small.copyWith(color: colorScheme.onSurface)),
@@ -356,6 +360,8 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
       DevWell(children: [
         row(CombatMarkerType.open, 'charged', 'spent'),
         row(CombatMarkerType.staggered, 'on', 'off'),
+        row(CombatMarkerType.rigged, 'on', 'off',
+            stacks: RogueTrick.tripwire.code, label: 'Rigged (Tripwire)'),
       ]),
     ];
   }

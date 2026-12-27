@@ -1450,5 +1450,139 @@
     "targetingType": 1,
     "category": 4,
     "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }]
+  },
+  {
+    "id": "rogue-1-precise_strike",
+    "class": 1,
+    "tier": 1,
+    "name": "Precise Strike",
+    "description": "A careful strike on one enemy, dealing x% Physical damage with +15% crit chance on this hit.",
+    "iconPath": "images/skills/rogue_precise_strike.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 0.5,
+    "targetingType": 1,
+    "category": 0,
+    "effects": [
+      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
+    ]
+  },
+  {
+    "id": "rogue-1-ambush",
+    "class": 1,
+    "tier": 1,
+    "name": "Ambush",
+    "description": "Needs at least 40 Shadow and spends all of it. Strikes one enemy for 100% Physical damage plus up to x% more, scaled to the Shadow spent. Always crits an Exposed target.",
+    "iconPath": "images/skills/rogue_ambush.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 2,
+    "targetingType": 1,
+    "category": 1,
+    "shadow": { "min": 40 },
+    "effects": [
+      { "kind": 0, "baseValue": 2.0, "valueScaler": 0.5, "damageType": 0 }
+    ]
+  },
+  {
+    "id": "rogue-1-envenom",
+    "class": 1,
+    "tier": 1,
+    "name": "Envenom",
+    "description": "Strikes one enemy for x% Physical damage and applies y Poison stacks. Each stack weakens its attacks and deals Poison damage every 30 minutes for 6h.",
+    "iconPath": "images/skills/rogue_envenom.png",
+    "buttonColor": 4,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 1,
+    "targetingType": 1,
+    "category": 0,
+    "effects": [
+      { "kind": 0, "baseValue": 0.8, "damageType": 0 },
+      { "kind": 4, "baseValue": 2, "valueScaler": 0.5, "statusEffectType": 5 }
+    ]
+  },
+  {
+    "id": "rogue-1-tripwire",
+    "class": 1,
+    "tier": 1,
+    "name": "Tripwire",
+    "description": "Rig an enemy. Its next attack trips: it lands at half damage and the enemy takes x% Physical damage. A sprung trick refills 25 Shadow. Rigging isn't an attack, so the Shadow refill keeps going.",
+    "iconPath": "images/skills/rogue_tripwire.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 6,
+    "targetingType": 1,
+    "category": 2,
+    "effects": [
+      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
+    ]
+  },
+  {
+    "id": "rogue-1-shadowstep",
+    "class": 1,
+    "tier": 1,
+    "name": "Shadowstep",
+    "description": "For 12h, the next attack on you deals 50% less, and your next hit gains +25% crit chance. Not an attack: the Shadow refill keeps going.",
+    "iconPath": "images/skills/rogue_shadowstep.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 8,
+    "targetingType": 0,
+    "category": 3,
+    "effects": [
+    ]
+  },
+  {
+    "id": "rogue-1-keen_eye",
+    "class": 1,
+    "tier": 1,
+    "name": "Keen Eye",
+    "description": "Increases crit chance by x%, and sprung tricks refill y extra Shadow.",
+    "iconPath": "images/skills/rogue_keen_eye.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.03,
+        "valueScaler": 0.0175,
+        "statModifierType": 5
+      },
+      {
+        "kind": 3,
+        "baseValue": 5,
+        "valueScaler": 2.5,
+        "statModifierType": 54
+      }
+    ]
+  },
+  {
+    "id": "rogue-1-cunning",
+    "class": 1,
+    "tier": 1,
+    "name": "Cunning",
+    "description": "Increases Poison damage and trick damage by x%.",
+    "iconPath": "images/skills/rogue_cunning.png",
+    "buttonColor": 4,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 4
+      },
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 53
+      }
+    ]
   }
 ]

@@ -66,7 +66,9 @@ enum StatModifierType {
   ironcladOpening, // Ironclad Opening: 1 = owned (Blocked/absorbed → 2 Openings)
   shieldCapBonus, // Living Fortress: Shield cap +% of max HP
   undyingRage, // Undying Rage: 1 = Unyielding once per fight
-  masterOfTheField; // Master of the Field: 1 = Openings stack
+  masterOfTheField, // Master of the Field: 1 = Openings stack
+  trickDamage, // Cunning: +% damage from sprung tricks (Tripwire, Caltrops, Spring)
+  trickRefill; // Keen Eye: extra Shadow per sprung trick (flat)
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -255,6 +257,8 @@ enum StatModifierType {
       case shieldCapBonus:
       case undyingRage:
       case masterOfTheField:
+      case trickDamage:
+      case trickRefill:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -305,6 +309,7 @@ enum StatModifierType {
       StatModifierType.attackPower,
       StatModifierType.armor,
       StatModifierType.burnStackCapBonus,
+      StatModifierType.trickRefill,
     ].contains(this);
   }
 
@@ -416,6 +421,10 @@ enum StatModifierType {
         return 'Undying Rage';
       case StatModifierType.masterOfTheField:
         return 'Master of the Field';
+      case StatModifierType.trickDamage:
+        return 'Trick Damage';
+      case StatModifierType.trickRefill:
+        return 'Trick Shadow Refill';
     }
   }
 

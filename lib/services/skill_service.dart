@@ -45,9 +45,17 @@ import 'package:questvale/data/skills/thermal_shock.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/mage_combat_hooks.dart';
+import 'package:questvale/services/rogue_combat_hooks.dart';
 import 'package:questvale/services/warrior_combat_hooks.dart';
 import 'package:questvale/data/skills/slash.dart';
 import 'package:questvale/data/skills/quick_strike.dart';
+import 'package:questvale/data/skills/precise_strike.dart';
+import 'package:questvale/data/skills/ambush.dart';
+import 'package:questvale/data/skills/envenom.dart';
+import 'package:questvale/data/skills/tripwire.dart';
+import 'package:questvale/data/skills/shadowstep.dart';
+import 'package:questvale/data/skills/keen_eye.dart';
+import 'package:questvale/data/skills/cunning.dart';
 import 'package:questvale/data/skills/provoke.dart';
 import 'package:questvale/data/skills/heavy_blow.dart';
 import 'package:questvale/data/skills/brace.dart';
@@ -163,6 +171,11 @@ class SkillService {
     'warrior-5-deathblow',
     'warrior-5-call_to_arms',
     'rogue-1-quick_strike',
+    'rogue-1-precise_strike',
+    'rogue-1-ambush',
+    'rogue-1-envenom',
+    'rogue-1-tripwire',
+    'rogue-1-shadowstep',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -196,6 +209,8 @@ class SkillService {
     'warrior-5-living_fortress',
     'warrior-5-undying_rage',
     'warrior-5-master_of_the_field',
+    'rogue-1-keen_eye',
+    'rogue-1-cunning',
   };
 
   SkillService({required this.gameData}) {
@@ -312,6 +327,16 @@ class SkillService {
         return Slash(data: skillData, level: level);
       case 'rogue-1-quick_strike':
         return QuickStrike(data: skillData, level: level);
+      case 'rogue-1-precise_strike':
+        return PreciseStrike(data: skillData, level: level);
+      case 'rogue-1-ambush':
+        return Ambush(data: skillData, level: level);
+      case 'rogue-1-envenom':
+        return Envenom(data: skillData, level: level);
+      case 'rogue-1-tripwire':
+        return Tripwire(data: skillData, level: level);
+      case 'rogue-1-shadowstep':
+        return Shadowstep(data: skillData, level: level);
       case 'warrior-1-provoke':
         return Provoke(data: skillData, level: level);
       case 'warrior-1-heavy_blow':
@@ -399,6 +424,10 @@ class SkillService {
         return HotBlooded(data: skillData, level: level);
       case 'warrior-1-battle_hardened':
         return BattleHardened(data: skillData, level: level);
+      case 'rogue-1-keen_eye':
+        return KeenEye(data: skillData, level: level);
+      case 'rogue-1-cunning':
+        return Cunning(data: skillData, level: level);
       case 'warrior-2-battle_sense':
         return BattleSense(data: skillData, level: level);
       case 'warrior-2-bloodlust':
@@ -464,6 +493,16 @@ class SkillService {
         );
       case CharacterClass.warrior:
         return WarriorCombatHooks(
+          character: character,
+          playerCombatStats: playerCombatStats,
+          ownedSkills: {
+            for (final skill in character.skills)
+              if (registeredActiveSkillIds.contains(skill.skillId))
+                skill.skillId: ownedSkill(skill),
+          },
+        );
+      case CharacterClass.rogue:
+        return RogueCombatHooks(
           character: character,
           playerCombatStats: playerCombatStats,
           ownedSkills: {

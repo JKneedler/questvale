@@ -19,13 +19,16 @@ enum SkillButtonColor {
   weaponType,
   fireRed,
   iceBlue,
-  arcanePurple;
+  arcanePurple,
+  // Rogue Poison skills (appended).
+  poisonGreen;
 
   Color get backgroundColor => {
         SkillButtonColor.weaponType: Color(0xFF200A2D),
         SkillButtonColor.fireRed: Color(0xFF4A0C0A),
         SkillButtonColor.iceBlue: Color(0xFF0C2034),
         SkillButtonColor.arcanePurple: Color(0xFF200A2D),
+        SkillButtonColor.poisonGreen: Color(0xFF14290A),
       }[this]!;
 
   // The button's rim. arcanePurple matches weaponType.
@@ -34,6 +37,7 @@ enum SkillButtonColor {
         SkillButtonColor.fireRed: Color(0xFFC22F27),
         SkillButtonColor.iceBlue: Color(0xFF367AE0),
         SkillButtonColor.arcanePurple: Color(0xFF6A2BAA),
+        SkillButtonColor.poisonGreen: Color(0xFF5E9E1F),
       }[this]!;
 }
 

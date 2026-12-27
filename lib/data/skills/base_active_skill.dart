@@ -119,6 +119,48 @@ abstract class BaseActiveSkill {
         durationMultiplier: playerCombatStats.statusDurationMultiplier,
       );
 
+  // Poison's shape for the Rogue (vault: Envenom, "4% attack power per
+  // stack per 30-min tick, 6h").
+  static const poisonDuration = Duration(hours: 6);
+  static const poisonTickPercentOfAttackPower = 0.04;
+
+  // One Poison stack's tick against [target], fixed now at cast time. The
+  // tick is self-firing Poison damage, so its pool is Poison % (Cunning
+  // included) and Elite & Boss % against one.
+  static int poisonTickDamage(CombatService combatService,
+          PlayerCombatStats playerCombatStats, Enemy target,
+          {double percentOfAttackPower = poisonTickPercentOfAttackPower}) =>
+      (percentOfAttackPower *
+              playerCombatStats.attackPowerWith(
+                DamageType.poison,
+                source: DamageSource.selfFiring,
+                targetIsEliteOrBoss:
+                    combatService.enemyDataFor(target)?.role.isEliteOrBoss ??
+                        false,
+              ))
+          .round();
+
+  // Puts [stacks] Poison stacks on [target] (weighted merge, up to the
+  // caster's cap). False when it's Poison-immune and nothing landed.
+  static Future<bool> poison(
+    CombatService combatService,
+    PlayerCombatStats playerCombatStats,
+    Enemy target,
+    SkillCastContext context, {
+    int stacks = 1,
+    double percentOfAttackPower = poisonTickPercentOfAttackPower,
+    Duration duration = poisonDuration,
+  }) =>
+      combatService.statusEffectService.applyPoison(
+        targetId: target.id,
+        encounterId: context.encounterId,
+        tickDamage: poisonTickDamage(combatService, playerCombatStats, target,
+            percentOfAttackPower: percentOfAttackPower),
+        applicationDuration: duration,
+        stacks: stacks,
+        durationMultiplier: playerCombatStats.statusDurationMultiplier,
+      );
+
   // context is everything CombatService.castSkill already resolved before
   // execute() ever runs — AP was checked/spent, the cooldown was checked/
   // armed, and the caster's class resource (Mote generation/consumption for
@@ -144,6 +186,7 @@ abstract class BaseActiveSkill {
     double? damageMultiplierOverride,
     Iterable<double> extraDamageLines = const [],
     double armorPiercing = 0,
+    double critChanceBonus = 0,
   }) async {
     final damageEffect = data.damageEffect;
     List<DamageResult> damageResults = [];
@@ -157,7 +200,9 @@ abstract class BaseActiveSkill {
           damageType: damageEffect?.damageType ?? SkillDamageType.physical);
       final damageResult = await combatService.applyDamage(
           damageData, playerCombatStats, enemies[i].id,
-          extraDamageLines: extraDamageLines, armorPiercing: armorPiercing);
+          extraDamageLines: extraDamageLines,
+          armorPiercing: armorPiercing,
+          critChanceBonus: critChanceBonus);
       print(
           '${data.name} dealt ${damageResult.damageDone} damage to ${enemies[i].id} and ${damageResult.didKill ? 'killed' : 'did not kill'} it');
       damageResults.add(damageResult);

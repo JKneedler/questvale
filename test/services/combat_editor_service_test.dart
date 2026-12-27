@@ -36,7 +36,8 @@ void main() {
       DevStatus.warCry,
       DevStatus.retaliate,
       DevStatus.frenzy,
-      DevStatus.unbreakable
+      DevStatus.unbreakable,
+      DevStatus.shadowstep
     ]);
     expect(
         DevStatus.forTarget(player: false), isNot(contains(DevStatus.shield)));

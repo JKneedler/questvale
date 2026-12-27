@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 
 // Markers (vault: Status Effects, Four Kinds of Combat Effect, B10): no
@@ -9,7 +10,9 @@ enum CombatMarkerType {
   // (stacks to 2–3 at Warrior Tier 5). Not clearedByOwnAttack: reconcile
   // clears it as the attack starts, so the same attack can leave a new one.
   open,
-  // Rogue: set by a trick skill, sprung by the enemy's attack.
+  // Rogue: set by a trick skill, sprung by the enemy's attack. Stacks
+  // hold which trick it is (RogueTrick.code), not a count: one trick per
+  // enemy, and rigging again replaces it.
   rigged,
   // Set by a push-back; cleared when the enemy attacks. While Staggered
   // the enemy can't be pushed back again.
@@ -77,6 +80,8 @@ enum CombatMarkerType {
     switch (this) {
       case CombatMarkerType.dormantToxin:
         return 8;
+      case CombatMarkerType.rigged:
+        return RogueTrick.maxCode;
       // Ironclad Opening leaves 2; Master of the Field (Tier 5) up to 3.
       case CombatMarkerType.open:
         return 3;
@@ -111,6 +116,29 @@ enum CombatMarkerType {
         CombatMarkerType.payback: 'Payback',
         CombatMarkerType.rallied: 'Rallied',
       }[this]!;
+}
+
+// The Rogue's tricks (vault: Rogue skill tree, Tricks). A Rigged marker
+// stores its trick's [code] in its stacks. [damageReduction] is what a
+// partial trick takes off the rigged enemy's attack (step 0 of the hit
+// order, pooled); 0 for the tricks that turn the attack instead. Appended
+// only (codes are saved).
+enum RogueTrick {
+  // The attack lands at half damage and the enemy takes Physical damage.
+  tripwire(1, 'Tripwire', 0.5);
+
+  final int code;
+  final String label;
+  final double damageReduction;
+
+  const RogueTrick(this.code, this.label, this.damageReduction);
+
+  // Room for later flags beside the code (Overflow's re-arm, Double
+  // Cross's free Tripwire).
+  static const maxCode = 1023;
+
+  static RogueTrick? fromStacks(int stacks) =>
+      RogueTrick.values.firstWhereOrNull((t) => t.code == stacks % 100);
 }
 
 // One marker on one holder (an enemy, or the player: the Rogue can rig

@@ -10,6 +10,7 @@ import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
+import 'package:questvale/data/skills/shadowstep.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -38,7 +39,10 @@ enum DevStatus {
   // Frenzy (Tier 4 passive): stacks 1–5 at the Lv5 +5% each.
   frenzy,
   // Unbreakable (Tier 5 stance): strength = Shield HP regrown per hour.
-  unbreakable;
+  unbreakable,
+  // Rogue self-buffs (C11). Shadowstep: both parts unused (next attack on
+  // you −50%, next damaging cast +25% crit).
+  shadowstep;
 
   String get label {
     switch (this) {
@@ -68,6 +72,8 @@ enum DevStatus {
         return 'Frenzy';
       case DevStatus.unbreakable:
         return 'Unbreakable';
+      case DevStatus.shadowstep:
+        return 'Shadowstep';
     }
   }
 
@@ -99,6 +105,8 @@ enum DevStatus {
         return StatusEffectType.frenzy;
       case DevStatus.unbreakable:
         return StatusEffectType.unbreakable;
+      case DevStatus.shadowstep:
+        return StatusEffectType.shadowstep;
     }
   }
 
@@ -155,6 +163,7 @@ enum DevStatus {
       case DevStatus.warCry:
       case DevStatus.retaliate:
       case DevStatus.unbreakable:
+      case DevStatus.shadowstep:
         return const Duration(hours: 12);
       case DevStatus.frenzy:
         return const Duration(hours: 6);
@@ -365,6 +374,16 @@ class CombatEditorService {
           magnitude: 0.05 * stacks,
         );
         break;
+      case DevStatus.shadowstep:
+        await statusEffectService.applySelfBuff(
+          targetId: targetId,
+          encounterId: encounterId,
+          buff: StatusEffectType.shadowstep,
+          duration: duration,
+          stacks: Shadowstep.defenceUnused,
+          magnitude: Shadowstep.critBonus,
+        );
+        break;
       case DevStatus.shield:
         final amount = request.strength < 1 ? 1 : request.strength;
         await statusEffectService.applyShield(
@@ -413,15 +432,17 @@ class CombatEditorService {
     return true;
   }
 
-  // Puts a marker on [enemyId] (Open charged, Staggered) or takes it off
-  // (Open spent), with no side effects.
+  // Puts a marker on [enemyId] (Open charged, Staggered, Rigged with a
+  // trick's code in [stacks]) or takes it off (Open spent), with no side
+  // effects.
   Future<bool> setMarker(String characterId,
       {required String enemyId,
       required CombatMarkerType markerType,
-      required bool on}) async {
+      required bool on,
+      int stacks = 1}) async {
     if (!await _isTest(characterId)) return false;
     if (on) {
-      await statusEffectService.setMarker(enemyId, markerType);
+      await statusEffectService.setMarker(enemyId, markerType, stacks: stacks);
     } else {
       await statusEffectService.clearMarker(enemyId, markerType);
     }
