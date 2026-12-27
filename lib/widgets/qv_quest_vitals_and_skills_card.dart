@@ -19,7 +19,6 @@ import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
-import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/rage_service.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
@@ -27,6 +26,8 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_skill_button.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/helpers/skill_block_reason.dart';
+import 'package:questvale/widgets/qv_message_toast.dart';
 
 // The panel at the bottom of the whole quest flow, joined to the nav bar:
 // health, class resource and AP, plus the skills while a fight is live. It
@@ -137,6 +138,17 @@ class _NormalContent extends StatelessWidget {
         playerState.apCostOf(skill.data.apCost ?? 0);
     final combatState = this.combatState;
     final motes = mageMotes;
+    String? blockedReason(BaseActiveSkill skill) => combatState == null
+        ? null
+        : combatSkillBlockReason(
+            skill: skill,
+            combatState: combatState,
+            playerState: playerState,
+            apCost: costOf(skill),
+            actionPoints: character.actionPoints,
+            currentHealth: character.currentHealth,
+            motes: motes,
+          );
     final skills = [
       playerSkills.activeSkillSlot1,
       playerSkills.activeSkillSlot2,
@@ -250,25 +262,23 @@ class _NormalContent extends StatelessWidget {
                   children: [
                     CombatSkillButton(
                       size: 62,
-                      onTap: () => context
-                          .read<CombatCubit>()
-                          .onSkillButtonTap(context, skill),
+                      // A dimmed button says why instead (vault: Combat
+                      // Feedback, "Why a Skill Can't Be Cast").
+                      onTap: () {
+                        final reason = blockedReason(skill);
+                        if (reason != null) {
+                          showMessageToast(context, reason);
+                        } else {
+                          context
+                              .read<CombatCubit>()
+                              .onSkillButtonTap(context, skill);
+                        }
+                      },
                       skill: skill,
-                      darkened: (combatState.status ==
-                                  CombatStatus.targetingSkill &&
-                              combatState.targetingSkill?.id != skill.id) ||
-                          costOf(skill) > character.actionPoints ||
-                          !MoteService.meetsMoteRequirement(
-                              skill.data, motes) ||
-                          !RageService.canCast(
-                              skill.data, playerState.warriorRage) ||
-                          !ShadowService.canCast(skill.data,
-                              playerState.rogueShadow, Clock.now()) ||
-                          !combatState.gateMet(skill.data.gate,
-                              currentHealth: character.currentHealth,
-                              maxHealth:
-                                  playerState.playerCombatStats?.maxHealth ??
-                                      1),
+                      darkened:
+                          (combatState.status == CombatStatus.targetingSkill &&
+                                  combatState.targetingSkill?.id != skill.id) ||
+                              blockedReason(skill) != null,
                       cooldownTimer: combatState.skillCooldownFor(skill),
                     ),
                     const SizedBox(height: 4),
@@ -421,36 +431,19 @@ class _SkillContentState extends State<_SkillContent> {
     if (stats == null) return const SizedBox.shrink();
 
     final skill = widget.skill;
-    final rage = context.watch<PlayerCubit>().state.warriorRage;
     final rageLabel = RageService.costLabel(skill.data.rageCost);
-    final shadow = context.watch<PlayerCubit>().state.rogueShadow;
     final shadowLabel = ShadowService.costLabel(skill.data.shadowCost);
-    final shadowNow =
-        shadow == null ? 0 : ShadowService.settle(shadow, Clock.now()).value;
     final cost = widget.freeCasting ? 0 : skill.data.apCost ?? 0;
-    final left =
-        widget.combatState.skillCooldownFor(skill)?.remainingAt(Clock.now());
-    final onCooldown = left != null && left > Duration.zero;
-    final String? blocked = onCooldown
-        ? 'Ready in ${DataFormatters.formatCountdown(left)}'
-        : widget.actionPoints < cost
-            ? 'Needs $cost AP, you have ${widget.actionPoints}'
-            : !MoteService.meetsMoteRequirement(skill.data, widget.motes)
-                ? 'Needs a ${skill.data.moteElement == MoteElement.ice ? 'Ice' : 'Fire'} mote'
-                : !RageService.canCast(skill.data, rage)
-                    ? 'Needs ${skill.data.rageCost.minimum} Rage, you have ${rage?.rage ?? 0}'
-                    : !ShadowService.canCast(skill.data, shadow, Clock.now())
-                        ? 'Needs ${skill.data.shadowCost.minimum} Shadow, you have $shadowNow'
-                        : !widget.combatState.gateMet(skill.data.gate,
-                                currentHealth: context
-                                        .watch<PlayerCubit>()
-                                        .state
-                                        .character
-                                        ?.currentHealth ??
-                                    0,
-                                maxHealth: stats.maxHealth)
-                            ? skill.data.gate.needs
-                            : null;
+    final String? blocked = combatSkillBlockReason(
+      skill: skill,
+      combatState: widget.combatState,
+      playerState: context.watch<PlayerCubit>().state,
+      apCost: cost,
+      actionPoints: widget.actionPoints,
+      currentHealth:
+          context.watch<PlayerCubit>().state.character?.currentHealth ?? 0,
+      motes: widget.motes,
+    );
     final wellColors =
         theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
 
@@ -787,4 +780,31 @@ class _CombatSkillButtonState extends State<CombatSkillButton> {
       ],
     );
   }
+}
+
+// Why [skill] can't be cast in this fight right now, or null (see
+// skillBlockReason). Shared by the skill buttons and the cast panel.
+String? combatSkillBlockReason({
+  required BaseActiveSkill skill,
+  required CombatState combatState,
+  required PlayerState playerState,
+  required int apCost,
+  required int actionPoints,
+  required int currentHealth,
+  MageMotes? motes,
+}) {
+  final now = Clock.now();
+  final shadow = playerState.rogueShadow;
+  return skillBlockReason(
+    skill: skill.data,
+    apCost: apCost,
+    actionPoints: actionPoints,
+    cooldownLeft: combatState.skillCooldownFor(skill)?.remainingAt(now),
+    motes: motes,
+    rage: playerState.warriorRage?.rage,
+    shadow: shadow == null ? null : ShadowService.settle(shadow, now).value,
+    gateMet: combatState.gateMet(skill.data.gate,
+        currentHealth: currentHealth,
+        maxHealth: playerState.playerCombatStats?.maxHealth ?? 1),
+  );
 }
