@@ -12,6 +12,7 @@ import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/character_stats.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
@@ -95,6 +96,25 @@ class SettingsCubit extends Cubit<SettingsState> {
       await equipmentRepository.insertEquipment(equipment);
     }
     await playerCubit.loadCharacter();
+  }
+
+  // For testing the Forge without clearing quests.
+  Future<void> addGold(int amount) async {
+    final updated = await characterRepository.updateCharacter(
+      state.character.copyWith(gold: state.character.gold + amount),
+    );
+    emit(state.copyWith(character: updated));
+    await playerCubit.loadCharacter();
+  }
+
+  // Adds [amount] of the Tier I upgrade material; returns its name.
+  Future<String?> addUpgradeMaterials(int amount) async {
+    final material = gameData.upgradeMaterialForTier(1);
+    if (material == null) return null;
+    await MaterialRepository(db: db).addMaterials(state.character.id,
+        [MaterialAmount(materialId: material.id, quantity: amount)]);
+    await playerCubit.loadCharacter();
+    return material.name;
   }
 
   Future<void> resetAp() async {

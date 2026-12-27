@@ -4,6 +4,7 @@
     "name": "Fieldlands",
     "requiredLevel": 1,
     "maxLevel": 10,
+    "tier": 1,
     "minFloors": 1,
     "maxFloors": 1,
     "minEncountersPerFloor": 5,
@@ -11,6 +12,8 @@
     "completionMinGold": 40,
     "completionMaxGold": 60,
     "completionExp": 120,
+    "completionMinUpgradeMaterials": 2,
+    "completionMaxUpgradeMaterials": 2,
     "enemies": [
       {
         "id": "field-rat",
@@ -206,6 +209,7 @@
     "name": "Verdant Hollow",
     "requiredLevel": 10,
     "maxLevel": 20,
+    "tier": 1,
     "minFloors": 1,
     "maxFloors": 2,
     "minEncountersPerFloor": 5,
@@ -213,6 +217,8 @@
     "completionMinGold": 49,
     "completionMaxGold": 73,
     "completionExp": 147,
+    "completionMinUpgradeMaterials": 4,
+    "completionMaxUpgradeMaterials": 4,
     "enemies": []
   },
   {
@@ -220,6 +226,7 @@
     "name": "Ashfen Marsh",
     "requiredLevel": 20,
     "maxLevel": 30,
+    "tier": 2,
     "minFloors": 1,
     "maxFloors": 2,
     "minEncountersPerFloor": 6,
@@ -227,6 +234,8 @@
     "completionMinGold": 60,
     "completionMaxGold": 90,
     "completionExp": 180,
+    "completionMinUpgradeMaterials": 3,
+    "completionMaxUpgradeMaterials": 4,
     "enemies": []
   },
   {
@@ -234,6 +243,7 @@
     "name": "Cragspire Foothills",
     "requiredLevel": 30,
     "maxLevel": 40,
+    "tier": 2,
     "minFloors": 1,
     "maxFloors": 2,
     "minEncountersPerFloor": 6,
@@ -241,6 +251,8 @@
     "completionMinGold": 73,
     "completionMaxGold": 110,
     "completionExp": 220,
+    "completionMinUpgradeMaterials": 4,
+    "completionMaxUpgradeMaterials": 5,
     "enemies": []
   },
   {
@@ -248,6 +260,7 @@
     "name": "Ember Caverns",
     "requiredLevel": 40,
     "maxLevel": 50,
+    "tier": 3,
     "minFloors": 2,
     "maxFloors": 3,
     "minEncountersPerFloor": 6,
@@ -255,6 +268,8 @@
     "completionMinGold": 90,
     "completionMaxGold": 135,
     "completionExp": 270,
+    "completionMinUpgradeMaterials": 6,
+    "completionMaxUpgradeMaterials": 7,
     "enemies": []
   },
   {
@@ -262,6 +277,7 @@
     "name": "Howling Steppe",
     "requiredLevel": 50,
     "maxLevel": 60,
+    "tier": 3,
     "minFloors": 2,
     "maxFloors": 3,
     "minEncountersPerFloor": 6,
@@ -269,6 +285,8 @@
     "completionMinGold": 110,
     "completionMaxGold": 165,
     "completionExp": 331,
+    "completionMinUpgradeMaterials": 8,
+    "completionMaxUpgradeMaterials": 8,
     "enemies": []
   },
   {
@@ -276,6 +294,7 @@
     "name": "Shattered Coast",
     "requiredLevel": 60,
     "maxLevel": 70,
+    "tier": 4,
     "minFloors": 2,
     "maxFloors": 3,
     "minEncountersPerFloor": 7,
@@ -283,6 +302,8 @@
     "completionMinGold": 135,
     "completionMaxGold": 202,
     "completionExp": 405,
+    "completionMinUpgradeMaterials": 7,
+    "completionMaxUpgradeMaterials": 7,
     "enemies": []
   },
   {
@@ -290,6 +311,7 @@
     "name": "Obsidian Depths",
     "requiredLevel": 70,
     "maxLevel": 80,
+    "tier": 4,
     "minFloors": 3,
     "maxFloors": 4,
     "minEncountersPerFloor": 7,
@@ -297,6 +319,8 @@
     "completionMinGold": 165,
     "completionMaxGold": 248,
     "completionExp": 496,
+    "completionMinUpgradeMaterials": 12,
+    "completionMaxUpgradeMaterials": 12,
     "enemies": []
   },
   {
@@ -304,6 +328,7 @@
     "name": "Frostbound Expanse",
     "requiredLevel": 80,
     "maxLevel": 90,
+    "tier": 5,
     "minFloors": 3,
     "maxFloors": 4,
     "minEncountersPerFloor": 7,
@@ -311,6 +336,8 @@
     "completionMinGold": 202,
     "completionMaxGold": 304,
     "completionExp": 608,
+    "completionMinUpgradeMaterials": 10,
+    "completionMaxUpgradeMaterials": 11,
     "enemies": []
   },
   {
@@ -318,6 +345,7 @@
     "name": "Tomb of Whispers",
     "requiredLevel": 90,
     "maxLevel": 100,
+    "tier": 5,
     "minFloors": 3,
     "maxFloors": 5,
     "minEncountersPerFloor": 7,
@@ -325,6 +353,8 @@
     "completionMinGold": 248,
     "completionMaxGold": 372,
     "completionExp": 744,
+    "completionMinUpgradeMaterials": 14,
+    "completionMaxUpgradeMaterials": 15,
     "enemies": []
   },
   {
@@ -332,6 +362,7 @@
     "name": "Eclipsed Citadel",
     "requiredLevel": 100,
     "maxLevel": 110,
+    "tier": 6,
     "minFloors": 4,
     "maxFloors": 5,
     "minEncountersPerFloor": 7,
@@ -339,6 +370,8 @@
     "completionMinGold": 304,
     "completionMaxGold": 456,
     "completionExp": 911,
+    "completionMinUpgradeMaterials": 14,
+    "completionMaxUpgradeMaterials": 15,
     "enemies": []
   },
   {
@@ -346,6 +379,7 @@
     "name": "Heart of the Abyss",
     "requiredLevel": 110,
     "maxLevel": 120,
+    "tier": 6,
     "minFloors": 4,
     "maxFloors": 6,
     "minEncountersPerFloor": 8,
@@ -353,6 +387,8 @@
     "completionMinGold": 372,
     "completionMaxGold": 558,
     "completionExp": 1116,
+    "completionMinUpgradeMaterials": 20,
+    "completionMaxUpgradeMaterials": 21,
     "enemies": []
   }
 ]

@@ -5,6 +5,9 @@ class QuestZone {
   final String name;
   final int requiredLevel;
   final int maxLevel;
+  // The zone's tier, I to VI, two zones each (vault: Tiers, "Tiers and
+  // Zones"): sets its upgrade material, gear drops and enemy armor scale.
+  final int tier;
   final int minFloors;
   final int maxFloors;
   final int minEncountersPerFloor;
@@ -16,6 +19,13 @@ class QuestZone {
   final int completionMinGold;
   final int completionMaxGold;
   final int completionExp;
+  // The tier's upgrade material, also paid only on a full clear: a count
+  // in [completionMinMaterials, completionMaxMaterials] (vault:
+  // Quests/Overview, budgeted per AP like gold). GameData resolves the
+  // material from the zone's tier; null when the zone pays none.
+  final String? completionMaterialId;
+  final int completionMinMaterials;
+  final int completionMaxMaterials;
   final List<EnemyData> enemies;
 
   QuestZone({
@@ -23,6 +33,7 @@ class QuestZone {
     required this.name,
     required this.requiredLevel,
     required this.maxLevel,
+    this.tier = 1,
     required this.minFloors,
     required this.maxFloors,
     required this.minEncountersPerFloor,
@@ -30,23 +41,22 @@ class QuestZone {
     required this.completionMinGold,
     required this.completionMaxGold,
     required this.completionExp,
+    this.completionMaterialId,
+    this.completionMinMaterials = 0,
+    this.completionMaxMaterials = 0,
     this.enemies = const [],
   });
 
-  // The tier of this zone's gear and material drops. Every zone is Tier I
-  // for now; the per-zone `tier` field (vault: Zone Design, "Per-zone
-  // data") replaces this in C8, and tier-scaled drops come with C2.
-  int get tier => 1;
-
   @override
   String toString() {
-    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, completionMinGold: $completionMinGold, completionMaxGold: $completionMaxGold, completionExp: $completionExp, enemies: $enemies)';
+    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, tier: $tier, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, completionMinGold: $completionMinGold, completionMaxGold: $completionMaxGold, completionExp: $completionExp, completionMaterialId: $completionMaterialId, completionMinMaterials: $completionMinMaterials, completionMaxMaterials: $completionMaxMaterials, enemies: $enemies)';
   }
 
   QuestZone copyWith({
     String? name,
     int? requiredLevel,
     int? maxLevel,
+    int? tier,
     int? minFloors,
     int? maxFloors,
     int? minEncountersPerFloor,
@@ -54,6 +64,9 @@ class QuestZone {
     int? completionMinGold,
     int? completionMaxGold,
     int? completionExp,
+    String? completionMaterialId,
+    int? completionMinMaterials,
+    int? completionMaxMaterials,
     List<EnemyData>? enemies,
   }) {
     return QuestZone(
@@ -61,6 +74,7 @@ class QuestZone {
       name: name ?? this.name,
       requiredLevel: requiredLevel ?? this.requiredLevel,
       maxLevel: maxLevel ?? this.maxLevel,
+      tier: tier ?? this.tier,
       minFloors: minFloors ?? this.minFloors,
       maxFloors: maxFloors ?? this.maxFloors,
       minEncountersPerFloor:
@@ -70,6 +84,11 @@ class QuestZone {
       completionMinGold: completionMinGold ?? this.completionMinGold,
       completionMaxGold: completionMaxGold ?? this.completionMaxGold,
       completionExp: completionExp ?? this.completionExp,
+      completionMaterialId: completionMaterialId ?? this.completionMaterialId,
+      completionMinMaterials:
+          completionMinMaterials ?? this.completionMinMaterials,
+      completionMaxMaterials:
+          completionMaxMaterials ?? this.completionMaxMaterials,
       enemies: enemies ?? this.enemies,
     );
   }

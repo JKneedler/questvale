@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_view.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_cubit.dart';
+import 'package:questvale/data/providers/game_data.dart';
 import 'package:sqflite/sqflite.dart';
 
 class ForgePage extends StatelessWidget {
@@ -18,6 +19,7 @@ class ForgePage extends StatelessWidget {
       create: (context) => ForgeCubit(
         characterId: character.id,
         db: context.read<Database>(),
+        gameData: context.read<GameData>(),
       ),
       child: const ForgeView(),
     );
