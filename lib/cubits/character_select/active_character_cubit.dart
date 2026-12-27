@@ -56,11 +56,13 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
     required String name,
     required CharacterClass characterClass,
     required String themeId,
+    bool isTest = false,
   }) async {
     await creationService.create(
       name: name,
       characterClass: characterClass,
       themeId: themeId,
+      isTest: isTest,
     );
     await load();
   }

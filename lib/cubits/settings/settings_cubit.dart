@@ -37,6 +37,10 @@ class SettingsCubit extends Cubit<SettingsState> {
   final PlayerCubit playerCubit;
   final ThemeCubit themeCubit;
   final NavCubit navCubit;
+  // The developer tools below change only a test character (vault:
+  // Account Page, "Test characters"). The page hides them on a real
+  // one; this is the second lock.
+  final bool isTestCharacter;
   late EquipmentRepository equipmentRepository;
   late CharacterRepository characterRepository;
   late QuestRepository questRepository;
@@ -50,6 +54,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       required this.playerCubit,
       required this.themeCubit,
       required this.navCubit,
+      required this.isTestCharacter,
       required Character character})
       : super(SettingsState(character: character)) {
     equipmentRepository = EquipmentRepository(db: db);
@@ -82,6 +87,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // until reloaded, regardless of whether the action touched the Character
   // row itself.
   Future<void> generateLoot() async {
+    if (!isTestCharacter) return;
     // One of each rarity, then five more at random, made the way drops
     // are, at Tier I.
     final random = Random();
@@ -114,6 +120,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   // For testing the Forge without clearing quests.
   Future<void> addGold(int amount) async {
+    if (!isTestCharacter) return;
     final updated = await characterRepository.updateCharacter(
       state.character.copyWith(gold: state.character.gold + amount),
     );
@@ -123,6 +130,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   // Adds [amount] of the Tier I upgrade material; returns its name.
   Future<String?> addUpgradeMaterials(int amount) async {
+    if (!isTestCharacter) return null;
     final material = gameData.upgradeMaterialForTier(1);
     if (material == null) return null;
     await MaterialRepository(db: db).addMaterials(state.character.id,
@@ -132,6 +140,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   Future<void> resetAp() async {
+    if (!isTestCharacter) return;
     final updated = await characterRepository.updateCharacter(
       state.character.copyWith(actionPoints: 0, dailyApEarned: 0),
     );
@@ -141,6 +150,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   // Leaves dailyApEarned alone, so testing doesn't use up the day's AP.
   Future<void> addAp(int amount) async {
+    if (!isTestCharacter) return;
     final updated = await characterRepository.updateCharacter(
       state.character
           .copyWith(actionPoints: state.character.actionPoints + amount),
@@ -154,6 +164,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // subtask 1) so a level-up (and its Skill Point) can be triggered on
   // demand instead of needing a real encounter reward.
   Future<void> levelUp() async {
+    if (!isTestCharacter) return;
     final character = state.character;
     final expNeeded =
         LevelingService.expForLevel(character.level) - character.currentExp;
@@ -179,6 +190,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // game-data declaration order, a no-op if every skill is already owned
   // or the next one is tier-locked/unaffordable.
   Future<void> unlockNextSkill() async {
+    if (!isTestCharacter) return;
     final skillProgressionService =
         SkillProgressionService(db: db, gameData: gameData);
     final character = state.character;
@@ -196,6 +208,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // whichever owned skill happens to be first, a no-op if the character
   // owns nothing yet or has no Skill Points left.
   Future<void> upgradeFirstSkill() async {
+    if (!isTestCharacter) return;
     final skillProgressionService =
         SkillProgressionService(db: db, gameData: gameData);
     final character = state.character;
@@ -210,6 +223,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // Developer: +50 Mastery AP on every owned skill (passives too; they
   // never show it), to test Mastery without weeks of casting.
   Future<void> addMasteryApToAllSkills() async {
+    if (!isTestCharacter) return;
     final character = state.character;
     for (final skill in character.skills) {
       await characterRepository.addMasteryAp(character.id, skill.skillId, 50);
@@ -220,11 +234,13 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   Future<void> deleteAllTags() async {
+    if (!isTestCharacter) return;
     await characterRepository.deleteAllTags(state.character.id);
     await playerCubit.loadCharacter();
   }
 
   Future<void> deleteAllTodos() async {
+    if (!isTestCharacter) return;
     await todoRepository.deleteAllTodosForCharacter(state.character.id);
     await playerCubit.loadCharacter();
   }
@@ -234,6 +250,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // 0 damage) now that CombatService actually consults it, per the Skill
   // System Foundations ticket's damage seam.
   Future<void> deleteAllEquipment() async {
+    if (!isTestCharacter) return;
     final cleared =
         await characterRepository.updateCharacter(_unequipped(state.character));
     await equipmentRepository.deleteAllEquipmentForCharacter(cleared.id);
@@ -254,6 +271,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // found (0, 1, or many) and cleans each one's encounter/rewards before
   // deleting all of them.
   Future<void> cancelQuest() async {
+    if (!isTestCharacter) return;
     final quests =
         await questRepository.getQuestsForCharacter(state.character.id);
     for (final quest in quests) {
@@ -282,6 +300,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // its own for a change that didn't come from combat, so it's nudged directly
   // via NavCubit's cross-tab signal (see NavState.combatRefreshRequestId).
   Future<void> resetAllSkillCooldowns() async {
+    if (!isTestCharacter) return;
     // Only the active character's: other characters keep theirs.
     await scheduledTimerRepository
         .deleteSkillCooldownsForCharacter(state.character.id);
@@ -294,6 +313,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   // nudged to reload, so the win goes through the same path as a real one:
   // it sees everyone down, completes the encounter and pays the reward.
   Future<int> defeatAllEnemies() async {
+    if (!isTestCharacter) return 0;
     final quests =
         await questRepository.getQuestsForCharacter(state.character.id);
     var defeated = 0;
@@ -319,6 +339,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   Future<void> resetCharacter() async {
+    if (!isTestCharacter) return;
     final c = state.character;
 
     // Clear out any invested/leveled skills first, then recreate exactly

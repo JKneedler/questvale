@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
 import 'package:provider/provider.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
@@ -40,6 +41,9 @@ class MyApp extends StatelessWidget {
       providers: [
         BlocProvider(
           create: (_) => ActiveCharacterCubit(db: questvaleDB),
+        ),
+        BlocProvider(
+          create: (_) => DeveloperModeCubit(db: questvaleDB),
         ),
         BlocProvider(
           create: (_) => ThemeCubit(

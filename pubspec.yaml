@@ -47,6 +47,7 @@ dependencies:
   timezone: ^0.10.1
   jk_pixel_ui:
     path: ../jk_pixel_ui
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

@@ -66,9 +66,14 @@ class CharacterRepository {
     );
   }
 
-  Future<int> countCharacters() async {
-    final rows = await db
-        .rawQuery('SELECT COUNT(*) AS n FROM ${Character.characterTableName}');
+  // Counts real characters by default; [test] counts test characters
+  // instead (they have their own cap; vault: Account Page, "Test
+  // characters").
+  Future<int> countCharacters({bool test = false}) async {
+    final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS n FROM ${Character.characterTableName} '
+        'WHERE ${Character.isTestColumnName} = ?',
+        [test ? 1 : 0]);
     return rows.first['n'] as int;
   }
 
@@ -83,6 +88,7 @@ class CharacterRepository {
              $c.${Character.characterClassColumnName} AS characterClass,
              $c.${Character.levelColumnName} AS level,
              $c.${Character.lastPlayedAtColumnName} AS lastPlayedAt,
+             $c.${Character.isTestColumnName} AS isTest,
              EXISTS (SELECT 1 FROM $q
                      WHERE $q.${Quest.characterIdColumnName} = $c.${Character.idColumnName}
                        AND $q.${Quest.completedAtColumnName} IS NULL) AS inQuest
@@ -100,6 +106,7 @@ class CharacterRepository {
               ? null
               : DateTime.fromMillisecondsSinceEpoch(row['lastPlayedAt'] as int),
           inQuest: (row['inQuest'] as int) == 1,
+          isTest: (row['isTest'] as int? ?? 0) == 1,
         ),
     ];
   }

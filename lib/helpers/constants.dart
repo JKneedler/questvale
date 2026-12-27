@@ -4,6 +4,9 @@ const ENCOUNTER_FIRST_PLAY_DELAY = 1000; // 1 second
 
 // The most characters the app holds (vault: Character Select).
 const maxCharacters = 5;
+// Test characters (developer test kit) sit outside the 5, with their own
+// limit (vault: Account Page, "Test characters").
+const maxTestCharacters = 3;
 const maxCharacterNameLength = 16;
 
 const HEALTH_COLOR = Color(0xffFF4646);
