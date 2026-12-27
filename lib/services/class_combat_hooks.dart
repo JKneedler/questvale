@@ -18,6 +18,8 @@ class PlayerHitEvent {
   // How much the player's shield soaked, and whether that used it up.
   final int shieldAbsorbed;
   final bool shieldBroke;
+  // Whether the player's block stopped the whole hit.
+  final bool blocked;
 
   const PlayerHitEvent({
     required this.attacker,
@@ -27,7 +29,11 @@ class PlayerHitEvent {
     this.rawDamage = 0,
     this.shieldAbsorbed = 0,
     this.shieldBroke = false,
+    this.blocked = false,
   });
+
+  // The hit did no harm: Blocked, or the shield took all of it.
+  bool get fullyStopped => blocked || (shieldAbsorbed > 0 && damageTaken == 0);
 }
 
 // What a class's reaction to being hit did that the caller must apply.
@@ -73,7 +79,8 @@ class ClassCombatHooks {
   // An enemy's DoT ticked on the player for [rawTick] (its size before
   // Armor/resist and the shield). The Warrior gains Rage from it.
   Future<void> onPlayerDotTick(
-      StatusEffectService statuses, String characterId, int rawTick) async {}
+      StatusEffectService statuses, String characterId, int rawTick,
+      {String? encounterId}) async {}
 
   // What an enemy attack of [rawDamage] would give the player's class
   // resource, for the nameplate preview ("+N Rage"). Null when the class

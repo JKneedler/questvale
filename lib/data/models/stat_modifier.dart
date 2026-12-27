@@ -59,7 +59,11 @@ enum StatModifierType {
   momentumPerStack, // Momentum: +% damage per Opening spent (stacks to 5)
   fortressArmor, // Fortress: +% Armor
   fortressRetaliation, // Fortress: +% retaliation while holding a Shield
-  bloodthirstLifesteal; // Bloodthirst: lifesteal while below 50% HP
+  bloodthirstLifesteal, // Bloodthirst: lifesteal while below 50% HP
+  smolderingWrath, // Smoldering Wrath: retaliation +% at a full Rage bar
+  frenzyPerStack, // Frenzy: +% damage per Frenzy stack
+  coldFury, // Cold Fury: counter bonus +% at a full Rage bar
+  ironcladOpening; // Ironclad Opening: 1 = owned (Blocked/absorbed → 2 Openings)
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -241,6 +245,10 @@ enum StatModifierType {
       case fortressArmor:
       case fortressRetaliation:
       case bloodthirstLifesteal:
+      case smolderingWrath:
+      case frenzyPerStack:
+      case coldFury:
+      case ironcladOpening:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -388,6 +396,14 @@ enum StatModifierType {
         return 'Retaliation while Shielded';
       case StatModifierType.bloodthirstLifesteal:
         return 'Lifesteal below Half HP';
+      case StatModifierType.smolderingWrath:
+        return 'Retaliation at Full Rage';
+      case StatModifierType.frenzyPerStack:
+        return 'Damage per Frenzy Stack';
+      case StatModifierType.coldFury:
+        return 'Counter Bonus at Full Rage';
+      case StatModifierType.ironcladOpening:
+        return 'Ironclad Opening';
     }
   }
 

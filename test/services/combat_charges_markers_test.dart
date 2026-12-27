@@ -130,7 +130,8 @@ void main() {
 
     test('stacks add up to a cap: Dormant Toxin ripens to 8', () {
       expect(CombatMarkerType.dormantToxin.maxStacks, 8);
-      expect(CombatMarkerType.open.maxStacks, 1);
+      // Open holds up to 3 (Ironclad Opening, Master of the Field).
+      expect(CombatMarkerType.open.maxStacks, 3);
       expect(
           StatusEffectService.addedMarkerStacks(
               existing: 7, add: 3, maxStacks: 8),

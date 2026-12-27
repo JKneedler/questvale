@@ -118,17 +118,21 @@ class CombatState extends Equatable {
   // target needs some living enemy to be Open (castSkill checks the chosen
   // one); a Shield needs one up; low health needs < 50% HP.
   bool gateMet(SkillGate gate,
-          {required int currentHealth, required int maxHealth}) =>
-      gate.met(
-        targetOpen: enemies.any((e) =>
+      {required int currentHealth, required int maxHealth}) {
+    final open = enemies
+        .where((e) =>
             e.currentHealth > 0 &&
             (enemyMarkers[e.id] ?? const [])
-                .any((m) => m.markerType == CombatMarkerType.open)),
+                .any((m) => m.markerType == CombatMarkerType.open))
+        .length;
+    return gate.met(
+        targetOpen: open > 0,
+        openEnemies: open,
         hasShield: playerStatuses.any(
             (s) => s.effectType == StatusEffectType.shield && s.magnitude > 0),
         currentHealth: currentHealth,
-        maxHealth: maxHealth,
-      );
+        maxHealth: maxHealth);
+  }
 
   ScheduledTimer? skillCooldownFor(BaseActiveSkill skill) =>
       skillCooldowns[skill.id];

@@ -146,7 +146,9 @@ enum SkillGate {
   // The caster must hold a Shield (Shield Slam).
   shield,
   // The caster must be below 50% of max HP (Rampage).
-  belowHalfHealth;
+  belowHalfHealth,
+  // At least two living enemies must be Open (Onslaught).
+  twoOpenEnemies;
 
   // The line a blocked skill shows.
   String get needs {
@@ -159,13 +161,17 @@ enum SkillGate {
         return 'Needs a Shield';
       case SkillGate.belowHalfHealth:
         return 'Needs you below half health';
+      case SkillGate.twoOpenEnemies:
+        return 'Needs 2 Open enemies';
     }
   }
 
   // Whether the gate is met. [targetOpen] matters only for openTarget
-  // (null = no target chosen yet: met if any enemy is Open). Pure.
+  // (null = no target chosen yet: met if any enemy is Open); [openEnemies]
+  // only for twoOpenEnemies. Pure.
   bool met({
     bool targetOpen = false,
+    int openEnemies = 0,
     bool hasShield = false,
     int currentHealth = 0,
     int maxHealth = 1,
@@ -179,6 +185,8 @@ enum SkillGate {
         return hasShield;
       case SkillGate.belowHalfHealth:
         return currentHealth < maxHealth * 0.5;
+      case SkillGate.twoOpenEnemies:
+        return openEnemies >= 2;
     }
   }
 }

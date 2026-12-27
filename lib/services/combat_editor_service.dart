@@ -32,7 +32,9 @@ enum DevStatus {
   shield,
   // Warrior self-buffs (C7).
   warCry,
-  retaliate;
+  retaliate,
+  // Frenzy (Tier 4 passive): stacks 1–5 at the Lv5 +5% each.
+  frenzy;
 
   String get label {
     switch (this) {
@@ -58,6 +60,8 @@ enum DevStatus {
         return 'War Cry';
       case DevStatus.retaliate:
         return 'Retaliate';
+      case DevStatus.frenzy:
+        return 'Frenzy';
     }
   }
 
@@ -85,6 +89,8 @@ enum DevStatus {
         return StatusEffectType.warCry;
       case DevStatus.retaliate:
         return StatusEffectType.retaliate;
+      case DevStatus.frenzy:
+        return StatusEffectType.frenzy;
     }
   }
 
@@ -97,7 +103,10 @@ enum DevStatus {
       this == DevStatus.shield ||
       effectType.isSelfBuff;
 
-  bool get hasStacks => this == DevStatus.burn || this == DevStatus.poison;
+  bool get hasStacks =>
+      this == DevStatus.burn ||
+      this == DevStatus.poison ||
+      this == DevStatus.frenzy;
 
   // Only the statuses a reaction spends carry a charge.
   bool get chargeable =>
@@ -137,6 +146,8 @@ enum DevStatus {
       case DevStatus.warCry:
       case DevStatus.retaliate:
         return const Duration(hours: 12);
+      case DevStatus.frenzy:
+        return const Duration(hours: 6);
       default:
         return const Duration(hours: 4);
     }
@@ -313,6 +324,17 @@ class CombatEditorService {
           buff: status.effectType,
           duration: duration,
           magnitude: request.strength / 100,
+        );
+        break;
+      case DevStatus.frenzy:
+        final stacks = request.stacks.clamp(1, 5).toInt();
+        await statusEffectService.applySelfBuff(
+          targetId: targetId,
+          encounterId: encounterId,
+          buff: StatusEffectType.frenzy,
+          duration: duration,
+          stacks: stacks,
+          magnitude: 0.05 * stacks,
         );
         break;
       case DevStatus.shield:

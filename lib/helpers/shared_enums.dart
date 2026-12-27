@@ -228,7 +228,13 @@ enum StatusEffectType {
   // Frenzied Rampage (Rampage's Mastery): hits on you give double Rage.
   frenziedRampage,
   // Battle Trance (Second Wind's Mastery): immune to new DoTs.
-  battleTrance;
+  battleTrance,
+  // Frenzy (Tier 4 passive): stacks = Frenzy stacks (max 5) from Rage past
+  // the cap, magnitude = their +% damage; one shared 6h timer.
+  frenzy,
+  // Aegis Rebound (Earthshaker's Mastery): the Shield regrows. Magnitude =
+  // HP per whole hour, stacks = hours already paid (vault: 6h).
+  aegisRebound;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -246,7 +252,9 @@ enum StatusEffectType {
       this == StatusEffectType.sanguineRush ||
       this == StatusEffectType.momentum ||
       this == StatusEffectType.frenziedRampage ||
-      this == StatusEffectType.battleTrance;
+      this == StatusEffectType.battleTrance ||
+      this == StatusEffectType.frenzy ||
+      this == StatusEffectType.aegisRebound;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -347,6 +355,8 @@ enum StatusEffectType {
         StatusEffectType.momentum: 'Momentum',
         StatusEffectType.frenziedRampage: 'Frenzied Rampage',
         StatusEffectType.battleTrance: 'Battle Trance',
+        StatusEffectType.frenzy: 'Frenzy',
+        StatusEffectType.aegisRebound: 'Aegis Rebound',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -375,5 +385,7 @@ enum StatusEffectType {
         StatusEffectType.momentum: null,
         StatusEffectType.frenziedRampage: null,
         StatusEffectType.battleTrance: null,
+        StatusEffectType.frenzy: null,
+        StatusEffectType.aegisRebound: null,
       }[this];
 }

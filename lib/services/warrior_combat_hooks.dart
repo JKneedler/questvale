@@ -32,6 +32,9 @@ import 'package:questvale/services/status_effect_service.dart';
 // - Masteries that fire on events: Counter Slash, Spiked Guard, Rising
 //   Fury, Challenger's Mark, Wrath.
 // - Unyielding: once per quest, a killing blow leaves the Warrior at 1 HP.
+// - Tier 4's held-Rage passives: Smoldering Wrath (retaliation), Cold Fury
+//   (the counter bonus), Frenzy (Rage past the cap becomes stacks) and
+//   Ironclad Opening (a Blocked or fully shielded hit leaves 2 Openings).
 class WarriorCombatHooks extends ClassCombatHooks {
   final Character character;
   final PlayerCombatStats playerCombatStats;
@@ -119,14 +122,18 @@ class WarriorCombatHooks extends ClassCombatHooks {
             onBracedShield: braced && event.shieldAbsorbed > 0,
             deadline: await _deadline(statuses, event.attacker.id),
             frenzied: await _frenzied(statuses, id)));
-    if (rage > 0) {
-      await RageService(characterRepository: combat.characterRepository)
-          .gain(id, rage);
-    }
+    await gainRage(statuses,
+        characterId: id,
+        encounterId: event.encounterId,
+        amount: rage,
+        frenzyPerStack: _frenzyPerStack);
     // The attacker is left Open until its next attack (reconcile cleared
-    // any old Opening as this attack started).
+    // any old Opening as this attack started); Ironclad Opening leaves two
+    // when the hit did no harm.
     if (openingsOn) {
-      await statuses.setMarker(event.attacker.id, CombatMarkerType.open);
+      await statuses.setMarker(event.attacker.id, CombatMarkerType.open,
+          stacks: openingsLeft(
+              ironclad: _ironclad, fullyStopped: event.fullyStopped));
     }
     await _risingFury(statuses, id);
     await _challengersMark(statuses, event);
@@ -171,6 +178,86 @@ class WarriorCombatHooks extends ClassCombatHooks {
     }
     return PlayerHitOutcome(lifestealHeal: heal, enemiesChanged: changed);
   }
+
+  double get _frenzyPerStack =>
+      playerCombatStats.statModifierStats.frenzyPerStack;
+
+  bool get _ironclad => playerCombatStats.statModifierStats.ironcladOpening > 0;
+
+  // Openings an attack that hit leaves: 2 with Ironclad Opening when it was
+  // Blocked or fully absorbed by a Shield, else 1. Pure.
+  static int openingsLeft({bool ironclad = false, bool fullyStopped = false}) =>
+      ironclad && fullyStopped ? 2 : 1;
+
+  static const frenzyMaxStacks = 5;
+  static const frenzyDuration = Duration(hours: 6);
+  static const ragePerFrenzyStack = 10;
+
+  // Frenzy stacks from [overflow] Rage past the cap: whole 10s, the rest is
+  // lost. Pure.
+  static int frenzyStacksFrom(int overflow) =>
+      overflow <= 0 ? 0 : overflow ~/ ragePerFrenzyStack;
+
+  // Every Rage gain on the Warrior (hits, ticks, Bloodletting): fills the
+  // bar, and with Frenzy ([frenzyPerStack] > 0) turns what spills past the
+  // cap into stacks.
+  static Future<RageGain> gainRage(StatusEffectService statuses,
+      {required String characterId,
+      required String? encounterId,
+      required int amount,
+      double frenzyPerStack = 0}) async {
+    final rage = RageService(characterRepository: statuses.characterRepository);
+    final result = await rage.gain(characterId, amount);
+    final stacks = frenzyStacksFrom(result.overflow);
+    if (frenzyPerStack > 0 && stacks > 0 && encounterId != null) {
+      await addFrenzy(statuses,
+          characterId: characterId,
+          encounterId: encounterId,
+          add: stacks,
+          perStack: frenzyPerStack);
+    }
+    return result;
+  }
+
+  // Adds [add] Frenzy stacks (max 5), each worth [perStack] +% damage; all
+  // share one 6h timer that a new stack refreshes.
+  static Future<void> addFrenzy(StatusEffectService statuses,
+      {required String characterId,
+      required String encounterId,
+      required int add,
+      required double perStack}) async {
+    if (add <= 0) return;
+    final buff = await statuses.statusEffectRepository
+        .getInstance(characterId, StatusEffectType.frenzy);
+    final stacks =
+        ((buff?.stacks ?? 0) + add).clamp(1, frenzyMaxStacks).toInt();
+    await statuses.applySelfBuff(
+      targetId: characterId,
+      encounterId: encounterId,
+      buff: StatusEffectType.frenzy,
+      duration: frenzyDuration,
+      stacks: stacks,
+      magnitude: perStack * stacks,
+    );
+  }
+
+  // Frenzy stacks the Warrior holds now.
+  static Future<int> frenzyStacks(
+          StatusEffectService statuses, String characterId) async =>
+      (await statuses.statusEffectRepository
+              .getInstance(characterId, StatusEffectType.frenzy))
+          ?.stacks ??
+      0;
+
+  // A held-Rage passive's bonus: [atFull] scaled by the bar (Smoldering
+  // Wrath, Cold Fury: +1% per 2 Rage = +50% at 100). Pure.
+  static double heldRageBonus(double atFull, int rage) =>
+      atFull <= 0 ? 0 : atFull * rage.clamp(0, 100) / 100;
+
+  Future<int> _rageHeld(StatusEffectService statuses) async =>
+      (await RageService(characterRepository: statuses.characterRepository)
+              .rageOf(character.id))
+          .rage;
 
   // Rising Fury (War Cry's Mastery): each direct attack while War Cry
   // lasts adds +3% to it, up to the cap. The buff's stacks − 1 count the
@@ -231,7 +318,12 @@ class WarriorCombatHooks extends ClassCombatHooks {
     if (!await statuses.spendMarker(enemy.id, CombatMarkerType.open)) return 1;
     await _momentum(statuses, enemy.encounterId);
     final share = skillData.id == Slash.skillId ? counterSlashShare : 1.0;
-    return 1 + counterBonus * share;
+    // Cold Fury: the counter bonus grows with the Rage held now (after
+    // this cast paid its price).
+    final coldFury = playerCombatStats.statModifierStats.coldFury;
+    final cold =
+        coldFury > 0 ? heldRageBonus(coldFury, await _rageHeld(statuses)) : 0;
+    return 1 + (counterBonus + cold) * share;
   }
 
   static const momentumMaxStacks = 5;
@@ -282,6 +374,9 @@ class WarriorCombatHooks extends ClassCombatHooks {
           currentHealth, playerCombatStats.maxHealth, stats),
       // Fortress: retaliation hits harder while the Warrior holds a Shield.
       if (shielded) stats.fortressRetaliation,
+      // Smoldering Wrath: and the more Rage held, the harder.
+      if (stats.smolderingWrath > 0)
+        heldRageBonus(stats.smolderingWrath, await _rageHeld(statuses)),
     ].where((l) => l > 0);
     final pooled = raw *
         DamageFormula.damageBonusMultiplier(playerCombatStats.damageBonusLines(
@@ -311,13 +406,15 @@ class WarriorCombatHooks extends ClassCombatHooks {
 
   @override
   Future<void> onPlayerDotTick(
-      StatusEffectService statuses, String characterId, int rawTick) async {
+      StatusEffectService statuses, String characterId, int rawTick,
+      {String? encounterId}) async {
     final rage = RageService.rageFromTick(rawTick, _baseMaxHealth,
         multiplier: 1 + _hotBlooded);
-    if (rage > 0) {
-      await RageService(characterRepository: statuses.characterRepository)
-          .gain(characterId, rage);
-    }
+    await gainRage(statuses,
+        characterId: characterId,
+        encounterId: encounterId,
+        amount: rage,
+        frenzyPerStack: _frenzyPerStack);
   }
 
   // Assumes the hit lands on Brace's shield if it's up now.

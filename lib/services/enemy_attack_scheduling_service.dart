@@ -562,6 +562,9 @@ class EnemyAttackSchedulingService {
     var currentCharacter = character;
     var totalDamageDealt = 0;
     final now = Clock.now();
+    // A regrowing Shield catches up before any hit lands.
+    await combatService.statusEffectService.regrowShields(character.id,
+        maxShield: playerCombatStats.maxHealth, now: now);
 
     // Self-heals any living enemy with no timer at all — e.g. an encounter
     // already in progress when this feature shipped, so spawn-time
@@ -674,6 +677,7 @@ class EnemyAttackSchedulingService {
             rawDamage: attack.damage,
             shieldAbsorbed: damageResult.shieldAbsorbed,
             shieldBroke: damageResult.shieldBroke,
+            blocked: damageResult.blocked,
           ));
       if (hitOutcome.lifestealHeal > 0) {
         currentCharacter = await combatService.healCharacter(currentCharacter,
