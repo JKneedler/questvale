@@ -21,6 +21,7 @@ class StatusEffectInstance extends Equatable {
   static const effectTypeColumnName = 'effectType';
   static const stacksColumnName = 'stacks';
   static const magnitudeColumnName = 'magnitude';
+  static const chargesColumnName = 'charges';
 
   static const createTableSQL = '''
     CREATE TABLE $statusEffectInstanceTableName (
@@ -28,6 +29,7 @@ class StatusEffectInstance extends Equatable {
       $effectTypeColumnName INTEGER NOT NULL,
       $stacksColumnName INTEGER NOT NULL DEFAULT 0,
       $magnitudeColumnName REAL NOT NULL DEFAULT 0,
+      $chargesColumnName INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY ($ownerIdColumnName, $effectTypeColumnName)
     );
   ''';
@@ -47,13 +49,22 @@ class StatusEffectInstance extends Equatable {
   // StatusEffectService.absorbDamage), unlike Slow/Burn's magnitude which
   // only ever changes on (re)application.
   final double magnitude;
+  // Charged / spent (vault: Status Effects, B10): a status that can fuel
+  // something (the Mage's reactions) holds one charge per application
+  // (Twin Brand: two). Using it spends a charge; the status keeps working
+  // while spent, and reapplying recharges it. 0 = spent, or a status that
+  // never carries charges.
+  final int charges;
 
   const StatusEffectInstance({
     required this.ownerId,
     required this.effectType,
     required this.stacks,
     required this.magnitude,
+    this.charges = 0,
   });
+
+  bool get isCharged => charges > 0;
 
   Map<String, Object?> toMap() {
     return {
@@ -61,25 +72,28 @@ class StatusEffectInstance extends Equatable {
       effectTypeColumnName: effectType.index,
       stacksColumnName: stacks,
       magnitudeColumnName: magnitude,
+      chargesColumnName: charges,
     };
   }
 
   StatusEffectInstance copyWith({
     int? stacks,
     double? magnitude,
+    int? charges,
   }) {
     return StatusEffectInstance(
       ownerId: ownerId,
       effectType: effectType,
       stacks: stacks ?? this.stacks,
       magnitude: magnitude ?? this.magnitude,
+      charges: charges ?? this.charges,
     );
   }
 
   @override
-  List<Object?> get props => [ownerId, effectType, stacks, magnitude];
+  List<Object?> get props => [ownerId, effectType, stacks, magnitude, charges];
 
   @override
   String toString() =>
-      'StatusEffectInstance(ownerId: $ownerId, effectType: $effectType, stacks: $stacks, magnitude: $magnitude)';
+      'StatusEffectInstance(ownerId: $ownerId, effectType: $effectType, stacks: $stacks, magnitude: $magnitude, charges: $charges)';
 }

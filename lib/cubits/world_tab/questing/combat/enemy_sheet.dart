@@ -8,7 +8,9 @@ import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
+import 'package:questvale/data/repositories/combat_marker_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/repositories/status_effect_repository.dart';
@@ -48,6 +50,7 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
   // which is what resolves an attack when it comes due.
   late final Timer _ticker;
   List<StatusEffectInstance> _effects = const [];
+  List<CombatMarker> _markers = const [];
   bool _closing = false;
 
   @override
@@ -66,9 +69,17 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
   }
 
   Future<void> _loadEffects() async {
-    final effects = await StatusEffectRepository(db: context.read<Database>())
+    final db = context.read<Database>();
+    final effects = await StatusEffectRepository(db: db)
         .getInstancesForOwner(widget.enemyId);
-    if (mounted) setState(() => _effects = effects);
+    final markers =
+        await CombatMarkerRepository(db: db).getMarkersForOwner(widget.enemyId);
+    if (mounted) {
+      setState(() {
+        _effects = effects;
+        _markers = markers;
+      });
+    }
   }
 
   Enemy? _enemyIn(CombatState state) =>
@@ -112,7 +123,9 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
             .firstWhereOrNull((a) => a.name == timer.payload);
     final left = timer?.nextTriggerAt.difference(DateTime.now());
     final remaining = left == null || left.isNegative ? Duration.zero : left;
-    final soon = remaining.inMinutes < 10;
+    // A Frozen enemy's timer is halted (rate 0): no countdown to show.
+    final frozen = timer?.isPaused ?? false;
+    final soon = !frozen && remaining.inMinutes < 10;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -159,21 +172,27 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
                 QvInfoChip(
                   raised: true,
                   icon: GameIcons.swords,
-                  label: '${attack.damage}',
+                  label: '${state.nextAttackDamage[enemy.id] ?? attack.damage}',
                   color: attack.damageType.color,
                 ),
                 const SizedBox(width: 6),
                 QvInfoChip(
                   raised: true,
                   icon: GameIcons.timer,
-                  label: DataFormatters.formatCountdown(remaining),
-                  color: soon ? HEALTH_COLOR : null,
+                  label: frozen
+                      ? 'Frozen'
+                      : DataFormatters.formatCountdown(remaining),
+                  color: frozen
+                      ? StatusEffectType.freeze.color
+                      : soon
+                          ? HEALTH_COLOR
+                          : null,
                 ),
               ],
             ),
           ),
         ],
-        if (_effects.isNotEmpty) ...[
+        if (_effects.isNotEmpty || _markers.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 8),
             child: Text('Active effects',
@@ -187,6 +206,12 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
                 QvInfoChip(
                   label: effectChipLabel(effect),
                   color: effect.effectType.color,
+                  glow: effect.isCharged,
+                ),
+              for (final marker in _markers)
+                QvInfoChip(
+                  label: markerChipLabel(marker),
+                  glow: marker.markerType.isChargeLike,
                 ),
             ],
           ),
@@ -208,3 +233,8 @@ String effectChipLabel(StatusEffectInstance effect) {
   if (effect.stacks > 1) return '${type.label} x${effect.stacks}';
   return type.label;
 }
+
+// A marker chip's text: "Open x2", "Dormant Toxin x5", else the name.
+String markerChipLabel(CombatMarker marker) => marker.stacks > 1
+    ? '${marker.markerType.label} x${marker.stacks}'
+    : marker.markerType.label;

@@ -203,6 +203,13 @@ enum StatusEffectType {
 
   bool get isWeakness => weaknessDamageType != null;
 
+  // Statuses that carry a charge (vault: Status Effects, Master Status
+  // List): Burn, Slow and Freeze fuel the Mage's reactions.
+  bool get chargeable =>
+      this == StatusEffectType.burn ||
+      this == StatusEffectType.slow ||
+      this == StatusEffectType.freeze;
+
   // The Weakness form for [damageType]. There's no Ice form today (vault:
   // Status Effects, Weakness), so Ice returns null.
   static StatusEffectType? weaknessFor(DamageType damageType) {
