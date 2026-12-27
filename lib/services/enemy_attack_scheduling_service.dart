@@ -308,12 +308,13 @@ class EnemyAttackSchedulingService {
   // resource (the Warrior's "+N Rage" on the nameplate): its raw size,
   // through the class hooks. Keyed by Enemy.id; empty for a class with
   // nothing to show.
-  static Map<String, int> nextAttackResource({
+  Future<Map<String, int>> nextAttackResource({
     required Map<String, ScheduledTimer> attackTimersByEnemyId,
     required List<Enemy> enemies,
+    required String characterId,
     required EnemyData? Function(Enemy enemy) enemyDataFor,
     required ClassCombatHooks hooks,
-  }) {
+  }) async {
     final previews = <String, int>{};
     for (final enemy in enemies) {
       final timer = attackTimersByEnemyId[enemy.id];
@@ -322,7 +323,8 @@ class EnemyAttackSchedulingService {
           ?.attacks
           .firstWhereOrNull((a) => a.name == timer.payload);
       if (attack == null) continue;
-      final preview = hooks.resourcePreviewForAttack(attack.damage);
+      final preview = await hooks.resourcePreviewForAttack(
+          combatService.statusEffectService, characterId, attack.damage);
       if (preview != null) previews[enemy.id] = preview;
     }
     return previews;

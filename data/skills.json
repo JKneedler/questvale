@@ -755,5 +755,131 @@
     "cooldown": 0,
     "targetingType": 1,
     "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }]
+  },
+  {
+    "id": "warrior-1-provoke",
+    "class": 0,
+    "tier": 1,
+    "name": "Provoke",
+    "description": "Taunts one enemy: its next attack is pulled in to land in about 5 minutes (no effect if it's already sooner). No damage.",
+    "iconPath": "images/skills/warrior_provoke.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 2,
+    "targetingType": 1,
+    "effects": [
+    ]
+  },
+  {
+    "id": "warrior-1-heavy_blow",
+    "class": 0,
+    "tier": 1,
+    "name": "Heavy Blow",
+    "description": "A crushing strike on one enemy, dealing x% Physical damage.",
+    "iconPath": "images/skills/warrior_heavy_blow.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 1,
+    "targetingType": 1,
+    "effects": [
+      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
+    ]
+  },
+  {
+    "id": "warrior-1-brace",
+    "class": 0,
+    "tier": 1,
+    "name": "Brace",
+    "description": "Gain a Shield equal to x% of Max HP for 12h. While it holds, hits that land on it give +25% Rage.",
+    "iconPath": "images/skills/warrior_brace.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 6,
+    "targetingType": 0,
+    "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.05 }]
+  },
+  {
+    "id": "warrior-1-reckless_swing",
+    "class": 0,
+    "tier": 1,
+    "name": "Reckless Swing",
+    "description": "A wild swing at one enemy, dealing x% Physical damage and healing you for 25% of the damage dealt.",
+    "iconPath": "images/skills/warrior_reckless_swing.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 3,
+    "targetingType": 1,
+    "rage": { "cost": 30 },
+    "effects": [
+      { "kind": 0, "baseValue": 2.0, "valueScaler": 0.375, "damageType": 0 }
+    ]
+  },
+  {
+    "id": "warrior-1-war_cry",
+    "class": 0,
+    "tier": 1,
+    "name": "War Cry",
+    "description": "A battle cry: +x% damage for 12h.",
+    "iconPath": "images/skills/warrior_war_cry.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 12,
+    "targetingType": 0,
+    "rage": { "cost": 10 },
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.2,
+        "valueScaler": 0.05,
+        "statusEffectType": 13
+      }
+    ]
+  },
+  {
+    "id": "warrior-1-hot_blooded",
+    "class": 0,
+    "tier": 1,
+    "name": "Hot-Blooded",
+    "description": "Hits on you give x% more Rage.",
+    "iconPath": "images/skills/warrior_hot_blooded.png",
+    "buttonColor": 1,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.05,
+        "statModifierType": 39
+      }
+    ]
+  },
+  {
+    "id": "warrior-1-battle_hardened",
+    "class": 0,
+    "tier": 1,
+    "name": "Battle-Hardened",
+    "description": "Increases Shield strength by x% and lifesteal by y%.",
+    "iconPath": "images/skills/warrior_battle_hardened.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 25
+      },
+      {
+        "kind": 3,
+        "baseValue": 0.02,
+        "valueScaler": 0.0075,
+        "statModifierType": 7
+      }
+    ]
   }
 ]

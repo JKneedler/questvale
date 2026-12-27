@@ -1,6 +1,7 @@
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/services/reaction_service.dart';
 import 'package:equatable/equatable.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
@@ -59,6 +60,11 @@ class CombatState extends Equatable {
   // (the Warrior's "+N Rage"), keyed by Enemy.id. Empty for other classes.
   final Map<String, int> nextAttackResource;
 
+  // The player's own shield and self-buffs (War Cry, Braced, …), shown as
+  // badges under the player, with when each one ends.
+  final List<StatusEffectInstance> playerStatuses;
+  final Map<StatusEffectType, DateTime> playerStatusEnds;
+
   // Real skill-cooldown timers for this encounter, keyed by skill id
   // (BaseActiveSkill.id / SkillData.id, which are the same string — see
   // CombatService.buildCooldownTimer's payload) — reloaded alongside
@@ -90,6 +96,8 @@ class CombatState extends Equatable {
     this.attackTimers = const {},
     this.nextAttackDamage = const {},
     this.nextAttackResource = const {},
+    this.playerStatuses = const [],
+    this.playerStatusEnds = const {},
     this.skillCooldowns = const {},
     this.lastEnemyDamageTaken,
     this.enemyStatuses = const {},
@@ -115,6 +123,8 @@ class CombatState extends Equatable {
     Map<String, ScheduledTimer>? attackTimers,
     Map<String, int>? nextAttackDamage,
     Map<String, int>? nextAttackResource,
+    List<StatusEffectInstance>? playerStatuses,
+    Map<StatusEffectType, DateTime>? playerStatusEnds,
     Map<String, ScheduledTimer>? skillCooldowns,
     int? lastEnemyDamageTaken,
     Map<String, List<StatusEffectInstance>>? enemyStatuses,
@@ -129,6 +139,8 @@ class CombatState extends Equatable {
         attackTimers: attackTimers ?? this.attackTimers,
         nextAttackDamage: nextAttackDamage ?? this.nextAttackDamage,
         nextAttackResource: nextAttackResource ?? this.nextAttackResource,
+        playerStatuses: playerStatuses ?? this.playerStatuses,
+        playerStatusEnds: playerStatusEnds ?? this.playerStatusEnds,
         skillCooldowns: skillCooldowns ?? this.skillCooldowns,
         lastEnemyDamageTaken: lastEnemyDamageTaken,
         enemyStatuses: enemyStatuses ?? this.enemyStatuses,
@@ -145,6 +157,8 @@ class CombatState extends Equatable {
         attackTimers,
         nextAttackDamage,
         nextAttackResource,
+        playerStatuses,
+        playerStatusEnds,
         skillCooldowns,
         lastEnemyDamageTaken,
         enemyStatuses,

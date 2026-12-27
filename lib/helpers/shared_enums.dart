@@ -205,7 +205,13 @@ enum StatusEffectType {
   // Frostfire Ascendance (Tier 5): for 12h every Fire or Ice hit you cast
   // gains the other element's part. magnitude = time Undying Ascendance
   // has added so far (ms).
-  ascendance;
+  ascendance,
+  // Warrior self-buffs (C7), appended. War Cry (Tier 1): magnitude = its
+  // +% damage for 12h, added to every hit's +% pool.
+  warCry,
+  // Brace (Tier 1): marks the shield as Brace's, so hits that land on it
+  // give +25% Rage. Ends with the shield (or its 12h).
+  braced;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -215,7 +221,9 @@ enum StatusEffectType {
   bool get isSelfBuff =>
       this == StatusEffectType.hoarfrostAegis ||
       this == StatusEffectType.cadence ||
-      this == StatusEffectType.ascendance;
+      this == StatusEffectType.ascendance ||
+      this == StatusEffectType.warCry ||
+      this == StatusEffectType.braced;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -308,6 +316,8 @@ enum StatusEffectType {
         StatusEffectType.cadence: 'Cadence',
         StatusEffectType.whiteout: 'Whiteout',
         StatusEffectType.ascendance: 'Frostfire Ascendance',
+        StatusEffectType.warCry: 'War Cry',
+        StatusEffectType.braced: 'Braced',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -328,5 +338,7 @@ enum StatusEffectType {
         StatusEffectType.cadence: null,
         StatusEffectType.whiteout: const Color(0xff3DA9FF),
         StatusEffectType.ascendance: null,
+        StatusEffectType.warCry: null,
+        StatusEffectType.braced: null,
       }[this];
 }

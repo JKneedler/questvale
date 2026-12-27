@@ -51,7 +51,9 @@ enum StatModifierType {
   wintersHeartPerMote, // Winter's Heart: damage reduction per banked Ice mote
   reactionDamage, // Thermal Overload: reactions deal % of attack power
   burnStackCapBonus, // Eternal Flame: + Burn stacks over the cap of 10 (flat)
-  perfectBalanceDamage; // Perfect Balance: +% damage while Fire = Ice motes (≥1)
+  perfectBalanceDamage, // Perfect Balance: +% damage while Fire = Ice motes (≥1)
+  // Warrior passive-only lines (C7), appended.
+  rageGain; // Hot-Blooded: +% Rage from hits on you
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -226,6 +228,7 @@ enum StatModifierType {
       case reactionDamage:
       case burnStackCapBonus:
       case perfectBalanceDamage:
+      case rageGain:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -359,6 +362,8 @@ enum StatModifierType {
         return 'Burn Stack Cap';
       case StatModifierType.perfectBalanceDamage:
         return 'Damage in Perfect Balance';
+      case StatModifierType.rageGain:
+        return 'Rage from Hits';
     }
   }
 

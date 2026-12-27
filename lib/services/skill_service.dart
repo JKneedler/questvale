@@ -47,6 +47,13 @@ import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/mage_combat_hooks.dart';
 import 'package:questvale/services/warrior_combat_hooks.dart';
 import 'package:questvale/data/skills/slash.dart';
+import 'package:questvale/data/skills/provoke.dart';
+import 'package:questvale/data/skills/heavy_blow.dart';
+import 'package:questvale/data/skills/brace.dart';
+import 'package:questvale/data/skills/reckless_swing.dart';
+import 'package:questvale/data/skills/war_cry.dart';
+import 'package:questvale/data/skills/hot_blooded.dart';
+import 'package:questvale/data/skills/battle_hardened.dart';
 import 'package:questvale/services/mastery_service.dart';
 
 // Both directions of a registry check between skills.json and a
@@ -104,6 +111,11 @@ class SkillService {
     'mage-5-absolute_zero',
     'mage-5-frostfire_ascendance',
     'warrior-1-slash',
+    'warrior-1-provoke',
+    'warrior-1-heavy_blow',
+    'warrior-1-brace',
+    'warrior-1-reckless_swing',
+    'warrior-1-war_cry',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -122,6 +134,8 @@ class SkillService {
     'mage-5-eternal_flame',
     'mage-5-rime_eternal',
     'mage-5-perfect_balance',
+    'warrior-1-hot_blooded',
+    'warrior-1-battle_hardened',
   };
 
   SkillService({required this.gameData}) {
@@ -236,6 +250,16 @@ class SkillService {
         return FrostfireAscendance(data: skillData, level: level);
       case 'warrior-1-slash':
         return Slash(data: skillData, level: level);
+      case 'warrior-1-provoke':
+        return Provoke(data: skillData, level: level);
+      case 'warrior-1-heavy_blow':
+        return HeavyBlow(data: skillData, level: level);
+      case 'warrior-1-brace':
+        return Brace(data: skillData, level: level);
+      case 'warrior-1-reckless_swing':
+        return RecklessSwing(data: skillData, level: level);
+      case 'warrior-1-war_cry':
+        return WarCry(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -277,6 +301,10 @@ class SkillService {
         return RimeEternal(data: skillData, level: level);
       case 'mage-5-perfect_balance':
         return PerfectBalance(data: skillData, level: level);
+      case 'warrior-1-hot_blooded':
+        return HotBlooded(data: skillData, level: level);
+      case 'warrior-1-battle_hardened':
+        return BattleHardened(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

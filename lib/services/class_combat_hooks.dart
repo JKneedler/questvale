@@ -70,7 +70,9 @@ class ClassCombatHooks {
   // What an enemy attack of [rawDamage] would give the player's class
   // resource, for the nameplate preview ("+N Rage"). Null when the class
   // has nothing to show.
-  int? resourcePreviewForAttack(int rawDamage) => null;
+  Future<int?> resourcePreviewForAttack(StatusEffectService statuses,
+          String characterId, int rawDamage) async =>
+      null;
 
   // Extra +% on the player's DoT ticks of [type] landing on an enemy now
   // (Hearthfire: per banked Fire mote). Read at tick time.

@@ -29,7 +29,9 @@ enum DevStatus {
   weaknessPoison,
   weaknessPhysical,
   exposed,
-  shield;
+  shield,
+  // Warrior self-buffs (C7).
+  warCry;
 
   String get label {
     switch (this) {
@@ -51,6 +53,8 @@ enum DevStatus {
         return 'Exposed';
       case DevStatus.shield:
         return 'Shield';
+      case DevStatus.warCry:
+        return 'War Cry';
     }
   }
 
@@ -74,16 +78,19 @@ enum DevStatus {
         return StatusEffectType.exposed;
       case DevStatus.shield:
         return StatusEffectType.shield;
+      case DevStatus.warCry:
+        return StatusEffectType.warCry;
     }
   }
 
   // Enemies take everything but a shield; the player takes the statuses
   // enemies can put on them (Burn, Poison) and a shield.
-  bool get onEnemy => this != DevStatus.shield;
+  bool get onEnemy => this != DevStatus.shield && !effectType.isSelfBuff;
   bool get onPlayer =>
       this == DevStatus.burn ||
       this == DevStatus.poison ||
-      this == DevStatus.shield;
+      this == DevStatus.shield ||
+      effectType.isSelfBuff;
 
   bool get hasStacks => this == DevStatus.burn || this == DevStatus.poison;
 
@@ -101,6 +108,7 @@ enum DevStatus {
       case DevStatus.weaknessFire:
       case DevStatus.weaknessPoison:
       case DevStatus.weaknessPhysical:
+      case DevStatus.warCry:
         return DevStrength.percent;
       case DevStatus.shield:
         return DevStrength.amount;
@@ -120,6 +128,8 @@ enum DevStatus {
       case DevStatus.weaknessPoison:
       case DevStatus.weaknessPhysical:
         return const Duration(hours: 8);
+      case DevStatus.warCry:
+        return const Duration(hours: 12);
       default:
         return const Duration(hours: 4);
     }
@@ -287,6 +297,15 @@ class CombatEditorService {
       case DevStatus.exposed:
         await statusEffectService.applyExposed(
             targetId: targetId, encounterId: encounterId, duration: duration);
+        break;
+      case DevStatus.warCry:
+        await statusEffectService.applySelfBuff(
+          targetId: targetId,
+          encounterId: encounterId,
+          buff: status.effectType,
+          duration: duration,
+          magnitude: request.strength / 100,
+        );
         break;
       case DevStatus.shield:
         final amount = request.strength < 1 ? 1 : request.strength;
