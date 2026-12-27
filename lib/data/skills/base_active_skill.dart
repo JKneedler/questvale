@@ -151,15 +151,33 @@ abstract class BaseActiveSkill {
     double percentOfAttackPower = poisonTickPercentOfAttackPower,
     Duration duration = poisonDuration,
   }) =>
-      combatService.statusEffectService.applyPoison(
-        targetId: target.id,
-        encounterId: context.encounterId,
-        tickDamage: poisonTickDamage(combatService, playerCombatStats, target,
-            percentOfAttackPower: percentOfAttackPower),
-        applicationDuration: duration,
-        stacks: stacks,
-        durationMultiplier: playerCombatStats.statusDurationMultiplier,
-      );
+      poisonOn(combatService, playerCombatStats, target, context.encounterId,
+          stacks: stacks,
+          percentOfAttackPower: percentOfAttackPower,
+          duration: duration);
+
+  // The same outside a cast (a sprung Caltrops, Miasma, a burst Dormant
+  // Toxin). Venomcraft's hours are added to [duration].
+  static Future<bool> poisonOn(
+    CombatService combatService,
+    PlayerCombatStats playerCombatStats,
+    Enemy target,
+    String encounterId, {
+    int stacks = 1,
+    double percentOfAttackPower = poisonTickPercentOfAttackPower,
+    Duration duration = poisonDuration,
+  }) async {
+    if (stacks <= 0) return false;
+    return combatService.statusEffectService.applyPoison(
+      targetId: target.id,
+      encounterId: encounterId,
+      tickDamage: poisonTickDamage(combatService, playerCombatStats, target,
+          percentOfAttackPower: percentOfAttackPower),
+      applicationDuration: duration + playerCombatStats.poisonDurationBonus,
+      stacks: stacks,
+      durationMultiplier: playerCombatStats.statusDurationMultiplier,
+    );
+  }
 
   // context is everything CombatService.castSkill already resolved before
   // execute() ever runs — AP was checked/spent, the cooldown was checked/

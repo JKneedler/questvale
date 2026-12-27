@@ -22,6 +22,7 @@ import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/data/skills/dormant_toxin.dart';
 
 /// The battlefield: the player on the left, enemies down the
 /// right, each with a nameplate that shows its health and its next attack
@@ -469,6 +470,9 @@ List<CombatMarker> _shownMarkers(List<CombatMarker> all) =>
     all.where((m) => markerSwatchColor(m.markerType) != null).toList();
 
 // A nameplate marker's swatch colour; null for markers it doesn't show.
+// Dormant Toxin: a darker Poison green than Poison itself.
+const dormantToxinColor = Color(0xff5E9E1F);
+
 Color? markerSwatchColor(CombatMarkerType type) {
   switch (type) {
     case CombatMarkerType.open:
@@ -482,9 +486,15 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.deadline:
     case CombatMarkerType.rallied:
       return RAGE_COLOR;
-    // A Rogue's trick: springing it refills Shadow.
+    // A Rogue's trick: springing it refills Shadow. Turncoat and Deadfall
+    // come from the Rogue's tricks too.
     case CombatMarkerType.rigged:
+    case CombatMarkerType.turncoat:
+    case CombatMarkerType.deadfall:
       return SHADOW_COLOR;
+    // A dose waiting to burst into Poison.
+    case CombatMarkerType.dormantToxin:
+      return dormantToxinColor;
     default:
       return null;
   }
@@ -520,14 +530,7 @@ class _StatusRow extends StatelessWidget {
             context,
             color: markerSwatchColor(marker.markerType)!,
             charged: marker.markerType.isChargeLike,
-            label:
-                marker.markerType == CombatMarkerType.open && marker.stacks > 1
-                    ? '${marker.markerType.label} ${marker.stacks}'
-                    // A trick shows by name ("Tripwire").
-                    : marker.markerType == CombatMarkerType.rigged
-                        ? RogueTrick.fromStacks(marker.stacks)?.label ??
-                            marker.markerType.label
-                        : marker.markerType.label,
+            label: _markerShortLabel(marker),
           ),
       ],
     );
@@ -646,6 +649,22 @@ class _PlayerBuffs extends StatelessWidget {
       ),
     );
   }
+}
+
+String _markerShortLabel(CombatMarker marker) {
+  final type = marker.markerType;
+  if (type == CombatMarkerType.open && marker.stacks > 1) {
+    return '${type.label} ${marker.stacks}';
+  }
+  // A trick shows by name ("Tripwire").
+  if (type == CombatMarkerType.rigged) {
+    return RogueTrick.fromStacks(marker.stacks)?.label ?? type.label;
+  }
+  // A Dormant Toxin shows how ripe it is now ("Toxin 5").
+  if (type == CombatMarkerType.dormantToxin) {
+    return 'Toxin ${DormantToxin.ripened(marker, Clock.now())}';
+  }
+  return type.label;
 }
 
 String _statusShortLabel(StatusEffectInstance effect) {

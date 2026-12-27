@@ -1128,11 +1128,13 @@ class StatusEffectService {
   // Sets [markerType] on [ownerId] at exactly [stacks] (capped at its
   // max).
   Future<void> setMarker(String ownerId, CombatMarkerType markerType,
-      {int stacks = 1}) async {
+      {int stacks = 1, DateTime? setAt, String? refId}) async {
     await combatMarkerRepository.upsertMarker(CombatMarker(
         ownerId: ownerId,
         markerType: markerType,
-        stacks: min(max(1, stacks), markerType.maxStacks)));
+        stacks: min(max(1, stacks), markerType.maxStacks),
+        setAt: setAt,
+        refId: refId));
   }
 
   // Adds [add] stacks (Open stacking at Warrior Tier 5, Dormant Toxin

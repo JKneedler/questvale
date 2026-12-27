@@ -19,6 +19,7 @@ import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/data/skills/dormant_toxin.dart';
 
 /// The enemy sheet from a fight: the same sheet as everywhere else, plus
 /// how this particular enemy is doing right now.
@@ -247,6 +248,16 @@ String markerChipLabel(CombatMarker marker) {
   }
   if (type == CombatMarkerType.rallied) {
     return '${type.label}: Rage ×2, Opening ×2';
+  }
+  if (type == CombatMarkerType.dormantToxin) {
+    final stacks = DormantToxin.ripened(marker, Clock.now());
+    return '${type.label}: $stacks Poison when hit';
+  }
+  if (type == CombatMarkerType.turncoat) {
+    return '${type.label}: next attack turns';
+  }
+  if (type == CombatMarkerType.deadfall) {
+    return '${type.label}: next ambush costs 40';
   }
   // Rigged shows its trick ("Rigged: Tripwire").
   if (type == CombatMarkerType.rigged) {

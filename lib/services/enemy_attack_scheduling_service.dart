@@ -618,15 +618,24 @@ class EnemyAttackSchedulingService {
             .clearMarker(enemy.id, CombatMarkerType.open);
       }
 
-      final outcome =
-          await decideAttack?.call(enemy, attack) ?? EnemyAttackOutcome.hit;
+      // An injected decider wins (tests); otherwise the class decides.
+      final decider = decideAttack;
+      final outcome = decider != null
+          ? await decider(enemy, attack)
+          : await hooks.decideAttack(combatService,
+              attacker: enemy,
+              attack: attack,
+              enemies: enemiesById.values.toList(),
+              encounterId: encounter.id);
       if (outcome != EnemyAttackOutcome.hit) {
         // Missed or redirected: nothing reaches the player, but it still
-        // counts as this enemy's attack. A redirect may have killed the
-        // attacker itself (Backfire).
-        final after =
-            await combatService.enemyRepository.getEnemyById(enemy.id);
-        enemiesById[enemy.id] = after;
+        // counts as this enemy's attack. A redirect may have hurt or killed
+        // another enemy, or the attacker itself (Backfire).
+        for (final id in enemiesById.keys.toList()) {
+          enemiesById[id] =
+              await combatService.enemyRepository.getEnemyById(id);
+        }
+        final after = enemiesById[enemy.id]!;
         if (after.currentHealth <= 0) {
           await NotificationService().cancelEnemyAttackWarning(due.id);
           await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);

@@ -5,6 +5,8 @@ import 'package:questvale/services/combat_service.dart';
 
 // Tier 1 (vault: Rogue skill tree): 150% → 300% Physical to one enemy with
 // +15% crit chance on this hit. Reliable damage on an empty bar.
+// Mastery, Flurry: on a crit it strikes again at 50% → 100% (one extra
+// strike, rolled on its own, no +15%).
 class PreciseStrike extends BaseActiveSkill {
   static const skillId = 'rogue-1-precise_strike';
   static const critBonus = 0.15;
@@ -27,7 +29,16 @@ class PreciseStrike extends BaseActiveSkill {
       PlayerCombatStats playerCombatStats,
       List<Enemy> targettedEnemies,
       SkillCastContext context) async {
-    await basicEnemyDamage(combatService, playerCombatStats, targettedEnemies,
+    final results = await basicEnemyDamage(
+        combatService, playerCombatStats, targettedEnemies,
         critChanceBonus: critBonus);
+    if (!isMastered || results.isEmpty) return;
+    final first = results.first;
+    if (!first.isCrit || first.didKill) return;
+    await basicEnemyDamage(
+        combatService, playerCombatStats, [targettedEnemies.first],
+        damageMultiplierOverride:
+            (data.damageEffect?.valueAtLevel(level) ?? 1) *
+                mastery.tokenStep(0.5, 1.0));
   }
 }

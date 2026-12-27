@@ -250,7 +250,14 @@ enum StatusEffectType {
   // next enemy attack on you deals 50% less (stacks 2 while that part is
   // unused, 1 once used) and your next damaging cast gets +magnitude crit
   // chance (0 once used). It ends when both are used.
-  shadowstep;
+  shadowstep,
+  // Vanish (Tier 2): the next attack on you deals magnitude less (stacks
+  // 1), or misses entirely with Smoke and Mirrors (stacks 2). Used up by
+  // that attack.
+  vanish,
+  // Miasma (Toxic Cloud's Mastery): for 12h each enemy attack adds
+  // magnitude Poison stacks to the attacker.
+  miasma;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -273,7 +280,9 @@ enum StatusEffectType {
       this == StatusEffectType.aegisRebound ||
       this == StatusEffectType.unbreakable ||
       this == StatusEffectType.rallyingBanner ||
-      this == StatusEffectType.shadowstep;
+      this == StatusEffectType.shadowstep ||
+      this == StatusEffectType.vanish ||
+      this == StatusEffectType.miasma;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -379,6 +388,8 @@ enum StatusEffectType {
         StatusEffectType.unbreakable: 'Unbreakable',
         StatusEffectType.rallyingBanner: 'Rallying Banner',
         StatusEffectType.shadowstep: 'Shadowstep',
+        StatusEffectType.vanish: 'Vanish',
+        StatusEffectType.miasma: 'Miasma',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -412,5 +423,7 @@ enum StatusEffectType {
         StatusEffectType.unbreakable: null,
         StatusEffectType.rallyingBanner: null,
         StatusEffectType.shadowstep: null,
+        StatusEffectType.vanish: null,
+        StatusEffectType.miasma: null,
       }[this];
 }

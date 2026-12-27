@@ -68,7 +68,10 @@ enum StatModifierType {
   undyingRage, // Undying Rage: 1 = Unyielding once per fight
   masterOfTheField, // Master of the Field: 1 = Openings stack
   trickDamage, // Cunning: +% damage from sprung tricks (Tripwire, Caltrops, Spring)
-  trickRefill; // Keen Eye: extra Shadow per sprung trick (flat)
+  trickRefill, // Keen Eye: extra Shadow per sprung trick (flat)
+  opportunistDamage, // Opportunist: +% damage on targets carrying a Rogue effect
+  poisonDurationBonus, // Venomcraft: hours added to the Rogue's Poison
+  poisonWeakeningPerStack; // Venomcraft: extra attack weakening per Poison stack
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -259,6 +262,9 @@ enum StatModifierType {
       case masterOfTheField:
       case trickDamage:
       case trickRefill:
+      case opportunistDamage:
+      case poisonDurationBonus:
+      case poisonWeakeningPerStack:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -310,6 +316,7 @@ enum StatModifierType {
       StatModifierType.armor,
       StatModifierType.burnStackCapBonus,
       StatModifierType.trickRefill,
+      StatModifierType.poisonDurationBonus,
     ].contains(this);
   }
 
@@ -425,6 +432,12 @@ enum StatModifierType {
         return 'Trick Damage';
       case StatModifierType.trickRefill:
         return 'Trick Shadow Refill';
+      case StatModifierType.opportunistDamage:
+        return 'Opportunist Damage';
+      case StatModifierType.poisonDurationBonus:
+        return 'Poison Duration';
+      case StatModifierType.poisonWeakeningPerStack:
+        return 'Poison Weakening';
     }
   }
 

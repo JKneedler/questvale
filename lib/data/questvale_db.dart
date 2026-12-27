@@ -28,7 +28,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 32;
+  static const version = 33;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -299,6 +299,28 @@ class QuestvaleDB {
     if (oldVersion < 32) {
       // The Rogue (C11): its Shadow table.
       await migrateRogueShadow(db);
+    }
+    if (oldVersion < 33) {
+      // The Rogue (C11): markers remember when they were set and whom they
+      // point at (Dormant Toxin, Turncoat).
+      await migrateMarkerTimes(db);
+    }
+  }
+
+  // Version 33 (C11). Adds CombatMarkers.setAt and refId, skipping any
+  // column already there, so running it twice is harmless.
+  static Future<void> migrateMarkerTimes(DatabaseExecutor db) async {
+    final columns =
+        (await db.rawQuery('PRAGMA table_info(${CombatMarker.tableName})'))
+            .map((c) => c['name'] as String)
+            .toSet();
+    if (!columns.contains(CombatMarker.setAtColumnName)) {
+      await db.execute('ALTER TABLE ${CombatMarker.tableName} '
+          'ADD COLUMN ${CombatMarker.setAtColumnName} INTEGER');
+    }
+    if (!columns.contains(CombatMarker.refIdColumnName)) {
+      await db.execute('ALTER TABLE ${CombatMarker.tableName} '
+          'ADD COLUMN ${CombatMarker.refIdColumnName} VARCHAR');
     }
   }
 
