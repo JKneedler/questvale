@@ -31,7 +31,8 @@ enum DevStatus {
   exposed,
   shield,
   // Warrior self-buffs (C7).
-  warCry;
+  warCry,
+  retaliate;
 
   String get label {
     switch (this) {
@@ -55,6 +56,8 @@ enum DevStatus {
         return 'Shield';
       case DevStatus.warCry:
         return 'War Cry';
+      case DevStatus.retaliate:
+        return 'Retaliate';
     }
   }
 
@@ -80,6 +83,8 @@ enum DevStatus {
         return StatusEffectType.shield;
       case DevStatus.warCry:
         return StatusEffectType.warCry;
+      case DevStatus.retaliate:
+        return StatusEffectType.retaliate;
     }
   }
 
@@ -109,6 +114,7 @@ enum DevStatus {
       case DevStatus.weaknessPoison:
       case DevStatus.weaknessPhysical:
       case DevStatus.warCry:
+      case DevStatus.retaliate:
         return DevStrength.percent;
       case DevStatus.shield:
         return DevStrength.amount;
@@ -129,6 +135,7 @@ enum DevStatus {
       case DevStatus.weaknessPhysical:
         return const Duration(hours: 8);
       case DevStatus.warCry:
+      case DevStatus.retaliate:
         return const Duration(hours: 12);
       default:
         return const Duration(hours: 4);
@@ -299,6 +306,7 @@ class CombatEditorService {
             targetId: targetId, encounterId: encounterId, duration: duration);
         break;
       case DevStatus.warCry:
+      case DevStatus.retaliate:
         await statusEffectService.applySelfBuff(
           targetId: targetId,
           encounterId: encounterId,

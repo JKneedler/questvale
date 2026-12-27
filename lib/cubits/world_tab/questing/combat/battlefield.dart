@@ -453,8 +453,9 @@ class _Nameplate extends StatelessWidget {
 List<StatusEffectInstance> _shownStatuses(List<StatusEffectInstance> all) =>
     all.where((e) => e.effectType.color != null).toList();
 
-// The markers a nameplate shows: Open (the Warrior can spend it) and
-// Staggered (it can't be pushed back again). The enemy sheet lists all.
+// The markers a nameplate shows: Open (the Warrior can spend it),
+// Staggered (it can't be pushed back again), Goaded and Marked (its next
+// hit is weakened / gives Challenger's Mark). The enemy sheet lists all.
 List<CombatMarker> _shownMarkers(List<CombatMarker> all) =>
     all.where((m) => markerSwatchColor(m.markerType) != null).toList();
 
@@ -465,6 +466,10 @@ Color? markerSwatchColor(CombatMarkerType type) {
       return openMarkerColor;
     case CombatMarkerType.staggered:
       return staggeredMarkerColor;
+    case CombatMarkerType.goaded:
+      return goadedMarkerColor;
+    case CombatMarkerType.challengerMark:
+      return challengerMarkColor;
     default:
       return null;
   }
@@ -500,9 +505,10 @@ class _StatusRow extends StatelessWidget {
             context,
             color: markerSwatchColor(marker.markerType)!,
             charged: marker.markerType.isChargeLike,
-            label: marker.stacks > 1
-                ? '${marker.markerType.label} ${marker.stacks}'
-                : marker.markerType.label,
+            label:
+                marker.markerType == CombatMarkerType.open && marker.stacks > 1
+                    ? '${marker.markerType.label} ${marker.stacks}'
+                    : marker.markerType.label,
           ),
       ],
     );
@@ -564,6 +570,10 @@ class _PlayerBuffs extends StatelessWidget {
         return 'Shield ${effect.magnitude.round()}';
       case StatusEffectType.warCry:
         return 'War Cry +${(effect.magnitude * 100).round()}%';
+      case StatusEffectType.retaliate:
+        return 'Retaliate ${(effect.magnitude * 100).round()}%';
+      case StatusEffectType.challengersMark:
+        return 'Mark +${(effect.magnitude * 100).round()}%';
       default:
         return effect.effectType.label;
     }

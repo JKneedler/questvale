@@ -559,12 +559,22 @@ class StatusEffectService {
   }
 
   // The +% damage [ownerId]'s own self-buffs add to every hit's pool (War
-  // Cry; later Frenzy and Momentum). One line, read once per cast.
+  // Cry with its Rising Fury stacks, Challenger's Mark; later Frenzy and
+  // Momentum). One line, read once per cast.
   Future<double> selfBuffDamageBonus(String ownerId) async {
-    final warCry = await statusEffectRepository.getInstance(
-        ownerId, StatusEffectType.warCry);
-    return warCry?.magnitude ?? 0;
+    var total = 0.0;
+    for (final buff in damageSelfBuffs) {
+      final instance = await statusEffectRepository.getInstance(ownerId, buff);
+      total += instance?.magnitude ?? 0;
+    }
+    return total;
   }
+
+  // Self-buffs whose magnitude is a +% damage line.
+  static const damageSelfBuffs = [
+    StatusEffectType.warCry,
+    StatusEffectType.challengersMark,
+  ];
 
   // Pushes [buff]'s end on [targetId] back by [extra] (Undying
   // Ascendance), storing [magnitude] on it. No-op without the buff.
@@ -1376,11 +1386,15 @@ class StatusEffectService {
     final stacks = await poisonStacks(attackerId);
     final lingeringCold =
         await getMarker(attackerId, CombatMarkerType.lingeringCold);
+    final goaded = await getMarker(attackerId, CombatMarkerType.goaded);
     return [
       if (stacks > 0) poisonDamageReduction(stacks, venomPotency: venomPotency),
       // Lingering Cold (Ice Spike's Mastery): the attacker's first attack
       // after its Freeze is weakened; the marker clears with that attack.
       if (lingeringCold != null) lingeringCold.stacks / 100,
+      // Goad (Provoke's Mastery): the pulled attack is weakened; Rage
+      // still counts its full size.
+      if (goaded != null) goaded.stacks / 100,
     ];
   }
 
@@ -1601,11 +1615,16 @@ class StatusEffectService {
     final throughShield = await absorbDamage(characterId, tickDamage);
     final Character character =
         await characterRepository.getCharacterById(characterId);
-    final newHealth = max(0, character.currentHealth - throughShield);
+    var newHealth = max(0, character.currentHealth - throughShield);
     final lost = character.currentHealth - newHealth;
     if (lost > 0) {
-      await characterRepository
+      final hurt = await characterRepository
           .updateCharacter(character.copyWith(currentHealth: newHealth));
+      // A class's last stand (the Warrior's Unyielding).
+      if (newHealth <= 0) {
+        final saved = await hooks.saveFromDeath(this, hurt);
+        if (saved != null) newHealth = saved.currentHealth;
+      }
     }
     await _afterTick(due, effectType, at, newHealth <= 0);
     return lost;

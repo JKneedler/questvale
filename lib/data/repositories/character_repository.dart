@@ -511,6 +511,8 @@ class CharacterRepository {
     return WarriorRage(
       characterId: characterId,
       rage: maps[0][WarriorRage.rageColumnName] as int? ?? 0,
+      unyieldingUsed:
+          (maps[0][WarriorRage.unyieldingUsedColumnName] as int? ?? 0) == 1,
     );
   }
 

@@ -55,6 +55,13 @@ import 'package:questvale/data/skills/war_cry.dart';
 import 'package:questvale/data/skills/hot_blooded.dart';
 import 'package:questvale/data/skills/battle_hardened.dart';
 import 'package:questvale/data/skills/battle_sense.dart';
+import 'package:questvale/data/skills/bloodletting.dart';
+import 'package:questvale/data/skills/bloodlust.dart';
+import 'package:questvale/data/skills/challenge.dart';
+import 'package:questvale/data/skills/cleave.dart';
+import 'package:questvale/data/skills/punish.dart';
+import 'package:questvale/data/skills/retaliate.dart';
+import 'package:questvale/data/skills/unyielding.dart';
 import 'package:questvale/services/mastery_service.dart';
 
 // Both directions of a registry check between skills.json and a
@@ -117,6 +124,11 @@ class SkillService {
     'warrior-1-brace',
     'warrior-1-reckless_swing',
     'warrior-1-war_cry',
+    'warrior-2-punish',
+    'warrior-2-challenge',
+    'warrior-2-cleave',
+    'warrior-2-retaliate',
+    'warrior-2-bloodletting',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -138,6 +150,8 @@ class SkillService {
     'warrior-1-hot_blooded',
     'warrior-1-battle_hardened',
     'warrior-2-battle_sense',
+    'warrior-2-bloodlust',
+    'warrior-2-unyielding',
   };
 
   SkillService({required this.gameData}) {
@@ -262,6 +276,16 @@ class SkillService {
         return RecklessSwing(data: skillData, level: level);
       case 'warrior-1-war_cry':
         return WarCry(data: skillData, level: level);
+      case 'warrior-2-punish':
+        return Punish(data: skillData, level: level);
+      case 'warrior-2-challenge':
+        return Challenge(data: skillData, level: level);
+      case 'warrior-2-cleave':
+        return Cleave(data: skillData, level: level);
+      case 'warrior-2-retaliate':
+        return Retaliate(data: skillData, level: level);
+      case 'warrior-2-bloodletting':
+        return Bloodletting(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -309,6 +333,10 @@ class SkillService {
         return BattleHardened(data: skillData, level: level);
       case 'warrior-2-battle_sense':
         return BattleSense(data: skillData, level: level);
+      case 'warrior-2-bloodlust':
+        return Bloodlust(data: skillData, level: level);
+      case 'warrior-2-unyielding':
+        return Unyielding(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

@@ -754,7 +754,9 @@
     "apCost": 1,
     "cooldown": 0,
     "targetingType": 1,
-    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }]
+    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }],
+    "masteryName": "Counter Slash",
+    "masteryDescription": "Slash can spend Openings: on an Open target it gets half the counter bonus (all of it with 3 tokens)."
   },
   {
     "id": "warrior-1-provoke",
@@ -769,7 +771,9 @@
     "cooldown": 2,
     "targetingType": 1,
     "effects": [
-    ]
+    ],
+    "masteryName": "Goad",
+    "masteryDescription": "The pulled attack deals 25% less damage (50% with 3 tokens) but still gives full Rage."
   },
   {
     "id": "warrior-1-heavy_blow",
@@ -785,7 +789,9 @@
     "targetingType": 1,
     "effects": [
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
-    ]
+    ],
+    "masteryName": "Relentless",
+    "masteryDescription": "If Heavy Blow kills its target, its cooldown resets. Tokens make the next Heavy Blow after a reset deal up to 50% more."
   },
   {
     "id": "warrior-1-brace",
@@ -799,7 +805,9 @@
     "apCost": 2,
     "cooldown": 6,
     "targetingType": 0,
-    "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.05 }]
+    "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.05 }],
+    "masteryName": "Spiked Guard",
+    "masteryDescription": "Hits on Brace's shield strike back for 30% of the damage it absorbed (60% with 3 tokens). Ignores Armor, never crits."
   },
   {
     "id": "warrior-1-reckless_swing",
@@ -816,7 +824,9 @@
     "rage": { "cost": 30 },
     "effects": [
       { "kind": 0, "baseValue": 2.0, "valueScaler": 0.375, "damageType": 0 }
-    ]
+    ],
+    "masteryName": "Blood Guard",
+    "masteryDescription": "Healing past max HP becomes a Shield: half of the overflow (all of it with 3 tokens), up to max HP."
   },
   {
     "id": "warrior-1-war_cry",
@@ -838,7 +848,9 @@
         "valueScaler": 0.05,
         "statusEffectType": 13
       }
-    ]
+    ],
+    "masteryName": "Rising Fury",
+    "masteryDescription": "While War Cry lasts, each enemy attack on you adds +3% damage to it, up to +15% (+30% with 3 tokens)."
   },
   {
     "id": "warrior-1-hot_blooded",
@@ -897,6 +909,134 @@
         "baseValue": 0.3,
         "valueScaler": 0.05,
         "statModifierType": 26
+      }
+    ]
+  },
+  {
+    "id": "warrior-2-punish",
+    "class": 0,
+    "tier": 2,
+    "name": "Punish",
+    "description": "Deal x% Physical damage to one enemy. On an Open target, also Staggers it: its next attack is pushed back 2h.",
+    "iconPath": "images/skills/warrior_punish.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 3,
+    "targetingType": 1,
+    "rage": { "cost": 20 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.6, "valueScaler": 0.3, "damageType": 0 }
+    ],
+    "masteryName": "Exploit",
+    "masteryDescription": "If Punish kills an Open target, its Opening jumps to another enemy (up to 3 with 3 tokens)."
+  },
+  {
+    "id": "warrior-2-challenge",
+    "class": 0,
+    "tier": 2,
+    "name": "Challenge",
+    "description": "Every enemy's next attack is pulled 3h sooner (never sooner than 5 minutes from now).",
+    "iconPath": "images/skills/warrior_challenge.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 6,
+    "targetingType": 2,
+    "masteryName": "Challenger's Mark",
+    "masteryDescription": "The enemy with the biggest pulled attack is Marked. When its hit lands, you gain +10% damage for 12h (+20% with 3 tokens)."
+  },
+  {
+    "id": "warrior-2-cleave",
+    "class": 0,
+    "tier": 2,
+    "name": "Cleave",
+    "description": "Deal x% Physical damage to all enemies, spending every Opening it hits.",
+    "iconPath": "images/skills/warrior_cleave.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 6,
+    "targetingType": 2,
+    "rage": { "cost": 30 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.2, "valueScaler": 0.2, "damageType": 0 }
+    ],
+    "masteryName": "Sweeping Punish",
+    "masteryDescription": "Cleave Staggers every Open target it hits: its next attack is pushed back 2h (4h with 3 tokens)."
+  },
+  {
+    "id": "warrior-2-retaliate",
+    "class": 0,
+    "tier": 2,
+    "name": "Retaliate",
+    "description": "For 12h, each enemy attack on you strikes back for x% of its full size. Ignores Armor, never crits.",
+    "iconPath": "images/skills/warrior_retaliate.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 12,
+    "targetingType": 0,
+    "rage": { "cost": 30 },
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.3,
+        "valueScaler": 0.075,
+        "statusEffectType": 15
+      }
+    ],
+    "masteryName": "Wrath",
+    "masteryDescription": "Retaliation also strikes every other enemy for 25% of its damage (50% with 3 tokens)."
+  },
+  {
+    "id": "warrior-2-bloodletting",
+    "class": 0,
+    "tier": 2,
+    "name": "Bloodletting",
+    "description": "Lose 15% of your current HP (never below 1) and gain Rage as if hit for that amount.",
+    "iconPath": "images/skills/warrior_bloodletting.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 4,
+    "targetingType": 0,
+    "masteryName": "Sanguine Rush",
+    "masteryDescription": "For 3h after Bloodletting, your lifesteal is doubled (6h with 3 tokens)."
+  },
+  {
+    "id": "warrior-2-bloodlust",
+    "class": 0,
+    "tier": 2,
+    "name": "Bloodlust",
+    "description": "+1% damage for every 2% of HP you're missing, up to x%.",
+    "iconPath": "images/skills/warrior_bloodlust.png",
+    "buttonColor": 1,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.3,
+        "valueScaler": 0.05,
+        "statModifierType": 40
+      }
+    ]
+  },
+  {
+    "id": "warrior-2-unyielding",
+    "class": 0,
+    "tier": 2,
+    "name": "Unyielding",
+    "description": "Once per quest, a blow that would knock you out leaves you at 1 HP and heals x% of max HP.",
+    "iconPath": "images/skills/warrior_unyielding.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.05,
+        "valueScaler": 0.0375,
+        "statModifierType": 41
       }
     ]
   }

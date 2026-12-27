@@ -179,6 +179,8 @@ class CombatService {
   List<double> _castLines = const [];
   // The skill being cast (for ClassCombatHooks.castHitMultiplier).
   SkillData? _castSkill;
+  // Lifesteal × this during the cast (Sanguine Rush doubles it).
+  double _lifestealMultiplier = 1;
   bool _deepColdOn = false;
   PlayerCombatStats? _castStats;
   // Frostfire Ascendance (Tier 5): while the buff is on, each Fire or Ice
@@ -306,15 +308,15 @@ class CombatService {
     // Warrior self-buffs (War Cry): one pooled line for every hit.
     final selfBuffs =
         await statusEffectService.selfBuffDamageBonus(updatedCharacter.id);
-    final lowHealth = lowHealthLine(updatedCharacter.currentHealth,
-        playerCombatStats.maxHealth, playerCombatStats.statModifierStats);
     _castLines = [
       if (cadence > 0) cadence,
       if (balance > 0) balance,
       if (selfBuffs > 0) selfBuffs,
-      if (lowHealth > 0) lowHealth,
+      ...healthLines(updatedCharacter.currentHealth,
+          playerCombatStats.maxHealth, playerCombatStats.statModifierStats),
     ];
     _castSkill = skillData;
+    _lifestealMultiplier = await lifestealMultiplierFor(updatedCharacter.id);
     _ascendShare = await _ascendanceShare(updatedCharacter.id);
     _undyingCap = undyingCapFor(character);
     // Area skills (and any list of targets) only hit enemies still alive.
@@ -326,6 +328,7 @@ class CombatService {
     _hooks = ClassCombatHooks.none;
     _castLines = const [];
     _castSkill = null;
+    _lifestealMultiplier = 1;
     _deepColdOn = false;
     _castStats = null;
     _ascendShare = 0;
@@ -581,6 +584,37 @@ class CombatService {
   }
 
   static const lowHealthThreshold = 0.5;
+
+  // Bloodlust (Warrior Tier 2 passive): +1% damage per 2% of HP missing,
+  // up to [cap] (0 without the passive). Pure.
+  static double bloodlustLine(int currentHealth, int maxHealth, double cap) {
+    if (cap <= 0 || maxHealth <= 0) return 0;
+    final missing = (1 - currentHealth / maxHealth).clamp(0.0, 1.0);
+    return min(cap, missing / 2).toDouble();
+  }
+
+  // The +% lines that depend on the player's HP right now: Low-Health
+  // Damage % and Bloodlust. Cast hits read them once per cast; strike-backs
+  // when they fire. Pure.
+  static List<double> healthLines(
+      int currentHealth, int maxHealth, PlayerStatModifierStats stats) {
+    final low = lowHealthLine(currentHealth, maxHealth, stats);
+    final lust = bloodlustLine(currentHealth, maxHealth, stats.bloodlustCap);
+    return [if (low > 0) low, if (lust > 0) lust];
+  }
+
+  // Sanguine Rush (Bloodletting's Mastery) doubles lifesteal while it
+  // lasts: × 2 with the buff on [ownerId], else × 1.
+  Future<double> lifestealMultiplierFor(String ownerId) async =>
+      await statusEffectService.statusEffectRepository
+                  .getInstance(ownerId, StatusEffectType.sanguineRush) !=
+              null
+          ? 2
+          : 1;
+
+  // Lifesteal and skill heals banked so far this cast (healed when the
+  // cast ends). Blood Guard reads it to find the overflow.
+  int get pendingHeal => _pendingLifestealHeal;
 
   // A cast hit on one enemy: rolls crit (one roll per target, so an area
   // hit rolls for each target — B10), resolves the hit against the
@@ -1021,8 +1055,8 @@ class CombatService {
         await statusEffectService.absorbDamage(enemy.id, damage);
     final resolved = resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
-    final heal = DamageFormula.lifestealFor(
-        resolved.result.damageDone, playerCombatStats.lifeSteal,
+    final heal = DamageFormula.lifestealFor(resolved.result.damageDone,
+        playerCombatStats.lifeSteal * _lifestealMultiplier,
         source: source);
     _pendingLifestealHeal += heal;
     if (resolved.result.didKill) {

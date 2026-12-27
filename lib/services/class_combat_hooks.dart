@@ -63,6 +63,13 @@ class ClassCombatHooks {
           CombatService combat, PlayerHitEvent event) async =>
       PlayerHitOutcome.none;
 
+  // A hit or DoT tick just left [downed] (already saved at 0 HP) for dead.
+  // A class that can survive it (the Warrior's Unyielding) saves the
+  // character with its new HP and returns it; null lets it fall.
+  Future<Character?> saveFromDeath(
+          StatusEffectService statuses, Character downed) async =>
+      null;
+
   // An enemy's DoT ticked on the player for [rawTick] (its size before
   // Armor/resist and the shield). The Warrior gains Rage from it.
   Future<void> onPlayerDotTick(

@@ -433,6 +433,7 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
           if (scorch is Scorch) return (scorch.weaknessAmount * 100).round();
         }
         if (status == DevStatus.warCry) return 40;
+        if (status == DevStatus.retaliate) return 60;
         return 20;
       case DevStrength.amount:
         return (stats.maxHealth * 0.2).round();

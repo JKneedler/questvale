@@ -235,7 +235,15 @@ String effectChipLabel(StatusEffectInstance effect) {
   return type.label;
 }
 
-// A marker chip's text: "Open x2", "Dormant Toxin x5", else the name.
-String markerChipLabel(CombatMarker marker) => marker.stacks > 1
-    ? '${marker.markerType.label} x${marker.stacks}'
-    : marker.markerType.label;
+// A marker chip's text: "Open x2", "Dormant Toxin x5", "Goaded −25%",
+// "Marked +10%", else the name.
+String markerChipLabel(CombatMarker marker) {
+  final type = marker.markerType;
+  if (type == CombatMarkerType.goaded) {
+    return '${type.label} −${marker.stacks}%';
+  }
+  if (type == CombatMarkerType.challengerMark) {
+    return '${type.label} +${marker.stacks}%';
+  }
+  return marker.stacks > 1 ? '${type.label} x${marker.stacks}' : type.label;
+}

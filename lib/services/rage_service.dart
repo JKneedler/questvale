@@ -135,13 +135,20 @@ class RageService {
 
   // Sets the bar (developer tools), clamped to 0–cap.
   Future<WarriorRage> set(String characterId, int rage) async {
-    final updated = WarriorRage(
-        characterId: characterId, rage: rage.clamp(0, WarriorRage.cap));
+    final updated = (await rageOf(characterId))
+        .copyWith(rage: rage.clamp(0, WarriorRage.cap).toInt());
     await characterRepository.updateWarriorRage(updated);
     return updated;
   }
 
   // Rage resets to 0 when the quest ends (cleared, fled or dead — vault:
-  // Skills Overview, class-resource lifetime).
-  Future<void> empty(String characterId) => set(characterId, 0);
+  // Skills Overview, class-resource lifetime), and Unyielding is ready
+  // again.
+  Future<void> empty(String characterId) => characterRepository
+      .updateWarriorRage(WarriorRage(characterId: characterId));
+
+  // Unyielding's once-per-quest use.
+  Future<void> markUnyieldingUsed(String characterId) async =>
+      characterRepository.updateWarriorRage(
+          (await rageOf(characterId)).copyWith(unyieldingUsed: true));
 }
