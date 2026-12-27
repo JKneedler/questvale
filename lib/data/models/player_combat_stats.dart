@@ -131,6 +131,12 @@ class PlayerCombatStats {
       1 - statModifierStats.tenacityPercentage.clamp(0.0, tenacityCap);
   // Venom Potency %: grows Poison's weakening of enemy attacks.
   double get venomPotency => statModifierStats.venomPotencyMultiplier;
+
+  // The most Burn stacks the player's Burns hold: 10, 15 with Eternal Flame
+  // (vault: Mage skill tree, Tier 5).
+  int get burnStackCap =>
+      StatusEffectType.burn.stackCap +
+      statModifierStats.burnStackCapBonus.round();
   double get armor => statModifierStats.baseArmor;
   // × (1 + Shield Strength %) on every shield the player gains (gear and
   // Kindling Spirit; vault: Mage skill tree).

@@ -7,6 +7,12 @@ import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/arcane_bolt.dart';
 import 'package:questvale/data/skills/blizzard.dart';
 import 'package:questvale/data/skills/convergence.dart';
+import 'package:questvale/data/skills/pyroclasm.dart';
+import 'package:questvale/data/skills/absolute_zero.dart';
+import 'package:questvale/data/skills/frostfire_ascendance.dart';
+import 'package:questvale/data/skills/eternal_flame.dart';
+import 'package:questvale/data/skills/rime_eternal.dart';
+import 'package:questvale/data/skills/perfect_balance.dart';
 import 'package:questvale/data/skills/hearthfire.dart';
 import 'package:questvale/data/skills/inferno.dart';
 import 'package:questvale/data/skills/thermal_overload.dart';
@@ -92,6 +98,9 @@ class SkillService {
     'mage-4-inferno',
     'mage-4-blizzard',
     'mage-4-convergence',
+    'mage-5-pyroclasm',
+    'mage-5-absolute_zero',
+    'mage-5-frostfire_ascendance',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -107,6 +116,9 @@ class SkillService {
     'mage-4-hearthfire',
     'mage-4-winters_heart',
     'mage-4-thermal_overload',
+    'mage-5-eternal_flame',
+    'mage-5-rime_eternal',
+    'mage-5-perfect_balance',
   };
 
   SkillService({required this.gameData}) {
@@ -213,6 +225,12 @@ class SkillService {
         return Blizzard(data: skillData, level: level);
       case 'mage-4-convergence':
         return Convergence(data: skillData, level: level);
+      case 'mage-5-pyroclasm':
+        return Pyroclasm(data: skillData, level: level);
+      case 'mage-5-absolute_zero':
+        return AbsoluteZero(data: skillData, level: level);
+      case 'mage-5-frostfire_ascendance':
+        return FrostfireAscendance(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -248,6 +266,12 @@ class SkillService {
         return WintersHeart(data: skillData, level: level);
       case 'mage-4-thermal_overload':
         return ThermalOverload(data: skillData, level: level);
+      case 'mage-5-eternal_flame':
+        return EternalFlame(data: skillData, level: level);
+      case 'mage-5-rime_eternal':
+        return RimeEternal(data: skillData, level: level);
+      case 'mage-5-perfect_balance':
+        return PerfectBalance(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

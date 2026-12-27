@@ -170,7 +170,11 @@ enum StatusEffectType {
   // It ticks every 3h on the shared tick engine, hitting every enemy for
   // magnitude raw Ice damage; stacks hold its % bonus against Slowed or
   // Frozen enemies (Blizzard's rule). Self-firing: no crit, no reactions.
-  whiteout;
+  whiteout,
+  // Frostfire Ascendance (Tier 5): for 12h every Fire or Ice hit you cast
+  // gains the other element's part. magnitude = time Undying Ascendance
+  // has added so far (ms).
+  ascendance;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -179,7 +183,8 @@ enum StatusEffectType {
   // Status Duration and Tenacity never touch these.
   bool get isSelfBuff =>
       this == StatusEffectType.hoarfrostAegis ||
-      this == StatusEffectType.cadence;
+      this == StatusEffectType.cadence ||
+      this == StatusEffectType.ascendance;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -271,6 +276,7 @@ enum StatusEffectType {
         StatusEffectType.hoarfrostAegis: 'Hoarfrost Aegis',
         StatusEffectType.cadence: 'Cadence',
         StatusEffectType.whiteout: 'Whiteout',
+        StatusEffectType.ascendance: 'Frostfire Ascendance',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -290,5 +296,6 @@ enum StatusEffectType {
         StatusEffectType.hoarfrostAegis: const Color(0xff3DA9FF),
         StatusEffectType.cadence: null,
         StatusEffectType.whiteout: const Color(0xff3DA9FF),
+        StatusEffectType.ascendance: null,
       }[this];
 }

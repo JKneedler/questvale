@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:questvale/data/models/player_stat_modifier_stats.dart';
 
 import 'package:collection/collection.dart';
 import 'package:questvale/data/models/character.dart';
@@ -160,6 +161,16 @@ class CombatService {
   List<double> _castLines = const [];
   bool _deepColdOn = false;
   PlayerCombatStats? _castStats;
+  // Frostfire Ascendance (Tier 5): while the buff is on, each Fire or Ice
+  // cast hit also lands the other element's part at this share of its
+  // multiplier (0 = off). _ascending guards the added part from adding one
+  // of its own; _inHybrid skips casts that are already hybrid.
+  double _ascendShare = 0;
+  bool _ascending = false;
+  bool _inHybrid = false;
+  // Undying Ascendance (its Mastery): how far reactions may extend the
+  // buff in total (zero without the Mastery).
+  Duration _undyingCap = Duration.zero;
   late CharacterRepository characterRepository;
   late EnemyRepository enemyRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
@@ -255,7 +266,11 @@ class CombatService {
     _deepColdOn = character.skills.any((s) => s.skillId == deepColdSkillId);
     final cadence = await _advanceCadence(
         updatedCharacter, skillData, playerCombatStats, encounterId);
-    _castLines = [if (cadence > 0) cadence];
+    final balance = await _perfectBalanceLine(
+        updatedCharacter, playerCombatStats.statModifierStats);
+    _castLines = [if (cadence > 0) cadence, if (balance > 0) balance];
+    _ascendShare = await _ascendanceShare(updatedCharacter.id);
+    _undyingCap = undyingCapFor(character);
     // Area skills (and any list of targets) only hit enemies still alive.
     final living = targets.where((e) => e.currentHealth > 0).toList();
     await skill.execute(this, playerCombatStats, living, context);
@@ -266,6 +281,8 @@ class CombatService {
     _castLines = const [];
     _deepColdOn = false;
     _castStats = null;
+    _ascendShare = 0;
+    _undyingCap = Duration.zero;
     final reactions = _reactions;
     _reactions = [];
     if (_pendingLifestealHeal > 0) {
@@ -558,8 +575,102 @@ class CombatService {
     final result = await _landOnEnemy(damage, enemy, playerCombatStats,
         source: DamageSource.cast, isCrit: crit);
     if (_reactionsOn && damage > 0) await _react(enemyId, damageType);
+    if (!result.didKill) {
+      await _ascend(damageData, playerCombatStats, enemyId, crit,
+          extraDamageLines: extraDamageLines, armorPiercing: armorPiercing);
+    }
     return result;
   }
+
+  static const ascendanceSkillId = 'mage-5-frostfire_ascendance';
+  static const perfectBalanceSkillId = 'mage-5-perfect_balance';
+  static const undyingStep = Duration(minutes: 30);
+
+  // The other element's part for a Fire or Ice hit under Ascendance (null
+  // for anything else). Pure.
+  static SkillDamageType? ascendedType(SkillDamageType hit) {
+    switch (hit) {
+      case SkillDamageType.fire:
+        return SkillDamageType.ice;
+      case SkillDamageType.ice:
+        return SkillDamageType.fire;
+      default:
+        return null;
+    }
+  }
+
+  // Frostfire Ascendance: the added part is a cast hit with the same crit,
+  // so it reacts; it adds no part of its own and generates no mote.
+  Future<void> _ascend(DamageData hit, PlayerCombatStats playerCombatStats,
+      String enemyId, bool crit,
+      {Iterable<double> extraDamageLines = const [],
+      double armorPiercing = 0}) async {
+    if (_ascendShare <= 0 || _ascending || _inHybrid) return;
+    final other = ascendedType(hit.damageType);
+    if (other == null) return;
+    _ascending = true;
+    try {
+      await applyDamage(
+        DamageData(
+            damageMultiplier: hit.damageMultiplier * _ascendShare,
+            damageType: other),
+        playerCombatStats,
+        enemyId,
+        isCrit: crit,
+        extraDamageLines: extraDamageLines,
+        armorPiercing: armorPiercing,
+      );
+    } finally {
+      _ascending = false;
+    }
+  }
+
+  // The added part's share while [casterId] is Ascendant (the buff's
+  // stacks hold it as a percent), else 0.
+  Future<double> _ascendanceShare(String casterId) async {
+    final buff = await statusEffectService.statusEffectRepository
+        .getInstance(casterId, StatusEffectType.ascendance);
+    return buff == null ? 0 : buff.stacks / 100;
+  }
+
+  // Undying Ascendance's extension cap for [caster]: 6h → 9h (token
+  // steps) with a Mastered Ascendance, else zero.
+  static Duration undyingCapFor(Character caster) {
+    final owned =
+        caster.skills.firstWhereOrNull((s) => s.skillId == ascendanceSkillId);
+    if (owned == null) return Duration.zero;
+    final mastery = SkillMastery.of(owned);
+    if (!mastery.isMastered) return Duration.zero;
+    return Duration(minutes: (mastery.tokenStep(6, 9) * 60).round());
+  }
+
+  // Undying Ascendance: [addedMs] already added, so this reaction's step,
+  // trimmed to the cap. Pure.
+  static Duration undyingExtension(int addedMs, Duration cap) {
+    final left = cap.inMilliseconds - addedMs;
+    if (left <= 0) return Duration.zero;
+    return Duration(
+        milliseconds: left < undyingStep.inMilliseconds
+            ? left
+            : undyingStep.inMilliseconds);
+  }
+
+  // Perfect Balance (Tier 5 passive): +x% on this cast's hits while the
+  // bank holds equal Fire and Ice, at least one each.
+  Future<double> _perfectBalanceLine(
+      Character caster, PlayerStatModifierStats stats) async {
+    if (stats.perfectBalanceDamage <= 0 ||
+        caster.characterClass != CharacterClass.mage) {
+      return 0;
+    }
+    final motes = await characterRepository.getMageMotes(caster.id);
+    return perfectBalanceBonus(
+        motes.fireMotes, motes.iceMotes, stats.perfectBalanceDamage);
+  }
+
+  // Pure.
+  static double perfectBalanceBonus(int fire, int ice, double bonus) =>
+      fire >= 1 && fire == ice ? bonus : 0;
 
   // Blazing Spirit's +% line for a Fire cast hit: [perEnemy] for each
   // living enemy in the fight that's Burning, up to BlazingSpirit's 3.
@@ -647,6 +758,8 @@ class CombatService {
     // Thermal Overload (Tier 4 passive): the reaction also deals a modest
     // share of attack power, in the hit's element, as self-firing damage
     // (so it can't crit or react again).
+    await _undying(caster.id);
+
     final share = _castStats?.statModifierStats.reactionDamage ?? 0;
     if (share > 0) {
       final target = await enemyRepository.getEnemyById(enemyId);
@@ -663,6 +776,34 @@ class CombatService {
     }
   }
 
+  // The class hooks of the cast in progress (none outside one), for
+  // skills that end statuses with knock-on damage (Sundering Cold).
+  ClassCombatHooks get castHooks => _hooks;
+
+  // Banks lifesteal for self-firing [damageDone] landed outside
+  // applySelfFiringDamage during a cast (an Absolute Zero shatter set off
+  // by Shatter); castSkill heals it with the rest.
+  void bankSelfFiringLifesteal(
+      int damageDone, PlayerCombatStats playerCombatStats) {
+    _pendingLifestealHeal += DamageFormula.lifestealFor(
+        damageDone, playerCombatStats.lifeSteal,
+        source: DamageSource.selfFiring);
+  }
+
+  // Undying Ascendance: a reaction while Ascendant pushes the buff's end
+  // back 30 min, up to the cap; the buff's magnitude counts what's added.
+  Future<void> _undying(String casterId) async {
+    if (_ascendShare <= 0 || _undyingCap == Duration.zero) return;
+    final buff = await statusEffectService.statusEffectRepository
+        .getInstance(casterId, StatusEffectType.ascendance);
+    if (buff == null) return;
+    final step = undyingExtension(buff.magnitude.round(), _undyingCap);
+    if (step == Duration.zero) return;
+    await statusEffectService.extendSelfBuff(
+        casterId, StatusEffectType.ascendance, step,
+        magnitude: buff.magnitude + step.inMilliseconds);
+  }
+
   // A hybrid cast on one enemy: one crit roll for the whole cast, then
   // each part lands on its own (see computeHybridHitDamages). Returns one
   // result per part.
@@ -677,11 +818,17 @@ class CombatService {
     final crit = isCrit ??
         await rollCritOn(enemyId, playerCombatStats, bonus: critChanceBonus);
     final results = <DamageResult>[];
-    for (final part in parts) {
-      final result = await applyDamage(part, playerCombatStats, enemyId,
-          isCrit: crit, extraDamageLines: extraDamageLines);
-      results.add(result);
-      if (result.didKill) break;
+    final wasHybrid = _inHybrid;
+    _inHybrid = true;
+    try {
+      for (final part in parts) {
+        final result = await applyDamage(part, playerCombatStats, enemyId,
+            isCrit: crit, extraDamageLines: extraDamageLines);
+        results.add(result);
+        if (result.didKill) break;
+      }
+    } finally {
+      _inHybrid = wasHybrid;
     }
     return results;
   }

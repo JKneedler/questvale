@@ -45,6 +45,7 @@ class FrostfireBrand extends BaseActiveSkill {
       tickDamage: BaseActiveSkill.burnTickDamage(
           combatService, playerCombatStats, target),
       applicationDuration: BaseActiveSkill.burnDuration,
+      stackCap: playerCombatStats.burnStackCap,
       durationMultiplier:
           playerCombatStats.statusDurationMultiplier * durationScale,
       charges: charges,

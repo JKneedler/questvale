@@ -22,7 +22,14 @@ enum CombatMarkerType {
   // the Mastered Ice Spike Freezes an enemy, so its first attack after the
   // Freeze ends is weakened. Stacks hold the weakening in percent (50–80);
   // cleared when the enemy attacks.
-  lingeringCold;
+  lingeringCold,
+  // Mage (Absolute Zero, Tier 5): set on each enemy it Freezes. When that
+  // Freeze ends the enemy shatters for stacks (raw Ice damage per hour it
+  // was Frozen) × hours. Cleared by the shatter.
+  absoluteZero,
+  // Mage (Rime Eternal, Tier 5 passive): set when the Mage Freezes an
+  // enemy; when the Freeze ends the enemy is left Slowed (charged).
+  rimeEternal;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -43,6 +50,8 @@ enum CombatMarkerType {
         return 8;
       case CombatMarkerType.lingeringCold:
         return 100;
+      case CombatMarkerType.absoluteZero:
+        return 1 << 30;
       default:
         return 1;
     }
@@ -55,6 +64,8 @@ enum CombatMarkerType {
         CombatMarkerType.thawed: 'Thawed',
         CombatMarkerType.dormantToxin: 'Dormant Toxin',
         CombatMarkerType.lingeringCold: 'Lingering Cold',
+        CombatMarkerType.absoluteZero: 'Absolute Zero',
+        CombatMarkerType.rimeEternal: 'Rime',
       }[this]!;
 }
 

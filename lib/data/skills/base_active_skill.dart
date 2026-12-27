@@ -115,7 +115,7 @@ abstract class BaseActiveSkill {
             percentOfAttackPower: percentOfAttackPower),
         applicationDuration: burnDuration,
         stacks: stacks,
-        stackCap: stackCap,
+        stackCap: stackCap ?? playerCombatStats.burnStackCap,
         durationMultiplier: playerCombatStats.statusDurationMultiplier,
       );
 

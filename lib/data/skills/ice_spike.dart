@@ -1,6 +1,7 @@
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
+import 'package:questvale/data/skills/absolute_zero.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
@@ -55,6 +56,13 @@ class IceSpike extends BaseActiveSkill {
       duration: freezeDuration,
       durationMultiplier: playerCombatStats.statusDurationMultiplier,
     );
+    // Rime Eternal (Tier 5 passive): left Slowed when this Freeze ends.
+    if (froze &&
+        context.caster.skills
+            .any((s) => s.skillId == AbsoluteZero.rimeEternalSkillId)) {
+      await combatService.statusEffectService
+          .setMarker(targettedEnemies.first.id, CombatMarkerType.rimeEternal);
+    }
     // Lingering Cold (Mastery): the enemy's first attack after this Freeze
     // is weakened by 50% → 80% (token steps). Frozen enemies can't attack,
     // so marking it now weakens exactly that attack.
