@@ -49,6 +49,10 @@ class CombatState extends Equatable {
   // reloaded alongside enemies in CombatCubit.reload().
   final Map<String, ScheduledTimer> attackTimers;
 
+  // Each enemy's next attack after damage reduction (step 0), keyed by
+  // Enemy.id: the number its nameplate shows (B10).
+  final Map<String, int> nextAttackDamage;
+
   // Real skill-cooldown timers for this encounter, keyed by skill id
   // (BaseActiveSkill.id / SkillData.id, which are the same string — see
   // CombatService.buildCooldownTimer's payload) — reloaded alongside
@@ -66,6 +70,7 @@ class CombatState extends Equatable {
     this.target = SkillTarget.none,
     this.targetingSkill,
     this.attackTimers = const {},
+    this.nextAttackDamage = const {},
     this.skillCooldowns = const {},
     this.lastEnemyDamageTaken,
   });
@@ -86,6 +91,7 @@ class CombatState extends Equatable {
     SkillTarget? target,
     BaseActiveSkill? targetingSkill,
     Map<String, ScheduledTimer>? attackTimers,
+    Map<String, int>? nextAttackDamage,
     Map<String, ScheduledTimer>? skillCooldowns,
     int? lastEnemyDamageTaken,
   }) {
@@ -95,6 +101,7 @@ class CombatState extends Equatable {
         target: target ?? this.target,
         targetingSkill: targetingSkill ?? this.targetingSkill,
         attackTimers: attackTimers ?? this.attackTimers,
+        nextAttackDamage: nextAttackDamage ?? this.nextAttackDamage,
         skillCooldowns: skillCooldowns ?? this.skillCooldowns,
         lastEnemyDamageTaken: lastEnemyDamageTaken);
   }
@@ -106,6 +113,7 @@ class CombatState extends Equatable {
         target,
         targetingSkill,
         attackTimers,
+        nextAttackDamage,
         skillCooldowns,
         lastEnemyDamageTaken,
       ];

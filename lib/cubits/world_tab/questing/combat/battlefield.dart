@@ -120,6 +120,8 @@ class _BattlefieldState extends State<Battlefield> {
                                     d.id == combatState.enemies[i].enemyDataId),
                                 attackTimer: combatState
                                     .attackTimerFor(combatState.enemies[i]),
+                                nextAttackDamage: combatState.nextAttackDamage[
+                                    combatState.enemies[i].id],
                                 onTap: () => _onEnemyTap(
                                     context, combatState, i, zone.enemies),
                                 isTargeted: combatState.status ==
@@ -159,6 +161,7 @@ class _Enemy extends StatelessWidget {
   final Enemy enemy;
   final EnemyData enemyData;
   final ScheduledTimer? attackTimer;
+  final int? nextAttackDamage;
   final VoidCallback onTap;
   final bool isTargeted;
 
@@ -166,6 +169,7 @@ class _Enemy extends StatelessWidget {
     required this.enemy,
     required this.enemyData,
     required this.attackTimer,
+    this.nextAttackDamage,
     required this.onTap,
     required this.isTargeted,
   });
@@ -233,6 +237,7 @@ class _Enemy extends StatelessWidget {
                 enemy: enemy,
                 enemyData: enemyData,
                 attackTimer: attackTimer,
+                nextAttackDamage: nextAttackDamage,
                 isTargeted: isTargeted,
               ),
           ],
@@ -249,12 +254,16 @@ class _Nameplate extends StatelessWidget {
   final Enemy enemy;
   final EnemyData enemyData;
   final ScheduledTimer? attackTimer;
+  // The attack after damage reduction (step 0); falls back to its listed
+  // damage when unknown.
+  final int? nextAttackDamage;
   final bool isTargeted;
 
   const _Nameplate({
     required this.enemy,
     required this.enemyData,
     required this.attackTimer,
+    this.nextAttackDamage,
     required this.isTargeted,
   });
 
@@ -336,7 +345,10 @@ class _Nameplate extends StatelessWidget {
               children: [
                 QvIcon(GameIcons.swords, size: 12, color: typeColor),
                 const SizedBox(width: 4),
-                Text(attack == null ? '?' : '${attack.damage}',
+                Text(
+                    attack == null
+                        ? '?'
+                        : '${nextAttackDamage ?? attack.damage}',
                     style: QvType.small
                         .copyWith(color: colorScheme.onSurface, height: 1)),
                 const Spacer(),

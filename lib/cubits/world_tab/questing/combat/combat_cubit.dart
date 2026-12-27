@@ -92,10 +92,11 @@ class CombatCubit extends Cubit<CombatState> {
       enemyDataFor: combatService.enemyDataFor,
       zoneTier: questZone.tier,
       lifeSteal: playerCombatStats.lifeSteal,
+      penetration: playerCombatStats.penetration,
     );
     if (burnLifesteal > 0) {
-      await combatService.healCharacter(reconciliation.character,
-          burnLifesteal, playerCombatStats.maxHealth);
+      await combatService.healCharacter(
+          reconciliation.character, burnLifesteal, playerCombatStats.maxHealth);
     }
     encounter = await encounterRepository.getEncounterById(encounterId);
     await playerCubit.loadCharacter();
@@ -115,6 +116,14 @@ class CombatCubit extends Cubit<CombatState> {
         .getSkillCooldownsForCharacter(character.id);
 
     final enemies = encounter.enemies;
+    final nextAttackDamage =
+        await enemyAttackSchedulingService.nextAttackFigures(
+      attackTimersByEnemyId: reconciliation.attackTimersByEnemyId,
+      enemies: enemies,
+      characterId: character.id,
+      playerCombatStats: playerCombatStats,
+      enemyDataFor: combatService.enemyDataFor,
+    );
     CombatStatus newStatus = state.status;
     if (state.status != CombatStatus.complete &&
         state.status != CombatStatus.defeated) {
@@ -135,6 +144,7 @@ class CombatCubit extends Cubit<CombatState> {
         targetingSkill: null,
         target: SkillTarget.none,
         attackTimers: reconciliation.attackTimersByEnemyId,
+        nextAttackDamage: nextAttackDamage,
         skillCooldowns: skillCooldowns,
         lastEnemyDamageTaken: reconciliation.totalDamageDealt > 0
             ? reconciliation.totalDamageDealt

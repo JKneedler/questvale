@@ -15,6 +15,19 @@ enum EnemyType {
   plant,
 }
 
+// An enemy's role in its zone (vault: Combat Overview, Attack Cadence and
+// Enemy Vocabulary). Read from an optional "role" in the zone data;
+// every enemy today is a normal one. Elite & Boss Damage % and boss
+// Ultimates key off it.
+enum EnemyRole {
+  normal,
+  elite,
+  miniBoss,
+  boss;
+
+  bool get isEliteOrBoss => this != EnemyRole.normal;
+}
+
 class EnemyData {
   final String id;
   final String name;
@@ -31,6 +44,7 @@ class EnemyData {
   // Resist % per element: −0.5 weak, 0.5 resistant, 1.0 immune. Elements
   // not listed are 0. Replaces the old immunity/resistance/weakness lists.
   final Map<DamageType, double> resists;
+  final EnemyRole role;
   final List<EnemyAttackData> attacks;
   final List<EnemyDropData> drops;
 
@@ -46,6 +60,7 @@ class EnemyData {
     required this.spawnRate,
     this.armor = 0,
     this.resists = const {},
+    this.role = EnemyRole.normal,
     required this.attacks,
     required this.drops,
   });
@@ -59,6 +74,6 @@ class EnemyData {
 
   @override
   String toString() {
-    return 'EnemyData(id: $id, name: $name, rarity: $rarity, enemyType: $enemyType, experience: $experience, health: $health, minGold: $minGold, maxGold: $maxGold, spawnRate: $spawnRate, armor: $armor, resists: $resists, attacks: $attacks, drops: $drops)';
+    return 'EnemyData(id: $id, name: $name, rarity: $rarity, enemyType: $enemyType, experience: $experience, health: $health, minGold: $minGold, maxGold: $maxGold, spawnRate: $spawnRate, armor: $armor, resists: $resists, role: $role, attacks: $attacks, drops: $drops)';
   }
 }
