@@ -143,6 +143,18 @@ void main() {
       expect(data.upgradeMaterialForTier(1)!.name, 'Copper Shard');
     });
 
+    test('every two zones step up a tier, and pay that tier\'s shard', () {
+      final zones = data.questZones;
+      for (var i = 0; i < zones.length; i++) {
+        final zone = zones[i];
+        expect(zone.tier, i ~/ 2 + 1, reason: zone.id);
+        expect(zone.completionMaterialId,
+            data.upgradeMaterialForTier(zone.tier)!.id,
+            reason: zone.id);
+      }
+      expect(zones.last.completionMaterialId, 'shadow-shard');
+    });
+
     test('Fieldlands\' completion bonus pays 2 Copper Shards', () {
       final fieldlands =
           data.questZones.firstWhere((z) => z.id == 'fieldlands');

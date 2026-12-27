@@ -75,6 +75,7 @@ class GameData {
       name: json['name'] as String,
       requiredLevel: json['requiredLevel'] as int,
       maxLevel: json['maxLevel'] as int,
+      tier: (json['tier'] as int?) ?? 1,
       minFloors: json['minFloors'] as int,
       maxFloors: json['maxFloors'] as int,
       minEncountersPerFloor: json['minEncountersPerFloor'] as int,
