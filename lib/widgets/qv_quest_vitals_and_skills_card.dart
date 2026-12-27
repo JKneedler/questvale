@@ -458,6 +458,7 @@ class _SkillContentState extends State<_SkillContent> {
               width: 62,
               height: 62,
               darkened: blocked != null,
+              mastered: skill.isMastered,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -707,6 +708,7 @@ class _CombatSkillButtonState extends State<CombatSkillButton> {
           height: widget.size,
           skillButtonColor: widget.skill.data.buttonColor,
           darkened: widget.darkened || onCooldown,
+          mastered: widget.skill.isMastered,
         ),
         if (onCooldown)
           Positioned.fill(

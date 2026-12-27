@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/skills_gear_up_cubit.dart';
@@ -133,6 +134,8 @@ class SkillSlotAssignmentList extends StatelessWidget {
                             height: 48,
                             skillIconPath: skillData.iconPath,
                             skillButtonColor: skillData.buttonColor,
+                            mastered:
+                                SkillMastery.of(characterSkill).isMastered,
                           ),
                         ),
                         const SizedBox(width: 12),

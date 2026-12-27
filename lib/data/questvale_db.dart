@@ -299,7 +299,28 @@ class QuestvaleDB {
         // only v22/v23 modifiers still need remapping.
         await migrateRemoveMotePotency(db, remapModifiers: oldVersion >= 22);
       }
-    }, version: 24);
+      if (oldVersion < 25) {
+        // Mastery progress and tokens (C10).
+        await migrateSkillMastery(db);
+      }
+    }, version: 25);
+  }
+
+  // Version 25 (C10): Mastery progress and tokens on each owned skill
+  // (vault: Skills Overview → Mastery). Existing skills start at 0 AP.
+  // Checks first, so running it twice is harmless.
+  static Future<void> migrateSkillMastery(DatabaseExecutor db) async {
+    const t = CharacterSkill.characterSkillTableName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    bool has(String name) => columns.any((c) => c['name'] == name);
+    if (!has(CharacterSkill.masteryApColumnName)) {
+      await db.execute('ALTER TABLE $t ADD COLUMN '
+          '${CharacterSkill.masteryApColumnName} INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!has(CharacterSkill.masteryTokensColumnName)) {
+      await db.execute('ALTER TABLE $t ADD COLUMN '
+          '${CharacterSkill.masteryTokensColumnName} INTEGER NOT NULL DEFAULT 0');
+    }
   }
 
   // Version 24 (Mage Tiers 2–5, C10): Mote Potency is removed from the game

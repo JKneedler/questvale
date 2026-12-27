@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/skills_gear_up_cubit.dart';
@@ -421,6 +422,7 @@ class _SkillCell extends StatelessWidget {
                   height: 60,
                   skillIconPath: skill.iconPath,
                   skillButtonColor: skill.buttonColor,
+                  mastered: owned != null && SkillMastery.of(owned).isMastered,
                 ),
               ),
             ),
@@ -574,6 +576,10 @@ class _SkillDetail extends StatelessWidget {
               ),
             for (final line in statLines) statRow(line),
           ],
+          if (owned != null && skill.type == SkillType.active) ...[
+            const SizedBox(height: 10),
+            _MasteryProgress(skill: skill, owned: owned),
+          ],
           const SizedBox(height: 10),
           _SkillAction(
             skill: skill,
@@ -582,6 +588,78 @@ class _SkillDetail extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// An owned active skill's Mastery (vault: Skills Overview → Mastery): a
+/// bar of AP spent casting it toward the threshold and what's still
+/// needed, or, once Mastered, the Mastery's name and effect.
+class _MasteryProgress extends StatelessWidget {
+  final SkillData skill;
+  final CharacterSkill owned;
+
+  const _MasteryProgress({required this.skill, required this.owned});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final mastery = SkillMastery.of(owned);
+    final name = skill.masteryName;
+    final effect = skill.masteryDescription;
+
+    final String status;
+    if (mastery.isMastered) {
+      status = name != null ? 'Mastered: $name' : 'Mastered';
+    } else if (mastery.progress >= 1) {
+      status = 'Reach LVL ${SkillMastery.requiredLevel} to master';
+    } else {
+      status = '${mastery.apSpent} / ${SkillMastery.thresholdAp} AP cast'
+          '${mastery.atRequiredLevel ? '' : '  ·  needs LVL ${SkillMastery.requiredLevel}'}';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            QvIcon(GameIcons.star,
+                size: 12,
+                color: mastery.isMastered ? goldIconColor(context) : muted),
+            const SizedBox(width: 6),
+            Text('Mastery', style: QvType.small.copyWith(color: muted)),
+            const Spacer(),
+            Text(status,
+                style: QvType.small.copyWith(color: colorScheme.onSurface)),
+          ],
+        ),
+        if (!mastery.isMastered) ...[
+          const SizedBox(height: 6),
+          QvBar(
+            currentValue: mastery.apSpent.clamp(0, SkillMastery.thresholdAp),
+            maxValue: SkillMastery.thresholdAp,
+            resource: QvBarResource.exp,
+            height: 12,
+            child: const SizedBox.shrink(),
+          ),
+        ],
+        if (effect != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            mastery.isMastered ? effect : '${name ?? 'Mastery'}: $effect',
+            style: QvType.small.copyWith(color: muted, height: 1.15),
+          ),
+        ],
+        if (mastery.isMastered)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Tokens ${mastery.activeTokens} / ${SkillMastery.maxTokens}',
+              style: QvType.small.copyWith(color: muted),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -621,10 +699,16 @@ class _SkillAction extends StatelessWidget {
       } else if (reason != null) {
         blocked = 'Needs a skill point to unlock';
       }
-    } else if (SkillProgressionService.checkUpgrade(
-            owned: true, skillPoints: character.skillPoints) !=
-        null) {
-      blocked = 'Needs a skill point to upgrade';
+    } else {
+      final reason = SkillProgressionService.checkUpgrade(
+          owned: true,
+          skillPoints: character.skillPoints,
+          currentLevel: owned!.level);
+      if (reason == SkillUpgradeBlockReason.maxLevel) {
+        blocked = 'Max level';
+      } else if (reason != null) {
+        blocked = 'Needs a skill point to upgrade';
+      }
     }
 
     if (blocked != null) {

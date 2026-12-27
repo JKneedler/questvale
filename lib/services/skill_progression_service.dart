@@ -4,6 +4,7 @@ import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/services/mastery_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -19,6 +20,7 @@ enum SkillUnlockBlockReason {
 enum SkillUpgradeBlockReason {
   notOwned,
   insufficientPoints,
+  maxLevel,
 }
 
 class SkillUnlockResult {
@@ -37,11 +39,14 @@ class SkillUpgradeResult {
   final bool wasUpgraded;
   final SkillUpgradeBlockReason? blockReason;
   final CharacterSkill? characterSkill;
+  // Reaching Lv5 with enough AP already spent Masters the skill.
+  final bool becameMastered;
 
   const SkillUpgradeResult({
     required this.wasUpgraded,
     this.blockReason,
     this.characterSkill,
+    this.becameMastered = false,
   });
 }
 
@@ -69,8 +74,7 @@ class SkillProgressionService {
   // exception, available from level 1 rather than level 0 (see the vault's
   // Skill System Overview: "Tier 1 at level 1, Tier 2 at level 20, Tier 3
   // at level 40, ...").
-  static int requiredLevelForTier(int tier) =>
-      tier <= 1 ? 1 : (tier - 1) * 20;
+  static int requiredLevelForTier(int tier) => tier <= 1 ? 1 : (tier - 1) * 20;
 
   // Pure — no DB access. Returns null when the unlock is allowed.
   static SkillUnlockBlockReason? checkUnlock({
@@ -87,15 +91,19 @@ class SkillProgressionService {
     return null;
   }
 
-  // Pure — no DB access. Returns null when the upgrade is allowed. No
-  // upper bound on the resulting level is enforced — the number of levels
-  // per skill isn't decided yet (see the vault's Skill System Overview),
-  // so upgrades stay uncapped this pass.
+  // Skills go to Lv5: every skill table runs Lv1 → Lv5, and Mastery needs
+  // max level (vault: Skills Overview → Mastery). A skill already past it
+  // (from before the cap) keeps its level.
+  static const maxSkillLevel = SkillMastery.requiredLevel;
+
+  // Pure — no DB access. Returns null when the upgrade is allowed.
   static SkillUpgradeBlockReason? checkUpgrade({
     required bool owned,
     required int skillPoints,
+    int currentLevel = 1,
   }) {
     if (!owned) return SkillUpgradeBlockReason.notOwned;
+    if (currentLevel >= maxSkillLevel) return SkillUpgradeBlockReason.maxLevel;
     if (skillPoints <= 0) return SkillUpgradeBlockReason.insufficientPoints;
     return null;
   }
@@ -127,19 +135,19 @@ class SkillProgressionService {
     await characterRepository.updateCharacter(
       character.copyWith(skillPoints: character.skillPoints - 1),
     );
-    return SkillUnlockResult(
-        wasUnlocked: true, characterSkill: characterSkill);
+    return SkillUnlockResult(wasUnlocked: true, characterSkill: characterSkill);
   }
 
   Future<SkillUpgradeResult> upgradeSkill({
     required Character character,
     required String skillId,
   }) async {
-    final owned = character.skills
-        .firstWhereOrNull((skill) => skill.skillId == skillId);
+    final owned =
+        character.skills.firstWhereOrNull((skill) => skill.skillId == skillId);
     final blockReason = checkUpgrade(
       owned: owned != null,
       skillPoints: character.skillPoints,
+      currentLevel: owned?.level ?? 1,
     );
     if (blockReason != null) {
       return SkillUpgradeResult(wasUpgraded: false, blockReason: blockReason);
@@ -150,6 +158,11 @@ class SkillProgressionService {
     await characterRepository.updateCharacter(
       character.copyWith(skillPoints: character.skillPoints - 1),
     );
-    return SkillUpgradeResult(wasUpgraded: true, characterSkill: updated);
+    return SkillUpgradeResult(
+      wasUpgraded: true,
+      characterSkill: updated,
+      becameMastered: !SkillMastery.of(owned).isMastered &&
+          SkillMastery.of(updated).isMastered,
+    );
   }
 }

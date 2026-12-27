@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
+import 'package:questvale/helpers/game_icons.dart';
 
 /// A square skill button: a raised keycap
 /// in the skill's own colour (red, blue, purple, set per skill in code)
 /// with the skill's pixel art on a dark recessed plate of the same hue in
 /// the middle — so the colour reads from the rim even when the art itself
 /// is busy, and the art keeps a consistent backdrop whether or not it has
-/// one drawn in.
+/// one drawn in. A Mastered skill (vault: Skills Overview → Mastery) gets a
+/// gold star badge on its top-right corner.
 class QvSkillButton extends StatelessWidget {
   const QvSkillButton({
     super.key,
@@ -17,6 +19,7 @@ class QvSkillButton extends StatelessWidget {
     required this.skillIconPath,
     required this.skillButtonColor,
     this.darkened = false,
+    this.mastered = false,
   });
 
   final VoidCallback? onTap;
@@ -25,6 +28,7 @@ class QvSkillButton extends StatelessWidget {
   final double? height;
   final SkillButtonColor skillButtonColor;
   final bool darkened;
+  final bool mastered;
 
   @override
   Widget build(BuildContext context) {
@@ -71,9 +75,35 @@ class QvSkillButton extends StatelessWidget {
         ),
       ),
     );
+    final badgeSize = (size * 0.32).clamp(14.0, 22.0).toDouble();
+    final marked = !mastered
+        ? button
+        : Stack(
+            clipBehavior: Clip.none,
+            children: [
+              button,
+              Positioned(
+                top: -badgeSize * 0.25,
+                right: -badgeSize * 0.25,
+                child: QvPixelBox(
+                  style: style.withRadius(3),
+                  colors: QvPixelColors(
+                    main: const Color(0xff2A2418),
+                    light: const Color(0xff4A3F28),
+                    dark: const Color(0xff120F0A),
+                  ),
+                  compact: true,
+                  padding: EdgeInsets.all(px),
+                  child: QvIcon(GameIcons.star,
+                      size: badgeSize - 2 * px - 2,
+                      color: goldIconColor(context)),
+                ),
+              ),
+            ],
+          );
     return GestureDetector(
       onTap: onTap ?? () {},
-      child: darkened ? Opacity(opacity: 0.45, child: button) : button,
+      child: darkened ? Opacity(opacity: 0.45, child: marked) : marked,
     );
   }
 }
