@@ -306,7 +306,8 @@ class _ZoneDetail extends StatelessWidget {
           child: Text(text, style: QvType.body.copyWith(color: muted)),
         );
 
-    Widget chip(String label, {QvIconData? icon, Color? iconColor}) =>
+    Widget chip(String label,
+            {QvIconData? icon, Color? iconColor, Widget? leading}) =>
         QvPixelBox(
           style: style.withRadius(5),
           colors: theme.wellColors,
@@ -316,7 +317,10 @@ class _ZoneDetail extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
+              if (leading != null) ...[
+                leading,
+                const SizedBox(width: 5),
+              ] else if (icon != null) ...[
                 QvIcon(icon, size: 12, color: iconColor ?? muted),
                 const SizedBox(width: 5),
               ],
@@ -328,6 +332,7 @@ class _ZoneDetail extends StatelessWidget {
         );
 
     final expected = QuestService.expectedRun(zone);
+    final gameData = context.read<GameData>();
     final floors = zone.minFloors == zone.maxFloors
         ? '${zone.minFloors} ${zone.minFloors == 1 ? 'floor' : 'floors'}'
         : '${zone.minFloors}-${zone.maxFloors} floors';
@@ -412,6 +417,23 @@ class _ZoneDetail extends StatelessWidget {
                             chip('~${expected.xp.round()} exp',
                                 icon: GameIcons.star,
                                 iconColor: goldIconColor(context)),
+                          // The tier's upgrade material, paid only for a
+                          // full clear (the completion bonus).
+                          for (final amount in zone.completionMaterials)
+                            chip(
+                                '${amount.quantity} '
+                                '${gameData.materialById(amount.materialId)?.name ?? amount.materialId}'
+                                ' on clear',
+                                leading: Image.asset(
+                                    gameData
+                                            .materialById(amount.materialId)
+                                            ?.image ??
+                                        '',
+                                    width: 16,
+                                    height: 16,
+                                    filterQuality: FilterQuality.none,
+                                    errorBuilder: (_, __, ___) =>
+                                        const SizedBox(width: 16))),
                         ],
                       ),
                     ],
