@@ -1,5 +1,6 @@
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/models/combat_marker.dart';
+import 'package:questvale/combat_events/combat_event.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/services/reaction_service.dart';
 import 'package:equatable/equatable.dart';
@@ -102,6 +103,15 @@ class CombatState extends Equatable {
   // lastEnemyDamageTaken): a listener turns them into the mote line.
   final List<ReactionEvent> lastReactions;
 
+  // Combat events the most recent reload saved that happened just now
+  // (one-shot, like lastReactions): the battlefield plays them as
+  // floating numbers.
+  final List<CombatEvent> liveEvents;
+
+  // When the next status tick or expiry in this fight is due, so the
+  // battlefield reloads on time and a tick plays live.
+  final DateTime? nextStatusDue;
+
   const CombatState({
     required this.enemies,
     this.status = CombatStatus.idle,
@@ -120,6 +130,8 @@ class CombatState extends Equatable {
     this.canRigSelf = false,
     this.shockSerials = const {},
     this.lastReactions = const [],
+    this.liveEvents = const [],
+    this.nextStatusDue,
   });
 
   ScheduledTimer? attackTimerFor(Enemy enemy) => attackTimers[enemy.id];
@@ -197,6 +209,8 @@ class CombatState extends Equatable {
     bool? canRigSelf,
     Map<String, int>? shockSerials,
     List<ReactionEvent>? lastReactions,
+    List<CombatEvent>? liveEvents,
+    DateTime? nextStatusDue,
   }) {
     return CombatState(
         enemies: enemies ?? this.enemies,
@@ -215,7 +229,9 @@ class CombatState extends Equatable {
         playerMarkers: playerMarkers ?? this.playerMarkers,
         canRigSelf: canRigSelf ?? this.canRigSelf,
         shockSerials: shockSerials ?? this.shockSerials,
-        lastReactions: lastReactions ?? const []);
+        lastReactions: lastReactions ?? const [],
+        liveEvents: liveEvents ?? const [],
+        nextStatusDue: nextStatusDue ?? this.nextStatusDue);
   }
 
   @override
@@ -237,5 +253,7 @@ class CombatState extends Equatable {
         canRigSelf,
         shockSerials,
         lastReactions,
+        liveEvents,
+        nextStatusDue,
       ];
 }

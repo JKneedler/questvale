@@ -1,6 +1,9 @@
 import 'package:questvale/combat_events/combat_events.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'dart:async';
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_event_repository.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/floating_numbers.dart';
 
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/reconcile_queue.dart';
@@ -134,8 +137,19 @@ class CombatCubit extends Cubit<CombatState> {
     }
     encounter = await encounterRepository.getEncounterById(encounterId);
     await playerCubit.loadCharacter();
-    // Saves what this pass (and any cast before it) recorded.
-    await CombatEvents.flush(enemyRepository.db);
+    // Saves what this pass (and any cast before it) recorded; what just
+    // happened plays as floating numbers.
+    final flushed = await CombatEvents.flush(enemyRepository.db);
+    final flushedAt = Clock.now();
+    final liveEvents = flushed.where((e) => isLiveEvent(e, flushedAt)).toList();
+    final statusTimers = (await scheduledTimerRepository
+            .getTimersByEncounterId(encounterId))
+        .where((t) =>
+            t.kind == ScheduledTimerKind.statusEffectTick ||
+            t.kind == ScheduledTimerKind.statusEffectExpiry)
+        .map((t) => t.nextTriggerAt)
+        .toList()
+      ..sort();
 
     // Real skill-cooldown timers, keyed by skill id — the one timer kind
     // this cubit surfaces directly rather than reconciling (a cooldown
@@ -238,6 +252,8 @@ class CombatCubit extends Cubit<CombatState> {
         enemyMarkers: enemyMarkers,
         playerMarkers: playerMarkers,
         canRigSelf: playerCombatStats.statModifierStats.masterOfTricks > 0,
+        liveEvents: liveEvents,
+        nextStatusDue: statusTimers.isEmpty ? null : statusTimers.first,
         lastEnemyDamageTaken:
             reconciliation.totalDamageDealt + statusResult.playerDamageTaken > 0
                 ? reconciliation.totalDamageDealt +
@@ -379,6 +395,14 @@ class CombatCubit extends Cubit<CombatState> {
       }
     }
   }
+
+  /// Live events the battlefield played as numbers: the recap won't
+  /// repeat them.
+  Future<void> markEventsSeen(List<CombatEvent> events) =>
+      CombatEventRepository(db: enemyRepository.db).markSeenIds([
+        for (final e in events)
+          if (e.id != null) e.id!
+      ]);
 
   /// Aims the trick being cast at the player (Master of Tricks).
   void targetSelf() {
