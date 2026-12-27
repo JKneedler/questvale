@@ -67,6 +67,19 @@ void main() {
       expect(ForgeService.questGold(3, data.questZones), 200); // 88.6 × 2.25
     });
 
+    test('Q is gold per 15 AP, so a longer run doesn\'t raise it', () {
+      final fieldlands =
+          data.questZones.firstWhere((z) => z.id == 'fieldlands');
+      final longer = fieldlands.copyWith(minFloors: 3, maxFloors: 3);
+      final run = QuestService.expectedRun(longer).gold;
+      // Three floors pay far more than one 90-gold run...
+      expect(run, greaterThan(150));
+      // ...but Q stays at what 15 AP of that zone earns.
+      final perAp = run / ZoneRewardBudget.expectedApPerRun(longer);
+      expect(ForgeService.questGold(1, [longer]),
+          closeTo(perAp * 15, ForgeService.questGoldRounding / 2));
+    });
+
     test('zones with no enemies are skipped', () {
       final withEmpty = [
         ...data.questZones,
@@ -138,22 +151,22 @@ void main() {
       expect(fieldlands.completionMaxMaterials, 2);
     });
 
-    // Shards are budgeted per AP like gold (vault: Quests/Overview): every
-    // run costs about the same AP, so the upper zone of a tier pays about
-    // ×1.225 the lower zone's shards, and never fewer.
-    test('the upper zone of each tier pays about ×1.225 the shards', () {
+    // Shards are budgeted per AP like gold (vault: Quests/Overview): 2 per
+    // 15 AP in a tier's lower zone, ×1.225 per AP in its upper zone, so a
+    // clear pays in step with how long the zone's run is.
+    test('shards per clear follow each zone\'s run AP', () {
       final step = ZoneRewardBudget.zoneMultiplier(2);
-      double average(QuestZone z) =>
-          (z.completionMinMaterials + z.completionMaxMaterials) / 2;
       final zones = data.questZones;
-      expect(zones.length.isEven, isTrue);
-      for (var i = 0; i < zones.length; i += 2) {
-        final lower = zones[i];
-        final upper = zones[i + 1];
-        expect(average(lower), 2, reason: lower.id);
-        expect(average(upper), greaterThan(average(lower)), reason: upper.id);
-        expect(average(upper), closeTo(average(lower) * step, 0.1),
-            reason: upper.id);
+      for (var i = 0; i < zones.length; i++) {
+        final zone = zones[i];
+        final perAp = 2 / 15 * (i.isOdd ? step : 1);
+        final target = perAp * ZoneRewardBudget.expectedApPerRun(zone);
+        final average =
+            (zone.completionMinMaterials + zone.completionMaxMaterials) / 2;
+        expect(average, closeTo(target, 0.3), reason: zone.id);
+        expect(zone.completionMaxMaterials - zone.completionMinMaterials,
+            lessThanOrEqualTo(1),
+            reason: zone.id);
       }
     });
   });

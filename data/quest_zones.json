@@ -215,8 +215,8 @@
     "completionMinGold": 49,
     "completionMaxGold": 73,
     "completionExp": 147,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 3,
+    "completionMinUpgradeMaterials": 4,
+    "completionMaxUpgradeMaterials": 4,
     "enemies": []
   },
   {
@@ -231,8 +231,8 @@
     "completionMinGold": 60,
     "completionMaxGold": 90,
     "completionExp": 180,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 2,
+    "completionMinUpgradeMaterials": 3,
+    "completionMaxUpgradeMaterials": 4,
     "enemies": []
   },
   {
@@ -247,8 +247,8 @@
     "completionMinGold": 73,
     "completionMaxGold": 110,
     "completionExp": 220,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 3,
+    "completionMinUpgradeMaterials": 4,
+    "completionMaxUpgradeMaterials": 5,
     "enemies": []
   },
   {
@@ -263,8 +263,8 @@
     "completionMinGold": 90,
     "completionMaxGold": 135,
     "completionExp": 270,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 2,
+    "completionMinUpgradeMaterials": 6,
+    "completionMaxUpgradeMaterials": 7,
     "enemies": []
   },
   {
@@ -279,8 +279,8 @@
     "completionMinGold": 110,
     "completionMaxGold": 165,
     "completionExp": 331,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 3,
+    "completionMinUpgradeMaterials": 8,
+    "completionMaxUpgradeMaterials": 8,
     "enemies": []
   },
   {
@@ -295,8 +295,8 @@
     "completionMinGold": 135,
     "completionMaxGold": 202,
     "completionExp": 405,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 2,
+    "completionMinUpgradeMaterials": 7,
+    "completionMaxUpgradeMaterials": 7,
     "enemies": []
   },
   {
@@ -311,8 +311,8 @@
     "completionMinGold": 165,
     "completionMaxGold": 248,
     "completionExp": 496,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 3,
+    "completionMinUpgradeMaterials": 12,
+    "completionMaxUpgradeMaterials": 12,
     "enemies": []
   },
   {
@@ -327,8 +327,8 @@
     "completionMinGold": 202,
     "completionMaxGold": 304,
     "completionExp": 608,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 2,
+    "completionMinUpgradeMaterials": 10,
+    "completionMaxUpgradeMaterials": 11,
     "enemies": []
   },
   {
@@ -343,8 +343,8 @@
     "completionMinGold": 248,
     "completionMaxGold": 372,
     "completionExp": 744,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 3,
+    "completionMinUpgradeMaterials": 14,
+    "completionMaxUpgradeMaterials": 15,
     "enemies": []
   },
   {
@@ -359,8 +359,8 @@
     "completionMinGold": 304,
     "completionMaxGold": 456,
     "completionExp": 911,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 2,
+    "completionMinUpgradeMaterials": 14,
+    "completionMaxUpgradeMaterials": 15,
     "enemies": []
   },
   {
@@ -375,8 +375,8 @@
     "completionMinGold": 372,
     "completionMaxGold": 558,
     "completionExp": 1116,
-    "completionMinUpgradeMaterials": 2,
-    "completionMaxUpgradeMaterials": 3,
+    "completionMinUpgradeMaterials": 20,
+    "completionMaxUpgradeMaterials": 21,
     "enemies": []
   }
 ]

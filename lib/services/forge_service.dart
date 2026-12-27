@@ -5,6 +5,7 @@ import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/providers/game_data_models/material_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/services/quest_service.dart';
+import 'package:questvale/services/zone_reward_budget.dart';
 
 /// What one Forge action costs: gold, plus [materialCount] of [material].
 class ForgeCost {
@@ -34,20 +35,29 @@ class ForgeService {
   // Rewards: Gold"). Used to estimate Q for a tier with no content yet.
   static const double goldGrowthPerTier = 1.5;
 
-  /// Q: the average gold one full quest pays in [tier]'s zones, worked out
-  /// from the zone data (the same expected run the Quest Board shows), so
-  /// it follows any retuning. Zones with no enemies yet are skipped; a tier
-  /// with none at all scales the nearest lower tier's Q by ×1.5 per tier.
+  // Q is the gold this much AP earns (vault: Equipment/Forge, "Cost to
+  // Forge"). Fixed, so forging costs the same play time at every tier even
+  // though later runs are longer.
+  static const int questGoldAp = 15;
+
+  /// Q: the gold [questGoldAp] AP earns in [tier]'s zones, worked out from
+  /// the zone data (each zone's expected run gold over its expected run AP,
+  /// averaged over the tier's zones), so it follows any retuning. Zones
+  /// with no enemies yet are skipped; a tier with none at all scales the
+  /// nearest lower tier's Q by ×1.5 per tier.
   static int questGold(int tier, List<QuestZone> zones) {
     for (var t = tier; t >= 1; t--) {
-      final runs = [
+      final perAp = [
         for (final zone in zones)
-          if (zone.tier == t && zone.enemies.isNotEmpty)
-            QuestService.expectedRun(zone).gold,
+          if (zone.tier == t &&
+              zone.enemies.isNotEmpty &&
+              ZoneRewardBudget.expectedApPerRun(zone) > 0)
+            QuestService.expectedRun(zone).gold /
+                ZoneRewardBudget.expectedApPerRun(zone),
       ];
-      if (runs.isEmpty) continue;
-      final average = runs.reduce((a, b) => a + b) / runs.length;
-      final scaled = average * pow(goldGrowthPerTier, tier - t);
+      if (perAp.isEmpty) continue;
+      final average = perAp.reduce((a, b) => a + b) / perAp.length;
+      final scaled = average * questGoldAp * pow(goldGrowthPerTier, tier - t);
       return max(questGoldRounding,
           (scaled / questGoldRounding).round() * questGoldRounding);
     }
