@@ -54,6 +54,7 @@ import 'package:questvale/data/skills/reckless_swing.dart';
 import 'package:questvale/data/skills/war_cry.dart';
 import 'package:questvale/data/skills/hot_blooded.dart';
 import 'package:questvale/data/skills/battle_hardened.dart';
+import 'package:questvale/data/skills/battle_sense.dart';
 import 'package:questvale/services/mastery_service.dart';
 
 // Both directions of a registry check between skills.json and a
@@ -136,6 +137,7 @@ class SkillService {
     'mage-5-perfect_balance',
     'warrior-1-hot_blooded',
     'warrior-1-battle_hardened',
+    'warrior-2-battle_sense',
   };
 
   SkillService({required this.gameData}) {
@@ -305,6 +307,8 @@ class SkillService {
         return HotBlooded(data: skillData, level: level);
       case 'warrior-1-battle_hardened':
         return BattleHardened(data: skillData, level: level);
+      case 'warrior-2-battle_sense':
+        return BattleSense(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

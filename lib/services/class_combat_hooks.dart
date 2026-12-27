@@ -1,5 +1,6 @@
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -73,6 +74,14 @@ class ClassCombatHooks {
   Future<int?> resourcePreviewForAttack(StatusEffectService statuses,
           String characterId, int rawDamage) async =>
       null;
+
+  // A cast hit of [skillData] is about to land on [enemyId]: a separate
+  // multiplier on the hit (1 = none), outside the +% pool. The Warrior
+  // spends an Opening here for the counter bonus. Called once per target,
+  // so an area hit spends every Opening it touches.
+  Future<double> castHitMultiplier(StatusEffectService statuses, String enemyId,
+          SkillData skillData) async =>
+      1;
 
   // Extra +% on the player's DoT ticks of [type] landing on an enemy now
   // (Hearthfire: per banked Fire mote). Read at tick time.

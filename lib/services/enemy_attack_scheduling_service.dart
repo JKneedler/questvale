@@ -573,6 +573,12 @@ class EnemyAttackSchedulingService {
         orElse: () => enemyData.attacks.first,
       );
 
+      // An Opening lasts until the enemy's next attack, however that
+      // attack turns out. It's cleared before the outcome so a hit can
+      // leave a fresh one (WarriorCombatHooks.onPlayerHit).
+      await combatService.statusEffectService
+          .clearMarker(enemy.id, CombatMarkerType.open);
+
       final outcome =
           await decideAttack?.call(enemy, attack) ?? EnemyAttackOutcome.hit;
       if (outcome != EnemyAttackOutcome.hit) {

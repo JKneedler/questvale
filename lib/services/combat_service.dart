@@ -46,13 +46,17 @@ class DamageResult {
   // On a kill, the damage past the HP the target had left (Wildfire
   // Burst's jump, Cataclysm's explosion). 0 otherwise.
   final int overkill;
+  // The hit got a class's cast-hit multiplier (the Warrior spent an
+  // Opening on the target for the counter bonus).
+  final bool countered;
 
   DamageResult(
       {required this.damageDone,
       required this.didKill,
       this.isCrit = false,
       this.lifestealHeal = 0,
-      this.overkill = 0});
+      this.overkill = 0,
+      this.countered = false});
 }
 
 // Bundles resolveDamageAgainstEnemy's two outputs — the DamageResult a
@@ -173,6 +177,8 @@ class CombatService {
   // +% lines every hit of this cast gets (Cadence), and whether its Ice
   // hits ignore Freeze's damage reduction (Deep Cold).
   List<double> _castLines = const [];
+  // The skill being cast (for ClassCombatHooks.castHitMultiplier).
+  SkillData? _castSkill;
   bool _deepColdOn = false;
   PlayerCombatStats? _castStats;
   // Frostfire Ascendance (Tier 5): while the buff is on, each Fire or Ice
@@ -300,11 +306,15 @@ class CombatService {
     // Warrior self-buffs (War Cry): one pooled line for every hit.
     final selfBuffs =
         await statusEffectService.selfBuffDamageBonus(updatedCharacter.id);
+    final lowHealth = lowHealthLine(updatedCharacter.currentHealth,
+        playerCombatStats.maxHealth, playerCombatStats.statModifierStats);
     _castLines = [
       if (cadence > 0) cadence,
       if (balance > 0) balance,
       if (selfBuffs > 0) selfBuffs,
+      if (lowHealth > 0) lowHealth,
     ];
+    _castSkill = skillData;
     _ascendShare = await _ascendanceShare(updatedCharacter.id);
     _undyingCap = undyingCapFor(character);
     // Area skills (and any list of targets) only hit enemies still alive.
@@ -315,6 +325,7 @@ class CombatService {
     _reactionsOn = false;
     _hooks = ClassCombatHooks.none;
     _castLines = const [];
+    _castSkill = null;
     _deepColdOn = false;
     _castStats = null;
     _ascendShare = 0;
@@ -560,6 +571,17 @@ class CombatService {
 
   int get zoneTier => questZone?.tier ?? 1;
 
+  // Low-Health Damage % (Warrior gloves): its +% line while the player is
+  // below 50% of max HP, else 0. Pure.
+  static double lowHealthLine(
+      int currentHealth, int maxHealth, PlayerStatModifierStats stats) {
+    final bonus = stats.lowHealthDamageMultiplier;
+    if (bonus <= 0 || maxHealth <= 0) return 0;
+    return currentHealth < maxHealth * lowHealthThreshold ? bonus : 0;
+  }
+
+  static const lowHealthThreshold = 0.5;
+
   // A cast hit on one enemy: rolls crit (one roll per target, so an area
   // hit rolls for each target — B10), resolves the hit against the
   // enemy's defenses, lets an enemy shield soak it, and banks lifesteal
@@ -584,6 +606,19 @@ class CombatService {
         await rollCritOn(enemyId, playerCombatStats,
             bonus: critChanceBonus, isAmbush: isAmbush);
     final enemy = await enemyRepository.getEnemyById(enemyId);
+    // A class's separate multiplier on this cast hit (the Warrior's
+    // counter bonus, spending the target's Opening). The Ascendance part
+    // is the same hit, so it doesn't ask again.
+    final castSkill = _castSkill;
+    final counter = castSkill == null || _ascending
+        ? 1.0
+        : await _hooks.castHitMultiplier(
+            statusEffectService, enemyId, castSkill);
+    if (counter != 1.0) {
+      damageData = DamageData(
+          damageMultiplier: damageData.damageMultiplier * counter,
+          damageType: damageData.damageType);
+    }
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     final blazing = await _blazingSpiritLine(enemy, damageType,
         playerCombatStats.statModifierStats.burningEnemyFireDamage);
@@ -609,7 +644,7 @@ class CombatService {
           enemyId, DamageType.physical),
     );
     final result = await _landOnEnemy(damage, enemy, playerCombatStats,
-        source: DamageSource.cast, isCrit: crit);
+        source: DamageSource.cast, isCrit: crit, countered: counter != 1.0);
     if (_reactionsOn && damage > 0) await _react(enemyId, damageType);
     if (!result.didKill) {
       await _ascend(damageData, playerCombatStats, enemyId, crit,
@@ -980,6 +1015,7 @@ class CombatService {
     PlayerCombatStats playerCombatStats, {
     required DamageSource source,
     bool isCrit = false,
+    bool countered = false,
   }) async {
     final afterShield =
         await statusEffectService.absorbDamage(enemy.id, damage);
@@ -998,6 +1034,7 @@ class CombatService {
       isCrit: isCrit,
       lifestealHeal: heal,
       overkill: overkillOf(afterShield, resolved.result),
+      countered: countered,
     );
   }
 

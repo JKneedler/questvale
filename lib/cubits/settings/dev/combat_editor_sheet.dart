@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -279,6 +280,7 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
               maxHealth: maxHealth))),
         ),
         ..._statusSection(targetId: enemy.id, player: player, enemy: enemy),
+        ..._markerSection(combat, enemy),
         const SizedBox(height: 12),
         QvButton(
           width: double.infinity,
@@ -299,6 +301,39 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
         ),
       ],
     );
+  }
+
+  // ---- Markers (enemies) ----
+
+  // Open (charged or spent) and Staggered, set or cleared outright.
+  List<Widget> _markerSection(CombatState combat, Enemy enemy) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final markers = combat.enemyMarkers[enemy.id] ?? const <CombatMarker>[];
+    Widget row(CombatMarkerType type, String onLabel, String offLabel) {
+      final on = markers.any((m) => m.markerType == type);
+      return _row(
+        '${type.label} · ${on ? onLabel : offLabel}',
+        QvButton(
+          buttonColor: ButtonColor.surfaceContainer,
+          darkened: _busy || enemy.currentHealth <= 0,
+          onTap: _busy || enemy.currentHealth <= 0
+              ? null
+              : () => _edit(() => _ok(widget.service.setMarker(_characterId,
+                  enemyId: enemy.id, markerType: type, on: !on))),
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+          child: Text(on ? 'Clear' : 'Set',
+              style: QvType.small.copyWith(color: colorScheme.onSurface)),
+        ),
+      );
+    }
+
+    return [
+      const DevLabel('Markers'),
+      DevWell(children: [
+        row(CombatMarkerType.open, 'charged', 'spent'),
+        row(CombatMarkerType.staggered, 'on', 'off'),
+      ]),
+    ];
   }
 
   // ---- Statuses (both targets) ----

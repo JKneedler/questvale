@@ -5,8 +5,9 @@ import 'package:equatable/equatable.dart';
 // another. Status rules (Status Duration gear, Tenacity, cleanses) never
 // touch them.
 enum CombatMarkerType {
-  // Warrior: set by an enemy's attack, spent by a cast hit (stacks to
-  // 2–3 at Warrior Tier 5).
+  // Warrior: set by an enemy's attack that hits, spent by a cast hit
+  // (stacks to 2–3 at Warrior Tier 5). Not clearedByOwnAttack: reconcile
+  // clears it as the attack starts, so the same attack can leave a new one.
   open,
   // Rogue: set by a trick skill, sprung by the enemy's attack.
   rigged,

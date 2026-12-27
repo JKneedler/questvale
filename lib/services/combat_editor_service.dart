@@ -355,6 +355,21 @@ class CombatEditorService {
     return true;
   }
 
+  // Puts a marker on [enemyId] (Open charged, Staggered) or takes it off
+  // (Open spent), with no side effects.
+  Future<bool> setMarker(String characterId,
+      {required String enemyId,
+      required CombatMarkerType markerType,
+      required bool on}) async {
+    if (!await _isTest(characterId)) return false;
+    if (on) {
+      await statusEffectService.setMarker(enemyId, markerType);
+    } else {
+      await statusEffectService.clearMarker(enemyId, markerType);
+    }
+    return true;
+  }
+
   // Makes the enemy's attack due now; the next reconcile resolves it. False
   // for a Frozen enemy or one that never attacks.
   Future<bool> attackNow(String characterId, String enemyId) async {

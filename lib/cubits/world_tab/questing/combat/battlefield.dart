@@ -11,6 +11,7 @@ import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_rewards.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
@@ -143,6 +144,9 @@ class _BattlefieldState extends State<Battlefield> {
                                 statuses: combatState.enemyStatuses[
                                         combatState.enemies[i].id] ??
                                     const [],
+                                markers: combatState.enemyMarkers[
+                                        combatState.enemies[i].id] ??
+                                    const [],
                                 shockSerial: combatState
                                     .shockSerials[combatState.enemies[i].id],
                                 onTap: () => _onEnemyTap(
@@ -189,6 +193,7 @@ class _Enemy extends StatelessWidget {
   final VoidCallback onTap;
   final bool isTargeted;
   final List<StatusEffectInstance> statuses;
+  final List<CombatMarker> markers;
   final int? shockSerial;
 
   const _Enemy({
@@ -200,6 +205,7 @@ class _Enemy extends StatelessWidget {
     required this.onTap,
     required this.isTargeted,
     this.statuses = const [],
+    this.markers = const [],
     this.shockSerial,
   });
 
@@ -281,6 +287,7 @@ class _Enemy extends StatelessWidget {
                 resourcePreview: resourcePreview,
                 isTargeted: isTargeted,
                 statuses: statuses,
+                markers: markers,
               ),
           ],
         ),
@@ -304,6 +311,7 @@ class _Nameplate extends StatelessWidget {
   final int? resourcePreview;
   final bool isTargeted;
   final List<StatusEffectInstance> statuses;
+  final List<CombatMarker> markers;
 
   const _Nameplate({
     required this.enemy,
@@ -313,6 +321,7 @@ class _Nameplate extends StatelessWidget {
     this.resourcePreview,
     required this.isTargeted,
     this.statuses = const [],
+    this.markers = const [],
   });
 
   @override
@@ -395,9 +404,12 @@ class _Nameplate extends StatelessWidget {
               ),
             ],
           ),
-          if (_shownStatuses(statuses).isNotEmpty) ...[
+          if (_shownStatuses(statuses).isNotEmpty ||
+              _shownMarkers(markers).isNotEmpty) ...[
             const SizedBox(height: 6),
-            _StatusRow(statuses: _shownStatuses(statuses)),
+            _StatusRow(
+                statuses: _shownStatuses(statuses),
+                markers: _shownMarkers(markers)),
           ],
           if (timer != null) ...[
             const SizedBox(height: 6),
@@ -441,57 +453,98 @@ class _Nameplate extends StatelessWidget {
 List<StatusEffectInstance> _shownStatuses(List<StatusEffectInstance> all) =>
     all.where((e) => e.effectType.color != null).toList();
 
+// The markers a nameplate shows: Open (the Warrior can spend it) and
+// Staggered (it can't be pushed back again). The enemy sheet lists all.
+List<CombatMarker> _shownMarkers(List<CombatMarker> all) =>
+    all.where((m) => markerSwatchColor(m.markerType) != null).toList();
+
+// A nameplate marker's swatch colour; null for markers it doesn't show.
+Color? markerSwatchColor(CombatMarkerType type) {
+  switch (type) {
+    case CombatMarkerType.open:
+      return openMarkerColor;
+    case CombatMarkerType.staggered:
+      return staggeredMarkerColor;
+    default:
+      return null;
+  }
+}
+
 /// A compact row of an enemy's statuses: a swatch in the status colour,
 /// then its short label. A **charged** status (one a reaction can still use;
 /// vault: Status Effects, charged / spent) has a bright swatch with a light
 /// ring; a **spent** one is dimmed.
 class _StatusRow extends StatelessWidget {
   final List<StatusEffectInstance> statuses;
+  // Open (charged: bright, ringed, like a charged status) and Staggered.
+  final List<CombatMarker> markers;
 
-  const _StatusRow({required this.statuses});
+  const _StatusRow({required this.statuses, this.markers = const []});
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    const style = QvPixelStyle.standard;
     return Wrap(
       spacing: 6,
       runSpacing: 4,
       children: [
         for (final effect in statuses)
-          Opacity(
-            opacity:
-                effect.effectType.chargeable && !effect.isCharged ? 0.45 : 1,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 10,
-                  height: 10,
-                  child: QvPixelBox(
-                    style: style.withRadius(2),
-                    compact: true,
-                    colors: QvInfoChip.glowColors(effect.effectType.color!),
-                    padding: EdgeInsets.zero,
-                    child: effect.isCharged
-                        ? DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  width: 1),
-                            ),
-                          )
-                        : const SizedBox.expand(),
-                  ),
-                ),
-                const SizedBox(width: 3),
-                Text(_statusShortLabel(effect),
-                    style: QvType.small
-                        .copyWith(color: colorScheme.onSurface, height: 1)),
-              ],
-            ),
+          _entry(
+            context,
+            color: effect.effectType.color!,
+            charged: effect.isCharged,
+            dimmed: effect.effectType.chargeable && !effect.isCharged,
+            label: _statusShortLabel(effect),
+          ),
+        for (final marker in markers)
+          _entry(
+            context,
+            color: markerSwatchColor(marker.markerType)!,
+            charged: marker.markerType.isChargeLike,
+            label: marker.stacks > 1
+                ? '${marker.markerType.label} ${marker.stacks}'
+                : marker.markerType.label,
           ),
       ],
+    );
+  }
+
+  Widget _entry(BuildContext context,
+      {required Color color,
+      required bool charged,
+      bool dimmed = false,
+      required String label}) {
+    final colorScheme = Theme.of(context).colorScheme;
+    const style = QvPixelStyle.standard;
+    return Opacity(
+      opacity: dimmed ? 0.45 : 1,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 10,
+            height: 10,
+            child: QvPixelBox(
+              style: style.withRadius(2),
+              compact: true,
+              colors: QvInfoChip.glowColors(color),
+              padding: EdgeInsets.zero,
+              child: charged
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            width: 1),
+                      ),
+                    )
+                  : const SizedBox.expand(),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Text(label,
+              style: QvType.small
+                  .copyWith(color: colorScheme.onSurface, height: 1)),
+        ],
+      ),
     );
   }
 }

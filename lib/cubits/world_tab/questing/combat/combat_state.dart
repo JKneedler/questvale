@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/services/reaction_service.dart';
 import 'package:equatable/equatable.dart';
@@ -80,6 +81,10 @@ class CombatState extends Equatable {
   // charged ones bright (reactions can use them) and spent ones dimmed.
   final Map<String, List<StatusEffectInstance>> enemyStatuses;
 
+  // Each enemy's markers (Open, Staggered, …), keyed by Enemy.id. The
+  // nameplate shows Open and Staggered; the enemy sheet lists all.
+  final Map<String, List<CombatMarker>> enemyMarkers;
+
   // Thermal Shock: the serial of the last reaction on each enemy, keyed by
   // Enemy.id. A new serial replays the "Shock!" pop over that enemy.
   final Map<String, int> shockSerials;
@@ -101,6 +106,7 @@ class CombatState extends Equatable {
     this.skillCooldowns = const {},
     this.lastEnemyDamageTaken,
     this.enemyStatuses = const {},
+    this.enemyMarkers = const {},
     this.shockSerials = const {},
     this.lastReactions = const [],
   });
@@ -128,6 +134,7 @@ class CombatState extends Equatable {
     Map<String, ScheduledTimer>? skillCooldowns,
     int? lastEnemyDamageTaken,
     Map<String, List<StatusEffectInstance>>? enemyStatuses,
+    Map<String, List<CombatMarker>>? enemyMarkers,
     Map<String, int>? shockSerials,
     List<ReactionEvent>? lastReactions,
   }) {
@@ -144,6 +151,7 @@ class CombatState extends Equatable {
         skillCooldowns: skillCooldowns ?? this.skillCooldowns,
         lastEnemyDamageTaken: lastEnemyDamageTaken,
         enemyStatuses: enemyStatuses ?? this.enemyStatuses,
+        enemyMarkers: enemyMarkers ?? this.enemyMarkers,
         shockSerials: shockSerials ?? this.shockSerials,
         lastReactions: lastReactions ?? const []);
   }
@@ -162,6 +170,7 @@ class CombatState extends Equatable {
         skillCooldowns,
         lastEnemyDamageTaken,
         enemyStatuses,
+        enemyMarkers,
         shockSerials,
         lastReactions,
       ];

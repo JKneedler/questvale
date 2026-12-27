@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/combat_marker.dart';
 import 'dart:async';
 
 import 'package:questvale/helpers/clock.dart';
@@ -184,6 +185,10 @@ class CombatCubit extends Cubit<CombatState> {
         enemy.id: await statusEffectService.statusEffectRepository
             .getInstancesForOwner(enemy.id),
     };
+    final enemyMarkers = <String, List<CombatMarker>>{
+      for (final enemy in enemies)
+        enemy.id: await statusEffectService.markersFor(enemy.id),
+    };
     CombatStatus newStatus = state.status;
     if (state.status != CombatStatus.complete &&
         state.status != CombatStatus.defeated) {
@@ -210,6 +215,7 @@ class CombatCubit extends Cubit<CombatState> {
         playerStatusEnds: playerStatusEnds,
         skillCooldowns: skillCooldowns,
         enemyStatuses: enemyStatuses,
+        enemyMarkers: enemyMarkers,
         lastEnemyDamageTaken:
             reconciliation.totalDamageDealt + statusResult.playerDamageTaken > 0
                 ? reconciliation.totalDamageDealt +
