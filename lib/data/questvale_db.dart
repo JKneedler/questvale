@@ -23,11 +23,12 @@ import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/warrior_rage.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 31;
+  static const version = 32;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -47,6 +48,7 @@ class QuestvaleDB {
     await db.execute(CharacterStats.createTableSQL);
     await db.execute(MageMotes.createTableSQL);
     await db.execute(WarriorRage.createTableSQL);
+    await db.execute(RogueShadow.createTableSQL);
     await db.execute(CharacterSkill.createTableSQL);
     await db.execute(Quest.createTableSQL);
     await db.execute(Encounter.createTableSQL);
@@ -294,6 +296,18 @@ class QuestvaleDB {
       // The Warrior (C7): Unyielding's once-per-quest flag.
       await migrateUnyieldingUsed(db);
     }
+    if (oldVersion < 32) {
+      // The Rogue (C11): its Shadow table.
+      await migrateRogueShadow(db);
+    }
+  }
+
+  // Version 32 (C11). IF NOT EXISTS, so running it twice is harmless. No
+  // rows are seeded: a Rogue's row is created with the character, or
+  // lazily (full) on first read.
+  static Future<void> migrateRogueShadow(DatabaseExecutor db) async {
+    await db.execute(RogueShadow.createTableSQL
+        .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
   }
 
   // Version 31 (C7). Checks first, so running it twice is harmless (and a

@@ -13,6 +13,8 @@ import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encoun
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/widgets/qv_rage_bar.dart';
+import 'package:questvale/widgets/qv_shadow_bar.dart';
+import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
@@ -180,6 +182,11 @@ class _NormalContent extends StatelessWidget {
       resource =
           QvRageBar(rage: rage, height: 22, insetBackgroundType: troughType);
     }
+    final shadow = playerState.rogueShadow;
+    if (character.characterClass == CharacterClass.rogue && shadow != null) {
+      resource = QvShadowBar(
+          shadow: shadow, height: 22, insetBackgroundType: troughType);
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -252,6 +259,8 @@ class _NormalContent extends StatelessWidget {
                               skill.data, motes) ||
                           !RageService.canCast(
                               skill.data, playerState.warriorRage) ||
+                          !ShadowService.canCast(skill.data,
+                              playerState.rogueShadow, Clock.now()) ||
                           !combatState.gateMet(skill.data.gate,
                               currentHealth: character.currentHealth,
                               maxHealth:
@@ -411,6 +420,10 @@ class _SkillContentState extends State<_SkillContent> {
     final skill = widget.skill;
     final rage = context.watch<PlayerCubit>().state.warriorRage;
     final rageLabel = RageService.costLabel(skill.data.rageCost);
+    final shadow = context.watch<PlayerCubit>().state.rogueShadow;
+    final shadowLabel = ShadowService.costLabel(skill.data.shadowCost);
+    final shadowNow =
+        shadow == null ? 0 : ShadowService.settle(shadow, Clock.now()).value;
     final cost = widget.freeCasting ? 0 : skill.data.apCost ?? 0;
     final left =
         widget.combatState.skillCooldownFor(skill)?.remainingAt(Clock.now());
@@ -423,16 +436,18 @@ class _SkillContentState extends State<_SkillContent> {
                 ? 'Needs a ${skill.data.moteElement == MoteElement.ice ? 'Ice' : 'Fire'} mote'
                 : !RageService.canCast(skill.data, rage)
                     ? 'Needs ${skill.data.rageCost.minimum} Rage, you have ${rage?.rage ?? 0}'
-                    : !widget.combatState.gateMet(skill.data.gate,
-                            currentHealth: context
-                                    .watch<PlayerCubit>()
-                                    .state
-                                    .character
-                                    ?.currentHealth ??
-                                0,
-                            maxHealth: stats.maxHealth)
-                        ? skill.data.gate.needs
-                        : null;
+                    : !ShadowService.canCast(skill.data, shadow, Clock.now())
+                        ? 'Needs ${skill.data.shadowCost.minimum} Shadow, you have $shadowNow'
+                        : !widget.combatState.gateMet(skill.data.gate,
+                                currentHealth: context
+                                        .watch<PlayerCubit>()
+                                        .state
+                                        .character
+                                        ?.currentHealth ??
+                                    0,
+                                maxHealth: stats.maxHealth)
+                            ? skill.data.gate.needs
+                            : null;
     final wellColors =
         theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
 
@@ -534,6 +549,8 @@ class _SkillContentState extends State<_SkillContent> {
                       // 0 the cast would do nothing.
                       if (rageLabel != null)
                         chip(rageLabel, swatch: RAGE_COLOR),
+                      if (shadowLabel != null)
+                        chip(shadowLabel, swatch: SHADOW_COLOR),
                       if (moteCount != null)
                         chip('$moteCount ${moteCount == 1 ? 'mote' : 'motes'}',
                             swatch: moteColor),

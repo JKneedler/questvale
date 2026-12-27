@@ -136,6 +136,51 @@ class RageCost {
   String toString() => 'RageCost(amount: $amount, spendAll: $spendAll)';
 }
 
+// A Rogue ambush's Shadow price (vault: Rogue skill tree, "Shadow"):
+// "shadow": {"min": 40} — it needs at least [minimum] Shadow and spends the
+// whole bar, scaling with what it spent (SkillCastContext.shadowSpent).
+// Death Mark's "needs a full bar" is a minimum of 100. Ordinary skills have
+// no price. A cast the bar can't pay is refused before AP is spent.
+class ShadowCost {
+  final int minimum;
+
+  const ShadowCost({this.minimum = 0});
+
+  static const none = ShadowCost();
+
+  bool get isNone => minimum <= 0;
+
+  factory ShadowCost.fromJson(Map<String, dynamic> json) =>
+      ShadowCost(minimum: json['min'] as int? ?? 0);
+
+  @override
+  String toString() => 'ShadowCost(minimum: $minimum)';
+}
+
+// What kind of Rogue skill a cast is (vault: Rogue skill tree, "Two kinds
+// of Rogue skill", Tricks, Tier 1 notes). It decides whether the cast
+// counts as an attack, which restarts Shadow's lurk delay. Saved in
+// skills.json by index ("category"); appended only. Other classes leave it
+// at ordinary, and nothing reads it for them.
+enum SkillCategory {
+  // Costs no Shadow; an attack (pauses the refill) unless marked
+  // "attack": false (Dormant Toxin, Spring).
+  ordinary,
+  // Needs a minimum of Shadow and spends the whole bar; an attack.
+  ambush,
+  // Rigs an enemy (Tripwire, Mirror…); not an attack.
+  trick,
+  // A buff on the Rogue (Shadowstep, Vanish); not an attack.
+  selfBuff,
+  // The class's basic attack (Quick Strike): no Shadow interaction at all
+  // (the cross-class basic attack rule), so not an attack for the lurk.
+  basic;
+
+  // Whether a skill of this kind restarts the lurk delay by default.
+  bool get isAttackByDefault =>
+      this == SkillCategory.ordinary || this == SkillCategory.ambush;
+}
+
 // A hard condition a cast must meet, checked at cast time before AP is
 // spent (vault: Warrior skill tree, Tier 3 "hard gates"; "gate": 1–3 in
 // skills.json). Appended only.
@@ -310,6 +355,13 @@ class SkillData {
   final RageCost rageCost;
   // A hard condition checked at cast time (Tier 3 Warrior skills).
   final SkillGate gate;
+  // Rogue skills: the kind of skill, and whether casting it counts as an
+  // attack for Shadow's lurk delay (the category's default unless
+  // skills.json says "attack": false or true).
+  final SkillCategory category;
+  final bool? declaredAttack;
+  // Rogue ambushes: the Shadow they need (they spend the whole bar).
+  final ShadowCost shadowCost;
 
   const SkillData({
     required this.id,
@@ -331,7 +383,17 @@ class SkillData {
     this.masteryDescription,
     this.rageCost = RageCost.none,
     this.gate = SkillGate.none,
+    this.category = SkillCategory.ordinary,
+    this.declaredAttack,
+    this.shadowCost = ShadowCost.none,
   });
+
+  // Whether this cast restarts the Rogue's lurk delay (vault: Rogue skill
+  // tree — ordinary and ambush skills do; tricks, self-buffs, the basic
+  // attack and non-damaging casts don't).
+  bool get isAttack => declaredAttack ?? category.isAttackByDefault;
+
+  bool get isAmbush => category == SkillCategory.ambush;
 
   // The gate a cast must pass. A declared one wins; otherwise a spender
   // needs something to spend (decided 2026-12-23: a consume-all skill
@@ -452,6 +514,11 @@ class SkillData {
           ? RageCost.fromJson(json['rage'] as Map<String, dynamic>)
           : RageCost.none,
       gate: SkillGate.values[json['gate'] as int? ?? 0],
+      category: SkillCategory.values[json['category'] as int? ?? 0],
+      declaredAttack: json['attack'] as bool?,
+      shadowCost: json['shadow'] != null
+          ? ShadowCost.fromJson(json['shadow'] as Map<String, dynamic>)
+          : ShadowCost.none,
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
@@ -71,6 +73,12 @@ class QuestService {
     // cancelled some other way) can carry into this one.
     await ScheduledTimerRepository(db: db)
         .deleteSkillCooldownsForCharacter(character.id);
+    // The Rogue enters every quest unseen: Shadow starts full (vault: Rogue
+    // skill tree, Shadow → Lifetime).
+    if (character.characterClass == CharacterClass.rogue) {
+      await ShadowService(characterRepository: CharacterRepository(db: db))
+          .fill(character.id);
+    }
     return true;
   }
 

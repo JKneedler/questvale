@@ -20,6 +20,7 @@ import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/rage_service.dart';
+import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/services/skill_cooldown_service.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -285,7 +286,9 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   }
 
   // Class resources last the quest and reset when it ends, however it ends
-  // (vault: Skills Overview, Class Resources): the Mage's bank empties.
+  // (vault: Skills Overview, Class Resources): the Mage's bank empties,
+  // Rage empties, and the Rogue's Shadow is discarded — refilled, since
+  // every quest starts full.
   Future<void> _resetClassResource(String characterId) async {
     final character = await characterRepository.getCharacterById(characterId);
     if (character.characterClass == CharacterClass.mage) {
@@ -295,6 +298,10 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     if (character.characterClass == CharacterClass.warrior) {
       await RageService(characterRepository: characterRepository)
           .empty(characterId);
+    }
+    if (character.characterClass == CharacterClass.rogue) {
+      await ShadowService(characterRepository: characterRepository)
+          .fill(characterId);
     }
   }
 

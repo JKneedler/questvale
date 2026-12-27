@@ -136,6 +136,9 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     final warriorRage = character.characterClass == CharacterClass.warrior
         ? await characterRepository.getWarriorRage(character.id)
         : null;
+    final rogueShadow = character.characterClass == CharacterClass.rogue
+        ? await characterRepository.getRogueShadow(character.id)
+        : null;
 
     if (!isClosed) {
       emit(
@@ -144,6 +147,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
           characterStats: stats,
           mageMotes: mageMotes,
           warriorRage: warriorRage,
+          rogueShadow: rogueShadow,
           todos: todos,
           availableTags: availableTags
               .map((tag) => Tag(
@@ -339,6 +343,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       characterStats: state.characterStats,
       mageMotes: state.mageMotes,
       warriorRage: state.warriorRage,
+      rogueShadow: state.rogueShadow,
       todos: state.todos,
       availableTags: state.availableTags,
       filter: filter,

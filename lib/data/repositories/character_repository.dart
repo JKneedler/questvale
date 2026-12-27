@@ -6,6 +6,8 @@ import 'package:questvale/data/models/character_summary.dart';
 import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/warrior_rage.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
+import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/models/todo_tag.dart';
 import 'package:questvale/data/models/character_material.dart';
@@ -220,6 +222,8 @@ class CharacterRepository {
             MageMotes.mageMotesTableName, MageMotes.characterIdColumnName, me);
         await deleteWhere(
             WarriorRage.tableName, WarriorRage.characterIdColumnName, me);
+        await deleteWhere(
+            RogueShadow.tableName, RogueShadow.characterIdColumnName, me);
         await deleteWhere(CharacterMaterial.tableName,
             CharacterMaterial.characterIdColumnName, me);
         await deleteWhere(
@@ -518,6 +522,29 @@ class CharacterRepository {
 
   Future<void> updateWarriorRage(WarriorRage rage) async {
     await db.insert(WarriorRage.tableName, rage.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  // ROGUE SHADOW METHODS
+  // Lazily created on first read, full (vault: every quest starts full).
+  // The row is the bar as last saved; ShadowService settles the refill.
+  Future<RogueShadow> getRogueShadow(String characterId) async {
+    final maps = await db.query(
+      RogueShadow.tableName,
+      where: '${RogueShadow.characterIdColumnName} = ?',
+      whereArgs: [characterId],
+      limit: 1,
+    );
+    if (maps.isEmpty) {
+      final shadow = RogueShadow.full(characterId, Clock.now());
+      await db.insert(RogueShadow.tableName, shadow.toMap());
+      return shadow;
+    }
+    return RogueShadow.fromMap(maps[0]);
+  }
+
+  Future<void> updateRogueShadow(RogueShadow shadow) async {
+    await db.insert(RogueShadow.tableName, shadow.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 

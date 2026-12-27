@@ -1,3 +1,7 @@
+import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
+import 'package:questvale/services/shadow_service.dart';
+import 'package:questvale/widgets/qv_shadow_bar.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -209,6 +213,26 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
                   onChanged: (rage) => _edit(() async {
                     final saved =
                         await widget.service.setRage(_characterId, rage);
+                    return saved == null ? CombatEditorService.notTest : null;
+                  }),
+                )),
+          ]),
+        ],
+        if (player.rogueShadow != null) ...[
+          DevLabel('Shadow · '
+              '${QvShadowBar.label(player.rogueShadow!, Clock.now())}'),
+          DevWell(children: [
+            _row(
+                'Shadow',
+                DevStepper(
+                  value: ShadowService.settle(player.rogueShadow!, Clock.now())
+                      .value,
+                  min: 0,
+                  max: RogueShadow.cap,
+                  step: 10,
+                  onChanged: (shadow) => _edit(() async {
+                    final saved =
+                        await widget.service.setShadow(_characterId, shadow);
                     return saved == null ? CombatEditorService.notTest : null;
                   }),
                 )),

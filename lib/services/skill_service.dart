@@ -47,6 +47,7 @@ import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/mage_combat_hooks.dart';
 import 'package:questvale/services/warrior_combat_hooks.dart';
 import 'package:questvale/data/skills/slash.dart';
+import 'package:questvale/data/skills/quick_strike.dart';
 import 'package:questvale/data/skills/provoke.dart';
 import 'package:questvale/data/skills/heavy_blow.dart';
 import 'package:questvale/data/skills/brace.dart';
@@ -161,6 +162,7 @@ class SkillService {
     'warrior-5-unbreakable',
     'warrior-5-deathblow',
     'warrior-5-call_to_arms',
+    'rogue-1-quick_strike',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -308,6 +310,8 @@ class SkillService {
         return FrostfireAscendance(data: skillData, level: level);
       case 'warrior-1-slash':
         return Slash(data: skillData, level: level);
+      case 'rogue-1-quick_strike':
+        return QuickStrike(data: skillData, level: level);
       case 'warrior-1-provoke':
         return Provoke(data: skillData, level: level);
       case 'warrior-1-heavy_blow':

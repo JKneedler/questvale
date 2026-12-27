@@ -12,6 +12,8 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/widgets/qv_rage_bar.dart';
+import 'package:questvale/widgets/qv_shadow_bar.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -115,6 +117,7 @@ class _CombatStatusCardState extends State<CombatStatusCard> {
                     character: character,
                     mageMotes: state.mageMotes,
                     warriorRage: state.warriorRage,
+                    rogueShadow: state.rogueShadow,
                     isExpanded: isExpanded,
                   ),
                 ),
@@ -433,11 +436,13 @@ class _Vitals extends StatelessWidget {
   final Character character;
   final MageMotes? mageMotes;
   final WarriorRage? warriorRage;
+  final RogueShadow? rogueShadow;
   final bool isExpanded;
   const _Vitals({
     required this.character,
     required this.mageMotes,
     this.warriorRage,
+    this.rogueShadow,
     required this.isExpanded,
   });
 
@@ -455,6 +460,8 @@ class _Vitals extends StatelessWidget {
         character.characterClass == CharacterClass.mage ? mageMotes : null;
     final rage =
         character.characterClass == CharacterClass.warrior ? warriorRage : null;
+    final shadow =
+        character.characterClass == CharacterClass.rogue ? rogueShadow : null;
     // Room for a raised box's lip and shadow under its content.
     final depth = (style.lip + style.shadow) * style.px;
 
@@ -578,6 +585,13 @@ class _Vitals extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: QvRageBar(rage: rage, height: _barHeight),
+              ),
+            ],
+            if (shadow != null) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: QvShadowBar(shadow: shadow, height: _barHeight),
               ),
             ],
             if (motes != null) ...[

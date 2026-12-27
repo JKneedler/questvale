@@ -184,6 +184,43 @@ void main() {
       expect(weapon.rarity, Rarity.common);
     });
 
+    // C11: the Rogue needs no preset code either.
+    Future<String> testRogue() async => (await creation.create(
+            name: 'Alley', characterClass: CharacterClass.rogue, isTest: true))
+        .id;
+
+    test('Rogue Fresh: Quick Strike and Flint Daggers', () async {
+      final id = await testRogue();
+      await presets.apply(id, DevPreset.mid);
+      final character = (await presets.apply(id, DevPreset.fresh))!;
+      expect(character.skills.map((s) => s.skillId), ['rogue-1-quick_strike']);
+      final weapon = character.equippedEquipmentList.single;
+      expect(weapon.type, EquipmentType.daggers);
+      expect(weapon.tier, 1);
+      expect(weapon.rarity, Rarity.common);
+    });
+
+    test('Rogue Endgame: every Rogue skill Mastered, Rogue gear', () async {
+      final id = await testRogue();
+      final character = (await presets.apply(id, DevPreset.endgame))!;
+      final rogueSkills = gameData.skills
+          .where((s) => s.characterClass == CharacterClass.rogue)
+          .toList();
+      expect(character.skills, hasLength(rogueSkills.length));
+      expect(
+          character.skills.every((s) => SkillMastery.of(s).isMastered), isTrue);
+      final worn = character.equippedEquipmentList;
+      expect(worn, hasLength(8));
+      expect(worn.firstWhere((e) => e.type.slot == EquipmentSlot.weapon).type,
+          EquipmentType.daggers);
+      for (final item in worn) {
+        final pool = StatModifierType.availableStatModifierTypes(
+            item.type.slot, CharacterClass.rogue);
+        expect(item.statModifiers.every((m) => pool.contains(m.type)), isTrue,
+            reason: item.type.name);
+      }
+    });
+
     test('a real character is never touched', () async {
       final home = await creation.create(
           name: 'Home', characterClass: CharacterClass.mage);

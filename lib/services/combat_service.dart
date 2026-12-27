@@ -23,6 +23,7 @@ import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/rage_service.dart';
+import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/services/reaction_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -75,7 +76,14 @@ class DamageResolution {
 // whether to reload combat state or surface a blocked-cast reason. Real UI
 // for the blocked reasons is its own pass (see the Skill System Foundations
 // ticket) — for now a block just means "nothing happened."
-enum SkillCastBlockReason { insufficientAp, onCooldown, noMotes, noRage, gate }
+enum SkillCastBlockReason {
+  insufficientAp,
+  onCooldown,
+  noMotes,
+  noRage,
+  gate,
+  noShadow
+}
 
 class SkillCastResult {
   final bool wasCast;
@@ -105,6 +113,8 @@ class SkillCastResult {
       wasCast: false, blockReason: SkillCastBlockReason.noRage);
   static const gated =
       SkillCastResult._(wasCast: false, blockReason: SkillCastBlockReason.gate);
+  static const noShadow = SkillCastResult._(
+      wasCast: false, blockReason: SkillCastBlockReason.noShadow);
 }
 
 // Everything CombatService.castSkill resolved before handing control to the
@@ -153,6 +163,15 @@ class SkillCastContext {
     return result is RageClassResourceResult
         ? result.rageSpend
         : RageSpend.none;
+  }
+
+  // What a Rogue cast did to the Shadow bar (none for other classes). An
+  // ambush scales off shadowSpent.spent.
+  ShadowSpend get shadowSpent {
+    final result = resourceResult;
+    return result is ShadowClassResourceResult
+        ? result.shadowSpend
+        : ShadowSpend.none;
   }
 }
 
@@ -261,6 +280,16 @@ class CombatService {
       final rage = await characterRepository.getWarriorRage(character.id);
       if (!RageService.canPay(skillData.rageCost, rage.rage)) {
         return SkillCastResult.noRage;
+      }
+    }
+    // An ambush needs its minimum Shadow (the bar settled to now).
+    if (character.characterClass == CharacterClass.rogue &&
+        !skillData.shadowCost.isNone) {
+      final shadow =
+          await ShadowService(characterRepository: characterRepository)
+              .shadowOf(character.id, now: now);
+      if (!ShadowService.canPay(skillData.shadowCost, shadow.value)) {
+        return SkillCastResult.noShadow;
       }
     }
     // Hard gates (an Open target, a Shield, below half HP), checked now

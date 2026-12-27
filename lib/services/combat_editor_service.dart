@@ -3,6 +3,8 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/services/rage_service.dart';
+import 'package:questvale/services/shadow_service.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
@@ -254,6 +256,14 @@ class CombatEditorService {
     if (!await _isTest(characterId)) return null;
     return RageService(characterRepository: characterRepository)
         .set(characterId, rage);
+  }
+
+  // Sets the Rogue's Shadow bar (0–100) and ends any lurk delay, so it
+  // refills from there. Null when this isn't a test character.
+  Future<RogueShadow?> setShadow(String characterId, int shadow) async {
+    if (!await _isTest(characterId)) return null;
+    return ShadowService(characterRepository: characterRepository)
+        .set(characterId, shadow);
   }
 
   // Puts a status on [targetId] (an enemy id, or the character's own id).

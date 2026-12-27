@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_stats.dart';
 import 'package:questvale/data/models/mage_motes.dart';
@@ -73,6 +74,8 @@ class TodosOverviewState extends Equatable {
   final MageMotes? mageMotes;
   // Null for non-Warrior characters.
   final WarriorRage? warriorRage;
+  // Null for non-Rogue characters.
+  final RogueShadow? rogueShadow;
   final List<Todo> todos;
   final List<Tag> availableTags;
   final TodoFilter filter;
@@ -110,6 +113,7 @@ class TodosOverviewState extends Equatable {
     this.characterStats,
     this.mageMotes,
     this.warriorRage,
+    this.rogueShadow,
     this.todos = const [],
     this.availableTags = const [],
     this.filter = TodoFilter.today,
@@ -129,6 +133,7 @@ class TodosOverviewState extends Equatable {
     CharacterStats? characterStats,
     MageMotes? mageMotes,
     WarriorRage? warriorRage,
+    RogueShadow? rogueShadow,
     List<Todo>? todos,
     List<Tag>? availableTags,
     TodoSort? sort,
@@ -139,6 +144,7 @@ class TodosOverviewState extends Equatable {
       characterStats: characterStats ?? this.characterStats,
       mageMotes: mageMotes ?? this.mageMotes,
       warriorRage: warriorRage ?? this.warriorRage,
+      rogueShadow: rogueShadow ?? this.rogueShadow,
       todos: todos ?? this.todos,
       availableTags: availableTags ?? this.availableTags,
       filter: filter,
@@ -279,6 +285,7 @@ class TodosOverviewState extends Equatable {
         characterStats,
         mageMotes,
         warriorRage,
+        rogueShadow,
         filter,
         filterTag,
         filterPriority,
