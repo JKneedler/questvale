@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
@@ -65,6 +66,18 @@ class AccountView extends StatelessWidget {
                 const _Section(
                   label: 'Account',
                   children: [_LocalAccountRow()],
+                ),
+                _Section(
+                  label: 'Character',
+                  children: [
+                    _Row(
+                      label: 'Switch character',
+                      value: character.name,
+                      chevron: true,
+                      onTap: () =>
+                          context.read<ActiveCharacterCubit>().showSelect(),
+                    ),
+                  ],
                 ),
                 _Section(
                   label: 'Appearance',

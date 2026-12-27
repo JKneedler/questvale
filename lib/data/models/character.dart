@@ -33,6 +33,12 @@ class Character extends Equatable {
   static const themeIdColumnName = 'themeId';
   static const combatStatusCardExpandedColumnName = 'combatStatusCardExpanded';
   static const skillPointsColumnName = 'skillPoints';
+  // Kept out of toMap()/copyWith on purpose: only CharacterRepository's
+  // markPlayed and CharacterCreationService write them, so rebuilding a
+  // Character (e.g. the developer reset) can never reorder or deactivate
+  // it. The newest lastPlayedAt is the active character.
+  static const createdAtColumnName = 'createdAt';
+  static const lastPlayedAtColumnName = 'lastPlayedAt';
 
   static const createTableSQL = '''
 		CREATE TABLE ${Character.characterTableName}(
@@ -61,7 +67,9 @@ class Character extends Equatable {
       ${Character.dailyApEarnedDateColumnName} INTEGER,
       ${Character.themeIdColumnName} TEXT NOT NULL DEFAULT '$DEFAULT_THEME_ID',
       ${Character.combatStatusCardExpandedColumnName} BOOLEAN NOT NULL DEFAULT 1,
-      ${Character.skillPointsColumnName} INTEGER NOT NULL DEFAULT 0
+      ${Character.skillPointsColumnName} INTEGER NOT NULL DEFAULT 0,
+      ${Character.createdAtColumnName} INTEGER,
+      ${Character.lastPlayedAtColumnName} INTEGER
 		);
 	''';
 

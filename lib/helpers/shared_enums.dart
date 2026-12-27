@@ -30,6 +30,37 @@ enum CharacterClass {
         return 3;
     }
   }
+
+  // The classes a new character can pick. A class goes in here once it's
+  // built (Warrior: C7, Rogue: C11), together with its starterSkillId;
+  // until then the New character page shows it as "Not ready yet".
+  static const playable = {CharacterClass.mage};
+
+  bool get isPlayable => playable.contains(this);
+
+  String get label {
+    switch (this) {
+      case CharacterClass.warrior:
+        return 'Warrior';
+      case CharacterClass.rogue:
+        return 'Rogue';
+      case CharacterClass.mage:
+        return 'Mage';
+    }
+  }
+
+  // The class's free basic attack, the one skill a new character starts
+  // with (vault: Character Select, "New character page").
+  String? get starterSkillId {
+    switch (this) {
+      case CharacterClass.warrior:
+        return null;
+      case CharacterClass.rogue:
+        return null;
+      case CharacterClass.mage:
+        return 'mage-1-arcane_bolt';
+    }
+  }
 }
 
 enum Rarity {

@@ -83,13 +83,9 @@ class ScheduledTimerRepository {
         whereArgs: ['$characterId:%', ScheduledTimerKind.skillCooldown.index]);
   }
 
-  // DELETE EVERY TIMER OF A GIVEN KIND, REGARDLESS OF OWNER/ENCOUNTER — e.g.
-  // the "reset all skill cooldowns" admin action. Fine to be this broad
-  // since there's only ever one character in local storage (see
-  // CharacterRepository.getSingleCharacter) — a skillCooldown timer's
-  // ownerId is always that one character's, composite-keyed with the skill
-  // id (see CombatService.cooldownOwnerId), so there's no per-character
-  // filtering to do here.
+  // DELETE EVERY TIMER OF A GIVEN KIND, REGARDLESS OF OWNER/ENCOUNTER —
+  // across every character. For one character's skill cooldowns use
+  // deleteSkillCooldownsForCharacter.
   Future<void> deleteTimersByKind(ScheduledTimerKind kind) async {
     await db.delete(ScheduledTimer.scheduledTimerTableName,
         where: '${ScheduledTimer.kindColumnName} = ?', whereArgs: [kind.index]);
@@ -100,12 +96,14 @@ class ScheduledTimerRepository {
       id: map[ScheduledTimer.idColumnName] as String,
       ownerId: map[ScheduledTimer.ownerIdColumnName] as String,
       encounterId: map[ScheduledTimer.encounterIdColumnName] as String,
-      kind: ScheduledTimerKind.values[map[ScheduledTimer.kindColumnName] as int],
+      kind:
+          ScheduledTimerKind.values[map[ScheduledTimer.kindColumnName] as int],
       payload: map[ScheduledTimer.payloadColumnName] as String,
       remainingWorkMs: map[ScheduledTimer.remainingWorkMsColumnName] as int,
       segmentStartedAt: DateTime.fromMillisecondsSinceEpoch(
           map[ScheduledTimer.segmentStartedAtColumnName] as int),
-      currentRate: (map[ScheduledTimer.currentRateColumnName] as num).toDouble(),
+      currentRate:
+          (map[ScheduledTimer.currentRateColumnName] as num).toDouble(),
       nextTriggerAt: DateTime.fromMillisecondsSinceEpoch(
           map[ScheduledTimer.nextTriggerAtColumnName] as int),
       recurring: (map[ScheduledTimer.recurringColumnName] as int) == 1,

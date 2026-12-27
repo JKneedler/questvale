@@ -2,8 +2,10 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/character_stats.dart';
+import 'package:questvale/data/models/character_summary.dart';
 import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/models/todo_tag.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -18,14 +20,76 @@ class CharacterRepository {
     equipmentRepository = EquipmentRepository(db: db);
   }
 
-  // GET the one existing character -- temporary
-  Future<Character> getSingleCharacter() async {
-    final characterMaps = await db.query(
+  // The active character: the newest lastPlayedAt (vault: Character
+  // Select). Null when there are no characters yet (a fresh install).
+  Future<Character?> getActiveCharacter() async {
+    final id = await getActiveCharacterId();
+    return id == null ? null : getCharacterById(id);
+  }
+
+  // Ties (and characters never played) fall back to creation order, so
+  // there is always exactly one answer while any character exists.
+  Future<String?> getActiveCharacterId() async {
+    final rows = await db.query(
       Character.characterTableName,
+      columns: [Character.idColumnName],
+      orderBy: '${Character.lastPlayedAtColumnName} IS NULL, '
+          '${Character.lastPlayedAtColumnName} DESC, '
+          '${Character.createdAtColumnName}, rowid',
       limit: 1,
     );
-    final character = await _getCharacterFromMap(characterMaps[0]);
-    return character;
+    return rows.isEmpty ? null : rows.first[Character.idColumnName] as String;
+  }
+
+  // Makes [id] the active character.
+  Future<void> markPlayed(String id, {DateTime? now}) async {
+    await db.update(
+      Character.characterTableName,
+      {
+        Character.lastPlayedAtColumnName:
+            (now ?? DateTime.now()).millisecondsSinceEpoch,
+      },
+      where: '${Character.idColumnName} = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<int> countCharacters() async {
+    final rows = await db
+        .rawQuery('SELECT COUNT(*) AS n FROM ${Character.characterTableName}');
+    return rows.first['n'] as int;
+  }
+
+  // Every character, in the order they were created, with what the select
+  // page shows. One query; no gear or skills are loaded.
+  Future<List<CharacterSummary>> getCharacterSummaries() async {
+    const c = Character.characterTableName;
+    const q = Quest.questTableName;
+    final rows = await db.rawQuery('''
+      SELECT $c.${Character.idColumnName} AS id,
+             $c.${Character.nameColumnName} AS name,
+             $c.${Character.characterClassColumnName} AS characterClass,
+             $c.${Character.levelColumnName} AS level,
+             $c.${Character.lastPlayedAtColumnName} AS lastPlayedAt,
+             EXISTS (SELECT 1 FROM $q
+                     WHERE $q.${Quest.characterIdColumnName} = $c.${Character.idColumnName}
+                       AND $q.${Quest.completedAtColumnName} IS NULL) AS inQuest
+      FROM $c
+      ORDER BY $c.${Character.createdAtColumnName}, $c.rowid
+    ''');
+    return [
+      for (final row in rows)
+        CharacterSummary(
+          id: row['id'] as String,
+          name: row['name'] as String,
+          characterClass: CharacterClass.values[row['characterClass'] as int],
+          level: row['level'] as int,
+          lastPlayedAt: row['lastPlayedAt'] == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(row['lastPlayedAt'] as int),
+          inQuest: (row['inQuest'] as int) == 1,
+        ),
+    ];
   }
 
   // GET by id

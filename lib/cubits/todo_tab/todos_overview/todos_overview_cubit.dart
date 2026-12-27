@@ -44,7 +44,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   }
 
   Future<void> loadCharacter() async {
-    final character = await characterRepository.getSingleCharacter();
+    final character = (await characterRepository.getActiveCharacter())!;
     var stats = await characterRepository.getCharacterStats(character.id);
     final mageMotes = character.characterClass == CharacterClass.mage
         ? await characterRepository.getMageMotes(character.id)
