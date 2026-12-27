@@ -149,5 +149,15 @@
         "statModifierType": 3
       }
     ]
+  },
+  {
+    "id": "mage-2-thermal_shock",
+    "class": 2,
+    "tier": 2,
+    "name": "Thermal Shock",
+    "description": "Turns on element reactions: Ice damage on a Burning enemy, or Fire damage on a Slowed or Frozen one, banks a mote of the other element. Each status fuels one reaction until it's reapplied.",
+    "iconPath": "images/skills/frostfire_infusion.png",
+    "buttonColor": 3,
+    "type": 1
   }
 ]

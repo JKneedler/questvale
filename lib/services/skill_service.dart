@@ -13,6 +13,7 @@ import 'package:questvale/data/skills/frost_armor.dart';
 import 'package:questvale/data/skills/frost_shard.dart';
 import 'package:questvale/data/skills/hoarfrost_burst.dart';
 import 'package:questvale/data/skills/kindling_spirit.dart';
+import 'package:questvale/data/skills/thermal_shock.dart';
 import 'package:questvale/services/mastery_service.dart';
 
 // Both directions of a registry check between skills.json and a
@@ -58,6 +59,7 @@ class SkillService {
   // Same idea, for getPassiveSkillById.
   static const registeredPassiveSkillIds = {
     'mage-1-kindling_spirit',
+    'mage-2-thermal_shock',
     'mage-1-elemental_affinity',
   };
 
@@ -156,6 +158,8 @@ class SkillService {
         return ElementalAffinity(data: skillData, level: level);
       case 'mage-1-kindling_spirit':
         return KindlingSpirit(data: skillData, level: level);
+      case 'mage-2-thermal_shock':
+        return ThermalShock(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

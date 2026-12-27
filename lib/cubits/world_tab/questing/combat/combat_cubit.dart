@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
+import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/data/models/enemy.dart';
@@ -133,6 +134,11 @@ class CombatCubit extends Cubit<CombatState> {
       playerCombatStats: playerCombatStats,
       enemyDataFor: combatService.enemyDataFor,
     );
+    final enemyStatuses = <String, List<StatusEffectInstance>>{
+      for (final enemy in enemies)
+        enemy.id: await statusEffectService.statusEffectRepository
+            .getInstancesForOwner(enemy.id),
+    };
     CombatStatus newStatus = state.status;
     if (state.status != CombatStatus.complete &&
         state.status != CombatStatus.defeated) {
@@ -155,6 +161,7 @@ class CombatCubit extends Cubit<CombatState> {
         attackTimers: reconciliation.attackTimersByEnemyId,
         nextAttackDamage: nextAttackDamage,
         skillCooldowns: skillCooldowns,
+        enemyStatuses: enemyStatuses,
         lastEnemyDamageTaken:
             reconciliation.totalDamageDealt + statusResult.playerDamageTaken > 0
                 ? reconciliation.totalDamageDealt +
@@ -275,7 +282,15 @@ class CombatCubit extends Cubit<CombatState> {
             context, '${previousState.targetingSkill!.data.name} Mastered!');
         await context.read<PlayerCubit>().loadCharacter();
       }
-      reload();
+      await reload();
+      if (result.reactions.isNotEmpty && !isClosed) {
+        final serials = Map<String, int>.from(state.shockSerials);
+        for (final reaction in result.reactions) {
+          serials[reaction.enemyId] = (serials[reaction.enemyId] ?? 0) + 1;
+        }
+        emit(state.copyWith(
+            shockSerials: serials, lastReactions: result.reactions));
+      }
     }
   }
 

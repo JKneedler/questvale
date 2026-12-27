@@ -13,6 +13,8 @@ import 'package:questvale/cubits/world_tab/questing/quest_rewards.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
+import 'package:questvale/data/models/status_effect_instance.dart';
+import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
@@ -123,6 +125,11 @@ class _BattlefieldState extends State<Battlefield> {
                                     .attackTimerFor(combatState.enemies[i]),
                                 nextAttackDamage: combatState.nextAttackDamage[
                                     combatState.enemies[i].id],
+                                statuses: combatState.enemyStatuses[
+                                        combatState.enemies[i].id] ??
+                                    const [],
+                                shockSerial: combatState
+                                    .shockSerials[combatState.enemies[i].id],
                                 onTap: () => _onEnemyTap(
                                     context, combatState, i, zone.enemies),
                                 isTargeted: combatState.status ==
@@ -165,6 +172,8 @@ class _Enemy extends StatelessWidget {
   final int? nextAttackDamage;
   final VoidCallback onTap;
   final bool isTargeted;
+  final List<StatusEffectInstance> statuses;
+  final int? shockSerial;
 
   const _Enemy({
     required this.enemy,
@@ -173,6 +182,8 @@ class _Enemy extends StatelessWidget {
     this.nextAttackDamage,
     required this.onTap,
     required this.isTargeted,
+    this.statuses = const [],
+    this.shockSerial,
   });
 
   static const double _plateWidth = 116;
@@ -215,19 +226,30 @@ class _Enemy extends StatelessWidget {
                         )
                       : null,
                 ),
-                Opacity(
-                  opacity: defeated ? 0.3 : 1,
-                  child: Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.rotationY(3.1415926535),
-                    child: Image.asset(
-                      'images/enemies/${enemyData.id.toLowerCase()}.png',
-                      filterQuality: FilterQuality.none,
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.contain,
+                Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.topCenter,
+                  children: [
+                    Opacity(
+                      opacity: defeated ? 0.3 : 1,
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.rotationY(3.1415926535),
+                        child: Image.asset(
+                          'images/enemies/${enemyData.id.toLowerCase()}.png',
+                          filterQuality: FilterQuality.none,
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (shockSerial != null)
+                      Positioned(
+                        top: -6,
+                        child: _ShockPop(key: ValueKey(shockSerial)),
+                      ),
+                  ],
                 ),
                 const SizedBox(width: 22),
               ],
@@ -240,6 +262,7 @@ class _Enemy extends StatelessWidget {
                 attackTimer: attackTimer,
                 nextAttackDamage: nextAttackDamage,
                 isTargeted: isTargeted,
+                statuses: statuses,
               ),
           ],
         ),
@@ -259,6 +282,7 @@ class _Nameplate extends StatelessWidget {
   // damage when unknown.
   final int? nextAttackDamage;
   final bool isTargeted;
+  final List<StatusEffectInstance> statuses;
 
   const _Nameplate({
     required this.enemy,
@@ -266,6 +290,7 @@ class _Nameplate extends StatelessWidget {
     required this.attackTimer,
     this.nextAttackDamage,
     required this.isTargeted,
+    this.statuses = const [],
   });
 
   @override
@@ -348,6 +373,10 @@ class _Nameplate extends StatelessWidget {
               ),
             ],
           ),
+          if (_shownStatuses(statuses).isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _StatusRow(statuses: _shownStatuses(statuses)),
+          ],
           if (timer != null) ...[
             const SizedBox(height: 6),
             Row(
@@ -372,6 +401,133 @@ class _Nameplate extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+// The statuses a nameplate shows: those with a colour (not Shield or
+// Exposed, which the enemy sheet lists).
+List<StatusEffectInstance> _shownStatuses(List<StatusEffectInstance> all) =>
+    all.where((e) => e.effectType.color != null).toList();
+
+/// A compact row of an enemy's statuses: a swatch in the status colour,
+/// then its short label. A **charged** status (one a reaction can still use;
+/// vault: Status Effects, charged / spent) has a bright swatch with a light
+/// ring; a **spent** one is dimmed.
+class _StatusRow extends StatelessWidget {
+  final List<StatusEffectInstance> statuses;
+
+  const _StatusRow({required this.statuses});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    const style = QvPixelStyle.standard;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        for (final effect in statuses)
+          Opacity(
+            opacity:
+                effect.effectType.chargeable && !effect.isCharged ? 0.45 : 1,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 10,
+                  height: 10,
+                  child: QvPixelBox(
+                    style: style.withRadius(2),
+                    compact: true,
+                    colors: QvInfoChip.glowColors(effect.effectType.color!),
+                    padding: EdgeInsets.zero,
+                    child: effect.isCharged
+                        ? DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  width: 1),
+                            ),
+                          )
+                        : const SizedBox.expand(),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Text(_statusShortLabel(effect),
+                    style: QvType.small
+                        .copyWith(color: colorScheme.onSurface, height: 1)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+String _statusShortLabel(StatusEffectInstance effect) {
+  switch (effect.effectType) {
+    case StatusEffectType.burn:
+    case StatusEffectType.poison:
+      return effect.stacks > 1
+          ? '${effect.effectType.label} ${effect.stacks}'
+          : effect.effectType.label;
+    case StatusEffectType.weaknessFire:
+    case StatusEffectType.weaknessPoison:
+    case StatusEffectType.weaknessPhysical:
+      return 'Weak';
+    default:
+      return effect.effectType.label;
+  }
+}
+
+/// "Shock!" rising over an enemy when a Thermal Shock reaction fires on it
+/// (vault: Mage skill tree, Element Reactions). Plays once per key.
+class _ShockPop extends StatefulWidget {
+  const _ShockPop({super.key});
+
+  @override
+  State<_ShockPop> createState() => _ShockPopState();
+}
+
+class _ShockPopState extends State<_ShockPop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400))
+    ..forward();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final t = _controller.value;
+          if (t >= 1) return const SizedBox.shrink();
+          final opacity = t < 0.15 ? t / 0.15 : (t > 0.7 ? (1 - t) / 0.3 : 1.0);
+          return Transform.translate(
+            offset: Offset(0, -18 * t),
+            child: Opacity(opacity: opacity.clamp(0.0, 1.0), child: child),
+          );
+        },
+        child: Stack(
+          children: [
+            Transform.translate(
+              offset: const Offset(1, 1),
+              child: Text('Shock!',
+                  style: QvType.body.copyWith(color: Colors.black, height: 1)),
+            ),
+            Text('Shock!',
+                style: QvType.body.copyWith(color: Colors.white, height: 1)),
+          ],
+        ),
       ),
     );
   }
