@@ -618,5 +618,128 @@
         "statModifierType": 36
       }
     ]
+  },
+  {
+    "id": "mage-5-pyroclasm",
+    "class": 2,
+    "tier": 5,
+    "name": "Pyroclasm",
+    "description": "Needs 3 Fire motes and spends them all to detonate every enemy's Burn at once: everything each Burn had left lands, +x% per mote spent, and the Burns end.",
+    "iconPath": "images/skills/elemental_surge.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 5,
+    "cooldown": 24,
+    "targetingType": 2,
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.25,
+        "valueScaler": 0.0625,
+        "statusEffectType": 0
+      }
+    ],
+    "moteInteraction": 2,
+    "moteElement": 0,
+    "moteRequires": { "fire": 3 },
+    "masteryName": "Cataclysm",
+    "masteryDescription": "An enemy Pyroclasm kills explodes, dealing a quarter of what killed it to every other enemy. Explosions can chain."
+  },
+  {
+    "id": "mage-5-absolute_zero",
+    "class": 2,
+    "tier": 5,
+    "name": "Absolute Zero",
+    "description": "Needs 3 Ice motes and spends them all to Freeze every enemy for Nh per mote spent, no Slow needed. When each Freeze ends, that enemy shatters for x% Ice damage per hour it was Frozen.",
+    "iconPath": "images/skills/frostfire_nova.png",
+    "buttonColor": 2,
+    "type": 0,
+    "apCost": 5,
+    "cooldown": 24,
+    "targetingType": 2,
+    "effects": [
+      {
+        "kind": 0,
+        "baseValue": 0.25,
+        "valueScaler": 0.0625,
+        "damageType": 2
+      },
+      {
+        "kind": 4,
+        "baseValue": 1.5,
+        "valueScaler": 0.125,
+        "statusEffectType": 2
+      }
+    ],
+    "moteInteraction": 2,
+    "moteElement": 1,
+    "moteRequires": { "ice": 3 },
+    "masteryName": "Sundering Cold",
+    "masteryDescription": "Casting Shatter on an enemy Frozen by Absolute Zero shatters all of them at once."
+  },
+  {
+    "id": "mage-5-frostfire_ascendance",
+    "class": 2,
+    "tier": 5,
+    "name": "Frostfire Ascendance",
+    "description": "Spends 1 Fire and 1 Ice mote. For 12h, every Fire or Ice hit you cast also deals the other element at x% of its strength. The added part can react.",
+    "iconPath": "images/skills/frostfire_infusion.png",
+    "buttonColor": 3,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 24,
+    "targetingType": 0,
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.5,
+        "valueScaler": 0.0625,
+        "statusEffectType": 12
+      }
+    ],
+    "moteInteraction": 3,
+    "masteryName": "Undying Ascendance",
+    "masteryDescription": "Each reaction while Ascendant extends it by 30 minutes, up to 6 extra hours."
+  },
+  {
+    "id": "mage-5-eternal_flame",
+    "class": 2,
+    "tier": 5,
+    "name": "Eternal Flame",
+    "description": "Burn can stack up to N times instead of 10.",
+    "iconPath": "images/skills/elemental_surge.png",
+    "buttonColor": 1,
+    "type": 1,
+    "effects": [
+      { "kind": 3, "baseValue": 5, "valueScaler": 0, "statModifierType": 37 }
+    ]
+  },
+  {
+    "id": "mage-5-rime_eternal",
+    "class": 2,
+    "tier": 5,
+    "name": "Rime Eternal",
+    "description": "Enemies you Freeze are left Slowed when they thaw, ready for the next lock.",
+    "iconPath": "images/skills/frostfire_nova.png",
+    "buttonColor": 2,
+    "type": 1
+  },
+  {
+    "id": "mage-5-perfect_balance",
+    "class": 2,
+    "tier": 5,
+    "name": "Perfect Balance",
+    "description": "While your bank holds equal Fire and Ice motes (at least 1 each), your hits deal +x%.",
+    "iconPath": "images/skills/frostfire_infusion.png",
+    "buttonColor": 3,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.025,
+        "statModifierType": 38
+      }
+    ]
   }
 ]

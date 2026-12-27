@@ -52,7 +52,7 @@ class Kindle extends BaseActiveSkill {
 
     // Bonfire (Mastery): stacks past Burn's cap spill onto 1 → 3 other
     // enemies (token steps) instead of being lost.
-    var spill = overflow(before, stacks, StatusEffectType.burn.stackCap);
+    var spill = overflow(before, stacks, playerCombatStats.burnStackCap);
     final exclude = {target.id};
     final living = await combatService.livingEnemies(context.encounterId);
     for (var i = 0; i < spillTargets && spill > 0; i++) {
@@ -61,7 +61,7 @@ class Kindle extends BaseActiveSkill {
       exclude.add(next.id);
       final room = max(
           0,
-          StatusEffectType.burn.stackCap -
+          playerCombatStats.burnStackCap -
               await _stacksOn(combatService, next.id));
       final given = min(room, spill);
       if (given <= 0) continue;

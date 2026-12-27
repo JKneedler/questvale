@@ -557,6 +557,30 @@ class StatusEffectService {
     await _armExpiry(targetId, buff, encounterId, duration, now);
   }
 
+  // Pushes [buff]'s end on [targetId] back by [extra] (Undying
+  // Ascendance), storing [magnitude] on it. No-op without the buff.
+  Future<bool> extendSelfBuff(
+      String targetId, StatusEffectType buff, Duration extra,
+      {double? magnitude, DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final instance = await statusEffectRepository.getInstance(targetId, buff);
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        timerOwnerId(targetId, buff), ScheduledTimerKind.statusEffectExpiry);
+    if (instance == null || timer == null) return false;
+    if (magnitude != null) {
+      await statusEffectRepository.upsertInstance(StatusEffectInstance(
+        ownerId: targetId,
+        effectType: buff,
+        stacks: instance.stacks,
+        magnitude: magnitude,
+        charges: instance.charges,
+      ));
+    }
+    await _armExpiry(
+        targetId, buff, timer.encounterId, timer.remainingAt(at) + extra, at);
+    return true;
+  }
+
   // Combust's detonation (vault: Mage skill tree, Tier 3): the target's
   // Burn deals everything it had left at once, and ends — or, with
   // [keepShare] (Afterburn), keeps that share of its stacks (at least 1)
@@ -832,19 +856,109 @@ class StatusEffectService {
   // Ends a Freeze early (Shatter). Like a Freeze running out, it leaves
   // the enemy Thawed and puts its timer back to the strongest remaining
   // rate.
-  Future<void> endFreeze(String targetId, {DateTime? now}) async {
-    if (!await isFrozen(targetId)) return;
+  //
+  // Returns the HP an Absolute Zero shatter removed (see _afterFreezeEnds).
+  Future<int> endFreeze(String targetId,
+      {DateTime? now,
+      ClassCombatHooks hooks = ClassCombatHooks.none,
+      double penetration = 0}) async {
+    final at = now ?? DateTime.now();
+    final held = await frozenFor(targetId, now: at);
+    if (held == null) return 0;
     await statusEffectRepository.deleteInstance(
         targetId, StatusEffectType.freeze);
     await scheduledTimerRepository
         .deleteTimersByOwnerId(timerOwnerId(targetId, StatusEffectType.freeze));
-    await _afterFreezeEnds(targetId, now ?? DateTime.now());
+    return _afterFreezeEnds(targetId, at,
+        held: held, hooks: hooks, penetration: penetration);
   }
 
-  Future<void> _afterFreezeEnds(String targetId, DateTime at) async {
+  // Everything that follows a Freeze ending, by expiry or Shatter: the
+  // enemy is Thawed and its timer goes back to the strongest remaining
+  // rate. Then the Mage's Freeze riders (markers set when it was Frozen):
+  // Rime Eternal leaves it Slowed (charged), and Absolute Zero shatters it
+  // for its marker's raw Ice damage per hour × the hours it was Frozen, as
+  // self-firing damage (no crit, no reactions). Returns the HP removed.
+  Future<int> _afterFreezeEnds(String targetId, DateTime at,
+      {Duration held = Duration.zero,
+      ClassCombatHooks hooks = ClassCombatHooks.none,
+      EnemyData? Function(Enemy enemy)? enemyDataFor,
+      double penetration = 0}) async {
     await setMarker(targetId, CombatMarkerType.thawed);
     await _setRate(targetId, ScheduledTimerKind.enemyMove,
         await _strongestRateFor(targetId), at);
+
+    var done = 0;
+    final azMarker = await getMarker(targetId, CombatMarkerType.absoluteZero);
+    final rime = await hasMarker(targetId, CombatMarkerType.rimeEternal);
+    if (azMarker == null && !rime) return 0;
+    final enemy = await enemyRepository.getEnemyById(targetId);
+    if (azMarker != null) {
+      await clearMarker(targetId, CombatMarkerType.absoluteZero);
+      final raw = absoluteZeroShatter(azMarker.stacks, held);
+      if (raw > 0 && enemy.currentHealth > 0) {
+        final result = await _landSelfFiring(enemy, raw, DamageType.ice,
+            enemyDataFor: enemyDataFor ?? this.enemyDataFor,
+            penetration: penetration);
+        done = result.result.damageDone;
+        if (result.result.didKill) {
+          await hooks.onEnemyKilled(this, result.updatedEnemy);
+        }
+      }
+    }
+    if (rime) {
+      await clearMarker(targetId, CombatMarkerType.rimeEternal);
+      final alive = await enemyRepository.getEnemyById(targetId);
+      if (alive.currentHealth > 0) {
+        await applySlow(
+          targetId: targetId,
+          encounterId: enemy.encounterId,
+          affectedTimerKind: ScheduledTimerKind.enemyMove,
+          duration: rimeSlowDuration,
+          now: at,
+        );
+      }
+    }
+    return done;
+  }
+
+  // Rime Eternal's Slow (Frost Shard's 8h).
+  static const rimeSlowDuration = Duration(hours: 8);
+
+  // Absolute Zero's thaw shatter: [rawPerHour] × hours Frozen. Pure.
+  static double absoluteZeroShatter(int rawPerHour, Duration held) =>
+      rawPerHour <= 0 ? 0 : rawPerHour * held.inMinutes / 60;
+
+  // Lands [raw] self-firing damage of [damageType] on [enemy] (steps 4–6:
+  // Armor or resist after Weakness, Freeze, rounding), with no shield or
+  // lifesteal bookkeeping. Persists the enemy.
+  Future<DamageResolution> _landSelfFiring(
+    Enemy enemy,
+    double raw,
+    DamageType damageType, {
+    EnemyData? Function(Enemy enemy)? enemyDataFor,
+    int zoneTier = 1,
+    double penetration = 0,
+  }) async {
+    final enemyData = enemyDataFor?.call(enemy);
+    final damage = DamageFormula.landHit(
+      raw,
+      damageType,
+      targetArmor: effectiveArmor((enemyData?.armor ?? 0).toDouble(),
+          await weaknessAmount(enemy.id, DamageType.physical)),
+      targetResist: effectiveResist(enemyData?.resistFor(damageType) ?? 0,
+          await weaknessAmount(enemy.id, damageType),
+          isPlayer: false),
+      zoneTier: zoneTier,
+      targetFrozen: await isFrozen(enemy.id),
+      armorPenetration: penetration,
+      resistPenetration: penetration,
+    );
+    final afterShield = await absorbDamage(enemy.id, damage);
+    final resolved =
+        CombatService.resolveDamageAgainstEnemy(afterShield, enemy);
+    await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    return resolved;
   }
 
   // "Chill it, then lock it" (vault: Mage skill tree): Freezes [targetId]
@@ -893,11 +1007,14 @@ class StatusEffectService {
   // [targetId] is Frozen, ends the Freeze (leaving it Thawed) and returns
   // how long it was Frozen, for the burst to scale from. Null when it
   // wasn't Frozen, so nothing shatters.
-  Future<Duration?> shatterFreeze(String targetId, {DateTime? now}) async {
+  Future<Duration?> shatterFreeze(String targetId,
+      {DateTime? now,
+      ClassCombatHooks hooks = ClassCombatHooks.none,
+      double penetration = 0}) async {
     final at = now ?? DateTime.now();
     final held = await frozenFor(targetId, now: at);
     if (held == null) return null;
-    await endFreeze(targetId, now: at);
+    await endFreeze(targetId, now: at, hooks: hooks, penetration: penetration);
     return held;
   }
 
@@ -1198,7 +1315,13 @@ class StatusEffectService {
         lifestealHeal += DamageFormula.lifestealFor(damageDone, lifeSteal,
             source: DamageSource.selfFiring);
       } else {
-        await _resolveExpiry(due, at);
+        final shattered = await _resolveExpiry(due, at,
+            hooks: hooks,
+            enemyDataFor: enemyDataFor ?? this.enemyDataFor,
+            zoneTier: zoneTier,
+            penetration: penetration);
+        lifestealHeal += DamageFormula.lifestealFor(shattered, lifeSteal,
+            source: DamageSource.selfFiring);
       }
     }
     return StatusReconcileResult(
@@ -1347,21 +1470,11 @@ class StatusEffectService {
     for (final enemy in enemies) {
       final controlled = await isFrozen(enemy.id) ||
           await has(enemy.id, StatusEffectType.slow);
-      final enemyData = enemyDataFor?.call(enemy);
-      final damage = DamageFormula.landHit(
-        field.magnitude * (controlled ? 1 + bonus : 1),
-        damageType,
-        targetArmor: 0,
-        targetResist: effectiveResist(enemyData?.resistFor(damageType) ?? 0,
-            await weaknessAmount(enemy.id, damageType),
-            isPlayer: false),
-        zoneTier: zoneTier,
-        targetFrozen: await isFrozen(enemy.id),
-        armorPenetration: penetration,
-        resistPenetration: penetration,
-      );
-      final resolved = CombatService.resolveDamageAgainstEnemy(damage, enemy);
-      await enemyRepository.updateEnemy(resolved.updatedEnemy);
+      final resolved = await _landSelfFiring(
+          enemy, field.magnitude * (controlled ? 1 + bonus : 1), damageType,
+          enemyDataFor: enemyDataFor,
+          zoneTier: zoneTier,
+          penetration: penetration);
       total += resolved.result.damageDone;
       if (resolved.result.didKill) {
         await hooks.onEnemyKilled(this, resolved.updatedEnemy);
@@ -1463,23 +1576,37 @@ class StatusEffectService {
     return lost;
   }
 
-  Future<void> _resolveExpiry(ScheduledTimer due, DateTime at) async {
+  // Returns HP removed by anything the expiry set off (an Absolute Zero
+  // shatter), for lifesteal.
+  Future<int> _resolveExpiry(ScheduledTimer due, DateTime at,
+      {ClassCombatHooks hooks = ClassCombatHooks.none,
+      EnemyData? Function(Enemy enemy)? enemyDataFor,
+      int zoneTier = 1,
+      double penetration = 0}) async {
     final targetId = targetIdFromTimerOwnerId(due.ownerId);
     final effectType = StatusEffectType.values.firstWhere(
         (t) => t.name == due.payload,
         orElse: () => StatusEffectType.slow);
+    final held = effectType == StatusEffectType.freeze
+        ? await frozenFor(targetId, now: at)
+        : null;
 
     await statusEffectRepository.deleteInstance(targetId, effectType);
     await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
 
     if (effectType == StatusEffectType.freeze) {
       // A Freeze running out leaves the enemy Thawed (B10).
-      await _afterFreezeEnds(targetId, at);
+      return _afterFreezeEnds(targetId, at,
+          held: held ?? Duration.zero,
+          hooks: hooks,
+          enemyDataFor: enemyDataFor,
+          penetration: penetration);
     } else if (effectType == StatusEffectType.slow) {
       // Back to whatever the strongest remaining modifier sets (B10:
       // Freeze overrides Slow), or full speed if none is left.
       await _setRate(targetId, ScheduledTimerKind.enemyMove,
           await _strongestRateFor(targetId), at);
     }
+    return 0;
   }
 }

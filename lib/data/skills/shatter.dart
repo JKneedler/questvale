@@ -1,8 +1,11 @@
+import 'package:collection/collection.dart';
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
+import 'package:questvale/services/mastery_service.dart';
 
 // Tier 3, the Cryomancer's damage on its own terms (vault: Mage skill
 // tree). Ice damage; if the target is Frozen, the Freeze ends first (it's
@@ -43,6 +46,12 @@ class Shatter extends BaseActiveSkill {
           .replaceFirst('x%', '${realDamageAmount(playerCombatStats)}')
           .replaceFirst('y%', percentText(shatterBonus));
 
+  static bool _sunderingCold(SkillCastContext context) {
+    final owned = context.caster.skills
+        .firstWhereOrNull((s) => s.skillId == 'mage-5-absolute_zero');
+    return owned != null && SkillMastery.of(owned).isMastered;
+  }
+
   @override
   Future<void> execute(
       CombatService combatService,
@@ -51,8 +60,29 @@ class Shatter extends BaseActiveSkill {
       SkillCastContext context) async {
     if (targettedEnemies.isEmpty) return;
     final target = targettedEnemies.first;
-    final held =
-        await combatService.statusEffectService.shatterFreeze(target.id);
+    final statuses = combatService.statusEffectService;
+    // Sundering Cold (Absolute Zero's Mastery): Shatter on an enemy holding
+    // Absolute Zero's Freeze shatters every other one at once, before this
+    // hit (each lands its own thaw shatter).
+    if (_sunderingCold(context) &&
+        await statuses.hasMarker(target.id, CombatMarkerType.absoluteZero)) {
+      final living = await combatService.livingEnemies(context.encounterId);
+      for (final enemy in living) {
+        if (enemy.id == target.id) continue;
+        if (!await statuses.hasMarker(
+            enemy.id, CombatMarkerType.absoluteZero)) {
+          continue;
+        }
+        combatService.bankSelfFiringLifesteal(
+            await statuses.endFreeze(enemy.id,
+                hooks: combatService.castHooks,
+                penetration: playerCombatStats.penetration),
+            playerCombatStats);
+      }
+    }
+    final held = await statuses.shatterFreeze(target.id,
+        hooks: combatService.castHooks,
+        penetration: playerCombatStats.penetration);
     var multiplier = data.damageEffect?.valueAtLevel(level) ?? 1;
     if (held != null) {
       multiplier *= 1 +

@@ -83,6 +83,7 @@ class MageCombatHooks extends ClassCombatHooks {
       applicationDuration: remaining,
       stacks:
           firestormStacks(burn.stacks, flameSurge.mastery.tokenStep(0.5, 1.0)),
+      stackCap: playerCombatStats.burnStackCap,
       now: now,
     );
   }

@@ -40,6 +40,8 @@ class PlayerStatModifierStats {
   final double hearthfirePerMote;
   final double wintersHeartPerMote;
   final double reactionDamage;
+  final double burnStackCapBonus;
+  final double perfectBalanceDamage;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -78,6 +80,8 @@ class PlayerStatModifierStats {
     this.hearthfirePerMote = 0,
     this.wintersHeartPerMote = 0,
     this.reactionDamage = 0,
+    this.burnStackCapBonus = 0,
+    this.perfectBalanceDamage = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -127,6 +131,8 @@ class PlayerStatModifierStats {
     double hearthfirePerMote = 0;
     double wintersHeartPerMote = 0;
     double reactionDamage = 0;
+    double burnStackCapBonus = 0;
+    double perfectBalanceDamage = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -248,6 +254,12 @@ class PlayerStatModifierStats {
         case StatModifierType.reactionDamage:
           reactionDamage += value;
           break;
+        case StatModifierType.burnStackCapBonus:
+          burnStackCapBonus += value;
+          break;
+        case StatModifierType.perfectBalanceDamage:
+          perfectBalanceDamage += value;
+          break;
       }
     }
 
@@ -308,6 +320,8 @@ class PlayerStatModifierStats {
       hearthfirePerMote: hearthfirePerMote,
       wintersHeartPerMote: wintersHeartPerMote,
       reactionDamage: reactionDamage,
+      burnStackCapBonus: burnStackCapBonus,
+      perfectBalanceDamage: perfectBalanceDamage,
     );
   }
 }
