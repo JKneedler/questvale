@@ -63,6 +63,7 @@ class FrostShard extends BaseActiveSkill {
       encounterId: context.encounterId,
       affectedTimerKind: ScheduledTimerKind.enemyMove,
       duration: slowDuration,
+      durationMultiplier: playerCombatStats.statusDurationMultiplier,
     );
   }
 }

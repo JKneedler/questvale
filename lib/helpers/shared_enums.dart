@@ -148,23 +148,79 @@ enum StatusEffectType {
   burn,
   slow,
   freeze,
-  weakness,
-  shield;
+  // Weakness is typed, one form per damage type (B10). This slot (index 3)
+  // was the untyped Weakness, which nothing ever applied, so it became the
+  // Fire form without a migration.
+  weaknessFire,
+  shield,
+  // Appended by C12 (B10's statuses) so no saved index moves.
+  poison,
+  weaknessPoison,
+  // The Physical form lowers Armor by a % (the Warrior's Sunder).
+  weaknessPhysical,
+  exposed;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
-  // a one-shot statusEffectExpiry timer removes it (every other effect so
-  // far — a rate modifier, a stat modifier, or a shield, not a DoT).
-  bool get ticks => this == StatusEffectType.burn;
+  // a one-shot statusEffectExpiry timer removes it (every other effect: a
+  // rate modifier, a stat modifier, or a shield, not a DoT).
+  bool get ticks =>
+      this == StatusEffectType.burn || this == StatusEffectType.poison;
 
-  // The most stacks a stacking effect can hold (vault: Status Effects,
-  // Burn). Each effect sets its own; 10 is the default and Burn's.
+  // The most stacks a stacking DoT holds by default (vault: Status
+  // Effects). Burn and Poison are both 10; Eternal Flame and Pandemic
+  // raise theirs to 15 through the apply call's stackCap.
   int get stackCap => 10;
 
   // The element a ticking effect's damage is, so each tick can go through
-  // the target's resist % (B6). Null for effects that deal no damage.
-  DamageType? get damageType =>
-      this == StatusEffectType.burn ? DamageType.fire : null;
+  // the target's resist % (B6), and so 100% resist to it blocks the DoT
+  // (B10). Null for effects that deal no damage.
+  DamageType? get damageType {
+    switch (this) {
+      case StatusEffectType.burn:
+        return DamageType.fire;
+      case StatusEffectType.poison:
+        return DamageType.poison;
+      default:
+        return null;
+    }
+  }
+
+  // The damage type a Weakness form lowers the defence against; null for
+  // every other effect.
+  DamageType? get weaknessDamageType {
+    switch (this) {
+      case StatusEffectType.weaknessFire:
+        return DamageType.fire;
+      case StatusEffectType.weaknessPoison:
+        return DamageType.poison;
+      case StatusEffectType.weaknessPhysical:
+        return DamageType.physical;
+      default:
+        return null;
+    }
+  }
+
+  bool get isWeakness => weaknessDamageType != null;
+
+  // The Weakness form for [damageType]. There's no Ice form today (vault:
+  // Status Effects, Weakness), so Ice returns null.
+  static StatusEffectType? weaknessFor(DamageType damageType) {
+    switch (damageType) {
+      case DamageType.fire:
+        return StatusEffectType.weaknessFire;
+      case DamageType.poison:
+        return StatusEffectType.weaknessPoison;
+      case DamageType.physical:
+        return StatusEffectType.weaknessPhysical;
+      case DamageType.ice:
+        return null;
+    }
+  }
+
+  // Status Duration gear and Tenacity touch every status except Shield
+  // (vault: Equipment Modifiers — never self-buffs, markers or Shield).
+  bool get durationGearApplies => this != StatusEffectType.shield;
 
   // Capitalized label for matching a skill's own description text (e.g.
   // "20% chance to apply Burn") — deliberately not the same as this enum's
@@ -175,21 +231,27 @@ enum StatusEffectType {
         StatusEffectType.burn: 'Burn',
         StatusEffectType.slow: 'Slow',
         StatusEffectType.freeze: 'Freeze',
-        StatusEffectType.weakness: 'Weakness',
+        StatusEffectType.weaknessFire: 'Fire Weakness',
         StatusEffectType.shield: 'Shield',
+        StatusEffectType.poison: 'Poison',
+        StatusEffectType.weaknessPoison: 'Poison Weakness',
+        StatusEffectType.weaknessPhysical: 'Sunder',
+        StatusEffectType.exposed: 'Exposed',
       }[this]!;
 
-  // Same hex values as SkillDamageType's fire/ice
-  // (game_data_models/skill_data.dart) — burn and slow/freeze are
-  // fire/ice-flavored effects respectively, so for now they borrow that
-  // element's color in description-text highlighting rather than getting
-  // a distinct color of their own. weakness/shield aren't elemental, so
-  // null (no highlight) for those.
+  // Same hex values as the damage type colours (vault: Color Palette) —
+  // each elemental effect borrows its element's colour in chips and
+  // description-text highlighting; Weakness takes the colour of the type
+  // it weakens. Shield and Exposed aren't elemental, so null.
   Color? get color => {
         StatusEffectType.burn: const Color(0xffFF6B3D),
         StatusEffectType.slow: const Color(0xff3DA9FF),
         StatusEffectType.freeze: const Color(0xff3DA9FF),
-        StatusEffectType.weakness: null,
+        StatusEffectType.weaknessFire: const Color(0xffFF6B3D),
         StatusEffectType.shield: null,
+        StatusEffectType.poison: const Color(0xff9BDB3B),
+        StatusEffectType.weaknessPoison: const Color(0xff9BDB3B),
+        StatusEffectType.weaknessPhysical: const Color(0xffD4A373),
+        StatusEffectType.exposed: null,
       }[this];
 }

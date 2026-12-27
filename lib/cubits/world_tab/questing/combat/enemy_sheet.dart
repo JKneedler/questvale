@@ -9,6 +9,7 @@ import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/repositories/status_effect_repository.dart';
 import 'package:questvale/helpers/constants.dart';
@@ -184,9 +185,7 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
             children: [
               for (final effect in _effects)
                 QvInfoChip(
-                  label: effect.stacks > 1
-                      ? '${effect.effectType.label} x${effect.stacks}'
-                      : effect.effectType.label,
+                  label: effectChipLabel(effect),
                   color: effect.effectType.color,
                 ),
             ],
@@ -195,4 +194,17 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
       ],
     );
   }
+}
+
+// A status chip's text: stacks for a DoT ("Poison x4"), the size for a
+// Weakness ("Fire Weakness −25", "Sunder −40%"), else just the name.
+String effectChipLabel(StatusEffectInstance effect) {
+  final type = effect.effectType;
+  final amount = (effect.magnitude * 100).round();
+  if (type == StatusEffectType.weaknessPhysical) {
+    return '${type.label} −$amount%';
+  }
+  if (type.isWeakness) return '${type.label} −$amount';
+  if (effect.stacks > 1) return '${type.label} x${effect.stacks}';
+  return type.label;
 }
