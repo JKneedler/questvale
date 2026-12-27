@@ -142,6 +142,8 @@ abstract class BaseActiveSkill {
     PlayerCombatStats playerCombatStats,
     List<Enemy> enemies, {
     double? damageMultiplierOverride,
+    Iterable<double> extraDamageLines = const [],
+    double armorPiercing = 0,
   }) async {
     final damageEffect = data.damageEffect;
     List<DamageResult> damageResults = [];
@@ -154,7 +156,8 @@ abstract class BaseActiveSkill {
               1,
           damageType: damageEffect?.damageType ?? SkillDamageType.physical);
       final damageResult = await combatService.applyDamage(
-          damageData, playerCombatStats, enemies[i].id);
+          damageData, playerCombatStats, enemies[i].id,
+          extraDamageLines: extraDamageLines, armorPiercing: armorPiercing);
       print(
           '${data.name} dealt ${damageResult.damageDone} damage to ${enemies[i].id} and ${damageResult.didKill ? 'killed' : 'did not kill'} it');
       damageResults.add(damageResult);

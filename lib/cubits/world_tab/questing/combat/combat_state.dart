@@ -1,3 +1,4 @@
+import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/services/reaction_service.dart';
@@ -112,6 +113,22 @@ class CombatState extends Equatable {
   });
 
   ScheduledTimer? attackTimerFor(Enemy enemy) => attackTimers[enemy.id];
+
+  // Whether a skill's hard gate is met before a target is picked: an Open
+  // target needs some living enemy to be Open (castSkill checks the chosen
+  // one); a Shield needs one up; low health needs < 50% HP.
+  bool gateMet(SkillGate gate,
+          {required int currentHealth, required int maxHealth}) =>
+      gate.met(
+        targetOpen: enemies.any((e) =>
+            e.currentHealth > 0 &&
+            (enemyMarkers[e.id] ?? const [])
+                .any((m) => m.markerType == CombatMarkerType.open)),
+        hasShield: playerStatuses.any(
+            (s) => s.effectType == StatusEffectType.shield && s.magnitude > 0),
+        currentHealth: currentHealth,
+        maxHealth: maxHealth,
+      );
 
   ScheduledTimer? skillCooldownFor(BaseActiveSkill skill) =>
       skillCooldowns[skill.id];

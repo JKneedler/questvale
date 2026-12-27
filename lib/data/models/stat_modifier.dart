@@ -55,7 +55,11 @@ enum StatModifierType {
   // Warrior passive-only lines (C7), appended.
   rageGain, // Hot-Blooded: +% Rage from hits on you
   bloodlustCap, // Bloodlust: the most its +% per HP missing can reach
-  unyieldingHeal; // Unyielding: share of max HP healed when it saves you
+  unyieldingHeal, // Unyielding: share of max HP healed when it saves you
+  momentumPerStack, // Momentum: +% damage per Opening spent (stacks to 5)
+  fortressArmor, // Fortress: +% Armor
+  fortressRetaliation, // Fortress: +% retaliation while holding a Shield
+  bloodthirstLifesteal; // Bloodthirst: lifesteal while below 50% HP
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -233,6 +237,10 @@ enum StatModifierType {
       case rageGain:
       case bloodlustCap:
       case unyieldingHeal:
+      case momentumPerStack:
+      case fortressArmor:
+      case fortressRetaliation:
+      case bloodthirstLifesteal:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -372,6 +380,14 @@ enum StatModifierType {
         return 'Bloodlust Cap';
       case StatModifierType.unyieldingHeal:
         return 'Unyielding Heal';
+      case StatModifierType.momentumPerStack:
+        return 'Momentum per Opening';
+      case StatModifierType.fortressArmor:
+        return 'Fortress Armor';
+      case StatModifierType.fortressRetaliation:
+        return 'Retaliation while Shielded';
+      case StatModifierType.bloodthirstLifesteal:
+        return 'Lifesteal below Half HP';
     }
   }
 

@@ -345,7 +345,8 @@ class EnemyAttackSchedulingService {
           .firstWhereOrNull((a) => a.name == timer.payload);
       if (attack == null) continue;
       final preview = await hooks.resourcePreviewForAttack(
-          combatService.statusEffectService, characterId, attack.damage);
+          combatService.statusEffectService, characterId, attack.damage,
+          attackerId: enemy.id);
       if (preview != null) previews[enemy.id] = preview;
     }
     return previews;

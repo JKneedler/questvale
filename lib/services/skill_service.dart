@@ -55,6 +55,14 @@ import 'package:questvale/data/skills/war_cry.dart';
 import 'package:questvale/data/skills/hot_blooded.dart';
 import 'package:questvale/data/skills/battle_hardened.dart';
 import 'package:questvale/data/skills/battle_sense.dart';
+import 'package:questvale/data/skills/bloodthirst.dart';
+import 'package:questvale/data/skills/fortress.dart';
+import 'package:questvale/data/skills/hold_the_line.dart';
+import 'package:questvale/data/skills/momentum.dart';
+import 'package:questvale/data/skills/rampage.dart';
+import 'package:questvale/data/skills/second_wind.dart';
+import 'package:questvale/data/skills/shield_slam.dart';
+import 'package:questvale/data/skills/sundering_strike.dart';
 import 'package:questvale/data/skills/bloodletting.dart';
 import 'package:questvale/data/skills/bloodlust.dart';
 import 'package:questvale/data/skills/challenge.dart';
@@ -129,6 +137,11 @@ class SkillService {
     'warrior-2-cleave',
     'warrior-2-retaliate',
     'warrior-2-bloodletting',
+    'warrior-3-sundering_strike',
+    'warrior-3-shield_slam',
+    'warrior-3-rampage',
+    'warrior-3-second_wind',
+    'warrior-3-hold_the_line',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -152,6 +165,9 @@ class SkillService {
     'warrior-2-battle_sense',
     'warrior-2-bloodlust',
     'warrior-2-unyielding',
+    'warrior-3-momentum',
+    'warrior-3-fortress',
+    'warrior-3-bloodthirst',
   };
 
   SkillService({required this.gameData}) {
@@ -286,6 +302,16 @@ class SkillService {
         return Retaliate(data: skillData, level: level);
       case 'warrior-2-bloodletting':
         return Bloodletting(data: skillData, level: level);
+      case 'warrior-3-sundering_strike':
+        return SunderingStrike(data: skillData, level: level);
+      case 'warrior-3-shield_slam':
+        return ShieldSlam(data: skillData, level: level);
+      case 'warrior-3-rampage':
+        return Rampage(data: skillData, level: level);
+      case 'warrior-3-second_wind':
+        return SecondWind(data: skillData, level: level);
+      case 'warrior-3-hold_the_line':
+        return HoldTheLine(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -337,6 +363,12 @@ class SkillService {
         return Bloodlust(data: skillData, level: level);
       case 'warrior-2-unyielding':
         return Unyielding(data: skillData, level: level);
+      case 'warrior-3-momentum':
+        return Momentum(data: skillData, level: level);
+      case 'warrior-3-fortress':
+        return Fortress(data: skillData, level: level);
+      case 'warrior-3-bloodthirst':
+        return Bloodthirst(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

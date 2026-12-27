@@ -331,6 +331,12 @@ class CombatCubit extends Cubit<CombatState> {
             .combatHooksFor(character, playerCombatStats),
       );
       if (!result.wasCast) {
+        // A gate the chosen target fails (an Open target): say why.
+        if (result.blockReason == SkillCastBlockReason.gate &&
+            context.mounted) {
+          showMessageToast(
+              context, previousState.targetingSkill!.data.gate.needs);
+        }
         print('Skill cast blocked: ${result.blockReason}');
         return;
       }

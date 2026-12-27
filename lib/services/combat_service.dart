@@ -3,6 +3,7 @@ import 'package:questvale/data/models/player_stat_modifier_stats.dart';
 
 import 'package:collection/collection.dart';
 import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
@@ -74,7 +75,7 @@ class DamageResolution {
 // whether to reload combat state or surface a blocked-cast reason. Real UI
 // for the blocked reasons is its own pass (see the Skill System Foundations
 // ticket) — for now a block just means "nothing happened."
-enum SkillCastBlockReason { insufficientAp, onCooldown, noMotes, noRage }
+enum SkillCastBlockReason { insufficientAp, onCooldown, noMotes, noRage, gate }
 
 class SkillCastResult {
   final bool wasCast;
@@ -102,6 +103,8 @@ class SkillCastResult {
       wasCast: false, blockReason: SkillCastBlockReason.noMotes);
   static const noRage = SkillCastResult._(
       wasCast: false, blockReason: SkillCastBlockReason.noRage);
+  static const gated =
+      SkillCastResult._(wasCast: false, blockReason: SkillCastBlockReason.gate);
 }
 
 // Everything CombatService.castSkill resolved before handing control to the
@@ -179,8 +182,9 @@ class CombatService {
   List<double> _castLines = const [];
   // The skill being cast (for ClassCombatHooks.castHitMultiplier).
   SkillData? _castSkill;
-  // Lifesteal × this during the cast (Sanguine Rush doubles it).
-  double _lifestealMultiplier = 1;
+  // The caster's lifesteal for this cast (Bloodthirst, Sanguine Rush —
+  // lifeStealFor); null outside a cast (the stats' own).
+  double? _castLifeSteal;
   bool _deepColdOn = false;
   PlayerCombatStats? _castStats;
   // Frostfire Ascendance (Tier 5): while the buff is on, each Fire or Ice
@@ -259,6 +263,23 @@ class CombatService {
         return SkillCastResult.noRage;
       }
     }
+    // Hard gates (an Open target, a Shield, below half HP), checked now
+    // only: what the cast then does never cancels it.
+    if (skillData.gate != SkillGate.none &&
+        !skillData.gate.met(
+          targetOpen: targets.isNotEmpty &&
+              await statusEffectService.hasMarker(
+                  targets.first.id, CombatMarkerType.open),
+          hasShield: ((await statusEffectService.statusEffectRepository
+                          .getInstance(character.id, StatusEffectType.shield))
+                      ?.magnitude ??
+                  0) >
+              0,
+          currentHealth: character.currentHealth,
+          maxHealth: playerCombatStats.maxHealth,
+        )) {
+      return SkillCastResult.gated;
+    }
 
     final updatedCharacter = await characterRepository.updateCharacter(
         character.copyWith(actionPoints: character.actionPoints - apCharged));
@@ -316,7 +337,8 @@ class CombatService {
           playerCombatStats.maxHealth, playerCombatStats.statModifierStats),
     ];
     _castSkill = skillData;
-    _lifestealMultiplier = await lifestealMultiplierFor(updatedCharacter.id);
+    _castLifeSteal = await lifeStealFor(
+        updatedCharacter.id, updatedCharacter.currentHealth, playerCombatStats);
     _ascendShare = await _ascendanceShare(updatedCharacter.id);
     _undyingCap = undyingCapFor(character);
     // Area skills (and any list of targets) only hit enemies still alive.
@@ -328,7 +350,7 @@ class CombatService {
     _hooks = ClassCombatHooks.none;
     _castLines = const [];
     _castSkill = null;
-    _lifestealMultiplier = 1;
+    _castLifeSteal = null;
     _deepColdOn = false;
     _castStats = null;
     _ascendShare = 0;
@@ -605,6 +627,20 @@ class CombatService {
 
   // Sanguine Rush (Bloodletting's Mastery) doubles lifesteal while it
   // lasts: × 2 with the buff on [ownerId], else × 1.
+  // The player's lifesteal right now: gear and passives, plus Bloodthirst
+  // below half HP, × Sanguine Rush. Casts read it once; strike-backs when
+  // they fire.
+  Future<double> lifeStealFor(String ownerId, int currentHealth,
+      PlayerCombatStats playerCombatStats) async {
+    final stats = playerCombatStats.statModifierStats;
+    final thirst =
+        currentHealth < playerCombatStats.maxHealth * lowHealthThreshold
+            ? stats.bloodthirstLifesteal
+            : 0;
+    return (playerCombatStats.lifeSteal + thirst) *
+        await lifestealMultiplierFor(ownerId);
+  }
+
   Future<double> lifestealMultiplierFor(String ownerId) async =>
       await statusEffectService.statusEffectRepository
                   .getInstance(ownerId, StatusEffectType.sanguineRush) !=
@@ -646,8 +682,7 @@ class CombatService {
     final castSkill = _castSkill;
     final counter = castSkill == null || _ascending
         ? 1.0
-        : await _hooks.castHitMultiplier(
-            statusEffectService, enemyId, castSkill);
+        : await _hooks.castHitMultiplier(statusEffectService, enemy, castSkill);
     if (counter != 1.0) {
       damageData = DamageData(
           damageMultiplier: damageData.damageMultiplier * counter,
@@ -1056,7 +1091,7 @@ class CombatService {
     final resolved = resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
     final heal = DamageFormula.lifestealFor(resolved.result.damageDone,
-        playerCombatStats.lifeSteal * _lifestealMultiplier,
+        _castLifeSteal ?? playerCombatStats.lifeSteal,
         source: source);
     _pendingLifestealHeal += heal;
     if (resolved.result.didKill) {
