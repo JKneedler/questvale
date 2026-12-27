@@ -39,7 +39,8 @@ void main() {
       DevStatus.unbreakable,
       DevStatus.shadowstep,
       DevStatus.vanish,
-      DevStatus.miasma
+      DevStatus.miasma,
+      DevStatus.vanishingAct
     ]);
     expect(
         DevStatus.forTarget(player: false), isNot(contains(DevStatus.shield)));

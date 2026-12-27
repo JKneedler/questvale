@@ -57,6 +57,12 @@ import 'package:questvale/data/skills/mirror.dart';
 import 'package:questvale/data/skills/snare.dart';
 import 'package:questvale/data/skills/opportunist.dart';
 import 'package:questvale/data/skills/venomcraft.dart';
+import 'package:questvale/data/skills/massacre.dart';
+import 'package:questvale/data/skills/venom_storm.dart';
+import 'package:questvale/data/skills/smoke_bomb.dart';
+import 'package:questvale/data/skills/deep_shadows.dart';
+import 'package:questvale/data/skills/creeping_venom.dart';
+import 'package:questvale/data/skills/overflow.dart';
 import 'package:questvale/data/skills/eviscerate.dart';
 import 'package:questvale/data/skills/fester.dart';
 import 'package:questvale/data/skills/corrode.dart';
@@ -203,6 +209,9 @@ class SkillService {
     'rogue-3-corrode',
     'rogue-3-backfire',
     'rogue-3-spring',
+    'rogue-4-massacre',
+    'rogue-4-venom_storm',
+    'rogue-4-smoke_bomb',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -243,6 +252,9 @@ class SkillService {
     'rogue-3-unseen',
     'rogue-3-lethality',
     'rogue-3-dirty_fighting',
+    'rogue-4-deep_shadows',
+    'rogue-4-creeping_venom',
+    'rogue-4-overflow',
   };
 
   SkillService({required this.gameData}) {
@@ -391,6 +403,12 @@ class SkillService {
         return Backfire(data: skillData, level: level);
       case 'rogue-3-spring':
         return Spring(data: skillData, level: level);
+      case 'rogue-4-massacre':
+        return Massacre(data: skillData, level: level);
+      case 'rogue-4-venom_storm':
+        return VenomStorm(data: skillData, level: level);
+      case 'rogue-4-smoke_bomb':
+        return SmokeBomb(data: skillData, level: level);
       case 'warrior-1-provoke':
         return Provoke(data: skillData, level: level);
       case 'warrior-1-heavy_blow':
@@ -492,6 +510,12 @@ class SkillService {
         return Lethality(data: skillData, level: level);
       case 'rogue-3-dirty_fighting':
         return DirtyFighting(data: skillData, level: level);
+      case 'rogue-4-deep_shadows':
+        return DeepShadows(data: skillData, level: level);
+      case 'rogue-4-creeping_venom':
+        return CreepingVenom(data: skillData, level: level);
+      case 'rogue-4-overflow':
+        return Overflow(data: skillData, level: level);
       case 'warrior-2-battle_sense':
         return BattleSense(data: skillData, level: level);
       case 'warrior-2-bloodlust':

@@ -65,6 +65,9 @@ class PlayerStatModifierStats {
   final double unseen;
   final double exposedDurationBonus;
   final double dirtyFighting;
+  final double deepShadows;
+  final double creepingVenom;
+  final double overflow;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -127,6 +130,9 @@ class PlayerStatModifierStats {
     this.unseen = 0,
     this.exposedDurationBonus = 0,
     this.dirtyFighting = 0,
+    this.deepShadows = 0,
+    this.creepingVenom = 0,
+    this.overflow = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -200,6 +206,9 @@ class PlayerStatModifierStats {
     double unseen = 0;
     double exposedDurationBonus = 0;
     double dirtyFighting = 0;
+    double deepShadows = 0;
+    double creepingVenom = 0;
+    double overflow = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -393,6 +402,15 @@ class PlayerStatModifierStats {
         case StatModifierType.dirtyFighting:
           dirtyFighting += value;
           break;
+        case StatModifierType.deepShadows:
+          deepShadows += value;
+          break;
+        case StatModifierType.creepingVenom:
+          creepingVenom += value;
+          break;
+        case StatModifierType.overflow:
+          overflow += value;
+          break;
       }
     }
 
@@ -477,6 +495,9 @@ class PlayerStatModifierStats {
       unseen: unseen,
       exposedDurationBonus: exposedDurationBonus,
       dirtyFighting: dirtyFighting,
+      deepShadows: deepShadows,
+      creepingVenom: creepingVenom,
+      overflow: overflow,
     );
   }
 }

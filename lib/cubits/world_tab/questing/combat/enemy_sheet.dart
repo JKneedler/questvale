@@ -256,6 +256,9 @@ String markerChipLabel(CombatMarker marker) {
   if (type == CombatMarkerType.turncoat) {
     return '${type.label}: next attack turns';
   }
+  if (type == CombatMarkerType.neurotoxin) {
+    return '${type.label}: next attack −${marker.stacks}%';
+  }
   if (type == CombatMarkerType.festering) {
     return '${type.label}: Poison weakens attacks ×2';
   }

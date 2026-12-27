@@ -74,7 +74,10 @@ enum StatModifierType {
   poisonWeakeningPerStack, // Venomcraft: extra attack weakening per Poison stack
   unseen, // Unseen: 1 = hits on a recently sprung enemy don't pause the Shadow refill
   exposedDurationBonus, // Lethality: hours added to the Rogue's Exposed
-  dirtyFighting; // Dirty Fighting: extra Poison stacks on an Exposed or Rigged enemy
+  dirtyFighting, // Dirty Fighting: extra Poison stacks on an Exposed or Rigged enemy
+  deepShadows, // Deep Shadows: the cap of the ambush bonus from hours at a full bar (passive-only)
+  creepingVenom, // Creeping Venom: hours per Poison stack grown while lurking (passive-only)
+  overflow; // Overflow: a trick sprung at a full bar re-arms once (passive-only)
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -271,6 +274,9 @@ enum StatModifierType {
       case unseen:
       case exposedDurationBonus:
       case dirtyFighting:
+      case deepShadows:
+      case creepingVenom:
+      case overflow:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -326,6 +332,8 @@ enum StatModifierType {
       StatModifierType.unseen,
       StatModifierType.exposedDurationBonus,
       StatModifierType.dirtyFighting,
+      StatModifierType.creepingVenom,
+      StatModifierType.overflow,
     ].contains(this);
   }
 
@@ -453,6 +461,12 @@ enum StatModifierType {
         return 'Exposed Duration';
       case StatModifierType.dirtyFighting:
         return 'Dirty Fighting';
+      case StatModifierType.deepShadows:
+        return 'Deep Shadows';
+      case StatModifierType.creepingVenom:
+        return 'Creeping Venom';
+      case StatModifierType.overflow:
+        return 'Overflow';
     }
   }
 

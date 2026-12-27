@@ -109,13 +109,17 @@ class RogueShadowResolver implements ClassResourceResolver {
   // Overrides whether this cast restarts the lurk (Unseen: false); null =
   // the skill's own isAttack.
   final bool? restartsLurk;
+  // Deep Shadows' cap (0 without the passive).
+  final double deepCap;
 
-  RogueShadowResolver({required this.shadowService, this.restartsLurk});
+  RogueShadowResolver(
+      {required this.shadowService, this.restartsLurk, this.deepCap = 0});
 
   @override
   Future<ClassResourceResult> resolve(
       SkillData skillData, Character caster) async {
-    return ShadowClassResourceResult(await shadowService
-        .spendFor(skillData, caster, restartsLurk: restartsLurk));
+    return ShadowClassResourceResult(await shadowService.spendFor(
+        skillData, caster,
+        restartsLurk: restartsLurk, deepCap: deepCap));
   }
 }

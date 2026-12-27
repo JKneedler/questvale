@@ -23,8 +23,15 @@ class ShadowSpend {
   final RogueShadow? shadow;
   final int spent;
   final bool lurkRestarted;
+  // Deep Shadows (Tier 4 passive): the share the ambush's Shadow bonus
+  // grows by for the hours the bar sat full (0.3 = +30%).
+  final double depth;
 
-  const ShadowSpend({this.shadow, this.spent = 0, this.lurkRestarted = false});
+  const ShadowSpend(
+      {this.shadow,
+      this.spent = 0,
+      this.lurkRestarted = false,
+      this.depth = 0});
 
   static const none = ShadowSpend();
 }
@@ -147,29 +154,48 @@ class ShadowService {
   // the whole (settled) bar; an attacking cast restarts the lurk delay.
   // [restartsLurk] lets a later rule (Unseen, Vanishing Act) keep an
   // attack from restarting it. Pure.
+  // [deepCap] is Deep Shadows' cap (0 without it): an ambush grows by
+  // [deepPerHour] for each whole hour the bar sat full, up to the cap.
   static ShadowSpend afterCast(
       RogueShadow shadow, SkillData skillData, DateTime now,
-      {bool? restartsLurk}) {
+      {bool? restartsLurk, double deepCap = 0}) {
     var settled = settle(shadow, now);
     var spent = 0;
+    var depth = 0.0;
     if (!skillData.shadowCost.isNone) {
       spent = settled.value;
+      depth = deepShadows(settled.fullSince, now, cap: deepCap);
       settled = settled.copyWith(
           shadow: settled.shadow - spent, clearFullSince: true);
     }
     final lurk = restartsLurk ?? skillData.isAttack;
     if (lurk) settled = settled.copyWith(lastAttackAt: now);
-    return ShadowSpend(shadow: settled, spent: spent, lurkRestarted: lurk);
+    return ShadowSpend(
+        shadow: settled, spent: spent, lurkRestarted: lurk, depth: depth);
+  }
+
+  // Deep Shadows: +10% per whole hour since [fullSince], up to [cap]. Pure.
+  static const deepPerHour = 0.10;
+  static double deepShadows(DateTime? fullSince, DateTime now,
+      {required double cap}) {
+    if (fullSince == null || cap <= 0) return 0;
+    final hours = now.difference(fullSince).inHours;
+    return min(cap, max(0, hours) * deepPerHour);
   }
 
   // An ambush's damage multiplier: [base] plus up to [bonusAtFull], scaled
   // to the Shadow it spent (vault: Ambush "100% + up to 200% → 400%").
   // Pure.
+  // [depth] is Deep Shadows' growth of the bonus.
   static double ambushMultiplier(
           {required double base,
           required double bonusAtFull,
-          required int spent}) =>
-      base + bonusAtFull * (spent.clamp(0, RogueShadow.cap) / RogueShadow.cap);
+          required int spent,
+          double depth = 0}) =>
+      base +
+      bonusAtFull *
+          (spent.clamp(0, RogueShadow.cap) / RogueShadow.cap) *
+          (1 + depth);
 
   // The bar as of now (settled, not saved).
   Future<RogueShadow> shadowOf(String characterId, {DateTime? now}) async =>
@@ -179,11 +205,11 @@ class ShadowService {
   // Spends and/or restarts the lurk for a cast of [skillData]. The cast was
   // already checked against canPay.
   Future<ShadowSpend> spendFor(SkillData skillData, Character caster,
-      {DateTime? now, bool? restartsLurk}) async {
+      {DateTime? now, bool? restartsLurk, double deepCap = 0}) async {
     final at = now ?? Clock.now();
     final result = afterCast(
         await characterRepository.getRogueShadow(caster.id), skillData, at,
-        restartsLurk: restartsLurk);
+        restartsLurk: restartsLurk, deepCap: deepCap);
     await characterRepository.updateRogueShadow(result.shadow!);
     return result;
   }

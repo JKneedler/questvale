@@ -40,6 +40,9 @@ import 'package:questvale/services/status_effect_service.dart';
 // - Dormant Toxin bursts on the Rogue's next cast hit (afterCastHit);
 //   Ripe Venom adds Poison Weakness to a dose that ripened 4h or more.
 // - Opportunist: +% on cast hits against enemies carrying a Rogue effect.
+// - Tier 4: Creeping Venom grows Poison while lurking (catchUp); Overflow
+//   re-arms a trick sprung at a full bar once; Vanishing Act keeps every
+//   hit from pausing the refill; Smoke Bomb is a partial trick.
 // - Tier 3: Backfire turns the attack on the attacker (Double Cross leaves
 //   a free Tripwire); Spring sets tricks off now through springTrick (a
 //   Mirror or Backfire by forcing the attack, at its share); Unseen keeps
@@ -193,13 +196,92 @@ class RogueCombatHooks extends ClassCombatHooks {
             await statuses.setMarker(enemyId, CombatMarkerType.deadfall);
           }
           break;
+        // Smoke Bomb only halved the attack: springing it is the refill.
+        case RogueTrick.smokeBomb:
         case RogueTrick.mirror:
         case RogueTrick.backfire:
           break;
       }
     }
-    await _gainShadow(statuses, trickRefill);
+    if (!await _rearm(statuses, enemyId, trick, extra: extra)) {
+      await _gainShadow(statuses, trickRefill);
+    }
     return PlayerHitOutcome(lifestealHeal: heal, enemiesChanged: changed);
+  }
+
+  // Overflow (Tier 4 passive): a trick that springs while the bar is full
+  // re-arms once on that enemy instead of wasting its refill. True when it
+  // re-armed (no Shadow is given: the bar is full anyway). A re-armed
+  // trick that springs again is used up.
+  Future<bool> _rearm(
+      StatusEffectService statuses, String enemyId, RogueTrick trick,
+      {int extra = 0}) async {
+    if (await statuses.hasMarker(enemyId, CombatMarkerType.rearmed)) {
+      await statuses.clearMarker(enemyId, CombatMarkerType.rearmed);
+      return false;
+    }
+    if (playerCombatStats.statModifierStats.overflow <= 0) return false;
+    final enemy = await statuses.enemyRepository.getEnemyById(enemyId);
+    if (enemy.currentHealth <= 0) return false;
+    final bar =
+        await ShadowService(characterRepository: statuses.characterRepository)
+            .shadowOf(character.id);
+    if (!bar.isFull) return false;
+    await statuses.rig(enemyId, trick, extra: extra, rearmed: true);
+    return true;
+  }
+
+  // Creeping Venom (Tier 4 passive): while the Rogue is lurking (the
+  // refill isn't held by the lurk delay), every Poisoned enemy gains a
+  // stack every [creepingVenom] hours, up to its cap. Lazy: each enemy's
+  // creeping marker holds when it was last caught up (setAt) and the
+  // minutes carried toward its next stack (stacks − 1). Run before every
+  // reconcile and every cast, so the lurk only changes between catch-ups.
+  @override
+  Future<void> catchUp(CombatService combat, String encounterId) async {
+    final hours = playerCombatStats.statModifierStats.creepingVenom;
+    if (hours <= 0) return;
+    final statuses = combat.statusEffectService;
+    final now = Clock.now();
+    final bar = await statuses.characterRepository.getRogueShadow(character.id);
+    final lurkEnd = bar.lastAttackAt?.add(ShadowService.lurkDelay);
+    for (final enemy in await combat.livingEnemies(encounterId)) {
+      if (await statuses.poisonStacks(enemy.id) <= 0) {
+        await statuses.clearMarker(enemy.id, CombatMarkerType.creeping);
+        continue;
+      }
+      final marker =
+          await statuses.getMarker(enemy.id, CombatMarkerType.creeping);
+      final step = creep(
+          lastAt: marker?.setAt ?? now,
+          carriedMinutes: marker == null ? 0 : marker.stacks - 1,
+          lurkEnd: lurkEnd,
+          now: now,
+          interval: Duration(minutes: (hours * 60).round()));
+      if (step.stacks > 0) {
+        await statuses.addDotStacks(
+            enemy.id, StatusEffectType.poison, step.stacks,
+            stackCap: playerCombatStats.poisonStackCap);
+      }
+      await statuses.setMarker(enemy.id, CombatMarkerType.creeping,
+          stacks: step.carriedMinutes + 1, setAt: now);
+    }
+  }
+
+  // Creeping Venom's step from [lastAt] to [now]: the lurking minutes
+  // (after [lurkEnd]) plus [carriedMinutes], in whole [interval]s. Pure.
+  static CreepStep creep(
+      {required DateTime lastAt,
+      required int carriedMinutes,
+      required DateTime? lurkEnd,
+      required DateTime now,
+      required Duration interval}) {
+    final from = lurkEnd != null && lurkEnd.isAfter(lastAt) ? lurkEnd : lastAt;
+    final lurked = now.isAfter(from) ? now.difference(from).inMinutes : 0;
+    final total = carriedMinutes + lurked;
+    final every = interval.inMinutes;
+    if (every <= 0) return const CreepStep(0, 0);
+    return CreepStep(total ~/ every, total % every);
   }
 
   static const unseenWindow = Duration(hours: 2);
@@ -221,9 +303,14 @@ class RogueCombatHooks extends ClassCombatHooks {
 
   // Unseen: an attacking cast whose every target had a trick spring in the
   // last 2h doesn't restart the lurk.
+  // Vanishing Act (Smoke Bomb's Mastery): while it lasts, no hit does.
   @override
   Future<bool?> castRestartsLurk(StatusEffectService statuses,
       SkillData skillData, List<Enemy> targets) async {
+    if (skillData.isAttack &&
+        await _buff(statuses, StatusEffectType.vanishingAct) != null) {
+      return false;
+    }
     if (playerCombatStats.statModifierStats.unseen <= 0 ||
         !skillData.isAttack ||
         targets.isEmpty) {
@@ -297,7 +384,8 @@ class RogueCombatHooks extends ClassCombatHooks {
       if (target != null) {
         await markSprung(statuses, attacker.id);
         await redirect(target, share: share);
-        await _gainShadow(statuses, trickRefill);
+        final rearmed = await _rearm(statuses, attacker.id, trick!);
+        if (!rearmed) await _gainShadow(statuses, trickRefill);
         final mirror = _owned(Mirror.skillId);
         final hit = await combat.enemyRepository.getEnemyById(target.id);
         if (trick == RogueTrick.mirror &&
@@ -311,6 +399,7 @@ class RogueCombatHooks extends ClassCombatHooks {
         // Tripwire (a Tripwire never re-rigs).
         final backfire = _owned(Backfire.skillId);
         if (trick == RogueTrick.backfire &&
+            !rearmed &&
             backfire is Backfire &&
             backfire.isMastered &&
             hit.currentHealth > 0) {
@@ -406,7 +495,13 @@ class RogueCombatHooks extends ClassCombatHooks {
   // A cast hit bursts the target's Dormant Toxin into Poison stacks.
   @override
   Future<void> afterCastHit(CombatService combat, Enemy enemy,
-      SkillData skillData, String encounterId) async {
+          SkillData skillData, String encounterId) =>
+      burstDormantToxin(combat, enemy, encounterId);
+
+  // Bursts [enemy]'s Dormant Toxin, if it has one, into as many Poison
+  // stacks as it has ripened (a cast hit, or Venom Storm).
+  Future<void> burstDormantToxin(
+      CombatService combat, Enemy enemy, String encounterId) async {
     final statuses = combat.statusEffectService;
     final dose =
         await statuses.getMarker(enemy.id, CombatMarkerType.dormantToxin);
@@ -441,4 +536,12 @@ class RogueCombatHooks extends ClassCombatHooks {
     if (attackerId == null) return null;
     return await statuses.riggedTrick(attackerId) == null ? null : trickRefill;
   }
+}
+
+// One Creeping Venom catch-up: stacks to add and minutes carried over.
+class CreepStep {
+  final int stacks;
+  final int carriedMinutes;
+
+  const CreepStep(this.stacks, this.carriedMinutes);
 }

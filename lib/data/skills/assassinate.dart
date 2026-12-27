@@ -34,9 +34,12 @@ class Assassinate extends BaseActiveSkill {
 
   // The hit's multiplier for [spent] Shadow on a target missing [tenths].
   // Pure.
-  double multiplierFor(int spent, int tenths) =>
+  double multiplierFor(int spent, int tenths, {double depth = 0}) =>
       ShadowService.ambushMultiplier(
-          base: Ambush.baseMultiplier, bonusAtFull: bonusAtFull, spent: spent) *
+          base: Ambush.baseMultiplier,
+          bonusAtFull: bonusAtFull,
+          spent: spent,
+          depth: depth) *
       (1 + perTenthMissing * tenths);
 
   @override
@@ -58,7 +61,8 @@ class Assassinate extends BaseActiveSkill {
     final results = await basicEnemyDamage(
         combatService, playerCombatStats, [target],
         damageMultiplierOverride: multiplierFor(
-            spent, tenthsMissing(target.currentHealth, maxHealth)));
+            spent, tenthsMissing(target.currentHealth, maxHealth),
+            depth: context.shadowSpent.depth));
     await Ambush.deadfall(combatService, context, target);
     if (!isMastered || results.isEmpty || !results.first.didKill) return;
     for (final other

@@ -337,15 +337,19 @@ class CombatService {
         character.copyWith(actionPoints: character.actionPoints - apCharged));
 
     // Unseen: a class can keep an attacking cast from restarting the lurk.
-    final lurkOverride = character.characterClass == CharacterClass.rogue
+    // Creeping Venom catches up before this cast can pause the refill.
+    await hooks.catchUp(this, encounterId);
+    final rogue = character.characterClass == CharacterClass.rogue;
+    final lurkOverride = rogue
         ? await hooks.castRestartsLurk(statusEffectService, skillData,
             targets.where((e) => e.currentHealth > 0).toList())
         : null;
-    final resolver = lurkOverride != null
+    final resolver = rogue
         ? RogueShadowResolver(
             shadowService:
                 ShadowService(characterRepository: characterRepository),
-            restartsLurk: lurkOverride)
+            restartsLurk: lurkOverride,
+            deepCap: playerCombatStats.statModifierStats.deepShadows)
         : ClassResourceResolver.forCharacterClass(
             character.characterClass, characterRepository);
     final resourceResult = await resolver.resolve(skillData, character);

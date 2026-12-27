@@ -22,8 +22,12 @@ class Eviscerate extends BaseActiveSkill {
 
   double get overkillShare => mastery.tokenStep(0.5, 1.0);
 
-  double multiplierFor(int spent) => ShadowService.ambushMultiplier(
-      base: Ambush.baseMultiplier, bonusAtFull: bonusAtFull, spent: spent);
+  double multiplierFor(int spent, {double depth = 0}) =>
+      ShadowService.ambushMultiplier(
+          base: Ambush.baseMultiplier,
+          bonusAtFull: bonusAtFull,
+          spent: spent,
+          depth: depth);
 
   @override
   String get description =>
@@ -39,7 +43,8 @@ class Eviscerate extends BaseActiveSkill {
     final target = targettedEnemies.first;
     final results = await basicEnemyDamage(
         combatService, playerCombatStats, [target],
-        damageMultiplierOverride: multiplierFor(context.shadowSpent.spent),
+        damageMultiplierOverride: multiplierFor(context.shadowSpent.spent,
+            depth: context.shadowSpent.depth),
         armorPiercing: armorPiercing);
     await Ambush.deadfall(combatService, context, target);
     if (!isMastered || results.isEmpty || !results.first.didKill) return;

@@ -1476,6 +1476,7 @@ class StatusEffectService {
     final lingeringCold =
         await getMarker(attackerId, CombatMarkerType.lingeringCold);
     final goaded = await getMarker(attackerId, CombatMarkerType.goaded);
+    final neurotoxin = await getMarker(attackerId, CombatMarkerType.neurotoxin);
     final trick = await riggedTrick(attackerId);
     return [
       if (stacks > 0)
@@ -1488,6 +1489,9 @@ class StatusEffectService {
       // Goad (Provoke's Mastery): the pulled attack is weakened; Rage
       // still counts its full size.
       if (goaded != null) goaded.stacks / 100,
+      // Neurotoxin (Venom Storm's Mastery): the attack of an enemy left at
+      // max Poison is weakened; the marker clears with that attack.
+      if (neurotoxin != null) neurotoxin.stacks / 100,
       // A partial trick on the attacker (Tripwire half): the attack that
       // springs it is weakened (B10: partial tricks feed this pool).
       if (trick != null && trick.damageReduction > 0) trick.damageReduction,
@@ -1504,9 +1508,35 @@ class StatusEffectService {
   // Rigs [ownerId] with [trick], replacing any trick already on it (one
   // per enemy).
   // [extra] is the trick's own number (RogueTrick.stacksWith).
-  Future<void> rig(String ownerId, RogueTrick trick, {int extra = 0}) =>
-      setMarker(ownerId, CombatMarkerType.rigged,
-          stacks: trick.stacksWith(extra: extra));
+  // A fresh rig clears Overflow's re-armed mark ([rearmed] keeps it set:
+  // the re-arm itself).
+  Future<void> rig(String ownerId, RogueTrick trick,
+      {int extra = 0, bool rearmed = false}) async {
+    await setMarker(ownerId, CombatMarkerType.rigged,
+        stacks: trick.stacksWith(extra: extra));
+    if (rearmed) {
+      await setMarker(ownerId, CombatMarkerType.rearmed);
+    } else {
+      await clearMarker(ownerId, CombatMarkerType.rearmed);
+    }
+  }
+
+  // Adds [stacks] to [targetId]'s existing [effectType] DoT, up to
+  // [stackCap], leaving its tick size and duration alone (Creeping
+  // Venom). Returns the stacks added.
+  Future<int> addDotStacks(
+      String targetId, StatusEffectType effectType, int stacks,
+      {int? stackCap}) async {
+    final instance =
+        await statusEffectRepository.getInstance(targetId, effectType);
+    if (instance == null || stacks <= 0) return 0;
+    final cap = stackCap ?? effectType.stackCap;
+    final after = (instance.stacks + stacks).clamp(instance.stacks, cap);
+    if (after == instance.stacks) return 0;
+    await statusEffectRepository
+        .upsertInstance(instance.copyWith(stacks: after.toInt()));
+    return after.toInt() - instance.stacks;
+  }
 
   // Whether [ownerId]'s Poison is Festering now (Fester: its attack
   // weakening doubles until setAt + stacks hours).
