@@ -881,5 +881,23 @@
         "statModifierType": 7
       }
     ]
+  },
+  {
+    "id": "warrior-2-battle_sense",
+    "class": 0,
+    "tier": 2,
+    "name": "Battle Sense",
+    "description": "Turns on Openings: an enemy whose attack hits you is left Open until its next attack. Your next hit on it (not Slash) spends the Opening for x% more damage.",
+    "iconPath": "images/skills/warrior_battle_sense.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.3,
+        "valueScaler": 0.05,
+        "statModifierType": 26
+      }
+    ]
   }
 ]
