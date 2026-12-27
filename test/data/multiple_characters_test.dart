@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/quest.dart';
+import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/questvale_db.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/helpers/constants.dart';
@@ -39,6 +40,126 @@ Character _character(String id, String name, {int level = 1}) => Character(
       actionPoints: 12,
       themeId: 'violet-dusk',
     );
+
+const _allTables = [
+  'Characters',
+  'Todos',
+  'TodoTags',
+  'TodoReminders',
+  'CharacterTags',
+  'CharacterStats',
+  'MageMotes',
+  'CharacterSkill',
+  'Quests',
+  'Encounters',
+  'EncounterRewards',
+  'Equipments',
+  'EquipmentEncounterRewards',
+  'StatModifiers',
+  'Enemies',
+  'ScheduledTimers',
+  'StatusEffectInstances',
+  'CharacterMaterials',
+  'EncounterRewardMaterials',
+  'CombatMarkers',
+];
+
+Future<Map<String, int>> _counts(Database db) async => {
+      for (final t in _allTables)
+        t: (await db.rawQuery('SELECT COUNT(*) AS n FROM $t')).first['n']
+            as int,
+    };
+
+// Gives a character a row in every table it can own: a tagged to-do with a
+// reminder, a quest mid-fight (enemy, attack and cooldown timers, statuses
+// and markers on both sides, a reward with an item and a material), gear
+// with a modifier, and materials.
+Future<void> _fill(Database db, String c, String p) async {
+  final now = DateTime(2026, 12, 27).millisecondsSinceEpoch;
+  await db.insert('Todos', {'id': '${p}todo', 'characterId': c, 'name': 'T'});
+  await db.insert(
+      'CharacterTags', {'id': '${p}tag', 'characterId': c, 'name': 'Work'});
+  await db.insert('TodoTags',
+      {'id': '${p}tt', 'todoId': '${p}todo', 'characterTagId': '${p}tag'});
+  await db.insert('TodoReminders',
+      {'id': '${p}rem', 'todoId': '${p}todo', 'dateTime': now});
+  await db.insert('Quests', {
+    'id': '${p}q',
+    'characterId': c,
+    'zone': 'fieldlands',
+    'numFloors': 1,
+    'numEncountersCurFloor': 1,
+    'curFloor': 1,
+    'curEncounterNum': 1,
+    'createdAt': now,
+  });
+  await db.insert('Encounters', {
+    'id': '${p}enc',
+    'encounterType': 0,
+    'questId': '${p}q',
+    'createdAt': now
+  });
+  await db.insert('Enemies', {
+    'id': '${p}enemy',
+    'enemyDataId': 'rat',
+    'encounterId': '${p}enc',
+    'currentHealth': 5,
+    'position': 0
+  });
+  for (final t in [
+    ['${p}move', '${p}enemy', ScheduledTimerKind.enemyMove.index],
+    ['${p}cd', '$c:mage-1-arcane_bolt', ScheduledTimerKind.skillCooldown.index],
+  ]) {
+    await db.insert('ScheduledTimers', {
+      'id': t[0],
+      'ownerId': t[1],
+      'encounterId': '${p}enc',
+      'kind': t[2],
+      'payload': '',
+      'remainingWorkMs': 1,
+      'segmentStartedAt': now,
+      'nextTriggerAt': now,
+    });
+  }
+  for (final owner in [c, '${p}enemy']) {
+    await db
+        .insert('StatusEffectInstances', {'ownerId': owner, 'effectType': 0});
+    await db.insert('CombatMarkers', {'ownerId': owner, 'markerType': 0});
+  }
+  await db.insert('EncounterRewards', {
+    'id': '${p}rw',
+    'encounterId': '${p}enc',
+    'questId': '${p}q',
+    'xp': 1,
+    'gold': 1
+  });
+  await db.insert('Equipments', {
+    'id': '${p}gear',
+    'characterId': c,
+    'rarity': 0,
+    'type': 0,
+    'tier': 1,
+    'attackPower': 1,
+    'damageType': 0,
+    'armorValue': 0,
+  });
+  await db.insert('StatModifiers',
+      {'id': '${p}mod', 'location': 0, 'equipmentId': '${p}gear', 'type': 0});
+  await db.insert('EquipmentEncounterRewards', {
+    'id': '${p}eer',
+    'encounterRewardId': '${p}rw',
+    'equipmentId': '${p}gear'
+  });
+  await db.insert('EncounterRewardMaterials', {
+    'id': '${p}erm',
+    'encounterRewardId': '${p}rw',
+    'questId': '${p}q',
+    'materialId': 'copper-shard',
+    'quantity': 1
+  });
+  await db.insert('CharacterMaterials',
+      {'characterId': c, 'materialId': 'copper-shard', 'quantity': 3});
+}
 
 void main() {
   sqfliteFfiInit();
@@ -226,6 +347,66 @@ void main() {
               .single
               .inQuest,
           isTrue);
+      await db.close();
+    });
+  });
+
+  group('deleting a character', () {
+    test('removes every row it owns and leaves the other character alone',
+        () async {
+      final db = await _freshDb();
+      final service = CharacterCreationService(db: db);
+      final repo = service.characterRepository;
+      final keep = await service.create(
+          name: 'Home', characterClass: CharacterClass.mage);
+      await _fill(db, keep.id, 'keep-');
+      final before = await _counts(db);
+
+      final gone = await service.create(
+          name: 'Work', characterClass: CharacterClass.mage);
+      await _fill(db, gone.id, 'gone-');
+      final deletion = await repo.deleteCharacter(gone.id);
+
+      expect(await _counts(db), before);
+      expect(deletion.reminderIds, ['gone-rem']);
+      expect(deletion.enemyWarningTimerIds, ['gone-move']);
+      final kept = await repo.getCharacterById(keep.id);
+      expect(kept.name, 'Home');
+      expect(await repo.getActiveCharacterId(), keep.id);
+      await db.close();
+    });
+
+    test('deleting the last character leaves none, freeing a slot', () async {
+      final db = await _freshDb();
+      final service = CharacterCreationService(db: db);
+      final repo = service.characterRepository;
+      final ids = [
+        for (var i = 0; i < maxCharacters; i++)
+          (await service.create(
+                  name: 'C$i', characterClass: CharacterClass.mage))
+              .id,
+      ];
+      await repo.deleteCharacter(ids.first);
+      expect(await repo.countCharacters(), maxCharacters - 1);
+      await service.create(name: 'New', characterClass: CharacterClass.mage);
+      for (final id in [...ids.skip(1)]) {
+        await repo.deleteCharacter(id);
+      }
+      expect(await repo.countCharacters(), 1);
+      await db.close();
+    });
+  });
+
+  group('renaming', () {
+    test('changes only the name', () async {
+      final db = await _freshDb();
+      final service = CharacterCreationService(db: db);
+      final c = await service.create(
+          name: 'Home', characterClass: CharacterClass.mage);
+      await service.characterRepository.renameCharacter(c.id, 'House');
+      final after = await service.characterRepository.getCharacterById(c.id);
+      expect(after.name, 'House');
+      expect(after.toMap(), c.copyWith(name: 'House').toMap());
       await db.close();
     });
   });

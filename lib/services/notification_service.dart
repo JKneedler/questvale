@@ -55,7 +55,7 @@ class NotificationService {
 
     await _plugin.zonedSchedule(
       _notificationId(reminder.id),
-      title,
+      _titled(title),
       body,
       // TZDateTime.from converts by absolute instant, not by reinterpreting
       // the wall-clock fields — so this fires at the correct moment
@@ -99,7 +99,7 @@ class NotificationService {
 
     await _plugin.zonedSchedule(
       _notificationId(timer.id),
-      title,
+      _titled(title),
       body,
       tz.TZDateTime.from(fireAt, tz.UTC),
       const NotificationDetails(
@@ -119,6 +119,15 @@ class NotificationService {
   Future<void> cancelEnemyAttackWarning(String timerId) async {
     await _plugin.cancel(_notificationId(timerId));
   }
+
+  // The active character's name while there is more than one character,
+  // set by ActiveCharacterCubit. Every notification is scheduled while its
+  // character is active, so it names the right one even after a switch
+  // (vault: Character Select, "Characters you aren't playing").
+  String? characterLabel;
+
+  String _titled(String title) =>
+      characterLabel == null ? title : '$characterLabel: $title';
 
   int _notificationId(String id) => id.hashCode & 0x7fffffff;
 }

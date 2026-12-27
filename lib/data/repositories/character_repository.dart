@@ -7,6 +7,18 @@ import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/models/todo_tag.dart';
+import 'package:questvale/data/models/character_material.dart';
+import 'package:questvale/data/models/combat_marker.dart';
+import 'package:questvale/data/models/encounter.dart';
+import 'package:questvale/data/models/encounter_reward.dart';
+import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/equipment_encounter_reward.dart';
+import 'package:questvale/data/models/scheduled_timer.dart';
+import 'package:questvale/data/models/stat_modifier.dart';
+import 'package:questvale/data/models/status_effect_instance.dart';
+import 'package:questvale/data/models/todo.dart';
+import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
@@ -90,6 +102,131 @@ class CharacterRepository {
           inQuest: (row['inQuest'] as int) == 1,
         ),
     ];
+  }
+
+  // DELETE a character and every row it owns, in one transaction (vault:
+  // Character Select, "Deleting a character"). Returns the ids whose
+  // notifications the caller must cancel: to-do reminders and enemy
+  // attack warnings (each scheduled under its own id).
+  Future<CharacterDeletion> deleteCharacter(String characterId) =>
+      db.transaction((txn) async {
+        Future<List<String>> idsWhere(
+            String table, String idColumn, String column, List<String> values,
+            {String? extraWhere}) async {
+          if (values.isEmpty) return const [];
+          final rows = await txn.query(table,
+              columns: [idColumn],
+              where: '$column IN (${_marks(values)})'
+                  '${extraWhere == null ? '' : ' AND $extraWhere'}',
+              whereArgs: values);
+          return [for (final r in rows) r[idColumn] as String];
+        }
+
+        Future<void> deleteWhere(
+            String table, String column, List<String> values) async {
+          if (values.isEmpty) return;
+          await txn.delete(table,
+              where: '$column IN (${_marks(values)})', whereArgs: values);
+        }
+
+        final me = [characterId];
+
+        // To-dos, their reminders and tags.
+        final todoIds = await idsWhere(Todo.todoTableName, Todo.idColumnName,
+            Todo.characterIdColumnName, me);
+        final reminderIds = await idsWhere(TodoReminder.todoReminderTableName,
+            TodoReminder.idColumnName, TodoReminder.todoIdColumnName, todoIds);
+        final tagIds = await idsWhere(CharacterTag.characterTagTableName,
+            CharacterTag.idColumnName, CharacterTag.characterIdColumnName, me);
+        await deleteWhere(TodoReminder.todoReminderTableName,
+            TodoReminder.todoIdColumnName, todoIds);
+        await deleteWhere(
+            TodoTag.todoTagTableName, TodoTag.todoIdColumnName, todoIds);
+        await deleteWhere(
+            TodoTag.todoTagTableName, TodoTag.characterTagIdColumnName, tagIds);
+        await deleteWhere(Todo.todoTableName, Todo.characterIdColumnName, me);
+        await deleteWhere(CharacterTag.characterTagTableName,
+            CharacterTag.characterIdColumnName, me);
+
+        // Quests and everything hanging off them.
+        final questIds = await idsWhere(Quest.questTableName,
+            Quest.idColumnName, Quest.characterIdColumnName, me);
+        final encounterIds = await idsWhere(Encounter.encounterTableName,
+            Encounter.idColumnName, Encounter.questIdColumnName, questIds);
+        final enemyIds = await idsWhere(Enemy.enemyTableName,
+            Enemy.idColumnName, Enemy.encounterIdColumnName, encounterIds);
+        final rewardIds = await idsWhere(
+            EncounterReward.encounterRewardTableName,
+            EncounterReward.idColumnName,
+            EncounterReward.questIdColumnName,
+            questIds);
+        final warningTimerIds = await idsWhere(
+            ScheduledTimer.scheduledTimerTableName,
+            ScheduledTimer.idColumnName,
+            ScheduledTimer.encounterIdColumnName,
+            encounterIds,
+            extraWhere: '${ScheduledTimer.kindColumnName} = '
+                '${ScheduledTimerKind.enemyMove.index}');
+        await deleteWhere(ScheduledTimer.scheduledTimerTableName,
+            ScheduledTimer.encounterIdColumnName, encounterIds);
+        await txn.delete(ScheduledTimer.scheduledTimerTableName,
+            where: '${ScheduledTimer.ownerIdColumnName} = ? '
+                'OR ${ScheduledTimer.ownerIdColumnName} LIKE ?',
+            whereArgs: [characterId, '$characterId:%']);
+        final owners = [characterId, ...enemyIds];
+        await deleteWhere(StatusEffectInstance.statusEffectInstanceTableName,
+            StatusEffectInstance.ownerIdColumnName, owners);
+        await deleteWhere(
+            CombatMarker.tableName, CombatMarker.ownerIdColumnName, owners);
+        await deleteWhere(
+            EquipmentEncounterReward.equipmentEncounterRewardTableName,
+            EquipmentEncounterReward.encounterRewardIdColumnName,
+            rewardIds);
+        await deleteWhere(EncounterRewardMaterial.tableName,
+            EncounterRewardMaterial.questIdColumnName, questIds);
+        await deleteWhere(EncounterReward.encounterRewardTableName,
+            EncounterReward.questIdColumnName, questIds);
+        await deleteWhere(
+            Enemy.enemyTableName, Enemy.encounterIdColumnName, encounterIds);
+        await deleteWhere(Encounter.encounterTableName,
+            Encounter.questIdColumnName, questIds);
+        await deleteWhere(
+            Quest.questTableName, Quest.characterIdColumnName, me);
+
+        // Gear and its modifiers.
+        final equipmentIds = await idsWhere(Equipment.equipmentTableName,
+            Equipment.idColumnName, Equipment.characterIdColumnName, me);
+        await deleteWhere(StatModifier.statModifierTableName,
+            StatModifier.equipmentIdColumnName, equipmentIds);
+        await deleteWhere(StatModifier.statModifierTableName,
+            StatModifier.characterIdColumnName, me);
+        await deleteWhere(
+            Equipment.equipmentTableName, Equipment.characterIdColumnName, me);
+
+        // The character's own rows.
+        await deleteWhere(CharacterSkill.characterSkillTableName,
+            CharacterSkill.characterIdColumnName, me);
+        await deleteWhere(CharacterStats.characterStatsTableName,
+            CharacterStats.characterIdColumnName, me);
+        await deleteWhere(
+            MageMotes.mageMotesTableName, MageMotes.characterIdColumnName, me);
+        await deleteWhere(CharacterMaterial.tableName,
+            CharacterMaterial.characterIdColumnName, me);
+        await deleteWhere(
+            Character.characterTableName, Character.idColumnName, me);
+
+        return CharacterDeletion(
+            reminderIds: reminderIds, enemyWarningTimerIds: warningTimerIds);
+      });
+
+  static String _marks(List<String> values) =>
+      List.filled(values.length, '?').join(',');
+
+  // Renames a character (Account → Name).
+  Future<void> renameCharacter(String id, String name) async {
+    await db.update(
+        Character.characterTableName, {Character.nameColumnName: name},
+        where: '${Character.idColumnName} = ?', whereArgs: [id]);
   }
 
   // GET by id
@@ -423,4 +560,13 @@ class CharacterRepository {
       masteryTokens: map[CharacterSkill.masteryTokensColumnName] as int? ?? 0,
     );
   }
+}
+
+// What deleting a character left for the caller to cancel.
+class CharacterDeletion {
+  final List<String> reminderIds;
+  final List<String> enemyWarningTimerIds;
+
+  const CharacterDeletion(
+      {required this.reminderIds, required this.enemyWarningTimerIds});
 }

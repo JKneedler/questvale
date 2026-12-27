@@ -3,6 +3,7 @@ import 'package:questvale/cubits/character_select/active_character_state.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/character_creation_service.dart';
+import 'package:questvale/services/notification_service.dart';
 import 'package:sqflite/sqflite.dart';
 
 // Decides between the character select page and the game, at the app's
@@ -23,6 +24,8 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
   Future<void> load() async {
     final active = await characterRepository.getActiveCharacter();
     final characters = await characterRepository.getCharacterSummaries();
+    NotificationService().characterLabel =
+        characters.length > 1 ? active?.name : null;
     if (isClosed) return;
     emit(ActiveCharacterState(
       status: active == null
@@ -60,5 +63,25 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
       themeId: themeId,
     );
     await load();
+  }
+
+  // Account → Delete character: removes the active character and every
+  // row it owns, cancels its notifications, then shows the select page
+  // (vault: Character Select, "Deleting a character").
+  Future<void> deleteCharacter(String characterId) async {
+    final deletion = await characterRepository.deleteCharacter(characterId);
+    final notifications = NotificationService();
+    for (final id in deletion.reminderIds) {
+      await notifications.cancelReminder(id);
+    }
+    for (final id in deletion.enemyWarningTimerIds) {
+      await notifications.cancelEnemyAttackWarning(id);
+    }
+    final characters = await characterRepository.getCharacterSummaries();
+    if (isClosed) return;
+    emit(ActiveCharacterState(
+      status: ActiveCharacterStatus.selecting,
+      characters: characters,
+    ));
   }
 }
