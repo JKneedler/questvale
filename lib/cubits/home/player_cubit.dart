@@ -66,16 +66,17 @@ class PlayerCubit extends Cubit<PlayerState> {
     final MageMotes? mageMotes = character.characterClass == CharacterClass.mage
         ? await characterRepository.getMageMotes(character.id)
         : null;
-    // Developer free casting: always false on a real character.
-    final freeCasting =
-        (await devRepository.getFlags(character.id)).freeCasting;
+    // Developer free casting and No cooldowns: always off on a real
+    // character.
+    final devFlags = await devRepository.getFlags(character.id);
     if (!isClosed) {
       emit(state.copyWith(
           character: character,
           playerSkills: playerSkills,
           playerCombatStats: playerCombatStats,
           mageMotes: mageMotes,
-          freeCasting: freeCasting));
+          freeCasting: devFlags.freeCasting,
+          noCooldowns: devFlags.noCooldowns));
     }
   }
 }

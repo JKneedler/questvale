@@ -42,6 +42,7 @@ class AccountView extends StatelessWidget {
     final activeState = context.watch<ActiveCharacterCubit>().state;
     final isTest = activeState.activeIsTest;
     final freeCasting = context.watch<PlayerCubit>().state.freeCasting;
+    final noCooldowns = context.watch<PlayerCubit>().state.noCooldowns;
 
     void confirm({
       required String title,
@@ -207,6 +208,19 @@ class AccountView extends StatelessWidget {
                               freeCasting
                                   ? 'Skills cost AP again'
                                   : 'Skills cost no AP');
+                        },
+                      ),
+                      _Row(
+                        label: 'No cooldowns',
+                        value: noCooldowns ? 'On' : 'Off',
+                        onTap: () async {
+                          await cubit.setNoCooldowns(!noCooldowns);
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              noCooldowns
+                                  ? 'Skills have cooldowns again'
+                                  : 'Skills have no cooldowns');
                         },
                       ),
                       _Row(

@@ -45,6 +45,7 @@ class Character extends Equatable {
   static const isTestColumnName = 'isTest';
   static const clockOffsetMsColumnName = 'clockOffsetMs';
   static const freeCastingColumnName = 'freeCasting';
+  static const noCooldownsColumnName = 'noCooldowns';
 
   static const createTableSQL = '''
 		CREATE TABLE ${Character.characterTableName}(
@@ -78,7 +79,8 @@ class Character extends Equatable {
       ${Character.lastPlayedAtColumnName} INTEGER,
       ${Character.isTestColumnName} INTEGER NOT NULL DEFAULT 0,
       ${Character.clockOffsetMsColumnName} INTEGER NOT NULL DEFAULT 0,
-      ${Character.freeCastingColumnName} INTEGER NOT NULL DEFAULT 0
+      ${Character.freeCastingColumnName} INTEGER NOT NULL DEFAULT 0,
+      ${Character.noCooldownsColumnName} INTEGER NOT NULL DEFAULT 0
 		);
 	''';
 

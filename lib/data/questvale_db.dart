@@ -26,7 +26,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 28;
+  static const version = 29;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -280,6 +280,20 @@ class QuestvaleDB {
       // existing character stays a real one (isTest 0).
       await migrateDevTestKit(db);
     }
+    if (oldVersion < 29) {
+      // Developer test kit (QUES-33): the No cooldowns toggle.
+      await migrateNoCooldowns(db);
+    }
+  }
+
+  // Version 29 (QUES-33). Checks first, so running it twice is harmless.
+  static Future<void> migrateNoCooldowns(DatabaseExecutor db) async {
+    const t = Character.characterTableName;
+    const column = Character.noCooldownsColumnName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    if (columns.any((c) => c['name'] == column)) return;
+    await db.execute(
+        'ALTER TABLE $t ADD COLUMN $column INTEGER NOT NULL DEFAULT 0');
   }
 
   // Version 28 (QUES-33). Checks first, so running it twice is harmless.
