@@ -26,6 +26,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/services/skill_progression_service.dart';
+import 'package:questvale/services/notification_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -93,6 +94,20 @@ class SettingsCubit extends Cubit<SettingsState> {
       final equipment = EquipmentService.generateDrop(state.character,
           rarity: rarity, tier: 1, random: random);
       await equipmentRepository.insertEquipment(equipment);
+    }
+    await playerCubit.loadCharacter();
+  }
+
+  // Account → Name (vault: Character Select, "Names"). The name is
+  // trimmed; the sheet only offers Save for a valid one.
+  Future<void> renameCharacter(String name) async {
+    await characterRepository.renameCharacter(state.character.id, name.trim());
+    final updated =
+        await characterRepository.getCharacterById(state.character.id);
+    emit(state.copyWith(character: updated));
+    final notifications = NotificationService();
+    if (notifications.characterLabel != null) {
+      notifications.characterLabel = updated.name;
     }
     await playerCubit.loadCharacter();
   }

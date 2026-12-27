@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
+import 'package:questvale/cubits/todo_tab/todo_form/todo_form_sheet.dart';
+import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
@@ -71,11 +73,41 @@ class AccountView extends StatelessWidget {
                   label: 'Character',
                   children: [
                     _Row(
+                      label: 'Name',
+                      value: character.name,
+                      chevron: true,
+                      onTap: () => _showSheet(
+                        context,
+                        BlocProvider.value(
+                          value: cubit,
+                          child: _RenameSheet(initialName: character.name),
+                        ),
+                        scrollControlled: true,
+                      ),
+                    ),
+                    _Row(
                       label: 'Switch character',
                       value: character.name,
                       chevron: true,
                       onTap: () =>
                           context.read<ActiveCharacterCubit>().showSelect(),
+                    ),
+                    _Row(
+                      label: 'Delete character',
+                      destructive: true,
+                      onTap: () {
+                        final activeCubit =
+                            context.read<ActiveCharacterCubit>();
+                        confirm(
+                          title: 'Delete ${character.name}?',
+                          description:
+                              'Its to-dos, habits, gear and progress are gone '
+                              'for good. This can\'t be undone.',
+                          confirmLabel: 'Delete',
+                          onConfirm: () =>
+                              activeCubit.deleteCharacter(character.id),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -273,11 +305,13 @@ class AccountView extends StatelessWidget {
   }
 }
 
-Future<void> _showSheet(BuildContext context, Widget child) =>
+Future<void> _showSheet(BuildContext context, Widget child,
+        {bool scrollControlled = false}) =>
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       useRootNavigator: true,
+      isScrollControlled: scrollControlled,
       builder: (_) => child,
     );
 
@@ -609,6 +643,90 @@ class _ThemeSheet extends StatelessWidget {
             },
           ),
       ],
+    );
+  }
+}
+
+/// Account → Name: renames the active character. Form header: X on the
+/// left, the title in the centre, Save on the right (vault: Bubble Style,
+/// "Sheet header").
+class _RenameSheet extends StatefulWidget {
+  final String initialName;
+
+  const _RenameSheet({required this.initialName});
+
+  @override
+  State<_RenameSheet> createState() => _RenameSheetState();
+}
+
+class _RenameSheetState extends State<_RenameSheet> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialName);
+  late String _name = widget.initialName;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final trimmed = _name.trim();
+    final tooLong = trimmed.length > maxCharacterNameLength;
+    final canSave =
+        trimmed.isNotEmpty && !tooLong && trimmed != widget.initialName;
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: QvBackground(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TodoFormHeader(
+                title: 'Name',
+                onCancel: () => Navigator.of(context).pop(),
+                onConfirm: canSave
+                    ? () async {
+                        final navigator = Navigator.of(context);
+                        await context
+                            .read<SettingsCubit>()
+                            .renameCharacter(trimmed);
+                        navigator.pop();
+                      }
+                    : null,
+              ),
+              QvPixelBox(
+                style: QvPixelStyle.standard.withRadius(5),
+                colors: theme.wellColors,
+                kind: QvPixelBoxKind.inset,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: QvTextField(
+                  controller: _controller,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onChanged: (value) => setState(() => _name = value),
+                ),
+              ),
+              if (tooLong)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                  child: Text(
+                    'Names are up to $maxCharacterNameLength characters',
+                    style: QvType.small.copyWith(color: colorScheme.error),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
