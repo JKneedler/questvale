@@ -14,6 +14,7 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
+import 'package:questvale/combat_events/away_recap.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
@@ -143,6 +144,18 @@ class CombatCubit extends Cubit<CombatState> {
     final flushed = await CombatEvents.flush(enemyRepository.db);
     final flushedAt = Clock.now();
     final liveEvents = flushed.where((e) => isLiveEvent(e, flushedAt)).toList();
+    // Anything not yet shown that is too old to play live happened while
+    // away (vault: Combat Feedback, "While You Were Away").
+    AwayRecap? awayRecap;
+    if (!_recapOpen) {
+      final unseen = await CombatEventRepository(db: enemyRepository.db)
+          .eventsFor(character.id, unseenOnly: true);
+      awayRecap = AwayRecap.build(
+          unseen.where((e) => !isLiveEvent(e, flushedAt)).toList(),
+          characterId: character.id,
+          nameOf: (id) => nameOf(id,
+              characterId: character.id, enemies: encounter.enemies));
+    }
     final statusTimers = (await scheduledTimerRepository
             .getTimersByEncounterId(encounterId))
         .where((t) =>
@@ -263,6 +276,7 @@ class CombatCubit extends Cubit<CombatState> {
         playerMarkers: playerMarkers,
         canRigSelf: playerCombatStats.statModifierStats.masterOfTricks > 0,
         liveEvents: liveEvents,
+        awayRecap: awayRecap,
         nextStatusDue: statusTimers.isEmpty ? null : statusTimers.first,
         lastEnemyDamageTaken:
             reconciliation.totalDamageDealt + statusResult.playerDamageTaken > 0
@@ -404,6 +418,36 @@ class CombatCubit extends Cubit<CombatState> {
             shockSerials: serials, lastReactions: result.reactions));
       }
     }
+  }
+
+  // Whether the recap sheet is open: no second one while it is.
+  bool _recapOpen = false;
+
+  /// The recap sheet opened: no other opens on top of it.
+  void recapOpened(AwayRecap recap) {
+    _recapOpen = true;
+    emit(state.copyWith(lastRecap: recap));
+  }
+
+  /// The recap sheet closed: what it covered has been seen.
+  Future<void> recapClosed(AwayRecap recap) async {
+    _recapOpen = false;
+    await CombatEventRepository(db: enemyRepository.db)
+        .markSeenIds(recap.eventIds);
+  }
+
+  /// A fight participant's name for the recap and log: the player is
+  /// "You", an enemy its zone name.
+  String nameOf(String id,
+      {required String characterId, List<Enemy>? enemies}) {
+    if (id == characterId) return 'You';
+    final enemy =
+        (enemies ?? state.enemies).firstWhereOrNull((e) => e.id == id);
+    if (enemy == null) return 'Enemy';
+    return questZone.enemies
+            .firstWhereOrNull((data) => data.id == enemy.enemyDataId)
+            ?.name ??
+        'Enemy';
   }
 
   /// Live events the battlefield played as numbers: the recap won't

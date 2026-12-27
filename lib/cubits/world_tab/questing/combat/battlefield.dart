@@ -21,6 +21,7 @@ import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/combat_effect_info.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/away_recap_sheet.dart';
 import 'package:questvale/widgets/qv_shield_bar.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/player_effects.dart';
 import 'package:questvale/helpers/data_formatters.dart';
@@ -73,6 +74,21 @@ class _BattlefieldState extends State<Battlefield> {
     context.read<CombatCubit>().markEventsSeen(state.liveEvents);
   }
 
+  // Opens the "While you were away" sheet for what happened off screen,
+  // only while the fight is on screen; it's marked seen when it closes.
+  Future<void> _showAway(BuildContext context, CombatState state) async {
+    final recap = state.awayRecap;
+    if (recap == null || !TickerMode.valuesOf(context).enabled) return;
+    final cubit = context.read<CombatCubit>();
+    cubit.recapOpened(recap);
+    await showAwayRecapSheet(context, recap);
+    await cubit.recapClosed(recap);
+  }
+
+  // Whether the fight was on screen at the last tick: coming back to the
+  // tab reloads, so what happened meanwhile opens as a recap.
+  bool _wasVisible = true;
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +97,13 @@ class _BattlefieldState extends State<Battlefield> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final cubit = context.read<CombatCubit>();
+      final visible = TickerMode.valuesOf(context).enabled;
+      final cameBack = visible && !_wasVisible;
+      _wasVisible = visible;
+      if (cameBack) {
+        cubit.reload();
+        return;
+      }
       final now = Clock.now();
       final statusDue = cubit.state.nextStatusDue;
       final due = cubit.state.attackTimers.values
@@ -119,11 +142,21 @@ class _BattlefieldState extends State<Battlefield> {
     final zone = context.read<QuestEncounterCubit>().questZone;
     final dismissable = combatState.status == CombatStatus.confirmingFlee;
 
-    return BlocListener<CombatCubit, CombatState>(
-      listenWhen: (prev, next) =>
-          next.liveEvents.isNotEmpty &&
-          !identical(next.liveEvents, prev.liveEvents),
-      listener: _playLive,
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<CombatCubit, CombatState>(
+          listenWhen: (prev, next) =>
+              next.liveEvents.isNotEmpty &&
+              !identical(next.liveEvents, prev.liveEvents),
+          listener: _playLive,
+        ),
+        BlocListener<CombatCubit, CombatState>(
+          listenWhen: (prev, next) =>
+              next.awayRecap != null &&
+              !identical(next.awayRecap, prev.awayRecap),
+          listener: _showAway,
+        ),
+      ],
       child: Stack(
         key: _sceneKey,
         children: [
@@ -248,6 +281,30 @@ class _BattlefieldState extends State<Battlefield> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => context.read<CombatCubit>().setIdle(),
+              ),
+            ),
+          // Reopens the last "While you were away" recap until the fight
+          // ends.
+          if (combatState.lastRecap != null &&
+              combatState.status != CombatStatus.complete)
+            Positioned(
+              top: 4,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: QvButton(
+                  height: 44,
+                  buttonColor: ButtonColor.surface,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  onTap: () =>
+                      showAwayRecapSheet(context, combatState.lastRecap!),
+                  child: Center(
+                    child: Text('While away',
+                        style: QvType.body.copyWith(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            height: 1)),
+                  ),
+                ),
               ),
             ),
           // Floating numbers sit above everything in the scene.

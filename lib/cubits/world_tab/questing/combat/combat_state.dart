@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/away_recap.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/combat_events/combat_event.dart';
@@ -112,6 +113,13 @@ class CombatState extends Equatable {
   // battlefield reloads on time and a tick plays live.
   final DateTime? nextStatusDue;
 
+  // What happened while the fight wasn't on screen (one-shot): the
+  // battlefield opens the "While you were away" sheet for it.
+  final AwayRecap? awayRecap;
+
+  // The last recap shown, for the "While away" chip until the fight ends.
+  final AwayRecap? lastRecap;
+
   const CombatState({
     required this.enemies,
     this.status = CombatStatus.idle,
@@ -132,6 +140,8 @@ class CombatState extends Equatable {
     this.lastReactions = const [],
     this.liveEvents = const [],
     this.nextStatusDue,
+    this.awayRecap,
+    this.lastRecap,
   });
 
   ScheduledTimer? attackTimerFor(Enemy enemy) => attackTimers[enemy.id];
@@ -211,6 +221,8 @@ class CombatState extends Equatable {
     List<ReactionEvent>? lastReactions,
     List<CombatEvent>? liveEvents,
     DateTime? nextStatusDue,
+    AwayRecap? awayRecap,
+    AwayRecap? lastRecap,
   }) {
     return CombatState(
         enemies: enemies ?? this.enemies,
@@ -231,7 +243,9 @@ class CombatState extends Equatable {
         shockSerials: shockSerials ?? this.shockSerials,
         lastReactions: lastReactions ?? const [],
         liveEvents: liveEvents ?? const [],
-        nextStatusDue: nextStatusDue ?? this.nextStatusDue);
+        nextStatusDue: nextStatusDue ?? this.nextStatusDue,
+        awayRecap: awayRecap,
+        lastRecap: lastRecap ?? this.lastRecap);
   }
 
   @override
@@ -255,5 +269,7 @@ class CombatState extends Equatable {
         lastReactions,
         liveEvents,
         nextStatusDue,
+        awayRecap,
+        lastRecap,
       ];
 }
