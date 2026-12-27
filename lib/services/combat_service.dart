@@ -155,6 +155,10 @@ class CombatService {
   List<ReactionEvent> _reactions = [];
   // The caster's class hooks for this cast (kills run onEnemyKilled).
   ClassCombatHooks _hooks = ClassCombatHooks.none;
+  // +% lines every hit of this cast gets (Cadence), and whether its Ice
+  // hits ignore Freeze's damage reduction (Deep Cold).
+  List<double> _castLines = const [];
+  bool _deepColdOn = false;
   late CharacterRepository characterRepository;
   late EnemyRepository enemyRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
@@ -246,6 +250,10 @@ class CombatService {
     _reactionsOn = ReactionRules.enabledFor(character);
     _reactions = [];
     _hooks = hooks;
+    _deepColdOn = character.skills.any((s) => s.skillId == deepColdSkillId);
+    final cadence = await _advanceCadence(
+        updatedCharacter, skillData, playerCombatStats, encounterId);
+    _castLines = [if (cadence > 0) cadence];
     // Area skills (and any list of targets) only hit enemies still alive.
     final living = targets.where((e) => e.currentHealth > 0).toList();
     await skill.execute(this, playerCombatStats, living, context);
@@ -253,6 +261,8 @@ class CombatService {
     _caster = null;
     _reactionsOn = false;
     _hooks = ClassCombatHooks.none;
+    _castLines = const [];
+    _deepColdOn = false;
     final reactions = _reactions;
     _reactions = [];
     if (_pendingLifestealHeal > 0) {
@@ -521,15 +531,21 @@ class CombatService {
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     final blazing = await _blazingSpiritLine(enemy, damageType,
         playerCombatStats.statModifierStats.burningEnemyFireDamage);
+    final frozen = await statusEffectService.isFrozen(enemyId) &&
+        !(_deepColdOn && damageType == DamageType.ice);
     final damage = computeHitDamage(
       damageData,
       playerCombatStats,
       enemyData: enemyDataFor(enemy),
       zoneTier: zoneTier,
       isCrit: crit,
-      targetFrozen: await statusEffectService.isFrozen(enemyId),
+      targetFrozen: frozen,
       damageReduction: await _casterDamageReduction(enemyId),
-      extraDamageLines: [...extraDamageLines, if (blazing > 0) blazing],
+      extraDamageLines: [
+        ...extraDamageLines,
+        ..._castLines,
+        if (blazing > 0) blazing,
+      ],
       armorPiercing: armorPiercing,
       resistWeakness:
           await statusEffectService.weaknessAmount(enemyId, damageType),
@@ -557,6 +573,46 @@ class CombatService {
   // Pure: Blazing Spirit's bonus for [burningEnemies] Burning enemies.
   static double blazingSpiritBonus(double perEnemy, int burningEnemies) =>
       perEnemy * burningEnemies.clamp(0, BlazingSpirit.maxEnemies);
+
+  static const deepColdSkillId = 'mage-3-deep_cold';
+  static const cadenceDuration = Duration(hours: 12);
+
+  // Cadence (Tier 3 passive): moves the caster's streak on for this cast
+  // and returns this cast's +% line (0 without the passive). The buff
+  // lasts 12h from the last elemental cast.
+  Future<double> _advanceCadence(Character caster, SkillData skillData,
+      PlayerCombatStats playerCombatStats, String encounterId) async {
+    final perStack = playerCombatStats.statModifierStats.cadenceDamagePerStack;
+    final element = skillData.castElement;
+    if (perStack <= 0 || element == null) return 0;
+    final buff = await statusEffectService.statusEffectRepository
+        .getInstance(caster.id, StatusEffectType.cadence);
+    final next = nextCadenceStacks(
+        lastElement:
+            buff == null ? null : MoteElement.values[buff.magnitude.round()],
+        stacks: buff?.stacks ?? 0,
+        cast: element);
+    await statusEffectService.applySelfBuff(
+      targetId: caster.id,
+      encounterId: encounterId,
+      buff: StatusEffectType.cadence,
+      duration: cadenceDuration,
+      stacks: next,
+      magnitude: element.index.toDouble(),
+    );
+    return perStack * next;
+  }
+
+  // Cadence's streak after casting [cast]: up one (to 3) when it's the
+  // other element from [lastElement], back to 0 when it's the same, 0 on
+  // the first elemental cast. Pure.
+  static int nextCadenceStacks(
+      {required MoteElement? lastElement,
+      required int stacks,
+      required MoteElement cast}) {
+    if (lastElement == null || lastElement == cast) return 0;
+    return (stacks + 1).clamp(0, 3).toInt();
+  }
 
   // Thermal Shock (see ReactionRules): a cast hit of Fire or Ice on a
   // target holding a charged opposite status spends the charge and banks

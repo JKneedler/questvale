@@ -35,6 +35,14 @@ class BurnMergeResult {
 // What StatusEffectService.reconcile did: the lifesteal the player's own
 // DoT ticks earned (for the caller to heal), and the HP the player lost to
 // enemy DoTs ticking on them.
+class BurnDetonation {
+  final int rawDamage;
+  final int stacksDetonated;
+
+  const BurnDetonation(
+      {required this.rawDamage, required this.stacksDetonated});
+}
+
 class StatusReconcileResult {
   final int lifestealHeal;
   final int playerDamageTaken;
@@ -539,6 +547,71 @@ class StatusEffectService {
       magnitude: magnitude,
     ));
     await _armExpiry(targetId, buff, encounterId, duration, now);
+  }
+
+  // Combust's detonation (vault: Mage skill tree, Tier 3): the target's
+  // Burn deals everything it had left at once, and ends — or, with
+  // [keepShare] (Afterburn), keeps that share of its stacks (at least 1)
+  // and keeps ticking. Returns the raw damage (already through steps 1–3
+  // when the Burn was applied; the caller lands it), or null with no Burn.
+  Future<BurnDetonation?> detonateBurn(String targetId,
+      {double keepShare = 0, DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final burn = await statusEffectRepository.getInstance(
+        targetId, StatusEffectType.burn);
+    if (burn == null || burn.stacks <= 0) return null;
+    final ownerId = timerOwnerId(targetId, StatusEffectType.burn);
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        ownerId, ScheduledTimerKind.statusEffectTick);
+    final remainingMs = timer == null
+        ? 0
+        : EnemyAttackSchedulingService.recomputeSegment(
+                timer: timer, newRate: 1.0, at: at)
+            .remainingWorkMs;
+    final raw =
+        burnRemainingDamage(burn.magnitude.round(), burn.stacks, remainingMs);
+    final kept = keptStacks(burn.stacks, keepShare);
+    if (kept <= 0) {
+      await statusEffectRepository.deleteInstance(
+          targetId, StatusEffectType.burn);
+      await scheduledTimerRepository.deleteTimersByOwnerId(ownerId);
+    } else {
+      await statusEffectRepository.upsertInstance(burn.copyWith(stacks: kept));
+    }
+    return BurnDetonation(rawDamage: raw, stacksDetonated: burn.stacks);
+  }
+
+  // A Burn's damage still to come: every tick left (rounded up — the last
+  // partial tick still lands) × stacks × per-stack tick. Pure.
+  static int burnRemainingDamage(int tickDamage, int stacks, int remainingMs) {
+    if (tickDamage <= 0 || stacks <= 0 || remainingMs <= 0) return 0;
+    final interval = burnTickInterval.inMilliseconds;
+    final ticks = (remainingMs + interval - 1) ~/ interval;
+    return tickDamage * stacks * ticks;
+  }
+
+  // Stacks Afterburn leaves behind: [share] of [stacks], at least 1 when
+  // the share is above 0. Pure.
+  static int keptStacks(int stacks, double share) =>
+      share <= 0 || stacks <= 0 ? 0 : max(1, (stacks * share).round());
+
+  // Permafrost on a Slowed (not Frozen) target: adds [extra] to the
+  // Slow's time left. Does nothing without a Slow.
+  Future<bool> extendSlow({
+    required String targetId,
+    required Duration extra,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        timerOwnerId(targetId, StatusEffectType.slow),
+        ScheduledTimerKind.statusEffectExpiry);
+    if (timer == null || !await has(targetId, StatusEffectType.slow)) {
+      return false;
+    }
+    await _armExpiry(targetId, StatusEffectType.slow, timer.encounterId,
+        timer.remainingAt(at) + extra, at);
+    return true;
   }
 
   // Whether [targetId] holds [effectType] right now.
