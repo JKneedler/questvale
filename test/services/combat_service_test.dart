@@ -52,20 +52,26 @@ SkillData _skill({
 
 void main() {
   group('cooldownOwnerId', () {
-    test('combines character and skill id so each skill gets its own timer row', () {
-      final id = CombatService.cooldownOwnerId('character-1', 'mage-1-firebolt');
+    test('combines character and skill id so each skill gets its own timer row',
+        () {
+      final id =
+          CombatService.cooldownOwnerId('character-1', 'mage-1-firebolt');
       expect(id, 'character-1:mage-1-firebolt');
     });
 
-    test('two different skills for the same character produce different ids', () {
+    test('two different skills for the same character produce different ids',
+        () {
       final a = CombatService.cooldownOwnerId('character-1', 'mage-1-firebolt');
-      final b = CombatService.cooldownOwnerId('character-1', 'mage-1-frost_shard');
+      final b =
+          CombatService.cooldownOwnerId('character-1', 'mage-1-frost_shard');
       expect(a, isNot(b));
     });
   });
 
   group('buildCooldownTimer', () {
-    test('converts the skill\'s cooldown (hours) into remainingWork/nextTriggerAt', () {
+    test(
+        'converts the skill\'s cooldown (hours) into remainingWork/nextTriggerAt',
+        () {
       final now = DateTime(2026, 1, 1, 12);
       final timer = CombatService.buildCooldownTimer(
         character: _character(),
@@ -80,12 +86,17 @@ void main() {
       expect(timer.payload, 'mage-1-firebolt');
       expect(timer.currentRate, 1.0);
       expect(timer.recurring, isFalse);
-      expect(timer.remainingWorkMs, (0.5 * Duration.millisecondsPerHour).round());
-      expect(timer.nextTriggerAt,
-          now.add(Duration(milliseconds: (0.5 * Duration.millisecondsPerHour).round())));
+      expect(
+          timer.remainingWorkMs, (0.5 * Duration.millisecondsPerHour).round());
+      expect(
+          timer.nextTriggerAt,
+          now.add(Duration(
+              milliseconds: (0.5 * Duration.millisecondsPerHour).round())));
     });
 
-    test('a null cooldown builds an already-elapsed (0ms) timer rather than throwing', () {
+    test(
+        'a null cooldown builds an already-elapsed (0ms) timer rather than throwing',
+        () {
       final now = DateTime(2026, 1, 1);
       final timer = CombatService.buildCooldownTimer(
         character: _character(),
@@ -100,7 +111,9 @@ void main() {
   });
 
   group('isSkillReady', () {
-    test('no timer at all means ready — nothing has ever armed a cooldown for it', () {
+    test(
+        'no timer at all means ready — nothing has ever armed a cooldown for it',
+        () {
       expect(CombatService.isSkillReady(null, DateTime(2026, 1, 1)), isTrue);
     });
 
@@ -136,17 +149,21 @@ void main() {
   });
 
   group('computeHitDamage', () {
-    test('multiplies the skill\'s damageMultiplier by the resolved attack power', () {
+    test(
+        'multiplies the skill\'s damageMultiplier by the resolved attack power',
+        () {
       final stats = _statsWithAttackPowerTier(1); // baseAttackPower = 4
       final damageData = DamageData(
           damageMultiplier: 1.5, damageType: SkillDamageType.physical);
       expect(CombatService.computeHitDamage(damageData, stats), 6); // 1.5 * 4
     });
 
-    test('selects attack power via the damage data\'s declared damage type', () {
+    test('selects attack power via the damage data\'s declared damage type',
+        () {
       final stats = _statsWithAttackPowerTier(2); // baseAttackPower = 8
       final physical = CombatService.computeHitDamage(
-          DamageData(damageMultiplier: 1.0, damageType: SkillDamageType.physical),
+          DamageData(
+              damageMultiplier: 1.0, damageType: SkillDamageType.physical),
           stats);
       final fire = CombatService.computeHitDamage(
           DamageData(damageMultiplier: 1.0, damageType: SkillDamageType.fire),
@@ -158,7 +175,9 @@ void main() {
       expect(fire, 8);
     });
 
-    test('an ungeared character (0 attack power) deals 0 damage — no fallback minimum', () {
+    test(
+        'an ungeared character (0 attack power) deals 0 damage — no fallback minimum',
+        () {
       final stats = PlayerCombatStats(
           playerLevel: 1,
           characterClass: CharacterClass.mage,
@@ -230,17 +249,20 @@ void main() {
       expect(resolved.updatedEnemy.currentHealth, 15);
     });
 
-    test('a hit exactly at current health kills and reports the full amount', () {
-      final resolved =
-          CombatService.resolveDamageAgainstEnemy(20, _enemy(currentHealth: 20));
+    test('a hit exactly at current health kills and reports the full amount',
+        () {
+      final resolved = CombatService.resolveDamageAgainstEnemy(
+          20, _enemy(currentHealth: 20));
       expect(resolved.result.damageDone, 20);
       expect(resolved.result.didKill, isTrue);
       expect(resolved.updatedEnemy.currentHealth, 0);
     });
 
-    test('overkill reports only the health that was actually there, not the raw damage', () {
-      final resolved =
-          CombatService.resolveDamageAgainstEnemy(999, _enemy(currentHealth: 20));
+    test(
+        'overkill reports only the health that was actually there, not the raw damage',
+        () {
+      final resolved = CombatService.resolveDamageAgainstEnemy(
+          999, _enemy(currentHealth: 20));
       expect(resolved.result.damageDone, 20);
       expect(resolved.result.didKill, isTrue);
       expect(resolved.updatedEnemy.currentHealth, 0);
@@ -265,7 +287,6 @@ PlayerCombatStats _statsWithAttackPowerTier(int tier,
         location: StatModifierLocation.equipment,
         equipmentId: 'weapon-1',
         type: StatModifierType.attackPower,
-        tier: tier,
       ),
     ],
   );

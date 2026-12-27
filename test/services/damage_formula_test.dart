@@ -200,10 +200,8 @@ void main() {
     test('AP Efficiency is gone and no slot rolls it', () {
       expect(StatModifierType.values.map((t) => t.name),
           isNot(contains('apEfficiency')));
-      // Saved indices the v19 migration relies on.
-      expect(StatModifierType.statusEffectChance.index, 8);
-      expect(StatModifierType.fireResist.index, 19);
-      expect(StatModifierType.motePotency.index, 22);
+      // Saved indices since v22 (see stat_modifier_test.dart).
+      expect(StatModifierType.fireResist.index, 17);
     });
 
     test('Helmets can roll Elemental Resist; rings no longer roll block', () {

@@ -115,7 +115,6 @@ class StatModifiersRepository {
       gemId: map[StatModifier.gemIdColumnName] as String?,
       potionId: map[StatModifier.potionIdColumnName] as String?,
       type: StatModifierType.values[map[StatModifier.typeColumnName] as int],
-      tier: map[StatModifier.tierColumnName] as int,
     );
   }
 }

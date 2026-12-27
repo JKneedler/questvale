@@ -89,7 +89,7 @@ class QuestLootList extends StatelessWidget {
             equipment: items[i],
             showName: true,
             showComparison: true,
-            compareTo: character?.equippedForSlot(items[i].type.slot),
+            compareTo: character?.equippedForComparison(items[i].type.slot),
           ),
         ],
       ],

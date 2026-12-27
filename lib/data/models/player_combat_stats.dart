@@ -27,7 +27,7 @@ class PlayerCombatStats {
     required this.playerLevel,
     required this.characterClass,
     required List<Equipment> equipments,
-    List<StatModifier> passiveModifiers = const [],
+    List<PassiveStatModifier> passiveModifiers = const [],
   }) : weaponDamageType = equipments
                 .firstWhereOrNull((e) => e.type.slot == EquipmentSlot.weapon)
                 ?.damageType ??
@@ -81,45 +81,28 @@ class PlayerCombatStats {
         return poisonAttackPower;
     }
   }
+
   double get critChance =>
       BASE_CRIT_CHANCE + statModifierStats.additionalCritChancePercentage;
   double get critDamage =>
       BASE_CRIT_DAMAGE_MULTIPLIER +
       statModifierStats.additionalCritDamagePercentage;
   double get lifeSteal => statModifierStats.lifeStealPercentage;
-  get statusEffectChance =>
-      BASE_STATUS_EFFECT_CHANCE +
-      statModifierStats.additionalStatusEffectChancePercentage;
   get statusEffectDurationMultiplier =>
       1 + statModifierStats.additionalStatusEffectDurationMultiplier;
   double get armor => statModifierStats.baseArmor;
-  // The single source of truth for max HP (see the Skill System Foundations
-  // ticket — this replaced the old, separate Character.maxHealth formula,
-  // which was class-differentiated but completely gear-blind: gear's Health
-  // stat modifier fed additionalHealth here and nowhere else, so it never
-  // actually affected the displayed HP bar or how much damage a character
-  // could take before dying, both of which read Character.maxHealth
-  // instead). characterClass.baseMaxHealth preserves that per-class
-  // differentiation (Warrior tankier than Mage); additionalHealth is what
-  // makes it gear-aware.
-  //
-  // Explicitly typed/rounded to int (unlike every sibling getter above,
-  // left as implicit/double) — additionalHealth is a double, and maxHealth
-  // now feeds int-typed sinks directly (QvBar.maxValue, the
-  // applyEnemyAttackDamage clamp), which previously never happened when
-  // this getter was only ever multiplied into another double.
+  // The single source of truth for max HP: the class base plus the level
+  // term, raised by gear's Max HP % (vault: Equipment Modifiers — Max HP
+  // is a percentage, so it's worth the same share to every class).
+  // Rounded to int: it feeds int-typed sinks (QvBar.maxValue, the
+  // applyEnemyAttackDamage clamp).
   int get maxHealth =>
-      (characterClass.baseMaxHealth +
-              (BASE_HEALTH_PER_LEVEL * playerLevel) +
-              statModifierStats.additionalHealth)
+      ((characterClass.baseMaxHealth + (BASE_HEALTH_PER_LEVEL * playerLevel)) *
+              (1 + statModifierStats.maxHealthPercentage))
           .round();
   // Cooldown reduction, capped at 50% (DamageFormula.cooldownMultiplier).
   double get cooldownMultiplier => DamageFormula.cooldownMultiplier(
       statModifierStats.cooldownReductionPercentage);
-  get resourceRegen =>
-      BASE_RESOURCE_REGEN +
-      (BASE_RESOURCE_REGEN_PER_LEVEL * playerLevel) +
-      statModifierStats.additionalResourceRegen;
   get additionalFlaskPotencyPercentage =>
       statModifierStats.additionalFlaskPotencyPercentage;
   double get damageReflection => statModifierStats.damageReflectionPercentage;
@@ -154,6 +137,7 @@ class PlayerCombatStats {
         return DamageType.poison;
     }
   }
+
   // Bonus effect from consumed Motes (Ember Burst/Hoarfrost Burst), gear's
   // and the Mote Potency passive's Mote-axis analog to attackPower. Applied
   // through BaseActiveSkill.motePotencyMultiplier.

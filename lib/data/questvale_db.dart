@@ -269,8 +269,8 @@ class QuestvaleDB {
         // When a Task was checked off, so the Today filter can keep it
         // (dimmed) until the next rollover — see Todo.completedAt. Tasks
         // already done have no date and read as finished before today.
-        // v21, not v20: A8 (equipment cleanup) took v20 in parallel. The
-        // column check keeps this safe to run whichever lands first.
+        // The column check keeps this safe to run whichever of v21 and
+        // A8's cleanup (v22) a device saw first.
         final columns =
             await db.rawQuery('PRAGMA table_info(${Todo.todoTableName})');
         final hasCompletedAt = columns
@@ -280,72 +280,166 @@ class QuestvaleDB {
               'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completedAtColumnName} INTEGER');
         }
       }
-    }, version: 21);
+      if (oldVersion < 22) {
+        // Equipment data cleanup (A8). Planned as v20; v21 landed first.
+        // Runs only while StatModifiers still has its tier column (the
+        // migration drops it in the same transaction), so it never remaps
+        // a database twice.
+        await migrateEquipmentCleanup(db);
+      }
+    }, version: 22);
   }
 
   // Version 19 (Quest Logic Pass, A5): AP Efficiency is removed from the
   // game (vault: Equipment Modifiers). It was StatModifierType index 8, so
-  // every saved modifier above it moves down one, and each saved AP
-  // Efficiency modifier is re-rolled from its item's slot pool (skipping
-  // types the item already has) so items keep one modifier per rarity
-  // step. A modifier with no item, or with nothing left to roll, is
-  // deleted. The old immunity entries (20–22) become the resist entries
-  // (19–21); nothing ever rolled them.
-  static Future<void> migrateRemoveApEfficiency(DatabaseExecutor db,
-      {Random? random}) async {
+  // every saved modifier above it moves down one. Saved AP Efficiency
+  // modifiers are turned into index 8 (Status Effect Chance at v19), which
+  // v22 always re-rolls from the item's pool — so this step doesn't depend
+  // on today's enum. The old immunity entries (20–22) became the resist
+  // entries (19–21); nothing ever rolled them.
+  static Future<void> migrateRemoveApEfficiency(DatabaseExecutor db) async {
     const oldApEfficiencyIndex = 8;
+    const s = StatModifier.statModifierTableName;
+    const type = StatModifier.typeColumnName;
+    await db.rawUpdate(
+        'UPDATE $s SET $type = $type - 1 WHERE $type > $oldApEfficiencyIndex');
+  }
+
+  // Version 22 (Equipment data cleanup, A8; planned as v20):
+  // - Status Effect Chance (v19 index 8) and Focus/Resource Regen (13) are
+  //   removed from the game (B10), so every later index moves down; new
+  //   types are appended (see StatModifierType).
+  // - Every saved modifier the item's class can't roll in that slot any
+  //   more (the vault's per-class pools: removed types, Mote Potency on
+  //   gear, a Mage's Physical %, Armor on gloves or boots…) is re-rolled
+  //   from the pool, skipping types the item already has, so items keep
+  //   one modifier per rarity step. With nothing left to roll, or no item,
+  //   it's deleted.
+  // - The per-modifier `tier` column is dropped: modifiers take their
+  //   item's tier (B6).
+  static Future<void> migrateEquipmentCleanup(DatabaseExecutor db,
+      {Random? random}) async {
     const s = StatModifier.statModifierTableName;
     const e = Equipment.equipmentTableName;
     const c = Character.characterTableName;
-    final apRows = await db.rawQuery('''
+    final columns = await db.rawQuery('PRAGMA table_info($s)');
+    if (!columns.any((column) => column['name'] == 'tier')) {
+      return; // already cleaned up (a device that ran this as v20)
+    }
+    final rows = await db.rawQuery('''
       SELECT $s.${StatModifier.idColumnName} AS id,
         $s.${StatModifier.equipmentIdColumnName} AS equipmentId,
+        $s.${StatModifier.typeColumnName} AS type,
         $e.${Equipment.typeColumnName} AS equipmentType,
         $c.${Character.characterClassColumnName} AS characterClass
       FROM $s
       LEFT JOIN $e ON $e.${Equipment.idColumnName} = $s.${StatModifier.equipmentIdColumnName}
       LEFT JOIN $c ON $c.${Character.idColumnName} = $e.${Equipment.characterIdColumnName}
-      WHERE $s.${StatModifier.typeColumnName} = $oldApEfficiencyIndex
     ''');
-    await db.rawUpdate(
-        'UPDATE $s SET ${StatModifier.typeColumnName} = ${StatModifier.typeColumnName} - 1 '
-        'WHERE ${StatModifier.typeColumnName} > $oldApEfficiencyIndex');
-
-    final rng = random ?? Random();
-    for (final row in apRows) {
-      final id = row['id'] as String;
-      final equipmentType = row['equipmentType'] as int?;
-      final classIndex = row['characterClass'] as int?;
-      if (equipmentType == null) {
+    final plan = planEquipmentCleanup(
+      [
+        for (final row in rows)
+          SavedModifierRow(
+            id: row['id'] as String,
+            equipmentId: row['equipmentId'] as String?,
+            v19Type: row['type'] as int,
+            equipmentType: row['equipmentType'] as int?,
+            characterClass: row['characterClass'] as int?,
+          ),
+      ],
+      random ?? Random(),
+    );
+    for (final entry in plan.entries) {
+      if (entry.value == null) {
         await db.delete(s,
-            where: '${StatModifier.idColumnName} = ?', whereArgs: [id]);
-        continue;
+            where: '${StatModifier.idColumnName} = ?', whereArgs: [entry.key]);
+      } else {
+        await db.update(s, {StatModifier.typeColumnName: entry.value},
+            where: '${StatModifier.idColumnName} = ?', whereArgs: [entry.key]);
       }
-      final existing = (await db.query(s,
-              columns: [StatModifier.typeColumnName],
-              where:
-                  '${StatModifier.equipmentIdColumnName} = ? AND ${StatModifier.idColumnName} != ?',
-              whereArgs: [row['equipmentId'], id]))
-          .map((r) => r[StatModifier.typeColumnName] as int)
-          .toSet();
-      final pool = StatModifierType.availableStatModifierTypes(
-              EquipmentType.values[equipmentType].slot,
-              CharacterClass.values[classIndex ?? CharacterClass.mage.index])
-          .where((t) => !existing.contains(t.index))
-          .toList();
-      if (pool.isEmpty) {
-        await db.delete(s,
-            where: '${StatModifier.idColumnName} = ?', whereArgs: [id]);
-        continue;
-      }
-      await db.update(
-          s,
-          {
-            StatModifier.typeColumnName:
-                StatModifierType.pickFromPool(pool, rng).index
-          },
-          where: '${StatModifier.idColumnName} = ?',
-          whereArgs: [id]);
     }
+    await db.execute('ALTER TABLE $s DROP COLUMN tier');
   }
+
+  // v19 StatModifierType index → today's, or null if the type is gone.
+  static int? v19ToV22TypeIndex(int v19Index) {
+    const statusEffectChance = 8;
+    const resourceRegen = 13;
+    if (v19Index == statusEffectChance || v19Index == resourceRegen) {
+      return null;
+    }
+    return v19Index -
+        (v19Index > statusEffectChance ? 1 : 0) -
+        (v19Index > resourceRegen ? 1 : 0);
+  }
+
+  // The v22 migration's decisions, as pure logic: saved modifier id →
+  // its new type index, or null to delete it. Rows already valid are
+  // included too (their index may have moved).
+  static Map<String, int?> planEquipmentCleanup(
+      List<SavedModifierRow> rows, Random random) {
+    final plan = <String, int?>{};
+    final byItem = <String?, List<SavedModifierRow>>{};
+    for (final row in rows) {
+      if (row.equipmentType == null) {
+        // Not on an item (or its item is gone): keep only if the type
+        // still exists.
+        final mapped = v19ToV22TypeIndex(row.v19Type);
+        plan[row.id] = mapped != null && mapped < StatModifierType.values.length
+            ? mapped
+            : null;
+      } else {
+        byItem.putIfAbsent(row.equipmentId, () => []).add(row);
+      }
+    }
+    for (final itemRows in byItem.values) {
+      final first = itemRows.first;
+      final pool = StatModifierType.availableStatModifierTypes(
+          EquipmentType.values[first.equipmentType!].slot,
+          CharacterClass
+              .values[first.characterClass ?? CharacterClass.mage.index]);
+      final taken = <StatModifierType>{};
+      final toReroll = <SavedModifierRow>[];
+      for (final row in itemRows) {
+        final mapped = v19ToV22TypeIndex(row.v19Type);
+        final type = mapped == null || mapped >= StatModifierType.values.length
+            ? null
+            : StatModifierType.values[mapped];
+        if (type != null && pool.contains(type) && !taken.contains(type)) {
+          taken.add(type);
+          plan[row.id] = type.index;
+        } else {
+          toReroll.add(row);
+        }
+      }
+      for (final row in toReroll) {
+        final left = pool.where((t) => !taken.contains(t)).toList();
+        if (left.isEmpty) {
+          plan[row.id] = null;
+          continue;
+        }
+        final picked = StatModifierType.pickFromPool(left, random);
+        taken.add(picked);
+        plan[row.id] = picked.index;
+      }
+    }
+    return plan;
+  }
+}
+
+// One saved StatModifier row as the v22 migration reads it.
+class SavedModifierRow {
+  final String id;
+  final String? equipmentId;
+  final int v19Type;
+  final int? equipmentType;
+  final int? characterClass;
+
+  const SavedModifierRow({
+    required this.id,
+    this.equipmentId,
+    required this.v19Type,
+    this.equipmentType,
+    this.characterClass,
+  });
 }

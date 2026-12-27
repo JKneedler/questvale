@@ -41,14 +41,15 @@ Equipment _attackPowerGear({double tierValue = 4}) {
         location: StatModifierLocation.equipment,
         equipmentId: 'weapon-1',
         type: StatModifierType.attackPower,
-        tier: 1,
       ),
     ],
   );
 }
 
 Equipment _gear(EquipmentType type,
-    {int attackPower = 0, int armorValue = 0, List<StatModifierType> mods = const []}) {
+    {int attackPower = 0,
+    int armorValue = 0,
+    List<StatModifierType> mods = const []}) {
   return Equipment(
     id: 'gear-${type.name}',
     characterId: 'character-1',
@@ -61,10 +62,10 @@ Equipment _gear(EquipmentType type,
     statModifiers: [
       for (final m in mods)
         StatModifier(
-            id: 'mod-${m.name}',
-            location: StatModifierLocation.equipment,
-            type: m,
-            tier: 1),
+          id: 'mod-${m.name}',
+          location: StatModifierLocation.equipment,
+          type: m,
+        ),
     ],
   );
 }
@@ -84,8 +85,7 @@ void main() {
       expect(s.armor, 12);
     });
 
-    test('Elemental Resist gives 10% at Tier I, capped at 75% for players',
-        () {
+    test('Elemental Resist gives 10% at Tier I, capped at 75% for players', () {
       expect(
           stats([
             _gear(EquipmentType.helmet, mods: [StatModifierType.fireResist])
@@ -158,8 +158,7 @@ void main() {
           equipments: [_attackPowerGear()]);
       expect(stats.attackPowerFor(SkillDamageType.physical),
           stats.physicalAttackPower);
-      expect(
-          stats.attackPowerFor(SkillDamageType.fire), stats.fireAttackPower);
+      expect(stats.attackPowerFor(SkillDamageType.fire), stats.fireAttackPower);
       expect(stats.attackPowerFor(SkillDamageType.ice), stats.iceAttackPower);
       expect(stats.attackPowerFor(SkillDamageType.poison),
           stats.poisonAttackPower);
@@ -176,7 +175,6 @@ void main() {
                 location: StatModifierLocation.equipment,
                 equipmentId: 'weapon-1',
                 type: StatModifierType.attackPower,
-                tier: 1,
               ),
               // Also roll an iceDamage multiplier so iceAttackPower actually
               // diverges numerically from physicalAttackPower below — without
@@ -188,12 +186,11 @@ void main() {
                 location: StatModifierLocation.equipment,
                 equipmentId: 'weapon-1',
                 type: StatModifierType.iceDamage,
-                tier: 1,
               ),
             ])
           ]);
-      expect(
-          stats.attackPowerFor(SkillDamageType.weaponType), stats.iceAttackPower);
+      expect(stats.attackPowerFor(SkillDamageType.weaponType),
+          stats.iceAttackPower);
       expect(stats.attackPowerFor(SkillDamageType.weaponType),
           isNot(stats.physicalAttackPower));
     });
@@ -208,7 +205,7 @@ void main() {
   });
 
   group('maxHealth', () {
-    test('sums class base + level term + gear\'s additionalHealth', () {
+    test('class base + level term, raised by gear\'s Max HP %', () {
       final equipment = Equipment(
         id: 'chest-1',
         characterId: 'character-1',
@@ -224,7 +221,6 @@ void main() {
             location: StatModifierLocation.equipment,
             equipmentId: 'chest-1',
             type: StatModifierType.health,
-            tier: 2,
           ),
         ],
       );
@@ -232,13 +228,16 @@ void main() {
           playerLevel: 10,
           characterClass: CharacterClass.mage,
           equipments: [equipment]);
-      // baseMaxHealth(mage)=60 + 10*10 + health tier-2 (tier*10=20) = 180.
-      expect(stats.maxHealth, 180);
+      // (baseMaxHealth(mage)=60 + 10*10) × (1 + Max HP % tier-2 (8%))
+      // = 172.8 → 173.
+      expect(stats.maxHealth, 173);
     });
 
     test('differs by class at the same level with no gear', () {
       final warrior = PlayerCombatStats(
-          playerLevel: 1, characterClass: CharacterClass.warrior, equipments: []);
+          playerLevel: 1,
+          characterClass: CharacterClass.warrior,
+          equipments: []);
       final mage = PlayerCombatStats(
           playerLevel: 1, characterClass: CharacterClass.mage, equipments: []);
       expect(warrior.maxHealth, isNot(mage.maxHealth));

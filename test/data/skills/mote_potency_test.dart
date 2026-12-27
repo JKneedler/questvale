@@ -17,13 +17,7 @@ void main() {
       characterClass: CharacterClass.mage,
       equipments: [],
       passiveModifiers: const [
-        StatModifier(
-          id: 'mage-1-mote_potency:motePotency',
-          location: StatModifierLocation.character,
-          characterId: 'character-1',
-          type: StatModifierType.motePotency,
-          tier: 2,
-        ),
+        PassiveStatModifier(type: StatModifierType.motePotency, level: 2),
       ],
     );
     expect(BaseActiveSkill.motePotencyMultiplier(stats),

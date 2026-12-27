@@ -22,22 +22,48 @@ void main() {
   dropTests();
   group('generateStarterWeapon', () {
     test('picks each class\'s primary weapon type', () {
-      expect(EquipmentService.generateStarterWeapon(_character(CharacterClass.warrior)).type,
+      expect(
+          EquipmentService.generateStarterWeapon(
+                  _character(CharacterClass.warrior))
+              .type,
           EquipmentType.swordAndShield);
-      expect(EquipmentService.generateStarterWeapon(_character(CharacterClass.rogue)).type,
+      expect(
+          EquipmentService.generateStarterWeapon(
+                  _character(CharacterClass.rogue))
+              .type,
           EquipmentType.daggers);
-      expect(EquipmentService.generateStarterWeapon(_character(CharacterClass.mage)).type,
+      expect(
+          EquipmentService.generateStarterWeapon(
+                  _character(CharacterClass.mage))
+              .type,
           EquipmentType.staff);
     });
 
-    test('is Common Tier I, base attack 6 (middle of 4–8), no modifiers', () {
-      final weapon =
-          EquipmentService.generateStarterWeapon(_character(CharacterClass.mage));
+    test(
+        'is Common Tier I, base attack at the middle of its type\'s range, '
+        'no modifiers', () {
+      final weapon = EquipmentService.generateStarterWeapon(
+          _character(CharacterClass.mage));
       expect(weapon.rarity, Rarity.common);
       expect(weapon.tier, 1);
-      expect(weapon.attackPower, 6);
+      expect(weapon.attackPower, 7); // Oak Staff: 5–10 (4–8 × 1.2)
+      expect(weapon.armorValue, 0);
       expect(weapon.damageType, DamageType.physical);
       expect(weapon.statModifiers, isEmpty);
+    });
+
+    test('the Warrior\'s sword & shield has lower attack plus base Armor', () {
+      final weapon = EquipmentService.generateStarterWeapon(
+          _character(CharacterClass.warrior));
+      expect(weapon.attackPower, 5); // 3–7 (4–8 × 0.85)
+      expect(weapon.armorValue, 6); // middle of 4–8
+    });
+
+    test('the Rogue\'s daggers have lower attack', () {
+      final weapon = EquipmentService.generateStarterWeapon(
+          _character(CharacterClass.rogue));
+      expect(weapon.attackPower, 5);
+      expect(weapon.armorValue, 0);
     });
 
     test('the resulting weapon gives a character non-zero attack power', () {
@@ -47,7 +73,7 @@ void main() {
           playerLevel: character.level,
           characterClass: character.characterClass,
           equipments: [weapon]);
-      expect(stats.physicalAttackPower, 6);
+      expect(stats.physicalAttackPower, 7);
     });
 
     test('is deterministic, not randomized, across repeated calls', () {
@@ -86,9 +112,12 @@ void dropTests() {
             rarity: Rarity.common,
             tier: 1);
         final slot = item.type.slot;
-        if (slot == EquipmentSlot.weapon) {
-          expect(item.attackPower, inInclusiveRange(4, 8));
+        if (item.type == EquipmentType.twoHandedSword) {
+          expect(item.attackPower, inInclusiveRange(5, 10)); // ×1.2
           expect(item.armorValue, 0);
+        } else if (item.type == EquipmentType.swordAndShield) {
+          expect(item.attackPower, inInclusiveRange(3, 7)); // ×0.85
+          expect(item.armorValue, inInclusiveRange(4, 8));
         } else if (slot == EquipmentSlot.neck || slot == EquipmentSlot.ring) {
           expect(item.attackPower, 0);
           expect(item.armorValue, 0);
@@ -122,6 +151,19 @@ void dropTests() {
 
       expect([for (var t = 1; t <= 6; t++) r(t)],
           ['4-8', '6-12', '9-18', '14-27', '20-41', '30-61']);
+    });
+
+    test('Raise Rarity adds a modifier the item doesn\'t have yet', () {
+      final item = EquipmentService.generateDrop(
+          _character(CharacterClass.mage),
+          rarity: Rarity.epic,
+          tier: 1);
+      for (var i = 0; i < 30; i++) {
+        final added =
+            EquipmentService.generateStatModifier(item, CharacterClass.mage);
+        expect(
+            item.statModifiers.map((m) => m.type), isNot(contains(added.type)));
+      }
     });
   });
 }

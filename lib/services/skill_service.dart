@@ -157,14 +157,14 @@ class SkillService {
   // CharacterSkill row, concatenated. Lives here (not duplicated inline)
   // so both PlayerCubit and TodosOverviewCubit build a PlayerCombatStats
   // for the same character from the exact same gather-and-filter logic.
-  List<StatModifier> passiveModifiersFor(Character character) {
+  List<PassiveStatModifier> passiveModifiersFor(Character character) {
     return [
       for (final characterSkill in character.skills)
         if (gameData.getSkillDataById(characterSkill.skillId).type ==
             SkillType.passive)
           ...getPassiveSkillById(characterSkill.skillId,
                   level: characterSkill.level)
-              .statModifiers(character.id),
+              .statModifiers(),
     ];
   }
 }

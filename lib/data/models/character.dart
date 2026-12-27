@@ -153,6 +153,17 @@ class Character extends Equatable {
     }
   }
 
+  // What a new item in [slot] is compared with. The character wears two
+  // rings, so a ring is compared with an empty ring slot if there is one
+  // (null = slot empty), else the first ring.
+  Equipment? equippedForComparison(EquipmentSlot slot) {
+    if (slot == EquipmentSlot.ring) {
+      if (equippedRing1 == null || equippedRing2 == null) return null;
+      return equippedRing1;
+    }
+    return equippedForSlot(slot);
+  }
+
   Character copyWithEquippedForSlot(EquipmentSlot slot, Equipment equipment) {
     switch (slot) {
       case EquipmentSlot.weapon:
