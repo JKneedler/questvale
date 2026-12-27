@@ -1,5 +1,6 @@
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 
@@ -56,4 +57,16 @@ class ClassCombatHooks {
   Future<PlayerHitOutcome> onPlayerHit(
           CombatService combat, PlayerHitEvent event) async =>
       PlayerHitOutcome.none;
+
+  // Extra +% on the player's DoT ticks of [type] landing on an enemy now
+  // (Hearthfire: per banked Fire mote). Read at tick time.
+  Future<double> enemyDotBonus(
+          StatusEffectService statuses, StatusEffectType type) async =>
+      0;
+
+  // Damage-reduction sources on the player for an incoming enemy attack,
+  // beyond the shared ones (Winter's Heart: per banked Ice mote).
+  Future<List<double>> playerDamageReductionSources(
+          StatusEffectService statuses) async =>
+      const [];
 }

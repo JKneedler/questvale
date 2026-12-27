@@ -2,8 +2,10 @@ import 'dart:math';
 
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
+import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/data/skills/frost_shard.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -17,6 +19,8 @@ import 'package:questvale/services/status_effect_service.dart';
 //   Burn to another enemy — overnight too, when a tick kills it.
 // - Hoarfrost Aegis (Hoarfrost Burst): while the self-buff is up, an enemy
 //   whose hit lands on your shield is Slowed.
+// - Hearthfire / Winter's Heart (Tier 4 passives): banked Fire motes make
+//   Burn ticks harder; banked Ice motes cut damage taken.
 // - Shatterguard (Frost Armor): when your shield breaks it shatters for Ice
 //   damage to every enemy, scaled by Frost Armor's shield size. Self-firing
 //   damage, so it never reacts.
@@ -126,5 +130,34 @@ class MageCombatHooks extends ClassCombatHooks {
     }
     return PlayerHitOutcome(
         lifestealHeal: heal, enemiesChanged: enemiesChanged);
+  }
+
+  Future<MageMotes> _motes(StatusEffectService statuses) =>
+      CharacterRepository(db: statuses.db).getMageMotes(character.id);
+
+  // Hearthfire: Burn ticks +x% per banked Fire mote. Pure.
+  static double hearthfireBonus(int fireMotes, double perMote) =>
+      max(0, fireMotes) * perMote;
+
+  // Winter's Heart: damage reduction per banked Ice mote. Pure.
+  static double wintersHeartReduction(int iceMotes, double perMote) =>
+      max(0, iceMotes) * perMote;
+
+  @override
+  Future<double> enemyDotBonus(
+      StatusEffectService statuses, StatusEffectType type) async {
+    final perMote = playerCombatStats.statModifierStats.hearthfirePerMote;
+    if (type != StatusEffectType.burn || perMote <= 0) return 0;
+    return hearthfireBonus((await _motes(statuses)).fireMotes, perMote);
+  }
+
+  @override
+  Future<List<double>> playerDamageReductionSources(
+      StatusEffectService statuses) async {
+    final perMote = playerCombatStats.statModifierStats.wintersHeartPerMote;
+    if (perMote <= 0) return const [];
+    final reduction =
+        wintersHeartReduction((await _motes(statuses)).iceMotes, perMote);
+    return [if (reduction > 0) reduction];
   }
 }

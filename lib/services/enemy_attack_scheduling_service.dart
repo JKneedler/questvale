@@ -250,6 +250,7 @@ class EnemyAttackSchedulingService {
     double venomPotency = 0,
     double controlledReduction = 0,
     Iterable<String> livingEnemyIds = const [],
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final statuses = combatService.statusEffectService;
     final controlled = controlledReduction > 0 &&
@@ -263,6 +264,7 @@ class EnemyAttackSchedulingService {
           defenderId: defenderId,
           venomPotency: venomPotency),
       if (controlled) controlledReduction,
+      ...await hooks.playerDamageReductionSources(statuses),
     ], cap: cap);
   }
 
@@ -276,6 +278,7 @@ class EnemyAttackSchedulingService {
     required String characterId,
     required PlayerCombatStats playerCombatStats,
     required EnemyData? Function(Enemy enemy) enemyDataFor,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final figures = <String, int>{};
     for (final enemy in enemies) {
@@ -407,6 +410,7 @@ class EnemyAttackSchedulingService {
     required PlayerCombatStats playerCombatStats,
     required EnemyData? Function(Enemy enemy) enemyDataFor,
     int zoneTier = 1,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final statuses = combatService.statusEffectService;
     final shield = (await statuses.statusEffectRepository
@@ -434,7 +438,8 @@ class EnemyAttackSchedulingService {
             controlledReduction:
                 playerCombatStats.statModifierStats.controlledDamageReduction,
             livingEnemyIds:
-                enemies.where((e) => e.currentHealth > 0).map((e) => e.id)),
+                enemies.where((e) => e.currentHealth > 0).map((e) => e.id),
+            hooks: hooks),
         playerArmor: StatusEffectService.effectiveArmor(playerCombatStats.armor,
             await statuses.weaknessAmount(character.id, DamageType.physical)),
         playerResist: playerCombatStats.resistFor(attack.damageType,
@@ -576,7 +581,8 @@ class EnemyAttackSchedulingService {
               playerCombatStats.statModifierStats.controlledDamageReduction,
           livingEnemyIds: enemiesById.values
               .where((e) => e.currentHealth > 0)
-              .map((e) => e.id));
+              .map((e) => e.id),
+          hooks: hooks);
       final damageResult = await combatService.applyEnemyAttackDamage(
           attack, currentCharacter, playerCombatStats,
           zoneTier: zoneTier, damageReduction: damageReduction);
@@ -657,6 +663,7 @@ class EnemyAttackSchedulingService {
       playerCombatStats: playerCombatStats,
       enemyDataFor: enemyDataFor,
       zoneTier: zoneTier,
+      hooks: hooks,
     );
 
     return ReconciliationResult(

@@ -37,6 +37,9 @@ class PlayerStatModifierStats {
   final double burningEnemyFireDamage;
   final double controlledDamageReduction;
   final double cadenceDamagePerStack;
+  final double hearthfirePerMote;
+  final double wintersHeartPerMote;
+  final double reactionDamage;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -72,6 +75,9 @@ class PlayerStatModifierStats {
     this.burningEnemyFireDamage = 0,
     this.controlledDamageReduction = 0,
     this.cadenceDamagePerStack = 0,
+    this.hearthfirePerMote = 0,
+    this.wintersHeartPerMote = 0,
+    this.reactionDamage = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -118,6 +124,9 @@ class PlayerStatModifierStats {
     double burningEnemyFireDamage = 0;
     double controlledDamageReduction = 0;
     double cadenceDamagePerStack = 0;
+    double hearthfirePerMote = 0;
+    double wintersHeartPerMote = 0;
+    double reactionDamage = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -230,6 +239,15 @@ class PlayerStatModifierStats {
         case StatModifierType.cadenceDamagePerStack:
           cadenceDamagePerStack += value;
           break;
+        case StatModifierType.hearthfirePerMote:
+          hearthfirePerMote += value;
+          break;
+        case StatModifierType.wintersHeartPerMote:
+          wintersHeartPerMote += value;
+          break;
+        case StatModifierType.reactionDamage:
+          reactionDamage += value;
+          break;
       }
     }
 
@@ -287,6 +305,9 @@ class PlayerStatModifierStats {
       burningEnemyFireDamage: burningEnemyFireDamage,
       controlledDamageReduction: controlledDamageReduction,
       cadenceDamagePerStack: cadenceDamagePerStack,
+      hearthfirePerMote: hearthfirePerMote,
+      wintersHeartPerMote: wintersHeartPerMote,
+      reactionDamage: reactionDamage,
     );
   }
 }

@@ -492,5 +492,131 @@
     "iconPath": "images/skills/frostfire_nova.png",
     "buttonColor": 2,
     "type": 1
+  },
+  {
+    "id": "mage-4-inferno",
+    "class": 2,
+    "tier": 4,
+    "name": "Inferno",
+    "description": "Engulfs every enemy for x% Fire Damage and sets them all Burning. Generates 1 Fire mote.",
+    "iconPath": "images/skills/elemental_surge.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 10,
+    "targetingType": 2,
+    "effects": [
+      { "kind": 0, "baseValue": 1.2, "valueScaler": 0.3, "damageType": 1 }
+    ],
+    "moteInteraction": 1,
+    "moteElement": 0,
+    "masteryName": "Conflagration",
+    "masteryDescription": "Each enemy it Burns gains extra Burn stacks equal to the number of enemies Burning, up to 3."
+  },
+  {
+    "id": "mage-4-blizzard",
+    "class": 2,
+    "tier": 4,
+    "name": "Blizzard",
+    "description": "Buries every enemy in a storm for x% Ice Damage, y% more against Slowed or Frozen enemies. Generates 1 Ice mote.",
+    "iconPath": "images/skills/frostfire_infusion.png",
+    "buttonColor": 2,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 10,
+    "targetingType": 2,
+    "effects": [
+      {
+        "kind": 0,
+        "baseValue": 1.0,
+        "valueScaler": 0.25,
+        "damageType": 2
+      },
+      {
+        "kind": 4,
+        "baseValue": 0.5,
+        "valueScaler": 0.125,
+        "statusEffectType": 1
+      }
+    ],
+    "moteInteraction": 1,
+    "moteElement": 1,
+    "masteryName": "Whiteout",
+    "masteryDescription": "The storm lingers, hitting every enemy again every 3h for 12h. Its repeat hits never crit or react."
+  },
+  {
+    "id": "mage-4-convergence",
+    "class": 2,
+    "tier": 4,
+    "name": "Convergence",
+    "description": "Needs 2 Fire and 2 Ice motes and spends every mote to strike one enemy for x% Fire and x% Ice damage per mote spent. Generates no mote.",
+    "iconPath": "images/skills/frostfire_nova.png",
+    "buttonColor": 3,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 8,
+    "targetingType": 1,
+    "effects": [
+      { "kind": 0, "baseValue": 0.5, "valueScaler": 0.125, "damageType": 1 },
+      { "kind": 0, "baseValue": 0.5, "valueScaler": 0.125, "damageType": 2 }
+    ],
+    "moteInteraction": 4,
+    "moteRequires": { "fire": 2, "ice": 2 },
+    "masteryName": "Collapse",
+    "masteryDescription": "Its damage splashes to every other Burning or Slowed enemy at 30%. Splash hits can react."
+  },
+  {
+    "id": "mage-4-hearthfire",
+    "class": 2,
+    "tier": 4,
+    "name": "Hearthfire",
+    "description": "Each Fire mote you hold makes your Burns tick x% harder.",
+    "iconPath": "images/skills/firebolt.png",
+    "buttonColor": 1,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.04,
+        "valueScaler": 0.01,
+        "statModifierType": 34
+      }
+    ]
+  },
+  {
+    "id": "mage-4-winters_heart",
+    "class": 2,
+    "tier": 4,
+    "name": "Winter's Heart",
+    "description": "Each Ice mote you hold reduces the damage you take by x%.",
+    "iconPath": "images/skills/ice_spike.png",
+    "buttonColor": 2,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.03,
+        "valueScaler": 0.005,
+        "statModifierType": 35
+      }
+    ]
+  },
+  {
+    "id": "mage-4-thermal_overload",
+    "class": 2,
+    "tier": 4,
+    "name": "Thermal Overload",
+    "description": "Reactions also deal damage: x% of your attack power in the hit's element.",
+    "iconPath": "images/skills/frostfire_infusion.png",
+    "buttonColor": 3,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.2,
+        "valueScaler": 0.05,
+        "statModifierType": 36
+      }
+    ]
   }
 ]

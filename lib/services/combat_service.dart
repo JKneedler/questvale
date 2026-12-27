@@ -159,6 +159,7 @@ class CombatService {
   // hits ignore Freeze's damage reduction (Deep Cold).
   List<double> _castLines = const [];
   bool _deepColdOn = false;
+  PlayerCombatStats? _castStats;
   late CharacterRepository characterRepository;
   late EnemyRepository enemyRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
@@ -250,6 +251,7 @@ class CombatService {
     _reactionsOn = ReactionRules.enabledFor(character);
     _reactions = [];
     _hooks = hooks;
+    _castStats = playerCombatStats;
     _deepColdOn = character.skills.any((s) => s.skillId == deepColdSkillId);
     final cadence = await _advanceCadence(
         updatedCharacter, skillData, playerCombatStats, encounterId);
@@ -263,6 +265,7 @@ class CombatService {
     _hooks = ClassCombatHooks.none;
     _castLines = const [];
     _deepColdOn = false;
+    _castStats = null;
     final reactions = _reactions;
     _reactions = [];
     if (_pendingLifestealHeal > 0) {
@@ -640,6 +643,24 @@ class CombatService {
       bankedElement: element,
       fizzled: banked.moteFizzled,
     ));
+
+    // Thermal Overload (Tier 4 passive): the reaction also deals a modest
+    // share of attack power, in the hit's element, as self-firing damage
+    // (so it can't crit or react again).
+    final share = _castStats?.statModifierStats.reactionDamage ?? 0;
+    if (share > 0) {
+      final target = await enemyRepository.getEnemyById(enemyId);
+      if (target.currentHealth > 0) {
+        await applySelfFiringDamage(
+          raw: share *
+              _castStats!
+                  .attackPowerWith(hitType, source: DamageSource.selfFiring),
+          damageType: hitType,
+          playerCombatStats: _castStats!,
+          enemyId: enemyId,
+        );
+      }
+    }
   }
 
   // A hybrid cast on one enemy: one crit roll for the whole cast, then

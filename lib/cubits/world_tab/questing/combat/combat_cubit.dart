@@ -137,6 +137,7 @@ class CombatCubit extends Cubit<CombatState> {
       characterId: character.id,
       playerCombatStats: playerCombatStats,
       enemyDataFor: combatService.enemyDataFor,
+      hooks: hooks,
     );
     final enemyStatuses = <String, List<StatusEffectInstance>>{
       for (final enemy in enemies)

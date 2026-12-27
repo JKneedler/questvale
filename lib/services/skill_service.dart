@@ -5,6 +5,12 @@ import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/arcane_bolt.dart';
+import 'package:questvale/data/skills/blizzard.dart';
+import 'package:questvale/data/skills/convergence.dart';
+import 'package:questvale/data/skills/hearthfire.dart';
+import 'package:questvale/data/skills/inferno.dart';
+import 'package:questvale/data/skills/thermal_overload.dart';
+import 'package:questvale/data/skills/winters_heart.dart';
 import 'package:questvale/data/skills/burning_veins.dart';
 import 'package:questvale/data/skills/cadence.dart';
 import 'package:questvale/data/skills/combust.dart';
@@ -83,6 +89,9 @@ class SkillService {
     'mage-3-shatter',
     'mage-3-permafrost',
     'mage-3-frostfire_brand',
+    'mage-4-inferno',
+    'mage-4-blizzard',
+    'mage-4-convergence',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -95,6 +104,9 @@ class SkillService {
     'mage-3-cadence',
     'mage-3-burning_veins',
     'mage-3-deep_cold',
+    'mage-4-hearthfire',
+    'mage-4-winters_heart',
+    'mage-4-thermal_overload',
   };
 
   SkillService({required this.gameData}) {
@@ -195,6 +207,12 @@ class SkillService {
         return Permafrost(data: skillData, level: level);
       case 'mage-3-frostfire_brand':
         return FrostfireBrand(data: skillData, level: level);
+      case 'mage-4-inferno':
+        return Inferno(data: skillData, level: level);
+      case 'mage-4-blizzard':
+        return Blizzard(data: skillData, level: level);
+      case 'mage-4-convergence':
+        return Convergence(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -224,6 +242,12 @@ class SkillService {
         return BurningVeins(data: skillData, level: level);
       case 'mage-3-deep_cold':
         return DeepCold(data: skillData, level: level);
+      case 'mage-4-hearthfire':
+        return Hearthfire(data: skillData, level: level);
+      case 'mage-4-winters_heart':
+        return WintersHeart(data: skillData, level: level);
+      case 'mage-4-thermal_overload':
+        return ThermalOverload(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

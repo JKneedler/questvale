@@ -46,7 +46,10 @@ enum StatModifierType {
   // pool lists them). Appended, so no saved index moves.
   burningEnemyFireDamage, // Blazing Spirit: +% Fire damage per Burning enemy
   controlledDamageReduction, // Crystal Skin: less damage taken while any enemy is Slowed or Frozen
-  cadenceDamagePerStack; // Cadence: +% damage per alternation stack (max 3)
+  cadenceDamagePerStack, // Cadence: +% damage per alternation stack (max 3)
+  hearthfirePerMote, // Hearthfire: Burn ticks +% per banked Fire mote
+  wintersHeartPerMote, // Winter's Heart: damage reduction per banked Ice mote
+  reactionDamage; // Thermal Overload: reactions deal % of attack power
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -216,6 +219,9 @@ enum StatModifierType {
       case burningEnemyFireDamage:
       case controlledDamageReduction:
       case cadenceDamagePerStack:
+      case hearthfirePerMote:
+      case wintersHeartPerMote:
+      case reactionDamage:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -338,6 +344,12 @@ enum StatModifierType {
         return 'Damage Reduction while an Enemy is Slowed';
       case StatModifierType.cadenceDamagePerStack:
         return 'Damage per Cadence Stack';
+      case StatModifierType.hearthfirePerMote:
+        return 'Burn Damage per Fire Mote';
+      case StatModifierType.wintersHeartPerMote:
+        return 'Damage Reduction per Ice Mote';
+      case StatModifierType.reactionDamage:
+        return 'Reaction Damage';
     }
   }
 
