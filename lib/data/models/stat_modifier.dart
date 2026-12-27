@@ -27,10 +27,8 @@ enum StatModifierType {
   fireResist, // percentage fire resist addition (Helmet Elemental Resist)
   iceResist, // percentage ice resist addition
   poisonResist, // percentage poison resist addition
-  // Only the Mage's Mote Potency passive still uses this; gear no longer
-  // rolls it (vault: Equipment Modifiers, removed 2026-12-26). It goes
-  // when that passive is replaced (Mage Tiers 2–5).
-  motePotency,
+  // Index 20 was Mote Potency until v24 (C10): removed with its passive,
+  // which Kindling Spirit replaced, so every later index moved down one.
   // Added by B10 (2026-12-26). Their combat rules are built in the shared
   // combat core (C12) and the class tickets; here they only roll and sum.
   penetration, // ignore % of the target's positive Armor and resist
@@ -157,10 +155,6 @@ enum StatModifierType {
   double equipmentTierValue(int tier) =>
       isElementalResist ? elementalResistTierValue(tier) : tier * _perTier;
 
-  // A passive skill's modifier at skill [level] — same scale.
-  double skillTierValue(int level) =>
-      isElementalResist ? elementalResistTierValue(level) : level * _perTier;
-
   double get _perTier {
     switch (this) {
       case attackPower:
@@ -198,8 +192,6 @@ enum StatModifierType {
       case iceResist:
       case poisonResist:
         return 0; // on the percentage curve instead, see above
-      case motePotency:
-        return .05;
       case penetration:
         return .05;
       case tenacity:
@@ -309,8 +301,6 @@ enum StatModifierType {
         return 'Ice Resist';
       case StatModifierType.poisonResist:
         return 'Poison Resist';
-      case StatModifierType.motePotency:
-        return 'Mote Potency';
       case StatModifierType.penetration:
         return 'Penetration';
       case StatModifierType.tenacity:
@@ -441,12 +431,12 @@ class StatModifier {
 
 // A passive skill's stat bonus at its current level. Not saved: built
 // from the character's passive skills each time stats are summed
-// (BasePassiveSkill.statModifiers).
+// (BasePassiveSkill.statModifiers). [value] is the skill's own Lv1→Lv5
+// number (SkillEffectComponent.valueAtLevel), so a passive reads exactly
+// what the vault's skill table says (Kindling Spirit 10% → 25%).
 class PassiveStatModifier {
   final StatModifierType type;
-  final int level;
+  final double value;
 
-  const PassiveStatModifier({required this.type, required this.level});
-
-  double get value => type.skillTierValue(level);
+  const PassiveStatModifier({required this.type, required this.value});
 }

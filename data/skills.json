@@ -4,7 +4,7 @@
     "class": 2,
     "tier": 1,
     "name": "Arcane Bolt",
-    "description": "Fires a bolt of raw arcane energy at a single enemy, dealing x% weapon-type damage. The class's always-ready basic attack — no cooldown, no mote interaction.",
+    "description": "Fires a bolt of raw arcane energy at a single enemy, dealing x% Physical damage. The class's always-ready basic attack — no cooldown, no mote interaction.",
     "iconPath": "images/skills/arcane_bolt.png",
     "buttonColor": 0,
     "type": 0,
@@ -26,7 +26,7 @@
     "cooldown": 0.5,
     "targetingType": 1,
     "effects": [
-      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 2 },
+      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 1 },
       { "kind": 2, "baseValue": 0.2, "statusEffectType": 0 }
     ],
     "moteInteraction": 1,
@@ -45,7 +45,7 @@
     "cooldown": 1,
     "targetingType": 1,
     "effects": [
-      { "kind": 0, "baseValue": 1.4, "valueScaler": 0.35, "damageType": 3 },
+      { "kind": 0, "baseValue": 1.4, "valueScaler": 0.35, "damageType": 2 },
       { "kind": 2, "baseValue": 0.2, "statusEffectType": 1 }
     ],
     "moteInteraction": 1,
@@ -64,7 +64,7 @@
     "cooldown": 3,
     "targetingType": 1,
     "effects": [
-      { "kind": 0, "baseValue": 0.8, "valueScaler": 0.15, "damageType": 2 }
+      { "kind": 0, "baseValue": 0.8, "valueScaler": 0.15, "damageType": 1 }
     ],
     "moteInteraction": 2,
     "moteElement": 0
@@ -82,7 +82,7 @@
     "cooldown": 4,
     "targetingType": 1,
     "effects": [
-      { "kind": 0, "baseValue": 0.7, "valueScaler": 0.1, "damageType": 3 },
+      { "kind": 0, "baseValue": 0.7, "valueScaler": 0.1, "damageType": 2 },
       { "kind": 1, "baseValue": 0.1, "valueScaler": 0.02 }
     ],
     "moteInteraction": 2,
@@ -103,11 +103,11 @@
     "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.0625 }]
   },
   {
-    "id": "mage-1-mote_potency",
+    "id": "mage-1-kindling_spirit",
     "class": 2,
     "tier": 1,
-    "name": "Mote Potency",
-    "description": "Increases the effect of consumed motes by x%.",
+    "name": "Kindling Spirit",
+    "description": "Increases Burn damage and Shield strength by x%.",
     "iconPath": "images/skills/elemental_ascencion.png",
     "buttonColor": 3,
     "type": 1,
@@ -116,7 +116,13 @@
         "kind": 3,
         "baseValue": 0.1,
         "valueScaler": 0.0375,
-        "statModifierType": 20
+        "statModifierType": 24
+      },
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 25
       }
     ]
   },

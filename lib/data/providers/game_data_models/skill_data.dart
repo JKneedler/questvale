@@ -37,35 +37,29 @@ enum SkillButtonColor {
       }[this]!;
 }
 
+// Saved in skills.json by index. Weapons have no damage type (vault:
+// Combat Formulas, 2026-12-26), so there is no "weapon type" entry: the
+// basic attack is Physical.
 enum SkillDamageType {
-  weaponType,
   physical,
   fire,
   ice,
   poison;
 
   String get name => {
-        SkillDamageType.weaponType: 'Weapon Type',
         SkillDamageType.physical: 'Physical',
         SkillDamageType.fire: 'Fire',
         SkillDamageType.ice: 'Ice',
         SkillDamageType.poison: 'Poison',
       }[this]!;
 
-  // Same hex values as DamageType's own colors (helpers/shared_enums.dart)
-  // — kept independent rather than reusing that enum, same reasoning as
-  // MoteElement's own doc comment (this skill-effect notion of "damage
-  // type" and that one are conceptually distinct even where the values
-  // overlap). weaponType has no single fixed color (it's whatever's
-  // equipped), so it's the one case with nothing to highlight it with —
-  // callers should treat a null color as "don't highlight this".
-  Color? get color => {
-        SkillDamageType.weaponType: null,
+  // Same hex values as DamageType's own colors (helpers/shared_enums.dart).
+  Color get color => {
         SkillDamageType.physical: const Color(0xffD4A373),
         SkillDamageType.fire: const Color(0xffFF6B3D),
         SkillDamageType.ice: const Color(0xff3DA9FF),
         SkillDamageType.poison: const Color(0xff9BDB3B),
-      }[this];
+      }[this]!;
 }
 
 // What a skill does to the caster's Mote bank on a successful cast — see
@@ -96,7 +90,7 @@ enum SkillEffectKind {
   shield,
   statusEffectChance,
   // A passive's flat stat bonus (Elemental Affinity's fireDamage/iceDamage,
-  // Mote Potency's motePotency, ...) — see BasePassiveSkill.statModifiers,
+  // Kindling Spirit's burnDamage/shieldStrength, ...) — see BasePassiveSkill.statModifiers,
   // which reads these instead of hardcoding its own numbers.
   statModifier,
 }

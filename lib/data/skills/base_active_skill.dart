@@ -46,20 +46,20 @@ abstract class BaseActiveSkill {
         .round();
   }
 
-  // How much a mote consumer's payoff is scaled per mote consumed: 1.0 plus
-  // the player's Mote Potency (gear modifiers and the Mote Potency passive,
-  // summed in PlayerStatModifierStats). Vault (Mage skill tree): "+X%
-  // effect from consumed motes", the mote-axis analog to Attack Power.
-  static double motePotencyMultiplier(PlayerCombatStats playerCombatStats) =>
-      1 + playerCombatStats.statModifierStats.additionalMotePotencyPercentage;
+  // A shield worth [fractionOfMaxHp] of max HP, grown by Shield Strength %
+  // (gear and Kindling Spirit, vault: Mage skill tree). The holder's max HP
+  // cap is applied when it lands (StatusEffectService.applyShield).
+  static int shieldAmount(
+          double fractionOfMaxHp, PlayerCombatStats playerCombatStats) =>
+      (fractionOfMaxHp *
+              playerCombatStats.maxHealth *
+              playerCombatStats.shieldStrengthMultiplier)
+          .round();
 
-  // Shared rounding helper mirroring StatusEffectService.applyShield's own
-  // magnitude math (see FrostArmor/HoarfrostBurst's execute()).
-  int realShieldAmount(PlayerCombatStats playerCombatStats) {
-    final shield = data.shieldEffect;
-    if (shield == null) return 0;
-    return (shield.valueAtLevel(level) * playerCombatStats.maxHealth).round();
-  }
+  // This skill's shield at its level (FrostArmor/HoarfrostBurst's
+  // execute() and their combat descriptions use the same number).
+  int realShieldAmount(PlayerCombatStats playerCombatStats) => shieldAmount(
+      data.shieldEffect?.valueAtLevel(level) ?? 0, playerCombatStats);
 
   // context is everything CombatService.castSkill already resolved before
   // execute() ever runs — AP was checked/spent, the cooldown was checked/

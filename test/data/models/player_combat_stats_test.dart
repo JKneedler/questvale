@@ -114,42 +114,6 @@ void main() {
     });
   });
 
-  group('weaponDamageType', () {
-    test('picks up the equipped weapon\'s DamageType', () {
-      final stats = PlayerCombatStats(
-          playerLevel: 1,
-          characterClass: CharacterClass.mage,
-          equipments: [_weapon(damageType: DamageType.ice)]);
-      expect(stats.weaponDamageType, DamageType.ice);
-    });
-
-    test('defaults to physical when nothing is equipped in the weapon slot',
-        () {
-      final stats = PlayerCombatStats(
-          playerLevel: 1, characterClass: CharacterClass.mage, equipments: []);
-      expect(stats.weaponDamageType, DamageType.physical);
-    });
-
-    test('ignores non-weapon equipment when looking for the weapon slot', () {
-      final helmet = Equipment(
-        id: 'helmet-1',
-        characterId: 'character-1',
-        rarity: Rarity.common,
-        type: EquipmentType.helmet,
-        tier: 1,
-        attackPower: 0,
-        damageType: DamageType.poison,
-        armorValue: 4,
-        statModifiers: const [],
-      );
-      final stats = PlayerCombatStats(
-          playerLevel: 1,
-          characterClass: CharacterClass.mage,
-          equipments: [helmet]);
-      expect(stats.weaponDamageType, DamageType.physical);
-    });
-  });
-
   group('attackPowerFor', () {
     test('physical/fire/ice/poison each read their own matching getter', () {
       final stats = PlayerCombatStats(
@@ -164,42 +128,14 @@ void main() {
           stats.poisonAttackPower);
     });
 
-    test('weaponType defers to the equipped weapon\'s own DamageType', () {
+    test('weapons have no damage type: an ice weapon still gives Physical', () {
       final stats = PlayerCombatStats(
           playerLevel: 1,
           characterClass: CharacterClass.mage,
-          equipments: [
-            _weapon(damageType: DamageType.ice, statModifiers: [
-              const StatModifier(
-                id: 'mod-1',
-                location: StatModifierLocation.equipment,
-                equipmentId: 'weapon-1',
-                type: StatModifierType.attackPower,
-              ),
-              // Also roll an iceDamage multiplier so iceAttackPower actually
-              // diverges numerically from physicalAttackPower below — without
-              // this, both read the same baseAttackPower with a 0 multiplier
-              // and the two getters coincidentally match by value even if
-              // weaponType resolved to the wrong one.
-              const StatModifier(
-                id: 'mod-2',
-                location: StatModifierLocation.equipment,
-                equipmentId: 'weapon-1',
-                type: StatModifierType.iceDamage,
-              ),
-            ])
-          ]);
-      expect(stats.attackPowerFor(SkillDamageType.weaponType),
-          stats.iceAttackPower);
-      expect(stats.attackPowerFor(SkillDamageType.weaponType),
-          isNot(stats.physicalAttackPower));
-    });
-
-    test('weaponType falls back to physical for an ungeared character', () {
-      final stats = PlayerCombatStats(
-          playerLevel: 1, characterClass: CharacterClass.mage, equipments: []);
-      expect(stats.attackPowerFor(SkillDamageType.weaponType), 0);
-      expect(stats.attackPowerFor(SkillDamageType.weaponType),
+          equipments: [_weapon(damageType: DamageType.ice)]);
+      expect(
+          stats.damageTypeFor(SkillDamageType.physical), DamageType.physical);
+      expect(stats.attackPowerFor(SkillDamageType.physical),
           stats.physicalAttackPower);
     });
   });

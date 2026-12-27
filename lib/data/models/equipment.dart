@@ -291,6 +291,9 @@ class Equipment {
   final EquipmentType type;
   final int tier;
   final int attackPower;
+  // Unused: weapons have no damage type (vault: Combat Formulas,
+  // 2026-12-26), so nothing reads it. Kept because the saved column is
+  // NOT NULL; new items are always Physical.
   final DamageType damageType;
   final int armorValue;
   final List<StatModifier> statModifiers;

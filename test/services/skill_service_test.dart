@@ -135,7 +135,7 @@ void main() {
               [StatModifierType.fireDamage, StatModifierType.iceDamage]));
     });
 
-    test('Mote Potency contributes a motePotency modifier at its level',
+    test('Kindling Spirit adds Burn Damage % and Shield Strength %, 10% → 25%',
         () async {
       final gameData = await GameData.load();
       final skillService = SkillService(gameData: gameData);
@@ -143,13 +143,17 @@ void main() {
         const CharacterSkill(
             id: 'cs-1',
             characterId: 'character-1',
-            skillId: 'mage-1-mote_potency',
-            level: 1),
+            skillId: 'mage-1-kindling_spirit',
+            level: 5),
       ]);
       final modifiers = skillService.passiveModifiersFor(character);
-      expect(modifiers, hasLength(1));
-      expect(modifiers.single.type, StatModifierType.motePotency);
-      expect(modifiers.single.level, 1);
+      expect(modifiers.map((m) => m.type), [
+        StatModifierType.burnDamage,
+        StatModifierType.shieldStrength,
+      ]);
+      for (final m in modifiers) {
+        expect(m.value, closeTo(0.25, 1e-9));
+      }
     });
   });
 }

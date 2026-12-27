@@ -91,7 +91,7 @@ void main() {
         'kind': 0,
         'baseValue': 1.5,
         'valueScaler': 0.375,
-        'damageType': 2,
+        'damageType': 1,
       });
       expect(effect.kind, SkillEffectKind.damage);
       expect(effect.baseValue, 1.5);
@@ -173,7 +173,7 @@ void main() {
         'type': 0,
         'buttonColor': 2,
         'effects': [
-          {'kind': 0, 'baseValue': 0.7, 'valueScaler': 0.1, 'damageType': 3},
+          {'kind': 0, 'baseValue': 0.7, 'valueScaler': 0.1, 'damageType': 2},
           {'kind': 1, 'baseValue': 0.1, 'valueScaler': 0.02},
         ],
       });
