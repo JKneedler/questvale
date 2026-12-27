@@ -47,6 +47,25 @@ class MaterialRepository {
     }
   }
 
+  // Takes [quantity] of one material off the stack, only if the whole
+  // amount is there; returns whether it was. An emptied stack is removed.
+  Future<bool> spendMaterial(
+      String characterId, String materialId, int quantity) async {
+    if (quantity <= 0) return true;
+    const where =
+        '${CharacterMaterial.characterIdColumnName} = ? AND ${CharacterMaterial.materialIdColumnName} = ?';
+    final updated = await db.rawUpdate('''
+      UPDATE ${CharacterMaterial.tableName}
+      SET ${CharacterMaterial.quantityColumnName} = ${CharacterMaterial.quantityColumnName} - ?
+      WHERE $where AND ${CharacterMaterial.quantityColumnName} >= ?
+    ''', [quantity, characterId, materialId, quantity]);
+    if (updated == 0) return false;
+    await db.delete(CharacterMaterial.tableName,
+        where: '$where AND ${CharacterMaterial.quantityColumnName} <= 0',
+        whereArgs: [characterId, materialId]);
+    return true;
+  }
+
   Future<void> deleteMaterialsForCharacter(String characterId) async {
     await db.delete(CharacterMaterial.tableName,
         where: '${CharacterMaterial.characterIdColumnName} = ?',

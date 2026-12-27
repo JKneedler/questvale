@@ -11,6 +11,7 @@
     "completionMinGold": 40,
     "completionMaxGold": 60,
     "completionExp": 120,
+    "completionUpgradeMaterials": 2,
     "enemies": [
       {
         "id": "field-rat",
@@ -213,6 +214,7 @@
     "completionMinGold": 49,
     "completionMaxGold": 73,
     "completionExp": 147,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -227,6 +229,7 @@
     "completionMinGold": 60,
     "completionMaxGold": 90,
     "completionExp": 180,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -241,6 +244,7 @@
     "completionMinGold": 73,
     "completionMaxGold": 110,
     "completionExp": 220,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -255,6 +259,7 @@
     "completionMinGold": 90,
     "completionMaxGold": 135,
     "completionExp": 270,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -269,6 +274,7 @@
     "completionMinGold": 110,
     "completionMaxGold": 165,
     "completionExp": 331,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -283,6 +289,7 @@
     "completionMinGold": 135,
     "completionMaxGold": 202,
     "completionExp": 405,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -297,6 +304,7 @@
     "completionMinGold": 165,
     "completionMaxGold": 248,
     "completionExp": 496,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -311,6 +319,7 @@
     "completionMinGold": 202,
     "completionMaxGold": 304,
     "completionExp": 608,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -325,6 +334,7 @@
     "completionMinGold": 248,
     "completionMaxGold": 372,
     "completionExp": 744,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -339,6 +349,7 @@
     "completionMinGold": 304,
     "completionMaxGold": 456,
     "completionExp": 911,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   },
   {
@@ -353,6 +364,7 @@
     "completionMinGold": 372,
     "completionMaxGold": 558,
     "completionExp": 1116,
+    "completionUpgradeMaterials": 2,
     "enemies": []
   }
 ]

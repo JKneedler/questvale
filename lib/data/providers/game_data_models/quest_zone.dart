@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 
 class QuestZone {
@@ -16,6 +17,10 @@ class QuestZone {
   final int completionMinGold;
   final int completionMaxGold;
   final int completionExp;
+  // The tier's upgrade material, also paid only on a full clear (vault:
+  // Quests/Overview; 2 per clear). Resolved by GameData from the zone's
+  // `completionUpgradeMaterials` count and its tier.
+  final List<MaterialAmount> completionMaterials;
   final List<EnemyData> enemies;
 
   QuestZone({
@@ -30,6 +35,7 @@ class QuestZone {
     required this.completionMinGold,
     required this.completionMaxGold,
     required this.completionExp,
+    this.completionMaterials = const [],
     this.enemies = const [],
   });
 
@@ -40,7 +46,7 @@ class QuestZone {
 
   @override
   String toString() {
-    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, completionMinGold: $completionMinGold, completionMaxGold: $completionMaxGold, completionExp: $completionExp, enemies: $enemies)';
+    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, completionMinGold: $completionMinGold, completionMaxGold: $completionMaxGold, completionExp: $completionExp, completionMaterials: $completionMaterials, enemies: $enemies)';
   }
 
   QuestZone copyWith({
@@ -54,6 +60,7 @@ class QuestZone {
     int? completionMinGold,
     int? completionMaxGold,
     int? completionExp,
+    List<MaterialAmount>? completionMaterials,
     List<EnemyData>? enemies,
   }) {
     return QuestZone(
@@ -70,6 +77,7 @@ class QuestZone {
       completionMinGold: completionMinGold ?? this.completionMinGold,
       completionMaxGold: completionMaxGold ?? this.completionMaxGold,
       completionExp: completionExp ?? this.completionExp,
+      completionMaterials: completionMaterials ?? this.completionMaterials,
       enemies: enemies ?? this.enemies,
     );
   }

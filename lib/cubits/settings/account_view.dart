@@ -97,6 +97,24 @@ class AccountView extends StatelessWidget {
                           (_, __) => 'Added 10 items to your inventory'),
                     ),
                     _Row(
+                      label: 'Add 500 gold',
+                      value: '${character.gold} gold',
+                      onTap: run(() => cubit.addGold(500),
+                          (_, after) => 'Now ${after.gold} gold'),
+                    ),
+                    _Row(
+                      label: 'Add 20 Copper Shards',
+                      onTap: () async {
+                        final name = await cubit.addUpgradeMaterials(20);
+                        if (!context.mounted) return;
+                        showMessageToast(
+                            context,
+                            name == null
+                                ? 'No upgrade material'
+                                : 'Added 20 $name');
+                      },
+                    ),
+                    _Row(
                       label: 'Add 10 AP',
                       value: '${character.actionPoints} AP',
                       onTap: run(() => cubit.addAp(10),

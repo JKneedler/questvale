@@ -168,6 +168,13 @@ void main() {
     expect(reward.gold, 45);
   });
 
+  test('the completion bonus pays the zone\'s upgrade materials', () {
+    const shards = [MaterialAmount(materialId: 'copper-shard', quantity: 2)];
+    final reward = RewardService(random: _ScriptedRandom([0], ints: [0]))
+        .rollCompletionBonus(_zone().copyWith(completionMaterials: shards));
+    expect(reward.materials, shards);
+  });
+
   test('mergeMaterialAmounts adds up the same material', () {
     expect(
         mergeMaterialAmounts(const [

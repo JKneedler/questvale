@@ -227,8 +227,10 @@ class _ForgeViewState extends State<ForgeView> {
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final gold = context.watch<PlayerCubit>().state.character?.gold ?? 0;
+    final forgeState = context.watch<ForgeCubit>().state;
     final maxed = equipment.rarity == Rarity.legendary;
-    final cost = equipment.rarity.goldCost;
+    final cost = forgeState.cost;
+    final held = forgeState.materialHeld;
     final next = maxed ? null : Rarity.values[equipment.rarity.index + 1];
 
     Widget rarityChip(Rarity rarity) => QvPixelBox(
@@ -256,11 +258,51 @@ class _ForgeViewState extends State<ForgeView> {
           child: child,
         );
 
-    final String? blocked = maxed
-        ? 'Already Legendary. It can\'t be forged further.'
-        : gold < cost
-            ? 'Needs $cost gold. You have $gold.'
-            : null;
+    final materialName = cost?.material?.name ?? 'materials';
+    final String? blocked;
+    switch (forgeState.blockFor(gold)) {
+      case ForgeBlock.alreadyLegendary:
+        blocked = 'Already Legendary';
+        break;
+      case ForgeBlock.notEnoughMaterials:
+        blocked = 'Needs ${cost!.materialCount} $materialName — you have $held';
+        break;
+      case ForgeBlock.notEnoughGold:
+        blocked = 'Not enough gold';
+        break;
+      case null:
+        // Still loading the price: hold the button back until it's known.
+        blocked = cost == null && !maxed ? '' : null;
+        break;
+    }
+
+    // A cost chip: what it takes, and how much of it you hold.
+    Widget costChip(
+            {required Widget icon,
+            required String label,
+            required int have,
+            required bool short}) =>
+        QvPixelBox(
+          style: style.withRadius(5),
+          colors: theme.wellColors,
+          kind: QvPixelBoxKind.inset,
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(10, 6, 11, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: 6),
+              Text(label,
+                  style: QvType.body
+                      .copyWith(color: colorScheme.onSurface, height: 1)),
+              const SizedBox(width: 6),
+              Text('have $have',
+                  style: QvType.small.copyWith(
+                      color: short ? colorScheme.error : muted, height: 1)),
+            ],
+          ),
+        );
 
     return Column(
       key: const ValueKey('forge'),
@@ -343,13 +385,48 @@ class _ForgeViewState extends State<ForgeView> {
                           style: QvType.small.copyWith(color: muted)),
                     ],
                   )),
+                  if (cost != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+                      child: Text('Cost',
+                          style: QvType.body.copyWith(color: muted)),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        costChip(
+                          icon: QvIcon(GameIcons.goldCoin,
+                              size: 12, color: goldIconColor(context)),
+                          label: '${cost.gold} gold',
+                          have: gold,
+                          short: gold < cost.gold,
+                        ),
+                        if (cost.material != null)
+                          costChip(
+                            icon: Image.asset(cost.material!.image,
+                                width: 20,
+                                height: 20,
+                                filterQuality: FilterQuality.none,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox(width: 20)),
+                            label:
+                                '${cost.materialCount} ${cost.material!.name}',
+                            have: held,
+                            short: held < cost.materialCount,
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ],
             ),
           ),
         ),
         const SizedBox(height: 8),
-        if (blocked != null)
+        if (blocked == '')
+          const SizedBox(height: 56)
+        else if (blocked != null)
           QvPixelBox(
             style: style.withRadius(5),
             colors: theme.wellColors,
@@ -369,7 +446,7 @@ class _ForgeViewState extends State<ForgeView> {
             darkened: _forging,
             onTap: _forging ? null : () => _forge(equipment),
             child: Center(
-              child: Text('Forge  ·  $cost gold',
+              child: Text('Forge  ·  ${cost?.gold ?? 0} gold',
                   style: QvType.title.copyWith(color: colorScheme.onPrimary)),
             ),
           ),

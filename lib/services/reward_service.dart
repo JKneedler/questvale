@@ -137,6 +137,7 @@ class RewardService {
   RolledReward rollCompletionBonus(QuestZone zone) => RolledReward(
         xp: zone.completionExp,
         gold: _between(zone.completionMinGold, zone.completionMaxGold),
+        materials: zone.completionMaterials,
       );
 
   static double _weightedAverage<T>(Map<T, num> weights, double Function(T) f) {

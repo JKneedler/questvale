@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/providers/game_data_models/balance_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
@@ -29,6 +31,24 @@ class GameData {
     return gameData;
   }
 
+  /// Materials and zones from already-decoded JSON, for tests that need the
+  /// shipped data without the asset bundle. Skills and balance stay unset.
+  @visibleForTesting
+  static GameData fromJson(
+      {required List<dynamic> materialsJson,
+      required List<dynamic> questZonesJson}) {
+    final gameData = GameData._();
+    gameData.materials = [
+      for (final json in materialsJson)
+        MaterialData.fromJson(json as Map<String, dynamic>),
+    ];
+    gameData.questZones = [
+      for (final json in questZonesJson)
+        gameData.questZoneFromJson(json as Map<String, dynamic>),
+    ];
+    return gameData;
+  }
+
   Future<List<MaterialData>> loadMaterials() async {
     final materialsStr = await rootBundle.loadString('data/materials.json');
     final materialsJson = jsonDecode(materialsStr) as List<dynamic>;
@@ -40,6 +60,10 @@ class GameData {
   MaterialData? materialById(String id) =>
       materials.firstWhereOrNull((m) => m.id == id);
 
+  // The one upgrade material of [tier] (vault: Tiers, "Upgrade Materials").
+  MaterialData? upgradeMaterialForTier(int tier) =>
+      materials.firstWhereOrNull((m) => m.upgradeTier == tier);
+
   Future<List<QuestZone>> loadQuestZones() async {
     final questZonesStr = await rootBundle.loadString('data/quest_zones.json');
     final questZonesJson = jsonDecode(questZonesStr) as List<dynamic>;
@@ -47,7 +71,7 @@ class GameData {
   }
 
   QuestZone questZoneFromJson(Map<String, dynamic> json) {
-    return QuestZone(
+    final zone = QuestZone(
       id: json['id'] as String,
       name: json['name'] as String,
       requiredLevel: json['requiredLevel'] as int,
@@ -63,6 +87,13 @@ class GameData {
           .map((enemy) => enemyFromJson(enemy))
           .toList(),
     );
+    // The completion bonus pays the zone's own tier's upgrade material.
+    final upgradeCount = (json['completionUpgradeMaterials'] as int?) ?? 0;
+    final upgradeMaterial = upgradeMaterialForTier(zone.tier);
+    if (upgradeCount <= 0 || upgradeMaterial == null) return zone;
+    return zone.copyWith(completionMaterials: [
+      MaterialAmount(materialId: upgradeMaterial.id, quantity: upgradeCount),
+    ]);
   }
 
   EnemyData enemyFromJson(Map<String, dynamic> json) {

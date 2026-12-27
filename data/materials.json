@@ -33,5 +33,53 @@
     "rarity": 1,
     "useCases": [0, 1],
     "image": "images/enemies/drops/grass-viper-venom-gland.png"
+  },
+  {
+    "id": "copper-shard",
+    "name": "Copper Shard",
+    "rarity": 0,
+    "useCases": [2],
+    "image": "images/materials/copper-shard.png",
+    "upgradeTier": 1
+  },
+  {
+    "id": "granite-shard",
+    "name": "Granite Shard",
+    "rarity": 0,
+    "useCases": [2],
+    "image": "images/materials/granite-shard.png",
+    "upgradeTier": 2
+  },
+  {
+    "id": "ember-shard",
+    "name": "Ember Shard",
+    "rarity": 0,
+    "useCases": [2],
+    "image": "images/materials/ember-shard.png",
+    "upgradeTier": 3
+  },
+  {
+    "id": "coral-shard",
+    "name": "Coral Shard",
+    "rarity": 0,
+    "useCases": [2],
+    "image": "images/materials/coral-shard.png",
+    "upgradeTier": 4
+  },
+  {
+    "id": "frost-shard",
+    "name": "Frost Shard",
+    "rarity": 0,
+    "useCases": [2],
+    "image": "images/materials/frost-shard.png",
+    "upgradeTier": 5
+  },
+  {
+    "id": "shadow-shard",
+    "name": "Shadow Shard",
+    "rarity": 0,
+    "useCases": [2],
+    "image": "images/materials/shadow-shard.png",
+    "upgradeTier": 6
   }
 ]

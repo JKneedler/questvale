@@ -39,21 +39,36 @@ enum Rarity {
   epic,
   legendary;
 
-  int get goldCost {
+  // Raise Rarity from this rarity to the next, in Q (one full quest's gold
+  // in the item's tier; vault: Equipment/Forge, "Cost to Forge"): 1, 2, 4
+  // and 8 Q. Null for Legendary, which can't be raised.
+  int? get raiseRarityQuests {
     switch (this) {
       case Rarity.common:
-        return 100;
-      case Rarity.uncommon:
-        return 200;
-      case Rarity.rare:
-        return 300;
-      case Rarity.epic:
-        return 400;
-      case Rarity.legendary:
-        return 500;
-      default:
         return 1;
+      case Rarity.uncommon:
+        return 2;
+      case Rarity.rare:
+        return 4;
+      case Rarity.epic:
+        return 8;
+      case Rarity.legendary:
+        return null;
     }
+  }
+
+  // The gold to raise this rarity, given [questGold] (Q) for the item's
+  // tier. Null for Legendary.
+  int? raiseRarityGoldCost(int questGold) {
+    final quests = raiseRarityQuests;
+    return quests == null ? null : quests * questGold;
+  }
+
+  // The item's tier's upgrade material needed for the same step: twice
+  // the Q count (2, 4, 8, 16). Null for Legendary.
+  int? get raiseRarityMaterialCost {
+    final quests = raiseRarityQuests;
+    return quests == null ? null : quests * 2;
   }
 
   // The rarity's Main/Light/Dark tones (the vault's Color Palette "Rarity

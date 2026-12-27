@@ -9,14 +9,18 @@ enum DropItemUseCase {
 }
 
 /// A stackable material from the catalogue in `data/materials.json`. The
-/// player holds materials by [id] (vault: Items/Material List): enemy drops
-/// now, tier upgrade materials and Rune Dust later.
+/// player holds materials by [id] (vault: Items/Material List): enemy drops,
+/// the tier upgrade materials, and Rune Dust later.
 class MaterialData {
   final String id;
   final String name;
   final Rarity rarity;
   final List<DropItemUseCase> useCases;
   final String image;
+  // Set on the one upgrade material of each tier (vault: Tiers, "Upgrade
+  // Materials"): the Forge spends it, and that tier's zones pay it in their
+  // completion bonus. Null for every other material.
+  final int? upgradeTier;
 
   const MaterialData({
     required this.id,
@@ -24,6 +28,7 @@ class MaterialData {
     required this.rarity,
     required this.useCases,
     required this.image,
+    this.upgradeTier,
   });
 
   factory MaterialData.fromJson(Map<String, dynamic> json) => MaterialData(
@@ -34,6 +39,7 @@ class MaterialData {
             .map((useCase) => DropItemUseCase.values[useCase as int])
             .toList(),
         image: json['image'] as String,
+        upgradeTier: json['upgradeTier'] as int?,
       );
 
   @override
