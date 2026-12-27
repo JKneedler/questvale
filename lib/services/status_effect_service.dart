@@ -1063,6 +1063,13 @@ class StatusEffectService {
     return resolved;
   }
 
+  // Self-firing Poison damage on [enemy] outside any cast or tick (Black
+  // Death's burst): its Poison resist applies, using this service's
+  // enemy data. Returns the resolution (didKill for the kill rules).
+  Future<DamageResolution> landPoisonBurst(Enemy enemy, double raw) =>
+      _landSelfFiring(enemy, raw, DamageType.poison,
+          enemyDataFor: enemyDataFor);
+
   // "Chill it, then lock it" (vault: Mage skill tree): Freezes [targetId]
   // only if it's already Slowed — Ice Spike's rule. Thawed and the 12h cap
   // still apply (applyFreeze). Returns whether it Froze.
@@ -1546,7 +1553,12 @@ class StatusEffectService {
 
   // Whether a festering [marker] still holds at [now] (an ended one stays
   // saved until Fester is cast again, so the UI checks this too).
-  static bool festeringActive(CombatMarker? marker, DateTime now) {
+  static bool festeringActive(CombatMarker? marker, DateTime now) =>
+      timedMarkerActive(marker, now);
+
+  // Whether a marker that lasts until setAt + stacks hours (Festering, a
+  // Death Mark, Plague) still holds at [now].
+  static bool timedMarkerActive(CombatMarker? marker, DateTime now) {
     final since = marker?.setAt;
     if (marker == null || since == null) return false;
     return now.isBefore(since.add(Duration(hours: marker.stacks)));

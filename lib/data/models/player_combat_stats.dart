@@ -149,7 +149,9 @@ class PlayerCombatStats {
   // (vault: Mage skill tree, Tier 5).
   // The most Poison stacks the Rogue's Poison reaches (Pandemic raises it
   // at Tier 5).
-  int get poisonStackCap => StatusEffectType.poison.stackCap;
+  int get poisonStackCap =>
+      StatusEffectType.poison.stackCap +
+      statModifierStats.poisonStackCapBonus.round();
 
   int get burnStackCap =>
       StatusEffectType.burn.stackCap +

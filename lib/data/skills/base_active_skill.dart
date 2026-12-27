@@ -203,6 +203,26 @@ abstract class BaseActiveSkill {
     return landed;
   }
 
+  // Rigs [trick] on each of [targets]; with no target and Master of
+  // Tricks (Tier 5), on the Rogue instead (aimed at themselves).
+  static Future<void> rigTargets(
+      CombatService combatService,
+      PlayerCombatStats playerCombatStats,
+      List<Enemy> targets,
+      SkillCastContext context,
+      RogueTrick trick) async {
+    final statuses = combatService.statusEffectService;
+    if (targets.isEmpty) {
+      if (playerCombatStats.statModifierStats.masterOfTricks > 0) {
+        await statuses.rig(context.caster.id, trick);
+      }
+      return;
+    }
+    for (final enemy in targets) {
+      await statuses.rig(enemy.id, trick);
+    }
+  }
+
   // The Rogue's Exposed on [enemyId] for [duration], plus Lethality's
   // hours, grown by Status Duration %.
   static Future<void> expose(

@@ -57,6 +57,12 @@ import 'package:questvale/data/skills/mirror.dart';
 import 'package:questvale/data/skills/snare.dart';
 import 'package:questvale/data/skills/opportunist.dart';
 import 'package:questvale/data/skills/venomcraft.dart';
+import 'package:questvale/data/skills/death_mark.dart';
+import 'package:questvale/data/skills/plague.dart';
+import 'package:questvale/data/skills/puppet_master.dart';
+import 'package:questvale/data/skills/executioner.dart';
+import 'package:questvale/data/skills/pandemic.dart';
+import 'package:questvale/data/skills/master_of_tricks.dart';
 import 'package:questvale/data/skills/massacre.dart';
 import 'package:questvale/data/skills/venom_storm.dart';
 import 'package:questvale/data/skills/smoke_bomb.dart';
@@ -212,6 +218,9 @@ class SkillService {
     'rogue-4-massacre',
     'rogue-4-venom_storm',
     'rogue-4-smoke_bomb',
+    'rogue-5-death_mark',
+    'rogue-5-plague',
+    'rogue-5-puppet_master',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -255,6 +264,9 @@ class SkillService {
     'rogue-4-deep_shadows',
     'rogue-4-creeping_venom',
     'rogue-4-overflow',
+    'rogue-5-executioner',
+    'rogue-5-pandemic',
+    'rogue-5-master_of_tricks',
   };
 
   SkillService({required this.gameData}) {
@@ -409,6 +421,12 @@ class SkillService {
         return VenomStorm(data: skillData, level: level);
       case 'rogue-4-smoke_bomb':
         return SmokeBomb(data: skillData, level: level);
+      case 'rogue-5-death_mark':
+        return DeathMark(data: skillData, level: level);
+      case 'rogue-5-plague':
+        return Plague(data: skillData, level: level);
+      case 'rogue-5-puppet_master':
+        return PuppetMaster(data: skillData, level: level);
       case 'warrior-1-provoke':
         return Provoke(data: skillData, level: level);
       case 'warrior-1-heavy_blow':
@@ -516,6 +534,12 @@ class SkillService {
         return CreepingVenom(data: skillData, level: level);
       case 'rogue-4-overflow':
         return Overflow(data: skillData, level: level);
+      case 'rogue-5-executioner':
+        return Executioner(data: skillData, level: level);
+      case 'rogue-5-pandemic':
+        return Pandemic(data: skillData, level: level);
+      case 'rogue-5-master_of_tricks':
+        return MasterOfTricks(data: skillData, level: level);
       case 'warrior-2-battle_sense':
         return BattleSense(data: skillData, level: level);
       case 'warrior-2-bloodlust':

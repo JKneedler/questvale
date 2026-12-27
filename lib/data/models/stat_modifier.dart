@@ -77,7 +77,10 @@ enum StatModifierType {
   dirtyFighting, // Dirty Fighting: extra Poison stacks on an Exposed or Rigged enemy
   deepShadows, // Deep Shadows: the cap of the ambush bonus from hours at a full bar (passive-only)
   creepingVenom, // Creeping Venom: hours per Poison stack grown while lurking (passive-only)
-  overflow; // Overflow: a trick sprung at a full bar re-arms once (passive-only)
+  overflow, // Overflow: a trick sprung at a full bar re-arms once (passive-only)
+  executioner, // Executioner: an ambush that leaves an enemy below this share of its health kills it (passive-only)
+  poisonStackCapBonus, // Pandemic: extra Poison stack cap (passive-only)
+  masterOfTricks; // Master of Tricks: the Rogue can rig themselves (passive-only)
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -277,6 +280,9 @@ enum StatModifierType {
       case deepShadows:
       case creepingVenom:
       case overflow:
+      case executioner:
+      case poisonStackCapBonus:
+      case masterOfTricks:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -334,6 +340,8 @@ enum StatModifierType {
       StatModifierType.dirtyFighting,
       StatModifierType.creepingVenom,
       StatModifierType.overflow,
+      StatModifierType.poisonStackCapBonus,
+      StatModifierType.masterOfTricks,
     ].contains(this);
   }
 
@@ -467,6 +475,12 @@ enum StatModifierType {
         return 'Creeping Venom';
       case StatModifierType.overflow:
         return 'Overflow';
+      case StatModifierType.executioner:
+        return 'Executioner';
+      case StatModifierType.poisonStackCapBonus:
+        return 'Pandemic';
+      case StatModifierType.masterOfTricks:
+        return 'Master of Tricks';
     }
   }
 

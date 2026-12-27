@@ -2024,5 +2024,104 @@
     "buttonColor": 0,
     "type": 1,
     "effects": [{ "kind": 3, "baseValue": 1, "statModifierType": 63 }]
+  },
+  {
+    "id": "rogue-5-death_mark",
+    "class": 1,
+    "tier": 5,
+    "name": "Death Mark",
+    "description": "Needs a full Shadow bar and spends it. Strikes one enemy for x% Physical damage. If it's left below 20% health, it dies.",
+    "iconPath": "images/skills/rogue_death_mark.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 5,
+    "cooldown": 24,
+    "targetingType": 1,
+    "category": 1,
+    "shadow": { "min": 100 },
+    "effects": [
+      { "kind": 0, "baseValue": 5.0, "valueScaler": 0.75, "damageType": 0 }
+    ],
+    "masteryName": "Marked for Death",
+    "masteryDescription": "If Death Mark kills, the mark jumps to another enemy: your next ambush on it within 12h hits as a Death Mark, without a full bar. Tokens: up to 24h."
+  },
+  {
+    "id": "rogue-5-plague",
+    "class": 1,
+    "tier": 5,
+    "name": "Plague",
+    "description": "Every enemy's Poison jumps to max stacks. For 24h, enemies in later fights of this quest enter at max Poison. Deals no damage, so the Shadow refill keeps going.",
+    "iconPath": "images/skills/rogue_plague.png",
+    "buttonColor": 4,
+    "type": 0,
+    "apCost": 5,
+    "cooldown": 24,
+    "targetingType": 2,
+    "category": 0,
+    "attack": false,
+    "effects": [
+    ],
+    "masteryName": "Black Death",
+    "masteryDescription": "While Plague lasts, an enemy that dies Poisoned bursts, dealing 50% of its remaining Poison damage to every other enemy. Tokens: up to 100%."
+  },
+  {
+    "id": "rogue-5-puppet_master",
+    "class": 1,
+    "tier": 5,
+    "name": "Puppet Master",
+    "description": "For 12h, every enemy attack hits another enemy at random instead. A lone enemy hits itself at 50%. These don't refill Shadow.",
+    "iconPath": "images/skills/rogue_puppet_master.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 5,
+    "cooldown": 36,
+    "targetingType": 0,
+    "category": 3,
+    "effects": [
+    ],
+    "masteryName": "Strings Attached",
+    "masteryDescription": "Each turned attack Exposes the enemy it hits for 2h. Tokens: up to 6h."
+  },
+  {
+    "id": "rogue-5-executioner",
+    "class": 1,
+    "tier": 5,
+    "name": "Executioner",
+    "description": "Any ambush that leaves an enemy below x% health kills it.",
+    "iconPath": "images/skills/rogue_executioner.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0125,
+        "statModifierType": 64
+      }
+    ]
+  },
+  {
+    "id": "rogue-5-pandemic",
+    "class": 1,
+    "tier": 5,
+    "name": "Pandemic",
+    "description": "Your Poison stacks up to x instead of 10.",
+    "iconPath": "images/skills/rogue_pandemic.png",
+    "buttonColor": 4,
+    "type": 1,
+    "effects": [
+      { "kind": 3, "baseValue": 3, "valueScaler": 0.5, "statModifierType": 65 }
+    ]
+  },
+  {
+    "id": "rogue-5-master_of_tricks",
+    "class": 1,
+    "tier": 5,
+    "name": "Master of Tricks",
+    "description": "You can rig yourself: tap yourself while aiming a trick. One trick on you at a time, sprung by whichever enemy attacks you first.",
+    "iconPath": "images/skills/rogue_master_of_tricks.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [{ "kind": 3, "baseValue": 1, "statModifierType": 66 }]
   }
 ]

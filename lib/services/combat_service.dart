@@ -207,6 +207,10 @@ class CombatService {
   bool _deepColdOn = false;
   // Extra crit chance on every hit of this cast (Shadowstep).
   double _castCritBonus = 0;
+  // An ambush hit of this cast that leaves its target below this share of
+  // its max health kills it (Death Mark sets 20%; Executioner's passive
+  // share applies to every ambush on its own).
+  double castExecuteBelow = 0;
   String? _castEncounterId;
   PlayerCombatStats? _castStats;
   // Frostfire Ascendance (Tier 5): while the buff is on, each Fire or Ice
@@ -428,6 +432,7 @@ class CombatService {
     _castLifeSteal = null;
     _deepColdOn = false;
     _castCritBonus = 0;
+    castExecuteBelow = 0;
     _castEncounterId = null;
     _castStats = null;
     _ascendShare = 0;
@@ -766,6 +771,16 @@ class CombatService {
     final counter = castSkill == null || _ascending
         ? 1.0
         : await _hooks.castHitMultiplier(statusEffectService, enemy, castSkill);
+    // A class can make this hit count as another skill's (Marked for
+    // Death: an ambush on a marked enemy hits as a Death Mark).
+    final hitOverride = castSkill == null || _ascending
+        ? null
+        : await _hooks.castHitOverride(statusEffectService, enemy, castSkill);
+    if (hitOverride != null) {
+      damageData = DamageData(
+          damageMultiplier: hitOverride.multiplier,
+          damageType: damageData.damageType);
+    }
     if (counter != 1.0) {
       damageData = DamageData(
           damageMultiplier: damageData.damageMultiplier * counter,
@@ -799,8 +814,20 @@ class CombatService {
       armorSunder: await statusEffectService.weaknessAmount(
           enemyId, DamageType.physical),
     );
-    final result = await _landOnEnemy(damage, enemy, playerCombatStats,
+    var result = await _landOnEnemy(damage, enemy, playerCombatStats,
         source: DamageSource.cast, isCrit: crit, countered: counter != 1.0);
+    // Executes (Death Mark, Executioner): an ambush hit that leaves its
+    // target low kills it.
+    if (!result.didKill && (castSkill?.isAmbush ?? false) && !_ascending) {
+      result = await _execute(
+          result,
+          enemyId,
+          [
+            castExecuteBelow,
+            playerCombatStats.statModifierStats.executioner,
+            hitOverride?.executeBelow ?? 0,
+          ].reduce(max));
+    }
     if (_reactionsOn && damage > 0) await _react(enemyId, damageType);
     if (!result.didKill) {
       await _ascend(damageData, playerCombatStats, enemyId, crit,
@@ -811,6 +838,33 @@ class CombatService {
       }
     }
     return result;
+  }
+
+  // Kills [enemyId] if [result] left it below [share] of its max health
+  // (an execute: the rest of its health counts as this hit's damage, with
+  // no lifesteal). Returns the hit's result either way.
+  Future<DamageResult> _execute(
+      DamageResult result, String enemyId, double share) async {
+    if (share <= 0) return result;
+    final enemy = await enemyRepository.getEnemyById(enemyId);
+    final maxHealth = enemyDataFor(enemy)?.health ?? 0;
+    if (enemy.currentHealth <= 0 ||
+        maxHealth <= 0 ||
+        enemy.currentHealth >= maxHealth * share) {
+      return result;
+    }
+    final rest = enemy.currentHealth;
+    final dead = enemy.copyWith(currentHealth: 0);
+    await enemyRepository.updateEnemy(dead);
+    await _hooks.onEnemyKilled(statusEffectService, dead);
+    return DamageResult(
+      damageDone: result.damageDone + rest,
+      didKill: true,
+      isCrit: result.isCrit,
+      lifestealHeal: result.lifestealHeal,
+      overkill: 0,
+      countered: result.countered,
+    );
   }
 
   static const ascendanceSkillId = 'mage-5-frostfire_ascendance';

@@ -68,6 +68,9 @@ class PlayerStatModifierStats {
   final double deepShadows;
   final double creepingVenom;
   final double overflow;
+  final double executioner;
+  final double poisonStackCapBonus;
+  final double masterOfTricks;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -133,6 +136,9 @@ class PlayerStatModifierStats {
     this.deepShadows = 0,
     this.creepingVenom = 0,
     this.overflow = 0,
+    this.executioner = 0,
+    this.poisonStackCapBonus = 0,
+    this.masterOfTricks = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -209,6 +215,9 @@ class PlayerStatModifierStats {
     double deepShadows = 0;
     double creepingVenom = 0;
     double overflow = 0;
+    double executioner = 0;
+    double poisonStackCapBonus = 0;
+    double masterOfTricks = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -411,6 +420,15 @@ class PlayerStatModifierStats {
         case StatModifierType.overflow:
           overflow += value;
           break;
+        case StatModifierType.executioner:
+          executioner += value;
+          break;
+        case StatModifierType.poisonStackCapBonus:
+          poisonStackCapBonus += value;
+          break;
+        case StatModifierType.masterOfTricks:
+          masterOfTricks += value;
+          break;
       }
     }
 
@@ -498,6 +516,9 @@ class PlayerStatModifierStats {
       deepShadows: deepShadows,
       creepingVenom: creepingVenom,
       overflow: overflow,
+      executioner: executioner,
+      poisonStackCapBonus: poisonStackCapBonus,
+      masterOfTricks: masterOfTricks,
     );
   }
 }

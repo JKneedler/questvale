@@ -256,6 +256,9 @@ String markerChipLabel(CombatMarker marker) {
   if (type == CombatMarkerType.turncoat) {
     return '${type.label}: next attack turns';
   }
+  if (type == CombatMarkerType.deathMark) {
+    return '${type.label}: next ambush hits as a Death Mark';
+  }
   if (type == CombatMarkerType.neurotoxin) {
     return '${type.label}: next attack −${marker.stacks}%';
   }

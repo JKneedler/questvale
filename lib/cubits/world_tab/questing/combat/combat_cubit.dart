@@ -189,11 +189,23 @@ class CombatCubit extends Cubit<CombatState> {
       for (final enemy in enemies)
         enemy.id: [
           for (final marker in await statusEffectService.markersFor(enemy.id))
-            if (marker.markerType != CombatMarkerType.festering ||
-                StatusEffectService.festeringActive(marker, Clock.now()))
+            if ((marker.markerType != CombatMarkerType.festering ||
+                    StatusEffectService.festeringActive(marker, Clock.now())) &&
+                (marker.markerType != CombatMarkerType.deathMark ||
+                    StatusEffectService.timedMarkerActive(marker, Clock.now())))
               marker
         ],
     };
+    // Master of Tricks' self-trick and a live Plague, shown under the
+    // player.
+    final now = Clock.now();
+    final playerMarkers = [
+      for (final marker in await statusEffectService.markersFor(character.id))
+        if (marker.markerType == CombatMarkerType.rigged ||
+            (marker.markerType == CombatMarkerType.plague &&
+                StatusEffectService.timedMarkerActive(marker, now)))
+          marker
+    ];
     CombatStatus newStatus = state.status;
     if (state.status != CombatStatus.complete &&
         state.status != CombatStatus.defeated) {
@@ -221,6 +233,8 @@ class CombatCubit extends Cubit<CombatState> {
         skillCooldowns: skillCooldowns,
         enemyStatuses: enemyStatuses,
         enemyMarkers: enemyMarkers,
+        playerMarkers: playerMarkers,
+        canRigSelf: playerCombatStats.statModifierStats.masterOfTricks > 0,
         lastEnemyDamageTaken:
             reconciliation.totalDamageDealt + statusResult.playerDamageTaken > 0
                 ? reconciliation.totalDamageDealt +
@@ -361,6 +375,12 @@ class CombatCubit extends Cubit<CombatState> {
             shockSerials: serials, lastReactions: result.reactions));
       }
     }
+  }
+
+  /// Aims the trick being cast at the player (Master of Tricks).
+  void targetSelf() {
+    if (!state.canAimAtSelf) return;
+    emit(state.copyWith(target: SkillTarget.self));
   }
 
   /// Aims the skill being cast at the enemy that was tapped.

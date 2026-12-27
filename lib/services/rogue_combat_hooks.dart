@@ -3,18 +3,23 @@ import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
+import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/backfire.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/data/skills/death_mark.dart';
 import 'package:questvale/data/skills/dormant_toxin.dart';
 import 'package:questvale/data/skills/mirror.dart';
+import 'package:questvale/data/skills/plague.dart';
+import 'package:questvale/data/skills/puppet_master.dart';
 import 'package:questvale/data/skills/shadowstep.dart';
 import 'package:questvale/data/skills/snare.dart';
 import 'package:questvale/data/skills/tripwire.dart';
 import 'package:questvale/data/skills/vanish.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/combat_service.dart';
@@ -43,6 +48,10 @@ import 'package:questvale/services/status_effect_service.dart';
 // - Tier 4: Creeping Venom grows Poison while lurking (catchUp); Overflow
 //   re-arms a trick sprung at a full bar once; Vanishing Act keeps every
 //   hit from pausing the refill; Smoke Bomb is a partial trick.
+// - Tier 5: Death Mark's jumped mark (castHitOverride), Plague's later
+//   fights (catchUp) and Black Death (onEnemyKilled), Puppet Master
+//   (decideAttack) and Master of Tricks' self-trick, sprung by whichever
+//   enemy attacks the Rogue first.
 // - Tier 3: Backfire turns the attack on the attacker (Double Cross leaves
 //   a free Tripwire); Spring sets tricks off now through springTrick (a
 //   Mirror or Backfire by forcing the attack, at its share); Unseen keeps
@@ -135,6 +144,19 @@ class RogueCombatHooks extends ClassCombatHooks {
       heal += sprung.lifestealHeal;
       changed = changed || sprung.enemiesChanged;
     }
+    // Master of Tricks: a partial trick on the Rogue springs on whichever
+    // enemy hit them first.
+    final selfTrick = await statuses.riggedTrick(character.id);
+    if (selfTrick != null && selfTrick.sprungOnHit) {
+      final marker =
+          await statuses.getMarker(character.id, CombatMarkerType.rigged);
+      final sprung = await springTrick(
+          combat, attacker.id, selfTrick, event.encounterId,
+          extra: RogueTrick.extraOf(marker?.stacks ?? 0),
+          riggedOn: character.id);
+      heal += sprung.lifestealHeal;
+      changed = changed || sprung.enemiesChanged;
+    }
     return PlayerHitOutcome(lifestealHeal: heal, enemiesChanged: changed);
   }
 
@@ -142,12 +164,14 @@ class RogueCombatHooks extends ClassCombatHooks {
   // its attack, or by Spring at [strength] (75% → 100%). Clears the marker,
   // marks the enemy as just sprung (Unseen), does the trick's effect and
   // refills Shadow. [extra] is the trick's own number (Double Cross's
-  // Tripwire bonus %).
+  // Tripwire bonus %). [riggedOn] holds the marker when it isn't the enemy
+  // (Master of Tricks: the Rogue).
   Future<PlayerHitOutcome> springTrick(CombatService combat, String enemyId,
       RogueTrick trick, String encounterId,
-      {double strength = 1, int extra = 0}) async {
+      {double strength = 1, int extra = 0, String? riggedOn}) async {
     final statuses = combat.statusEffectService;
-    await statuses.clearMarker(enemyId, CombatMarkerType.rigged);
+    final holder = riggedOn ?? enemyId;
+    await statuses.clearMarker(holder, CombatMarkerType.rigged);
     await markSprung(statuses, enemyId);
     final enemy = await combat.enemyRepository.getEnemyById(enemyId);
     var heal = 0;
@@ -203,7 +227,7 @@ class RogueCombatHooks extends ClassCombatHooks {
           break;
       }
     }
-    if (!await _rearm(statuses, enemyId, trick, extra: extra)) {
+    if (!await _rearm(statuses, holder, trick, extra: extra)) {
       await _gainShadow(statuses, trickRefill);
     }
     return PlayerHitOutcome(lifestealHeal: heal, enemiesChanged: changed);
@@ -221,8 +245,10 @@ class RogueCombatHooks extends ClassCombatHooks {
       return false;
     }
     if (playerCombatStats.statModifierStats.overflow <= 0) return false;
-    final enemy = await statuses.enemyRepository.getEnemyById(enemyId);
-    if (enemy.currentHealth <= 0) return false;
+    if (enemyId != character.id) {
+      final enemy = await statuses.enemyRepository.getEnemyById(enemyId);
+      if (enemy.currentHealth <= 0) return false;
+    }
     final bar =
         await ShadowService(characterRepository: statuses.characterRepository)
             .shadowOf(character.id);
@@ -239,6 +265,7 @@ class RogueCombatHooks extends ClassCombatHooks {
   // reconcile and every cast, so the lurk only changes between catch-ups.
   @override
   Future<void> catchUp(CombatService combat, String encounterId) async {
+    await _plagueArrivals(combat, encounterId);
     final hours = playerCombatStats.statModifierStats.creepingVenom;
     if (hours <= 0) return;
     final statuses = combat.statusEffectService;
@@ -266,6 +293,100 @@ class RogueCombatHooks extends ClassCombatHooks {
       await statuses.setMarker(enemy.id, CombatMarkerType.creeping,
           stacks: step.carriedMinutes + 1, setAt: now);
     }
+  }
+
+  // The quest [encounterId] belongs to (null if it isn't saved).
+  static Future<String?> questOf(
+      StatusEffectService statuses, String encounterId) async {
+    final rows = await statuses.db.query(Encounter.encounterTableName,
+        columns: [Encounter.questIdColumnName],
+        where: '${Encounter.idColumnName} = ?',
+        whereArgs: [encounterId],
+        limit: 1);
+    return rows.isEmpty
+        ? null
+        : rows.first[Encounter.questIdColumnName] as String?;
+  }
+
+  // The Rogue's live Plague for the quest of [encounterId], or null.
+  Future<CombatMarker?> activePlague(
+      StatusEffectService statuses, String encounterId) async {
+    final plague =
+        await statuses.getMarker(character.id, CombatMarkerType.plague);
+    final at = plague?.setAt;
+    if (plague == null || at == null) return null;
+    if (!Clock.now().isBefore(at.add(Duration(hours: plague.stacks)))) {
+      return null;
+    }
+    return plague.refId == await questOf(statuses, encounterId) ? plague : null;
+  }
+
+  // Plague (Tier 5): while it lasts, enemies of a later fight of the quest
+  // enter at max Poison, once each (caught up when the fight is first
+  // reconciled).
+  Future<void> _plagueArrivals(CombatService combat, String encounterId) async {
+    final statuses = combat.statusEffectService;
+    if (await activePlague(statuses, encounterId) == null) return;
+    for (final enemy in await combat.livingEnemies(encounterId)) {
+      if (await statuses.hasMarker(enemy.id, CombatMarkerType.plagued)) {
+        continue;
+      }
+      await Plague.maxPoison(combat, playerCombatStats, enemy, encounterId);
+    }
+  }
+
+  // Black Death (Plague's Mastery): while Plague lasts, an enemy that dies
+  // Poisoned bursts, dealing its remaining Poison damage (every tick left)
+  // at 50% → 100% to every other enemy, as Poison.
+  @override
+  Future<void> onEnemyKilled(StatusEffectService statuses, Enemy dead) async {
+    final plague = _owned(Plague.skillId);
+    if (plague is! Plague || !plague.isMastered) return;
+    if (await activePlague(statuses, dead.encounterId) == null) return;
+    final poison = await statuses.statusEffectRepository
+        .getInstance(dead.id, StatusEffectType.poison);
+    if (poison == null || poison.stacks <= 0) return;
+    final timer = await statuses.scheduledTimerRepository.getTimerForOwner(
+        StatusEffectService.timerOwnerId(dead.id, StatusEffectType.poison),
+        ScheduledTimerKind.statusEffectTick);
+    final raw = Plague.burst(
+        stacks: poison.stacks,
+        tickDamage: poison.magnitude,
+        remaining: timer?.remainingAt(Clock.now()) ?? Duration.zero,
+        share: plague.blackDeathShare);
+    if (raw <= 0) return;
+    final others = (await statuses.enemyRepository
+            .getEnemiesByEncounterId(dead.encounterId))
+        .where((e) => e.id != dead.id && e.currentHealth > 0)
+        .toList();
+    for (final enemy in others) {
+      final resolved = await statuses.landPoisonBurst(enemy, raw);
+      if (resolved.result.didKill) {
+        await onEnemyKilled(statuses, resolved.updatedEnemy);
+      }
+    }
+  }
+
+  // Marked for Death (Death Mark's Mastery): an ambush on a marked enemy
+  // hits as a Death Mark at a full bar and executes below 20%. Spends the
+  // mark.
+  @override
+  Future<CastHitOverride?> castHitOverride(
+      StatusEffectService statuses, Enemy enemy, SkillData skillData) async {
+    if (!skillData.isAmbush || skillData.id == DeathMark.skillId) return null;
+    final mark = await statuses.getMarker(enemy.id, CombatMarkerType.deathMark);
+    if (mark == null) return null;
+    await statuses.clearMarker(enemy.id, CombatMarkerType.deathMark);
+    final deathMark = _owned(DeathMark.skillId);
+    final at = mark.setAt;
+    if (deathMark is! DeathMark ||
+        at == null ||
+        !Clock.now().isBefore(at.add(Duration(hours: mark.stacks)))) {
+      return null;
+    }
+    return CastHitOverride(
+        multiplier: deathMark.multiplierFor(100),
+        executeBelow: DeathMark.executeBelow);
   }
 
   // Creeping Venom's step from [lastAt] to [now]: the lurking minutes
@@ -410,6 +531,53 @@ class RogueCombatHooks extends ClassCombatHooks {
       }
     }
 
+    Future<List<Enemy>> living() async => [
+          for (final e in enemies)
+            await combat.enemyRepository.getEnemyById(e.id)
+        ];
+
+    // Master of Tricks: a Mirror or Backfire the Rogue rigged on themselves
+    // turns this attack (the first enemy to attack springs it).
+    final selfTrick = await statuses.riggedTrick(character.id);
+    if (selfTrick == RogueTrick.mirror || selfTrick == RogueTrick.backfire) {
+      await statuses.clearMarker(character.id, CombatMarkerType.rigged);
+      final target = CombatService.pickRedirectTarget(
+          attacker, await living(), combat.random,
+          backfire: selfTrick == RogueTrick.backfire);
+      if (target != null) {
+        await markSprung(statuses, attacker.id);
+        await redirect(target);
+        if (!await _rearm(statuses, character.id, selfTrick!)) {
+          await _gainShadow(statuses, trickRefill);
+        }
+        return EnemyAttackOutcome.redirected;
+      }
+    }
+
+    // Puppet Master (Tier 5 stance): every attack goes at another enemy
+    // at random; a lone enemy hits itself at 50%. Not sprung tricks: no
+    // Shadow, and Smoke and Mirrors is left for later.
+    if (await _buff(statuses, StatusEffectType.puppetMaster) != null) {
+      var target = CombatService.pickRedirectTarget(
+          attacker, await living(), combat.random);
+      var share = 1.0;
+      if (target == null) {
+        target = attacker;
+        share = PuppetMaster.loneShare;
+      }
+      await redirect(target, share: share);
+      // Strings Attached (its Mastery): the enemy hit is Exposed.
+      final puppet = _owned(PuppetMaster.skillId);
+      if (puppet is PuppetMaster &&
+          puppet.isMastered &&
+          (await combat.enemyRepository.getEnemyById(target.id)).currentHealth >
+              0) {
+        await BaseActiveSkill.expose(combat, playerCombatStats, target.id,
+            encounterId, puppet.stringsAttached);
+      }
+      return EnemyAttackOutcome.redirected;
+    }
+
     // Smoke and Mirrors (Vanish's Mastery): this attack misses, and the
     // attacker is Exposed.
     final vanish = await _buff(statuses, StatusEffectType.vanish);
@@ -448,9 +616,14 @@ class RogueCombatHooks extends ClassCombatHooks {
       StatusEffectService statuses) async {
     final step = await _buff(statuses, StatusEffectType.shadowstep);
     final vanish = await _buff(statuses, StatusEffectType.vanish);
+    // Master of Tricks: a partial trick the Rogue rigged on themselves
+    // weakens whichever attack springs it.
+    final selfTrick = await statuses.riggedTrick(character.id);
     return [
       if (defenceUnused(step)) Shadowstep.damageReduction,
       if (vanish != null && vanish.stacks == Vanish.softens) vanish.magnitude,
+      if (selfTrick != null && selfTrick.damageReduction > 0)
+        selfTrick.damageReduction,
     ];
   }
 
