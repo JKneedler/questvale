@@ -63,7 +63,7 @@ class CombatCubit extends Cubit<CombatState> {
   // just applied.
   Future<void> reload() async {
     var encounter = await encounterRepository.getEncounterById(encounterId);
-    final character = await characterRepository.getSingleCharacter();
+    final character = (await characterRepository.getActiveCharacter())!;
     // Built locally from `character` (just fetched above) rather than read
     // off playerCubit.state — that state reflects the *previous* reload
     // (playerCubit.loadCharacter() runs after this, further down), so

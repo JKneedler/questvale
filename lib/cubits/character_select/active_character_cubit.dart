@@ -1,0 +1,64 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/cubits/character_select/active_character_state.dart';
+import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/character_creation_service.dart';
+import 'package:sqflite/sqflite.dart';
+
+// Decides between the character select page and the game, at the app's
+// root (vault: App Structure, "Multiple characters"). The game is keyed by
+// characterId, so a switch rebuilds every cubit from scratch.
+class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
+  final CharacterRepository characterRepository;
+  final CharacterCreationService creationService;
+
+  ActiveCharacterCubit({required Database db})
+      : characterRepository = CharacterRepository(db: db),
+        creationService = CharacterCreationService(db: db),
+        super(const ActiveCharacterState()) {
+    load();
+  }
+
+  // Opens the last played character, or the select page if there is none.
+  Future<void> load() async {
+    final active = await characterRepository.getActiveCharacter();
+    final characters = await characterRepository.getCharacterSummaries();
+    if (isClosed) return;
+    emit(ActiveCharacterState(
+      status: active == null
+          ? ActiveCharacterStatus.selecting
+          : ActiveCharacterStatus.playing,
+      characterId: active?.id,
+      themeId: active?.themeId,
+      characters: characters,
+    ));
+  }
+
+  // Account → Switch character.
+  Future<void> showSelect() async {
+    final characters = await characterRepository.getCharacterSummaries();
+    if (isClosed) return;
+    emit(state.copyWith(
+        status: ActiveCharacterStatus.selecting, characters: characters));
+  }
+
+  Future<void> play(String characterId) async {
+    await characterRepository.markPlayed(characterId);
+    await load();
+  }
+
+  // Creates a character and starts playing it. Throws
+  // CharacterCreationException when it can't be made.
+  Future<void> create({
+    required String name,
+    required CharacterClass characterClass,
+    required String themeId,
+  }) async {
+    await creationService.create(
+      name: name,
+      characterClass: characterClass,
+      themeId: themeId,
+    );
+    await load();
+  }
+}

@@ -22,7 +22,6 @@ import 'package:questvale/data/repositories/material_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/todo_repository.dart';
-import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/leveling_service.dart';
@@ -268,8 +267,9 @@ class SettingsCubit extends Cubit<SettingsState> {
   // its own for a change that didn't come from combat, so it's nudged directly
   // via NavCubit's cross-tab signal (see NavState.combatRefreshRequestId).
   Future<void> resetAllSkillCooldowns() async {
+    // Only the active character's: other characters keep theirs.
     await scheduledTimerRepository
-        .deleteTimersByKind(ScheduledTimerKind.skillCooldown);
+        .deleteSkillCooldownsForCharacter(state.character.id);
     await playerCubit.loadCharacter();
     navCubit.requestCombatRefresh();
   }

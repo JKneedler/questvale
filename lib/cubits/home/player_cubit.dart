@@ -24,7 +24,7 @@ class PlayerCubit extends Cubit<PlayerState> {
   }
 
   Future<void> loadCharacter() async {
-    var character = await characterRepository.getSingleCharacter();
+    var character = (await characterRepository.getActiveCharacter())!;
     final playerSkills = PlayerSkills(
       investedActiveSkills: [],
       activeSkillSlot1: character.activeSkillSlot1 != null

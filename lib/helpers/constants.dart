@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 const ENCOUNTER_FIRST_PLAY_DELAY = 1000; // 1 second
 
+// The most characters the app holds (vault: Character Select).
+const maxCharacters = 5;
+const maxCharacterNameLength = 16;
+
 const HEALTH_COLOR = Color(0xffFF4646);
 const RAGE_COLOR = Color(0xffFF6231);
 const FOCUS_COLOR = Color(0xff5CE1A6);

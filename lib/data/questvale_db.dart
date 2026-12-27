@@ -21,151 +21,109 @@ import 'package:questvale/data/models/todo_tag.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
-import 'package:questvale/data/models/player_combat_stats.dart';
-import 'package:questvale/data/repositories/character_repository.dart';
-import 'package:questvale/data/repositories/equipment_repository.dart';
-import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:uuid/uuid.dart';
 
 class QuestvaleDB {
+  static const version = 27;
+
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
-        onCreate: (db, version) async {
-      await db.execute(Todo.createTableSQL);
-      await db.execute(TodoTag.createTableSQL);
-      await db.execute(TodoReminder.createTableSQL);
-      await db.execute(CharacterTag.createTableSQL);
-      await db.execute(Character.createTableSQL);
+        onCreate: (db, version) => createTables(db),
+        onUpgrade: upgradeTables,
+        version: version);
+  }
+
+  // A fresh install's schema. No character is seeded: the app opens on the
+  // character select page (vault: Character Select).
+  static Future<void> createTables(Database db) async {
+    await db.execute(Todo.createTableSQL);
+    await db.execute(TodoTag.createTableSQL);
+    await db.execute(TodoReminder.createTableSQL);
+    await db.execute(CharacterTag.createTableSQL);
+    await db.execute(Character.createTableSQL);
+    await db.execute(CharacterStats.createTableSQL);
+    await db.execute(MageMotes.createTableSQL);
+    await db.execute(CharacterSkill.createTableSQL);
+    await db.execute(Quest.createTableSQL);
+    await db.execute(Encounter.createTableSQL);
+    await db.execute(EncounterReward.createTableSQL);
+
+    await db.execute(Equipment.createTableSQL);
+    await db.execute(EquipmentEncounterReward.createTableSQL);
+    await db.execute(StatModifier.createTableSQL);
+
+    await db.execute(Enemy.createTableSQL);
+    await db.execute(ScheduledTimer.createTableSQL);
+    await db.execute(StatusEffectInstance.createTableSQL);
+    await db.execute(CombatMarker.createTableSQL);
+    await db.execute(CharacterMaterial.createTableSQL);
+    await db.execute(EncounterRewardMaterial.createTableSQL);
+  }
+
+  static Future<void> upgradeTables(
+      Database db, int oldVersion, int newVersion) async {
+    // TodoTag/CharacterTag were never added to a version-gated migration
+    // block when the tags feature shipped, so any install that upgraded
+    // through that point instead of a fresh install never got these
+    // tables — every tag-related insert then silently failed. Run
+    // unconditionally (IF NOT EXISTS) on every upgrade rather than
+    // guessing which version boundary they should have belonged to.
+    await db.execute(TodoTag.createTableSQL
+        .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
+    await db.execute(CharacterTag.createTableSQL
+        .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
+
+    if (oldVersion < 2) {
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.isHabitColumnName} BOOLEAN DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.timeframeColumnName} INTEGER');
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.allowsMultipleCompletionsColumnName} BOOLEAN DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completionsInCurrentPeriodColumnName} INTEGER DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.currentStreakColumnName} INTEGER DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.currentPeriodStartColumnName} INTEGER');
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.dailyApEarnedColumnName} INTEGER DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.dailyApEarnedDateColumnName} INTEGER');
+    }
+    if (oldVersion < 4) {
+      // Column was named apAwarded at the time; renamed to
+      // completionAwarded in the version 6 migration below.
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN apAwarded BOOLEAN DEFAULT 0');
+    }
+    if (oldVersion < 5) {
+      await db.execute(
+          'ALTER TABLE ${TodoReminder.todoReminderTableName} ADD COLUMN ${TodoReminder.reminderTypeColumnName} INTEGER');
+    }
+    if (oldVersion < 6) {
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} RENAME COLUMN apAwarded TO ${Todo.completionAwardedColumnName}');
+      // Columns were briefly on Characters directly; moved to their own
+      // CharacterStats table in the version 7 migration below.
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} ADD COLUMN longestStreakAchieved INTEGER DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} ADD COLUMN totalCompleted INTEGER DEFAULT 0');
+    }
+    if (oldVersion < 7) {
       await db.execute(CharacterStats.createTableSQL);
-      await db.execute(MageMotes.createTableSQL);
-      final CharacterRepository characterRepo = CharacterRepository(db: db);
-      final characterId = Uuid().v4();
-      // Arcane Bolt is the class's free, always-available basic attack
-      // (see its own doc comment) — the only skill a fresh character
-      // starts with. Every other skill, including Firebolt, is unlocked
-      // with Skill Points via SkillProgressionService (see the Skills UI
-      // ticket) rather than seeded for free.
-      final activeSkillSlot1 = CharacterSkill(
-        id: Uuid().v4(),
-        characterId: characterId,
-        skillId: 'mage-1-arcane_bolt',
-        level: 1,
-      );
-      // Starting maxHealth for a fresh Level 1 Mage with no gear yet —
-      // routed through PlayerCombatStats' canonical formula rather than
-      // hand-duplicating it (same reasoning as SettingsCubit.resetCharacter).
-      final starterMaxHealth = PlayerCombatStats(
-        playerLevel: 1,
-        characterClass: CharacterClass.mage,
-        equipments: const [],
-      ).maxHealth;
-      // Every new character starts with their class's Tier I weapon
-      // equipped (vault: Equipment/Overview, "Starting Gear"); its row is
-      // inserted once the Equipment table exists, below.
-      final starterWeapon =
-          EquipmentService.starterWeaponFor(characterId, CharacterClass.mage);
-      characterRepo.insertCharacter(
-        Character(
-          id: characterId,
-          name: 'Doug',
-          characterClass: CharacterClass.mage,
-          level: 1,
-          gold: 1997,
-          currentExp: 0,
-          currentHealth: starterMaxHealth,
-          actionPoints: 10,
-          skills: [],
-          activeSkillSlot1: activeSkillSlot1,
-          equippedWeapon: starterWeapon,
-        ),
-      );
-      await db.insert(CharacterStats.characterStatsTableName,
-          CharacterStats(characterId: characterId).toMap());
-      await db.insert(MageMotes.mageMotesTableName,
-          MageMotes(characterId: characterId).toMap());
-      await db.execute(CharacterSkill.createTableSQL);
-      characterRepo.insertCharacterSkill(
-        activeSkillSlot1,
-      );
-      await db.execute(Quest.createTableSQL);
-      await db.execute(Encounter.createTableSQL);
-      await db.execute(EncounterReward.createTableSQL);
-
-      await db.execute(Equipment.createTableSQL);
-      await db.execute(EquipmentEncounterReward.createTableSQL);
-      await db.execute(StatModifier.createTableSQL);
-      await EquipmentRepository(db: db).insertEquipment(starterWeapon);
-
-      await db.execute(Enemy.createTableSQL);
-      await db.execute(ScheduledTimer.createTableSQL);
-      await db.execute(StatusEffectInstance.createTableSQL);
-      await db.execute(CombatMarker.createTableSQL);
-      await db.execute(CharacterMaterial.createTableSQL);
-      await db.execute(EncounterRewardMaterial.createTableSQL);
-    }, onUpgrade: (db, oldVersion, newVersion) async {
-      // TodoTag/CharacterTag were never added to a version-gated migration
-      // block when the tags feature shipped, so any install that upgraded
-      // through that point instead of a fresh install never got these
-      // tables — every tag-related insert then silently failed. Run
-      // unconditionally (IF NOT EXISTS) on every upgrade rather than
-      // guessing which version boundary they should have belonged to.
-      await db.execute(TodoTag.createTableSQL
-          .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
-      await db.execute(CharacterTag.createTableSQL
-          .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
-
-      if (oldVersion < 2) {
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.isHabitColumnName} BOOLEAN DEFAULT 0');
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.timeframeColumnName} INTEGER');
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.allowsMultipleCompletionsColumnName} BOOLEAN DEFAULT 0');
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completionsInCurrentPeriodColumnName} INTEGER DEFAULT 0');
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.currentStreakColumnName} INTEGER DEFAULT 0');
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.currentPeriodStartColumnName} INTEGER');
-      }
-      if (oldVersion < 3) {
-        await db.execute(
-            'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.dailyApEarnedColumnName} INTEGER DEFAULT 0');
-        await db.execute(
-            'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.dailyApEarnedDateColumnName} INTEGER');
-      }
-      if (oldVersion < 4) {
-        // Column was named apAwarded at the time; renamed to
-        // completionAwarded in the version 6 migration below.
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN apAwarded BOOLEAN DEFAULT 0');
-      }
-      if (oldVersion < 5) {
-        await db.execute(
-            'ALTER TABLE ${TodoReminder.todoReminderTableName} ADD COLUMN ${TodoReminder.reminderTypeColumnName} INTEGER');
-      }
-      if (oldVersion < 6) {
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} RENAME COLUMN apAwarded TO ${Todo.completionAwardedColumnName}');
-        // Columns were briefly on Characters directly; moved to their own
-        // CharacterStats table in the version 7 migration below.
-        await db.execute(
-            'ALTER TABLE ${Character.characterTableName} ADD COLUMN longestStreakAchieved INTEGER DEFAULT 0');
-        await db.execute(
-            'ALTER TABLE ${Character.characterTableName} ADD COLUMN totalCompleted INTEGER DEFAULT 0');
-      }
-      if (oldVersion < 7) {
-        await db.execute(CharacterStats.createTableSQL);
-        // Backfill from Characters for anyone who already has those columns
-        // (from the version 6 migration above); harmless no-op otherwise
-        // since a fresh version-6 install never had them at all.
-        final hasLegacyColumns = (await db
-                .rawQuery('PRAGMA table_info(${Character.characterTableName})'))
-            .any((column) => column['name'] == 'longestStreakAchieved');
-        if (hasLegacyColumns) {
-          await db.execute('''
+      // Backfill from Characters for anyone who already has those columns
+      // (from the version 6 migration above); harmless no-op otherwise
+      // since a fresh version-6 install never had them at all.
+      final hasLegacyColumns = (await db
+              .rawQuery('PRAGMA table_info(${Character.characterTableName})'))
+          .any((column) => column['name'] == 'longestStreakAchieved');
+      if (hasLegacyColumns) {
+        await db.execute('''
             INSERT INTO ${CharacterStats.characterStatsTableName} (
               ${CharacterStats.characterIdColumnName},
               ${CharacterStats.longestStreakAchievedColumnName},
@@ -174,141 +132,188 @@ class QuestvaleDB {
             SELECT ${Character.idColumnName}, longestStreakAchieved, totalCompleted
             FROM ${Character.characterTableName}
           ''');
-          await db.execute(
-              'ALTER TABLE ${Character.characterTableName} DROP COLUMN longestStreakAchieved');
-          await db.execute(
-              'ALTER TABLE ${Character.characterTableName} DROP COLUMN totalCompleted');
-        }
-      }
-      if (oldVersion < 8) {
         await db.execute(
-            'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.themeIdColumnName} TEXT NOT NULL DEFAULT \'$DEFAULT_THEME_ID\'');
-      }
-      if (oldVersion < 9) {
+            'ALTER TABLE ${Character.characterTableName} DROP COLUMN longestStreakAchieved');
         await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.repeatIntervalColumnName} INTEGER DEFAULT 1');
+            'ALTER TABLE ${Character.characterTableName} DROP COLUMN totalCompleted');
+      }
+    }
+    if (oldVersion < 8) {
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.themeIdColumnName} TEXT NOT NULL DEFAULT \'$DEFAULT_THEME_ID\'');
+    }
+    if (oldVersion < 9) {
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.repeatIntervalColumnName} INTEGER DEFAULT 1');
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.repeatWeekdaysColumnName} INTEGER DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.monthlyRepeatModeColumnName} INTEGER DEFAULT 0');
+    }
+    if (oldVersion < 10) {
+      // Tags were simplified to name-only; colorIndex/iconIndex only
+      // exist on installs that had the table pre-simplification (a
+      // fresh IF NOT EXISTS create above already omits them).
+      final columns = await db
+          .rawQuery('PRAGMA table_info(${CharacterTag.characterTagTableName})');
+      final hasColorIndex = columns.any((c) => c['name'] == 'colorIndex');
+      if (hasColorIndex) {
         await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.repeatWeekdaysColumnName} INTEGER DEFAULT 0');
+            'ALTER TABLE ${CharacterTag.characterTagTableName} DROP COLUMN colorIndex');
         await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.monthlyRepeatModeColumnName} INTEGER DEFAULT 0');
+            'ALTER TABLE ${CharacterTag.characterTagTableName} DROP COLUMN iconIndex');
       }
-      if (oldVersion < 10) {
-        // Tags were simplified to name-only; colorIndex/iconIndex only
-        // exist on installs that had the table pre-simplification (a
-        // fresh IF NOT EXISTS create above already omits them).
-        final columns = await db.rawQuery(
-            'PRAGMA table_info(${CharacterTag.characterTagTableName})');
-        final hasColorIndex = columns.any((c) => c['name'] == 'colorIndex');
-        if (hasColorIndex) {
-          await db.execute(
-              'ALTER TABLE ${CharacterTag.characterTagTableName} DROP COLUMN colorIndex');
-          await db.execute(
-              'ALTER TABLE ${CharacterTag.characterTagTableName} DROP COLUMN iconIndex');
-        }
+    }
+    if (oldVersion < 11) {
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.combatStatusCardExpandedColumnName} BOOLEAN NOT NULL DEFAULT 1');
+    }
+    if (oldVersion < 12) {
+      await db.execute(ScheduledTimer.createTableSQL);
+    }
+    if (oldVersion < 13) {
+      // Mage's Mana -> Motes rework: new per-class resource table (see
+      // MageMotes doc comment), plus dropping the now-retired Mana
+      // columns off Character. Every install below version 13 always had
+      // currentMana (it's been NOT NULL since the very first schema), so
+      // this drop needs no existence check unlike some earlier ones.
+      await db.execute(MageMotes.createTableSQL);
+      final characterIds = await db.query(Character.characterTableName,
+          columns: [Character.idColumnName]);
+      for (final row in characterIds) {
+        await db.insert(
+            MageMotes.mageMotesTableName,
+            MageMotes(characterId: row[Character.idColumnName] as String)
+                .toMap());
       }
-      if (oldVersion < 11) {
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} DROP COLUMN currentMana');
+    }
+    if (oldVersion < 14) {
+      // Skill System Foundations subtask 3: Burn/Slow's runtime model —
+      // see StatusEffectInstance's doc comment. New table only, no
+      // backfill needed (no prior version ever had status effects).
+      await db.execute(StatusEffectInstance.createTableSQL);
+    }
+    if (oldVersion < 15) {
+      // Skills UI subtask 1: unspent Skill Points, earned by leveling up
+      // (see LevelingService) and spent unlocking/upgrading skills.
+      await db.execute(
+          'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.skillPointsColumnName} INTEGER NOT NULL DEFAULT 0');
+    }
+    if (oldVersion < 16) {
+      // Statistics count every completion, not just AP-earning ones —
+      // see Todo.completionCounted. Anything already awarded AP was
+      // already counted, so it starts latched.
+      await db.execute(
+          'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completionCountedColumnName} BOOLEAN DEFAULT 0');
+      await db.execute(
+          'UPDATE ${Todo.todoTableName} SET ${Todo.completionCountedColumnName} = ${Todo.completionAwardedColumnName}');
+    }
+    if (oldVersion < 17) {
+      // How a quest ended (completed / fled / defeated), so the summary
+      // page can say so — see Quest.endReason. Null reads as completed.
+      await db.execute(
+          'ALTER TABLE ${Quest.questTableName} ADD COLUMN ${Quest.endReasonColumnName} INTEGER');
+    }
+    if (oldVersion < 18) {
+      // The materials inventory, and what each encounter reward gave
+      // (Quest Logic Pass, A4). Both are CREATE TABLE IF NOT EXISTS.
+      await db.execute(CharacterMaterial.createTableSQL);
+      await db.execute(EncounterRewardMaterial.createTableSQL);
+    }
+    if (oldVersion < 19) {
+      await migrateRemoveApEfficiency(db);
+    }
+    if (oldVersion < 21) {
+      // When a Task was checked off, so the Today filter can keep it
+      // (dimmed) until the next rollover — see Todo.completedAt. Tasks
+      // already done have no date and read as finished before today.
+      // The column check keeps this safe to run whichever of v21 and
+      // A8's cleanup (v22) a device saw first.
+      final columns =
+          await db.rawQuery('PRAGMA table_info(${Todo.todoTableName})');
+      final hasCompletedAt =
+          columns.any((column) => column['name'] == Todo.completedAtColumnName);
+      if (!hasCompletedAt) {
         await db.execute(
-            'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.combatStatusCardExpandedColumnName} BOOLEAN NOT NULL DEFAULT 1');
+            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completedAtColumnName} INTEGER');
       }
-      if (oldVersion < 12) {
-        await db.execute(ScheduledTimer.createTableSQL);
-      }
-      if (oldVersion < 13) {
-        // Mage's Mana -> Motes rework: new per-class resource table (see
-        // MageMotes doc comment), plus dropping the now-retired Mana
-        // columns off Character. Every install below version 13 always had
-        // currentMana (it's been NOT NULL since the very first schema), so
-        // this drop needs no existence check unlike some earlier ones.
-        await db.execute(MageMotes.createTableSQL);
-        final characterIds = await db.query(Character.characterTableName,
-            columns: [Character.idColumnName]);
-        for (final row in characterIds) {
-          await db.insert(
-              MageMotes.mageMotesTableName,
-              MageMotes(characterId: row[Character.idColumnName] as String)
-                  .toMap());
-        }
-        await db.execute(
-            'ALTER TABLE ${Character.characterTableName} DROP COLUMN currentMana');
-      }
-      if (oldVersion < 14) {
-        // Skill System Foundations subtask 3: Burn/Slow's runtime model —
-        // see StatusEffectInstance's doc comment. New table only, no
-        // backfill needed (no prior version ever had status effects).
-        await db.execute(StatusEffectInstance.createTableSQL);
-      }
-      if (oldVersion < 15) {
-        // Skills UI subtask 1: unspent Skill Points, earned by leveling up
-        // (see LevelingService) and spent unlocking/upgrading skills.
-        await db.execute(
-            'ALTER TABLE ${Character.characterTableName} ADD COLUMN ${Character.skillPointsColumnName} INTEGER NOT NULL DEFAULT 0');
-      }
-      if (oldVersion < 16) {
-        // Statistics count every completion, not just AP-earning ones —
-        // see Todo.completionCounted. Anything already awarded AP was
-        // already counted, so it starts latched.
-        await db.execute(
-            'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completionCountedColumnName} BOOLEAN DEFAULT 0');
-        await db.execute(
-            'UPDATE ${Todo.todoTableName} SET ${Todo.completionCountedColumnName} = ${Todo.completionAwardedColumnName}');
-      }
-      if (oldVersion < 17) {
-        // How a quest ended (completed / fled / defeated), so the summary
-        // page can say so — see Quest.endReason. Null reads as completed.
-        await db.execute(
-            'ALTER TABLE ${Quest.questTableName} ADD COLUMN ${Quest.endReasonColumnName} INTEGER');
-      }
-      if (oldVersion < 18) {
-        // The materials inventory, and what each encounter reward gave
-        // (Quest Logic Pass, A4). Both are CREATE TABLE IF NOT EXISTS.
-        await db.execute(CharacterMaterial.createTableSQL);
-        await db.execute(EncounterRewardMaterial.createTableSQL);
-      }
-      if (oldVersion < 19) {
-        await migrateRemoveApEfficiency(db);
-      }
-      if (oldVersion < 21) {
-        // When a Task was checked off, so the Today filter can keep it
-        // (dimmed) until the next rollover — see Todo.completedAt. Tasks
-        // already done have no date and read as finished before today.
-        // The column check keeps this safe to run whichever of v21 and
-        // A8's cleanup (v22) a device saw first.
-        final columns =
-            await db.rawQuery('PRAGMA table_info(${Todo.todoTableName})');
-        final hasCompletedAt = columns
-            .any((column) => column['name'] == Todo.completedAtColumnName);
-        if (!hasCompletedAt) {
-          await db.execute(
-              'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completedAtColumnName} INTEGER');
-        }
-      }
-      if (oldVersion < 22) {
-        // Equipment data cleanup (A8). Planned as v20; v21 landed first.
-        // Runs only while StatModifiers still has its tier column (the
-        // migration drops it in the same transaction), so it never remaps
-        // a database twice.
-        await migrateEquipmentCleanup(db);
-      }
-      if (oldVersion < 23) {
-        // Shared combat core (C12): charged/spent statuses and markers.
-        await migrateCombatChargesAndMarkers(db);
-      }
-      if (oldVersion < 24) {
-        // Mote Potency removed (C10). A database older than v22 had its
-        // modifiers written straight to today's indexes by v22 above, so
-        // only v22/v23 modifiers still need remapping.
-        await migrateRemoveMotePotency(db, remapModifiers: oldVersion >= 22);
-      }
-      if (oldVersion < 25) {
-        // Mastery progress and tokens (C10).
-        await migrateSkillMastery(db);
-      }
-      if (oldVersion < 26) {
-        // The mote bank remembers its last banked element (C10, Attuned
-        // Bolt).
-        await migrateMoteLastBanked(db);
-      }
-    }, version: 26);
+    }
+    if (oldVersion < 22) {
+      // Equipment data cleanup (A8). Planned as v20; v21 landed first.
+      // Runs only while StatModifiers still has its tier column (the
+      // migration drops it in the same transaction), so it never remaps
+      // a database twice.
+      await migrateEquipmentCleanup(db);
+    }
+    if (oldVersion < 23) {
+      // Shared combat core (C12): charged/spent statuses and markers.
+      await migrateCombatChargesAndMarkers(db);
+    }
+    if (oldVersion < 24) {
+      // Mote Potency removed (C10). A database older than v22 had its
+      // modifiers written straight to today's indexes by v22 above, so
+      // only v22/v23 modifiers still need remapping.
+      await migrateRemoveMotePotency(db, remapModifiers: oldVersion >= 22);
+    }
+    if (oldVersion < 25) {
+      // Mastery progress and tokens (C10).
+      await migrateSkillMastery(db);
+    }
+    if (oldVersion < 26) {
+      // The mote bank remembers its last banked element (C10, Attuned
+      // Bolt).
+      await migrateMoteLastBanked(db);
+    }
+    if (oldVersion < 27) {
+      // Multiple characters (QUES-34): the active character is the
+      // newest lastPlayedAt. The save from before becomes the first and
+      // active character; nothing else is touched.
+      await migrateMultipleCharacters(db);
+    }
+  }
+
+  // Version 27 (QUES-34): Characters gets createdAt (orders the select
+  // page) and lastPlayedAt (the newest is the active character). Existing
+  // rows are stamped in rowid order, the order getSingleCharacter() used
+  // to read them in, so the character the app was showing stays active.
+  // Checks first, so running it twice is harmless.
+  static Future<void> migrateMultipleCharacters(DatabaseExecutor db,
+      {DateTime? now}) async {
+    const t = Character.characterTableName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    bool has(String name) => columns.any((c) => c['name'] == name);
+    if (!has(Character.createdAtColumnName)) {
+      await db.execute(
+          'ALTER TABLE $t ADD COLUMN ${Character.createdAtColumnName} INTEGER');
+    }
+    if (!has(Character.lastPlayedAtColumnName)) {
+      await db.execute(
+          'ALTER TABLE $t ADD COLUMN ${Character.lastPlayedAtColumnName} INTEGER');
+    }
+    final stamp = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final rows = await db.query(t,
+        columns: [
+          Character.idColumnName,
+          Character.createdAtColumnName,
+          Character.lastPlayedAtColumnName,
+        ],
+        orderBy: 'rowid');
+    final anyPlayed =
+        rows.any((r) => r[Character.lastPlayedAtColumnName] != null);
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final values = <String, Object?>{
+        if (row[Character.createdAtColumnName] == null)
+          Character.createdAtColumnName: stamp + i,
+        if (i == 0 && !anyPlayed) Character.lastPlayedAtColumnName: stamp,
+      };
+      if (values.isEmpty) continue;
+      await db.update(t, values,
+          where: '${Character.idColumnName} = ?',
+          whereArgs: [row[Character.idColumnName]]);
+    }
   }
 
   // Version 26 (C10): the mote bank's most recently banked element, which
