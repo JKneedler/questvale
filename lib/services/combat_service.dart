@@ -265,11 +265,21 @@ class CombatService {
     }
     // Hard gates (an Open target, a Shield, below half HP), checked now
     // only: what the cast then does never cancels it.
+    var openTargets = 0;
+    if (skillData.gate == SkillGate.twoOpenEnemies) {
+      for (final t in targets) {
+        if (t.currentHealth > 0 &&
+            await statusEffectService.hasMarker(t.id, CombatMarkerType.open)) {
+          openTargets++;
+        }
+      }
+    }
     if (skillData.gate != SkillGate.none &&
         !skillData.gate.met(
           targetOpen: targets.isNotEmpty &&
               await statusEffectService.hasMarker(
                   targets.first.id, CombatMarkerType.open),
+          openEnemies: openTargets,
           hasShield: ((await statusEffectService.statusEffectRepository
                           .getInstance(character.id, StatusEffectType.shield))
                       ?.magnitude ??

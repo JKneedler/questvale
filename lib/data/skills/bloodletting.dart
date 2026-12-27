@@ -6,6 +6,7 @@ import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/rage_service.dart';
+import 'package:questvale/services/warrior_combat_hooks.dart';
 
 // Tier 2 (vault: Warrior skill tree): lose 15% of current HP (never below
 // 1) and gain Rage as if hit for that amount (Hot-Blooded counts). Not an
@@ -43,7 +44,11 @@ class Bloodletting extends BaseActiveSkill {
       final rage = RageService.rageFromHit(
           lost, RageService.baseMaxHealthFor(caster),
           multiplier: 1 + playerCombatStats.statModifierStats.rageGain);
-      await RageService(characterRepository: repo).gain(caster.id, rage);
+      await WarriorCombatHooks.gainRage(combatService.statusEffectService,
+          characterId: caster.id,
+          encounterId: context.encounterId,
+          amount: rage,
+          frenzyPerStack: playerCombatStats.statModifierStats.frenzyPerStack);
     }
     if (isMastered) {
       await combatService.statusEffectService.applySelfBuff(

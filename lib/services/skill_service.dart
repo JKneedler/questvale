@@ -56,6 +56,13 @@ import 'package:questvale/data/skills/hot_blooded.dart';
 import 'package:questvale/data/skills/battle_hardened.dart';
 import 'package:questvale/data/skills/battle_sense.dart';
 import 'package:questvale/data/skills/bloodthirst.dart';
+import 'package:questvale/data/skills/earthshaker.dart';
+import 'package:questvale/data/skills/bloodstorm.dart';
+import 'package:questvale/data/skills/onslaught.dart';
+import 'package:questvale/data/skills/smoldering_wrath.dart';
+import 'package:questvale/data/skills/frenzy.dart';
+import 'package:questvale/data/skills/cold_fury.dart';
+import 'package:questvale/data/skills/ironclad_opening.dart';
 import 'package:questvale/data/skills/fortress.dart';
 import 'package:questvale/data/skills/hold_the_line.dart';
 import 'package:questvale/data/skills/momentum.dart';
@@ -142,6 +149,9 @@ class SkillService {
     'warrior-3-rampage',
     'warrior-3-second_wind',
     'warrior-3-hold_the_line',
+    'warrior-4-earthshaker',
+    'warrior-4-bloodstorm',
+    'warrior-4-onslaught',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -168,6 +178,10 @@ class SkillService {
     'warrior-3-momentum',
     'warrior-3-fortress',
     'warrior-3-bloodthirst',
+    'warrior-4-smoldering_wrath',
+    'warrior-4-frenzy',
+    'warrior-4-cold_fury',
+    'warrior-4-ironclad_opening',
   };
 
   SkillService({required this.gameData}) {
@@ -312,6 +326,12 @@ class SkillService {
         return SecondWind(data: skillData, level: level);
       case 'warrior-3-hold_the_line':
         return HoldTheLine(data: skillData, level: level);
+      case 'warrior-4-earthshaker':
+        return Earthshaker(data: skillData, level: level);
+      case 'warrior-4-bloodstorm':
+        return Bloodstorm(data: skillData, level: level);
+      case 'warrior-4-onslaught':
+        return Onslaught(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -369,6 +389,14 @@ class SkillService {
         return Fortress(data: skillData, level: level);
       case 'warrior-3-bloodthirst':
         return Bloodthirst(data: skillData, level: level);
+      case 'warrior-4-smoldering_wrath':
+        return SmolderingWrath(data: skillData, level: level);
+      case 'warrior-4-frenzy':
+        return Frenzy(data: skillData, level: level);
+      case 'warrior-4-cold_fury':
+        return ColdFury(data: skillData, level: level);
+      case 'warrior-4-ironclad_opening':
+        return IroncladOpening(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

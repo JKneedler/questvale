@@ -34,7 +34,8 @@ void main() {
       DevStatus.poison,
       DevStatus.shield,
       DevStatus.warCry,
-      DevStatus.retaliate
+      DevStatus.retaliate,
+      DevStatus.frenzy
     ]);
     expect(
         DevStatus.forTarget(player: false), isNot(contains(DevStatus.shield)));

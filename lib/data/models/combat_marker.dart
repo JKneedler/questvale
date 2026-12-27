@@ -67,6 +67,9 @@ enum CombatMarkerType {
     switch (this) {
       case CombatMarkerType.dormantToxin:
         return 8;
+      // Ironclad Opening leaves 2; Master of the Field (Tier 5) up to 3.
+      case CombatMarkerType.open:
+        return 3;
       case CombatMarkerType.lingeringCold:
       case CombatMarkerType.goaded:
       case CombatMarkerType.relentless:

@@ -1208,5 +1208,131 @@
         "statModifierType": 45
       }
     ]
+  },
+  {
+    "id": "warrior-4-earthshaker",
+    "class": 0,
+    "tier": 4,
+    "name": "Earthshaker",
+    "description": "Needs a Shield. Consume half your Shield and deal x% of the amount consumed as Physical damage to all enemies, ignoring Armor.",
+    "iconPath": "images/skills/warrior_earthshaker.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 12,
+    "targetingType": 2,
+    "gate": 2,
+    "rage": { "cost": 50 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.0, "valueScaler": 0.25, "damageType": 0 }
+    ],
+    "masteryName": "Aegis Rebound",
+    "masteryDescription": "The Shield Earthshaker consumes regrows over 6h: 50% of it (100% with 3 tokens), up to max HP."
+  },
+  {
+    "id": "warrior-4-bloodstorm",
+    "class": 0,
+    "tier": 4,
+    "name": "Bloodstorm",
+    "description": "Deal x% Physical damage to all enemies, healing 20% of each hit. +10% damage per Frenzy stack.",
+    "iconPath": "images/skills/warrior_bloodstorm.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 12,
+    "targetingType": 2,
+    "rage": { "cost": 50 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.25, "damageType": 0 }
+    ],
+    "masteryName": "Feeding Frenzy",
+    "masteryDescription": "Each enemy Bloodstorm kills adds a Frenzy stack (2 with 3 tokens), even below the Rage cap."
+  },
+  {
+    "id": "warrior-4-onslaught",
+    "class": 0,
+    "tier": 4,
+    "name": "Onslaught",
+    "description": "Needs 2 Open enemies. Strike every Open enemy for x% Physical damage, spending each Opening. Each strike deals 20% more than the last.",
+    "iconPath": "images/skills/warrior_onslaught.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 8,
+    "targetingType": 2,
+    "gate": 4,
+    "rage": { "cost": 40 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.2, "valueScaler": 0.2, "damageType": 0 }
+    ],
+    "masteryName": "Pincer",
+    "masteryDescription": "Onslaught also hits every enemy that isn't Open, for 50% of its first strike (100% with 3 tokens)."
+  },
+  {
+    "id": "warrior-4-smoldering_wrath",
+    "class": 0,
+    "tier": 4,
+    "name": "Smoldering Wrath",
+    "description": "Retaliation deals more the more Rage you hold: up to x% at a full bar.",
+    "iconPath": "images/skills/warrior_smoldering_wrath.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.3,
+        "valueScaler": 0.05,
+        "statModifierType": 46
+      }
+    ]
+  },
+  {
+    "id": "warrior-4-frenzy",
+    "class": 0,
+    "tier": 4,
+    "name": "Frenzy",
+    "description": "Every 10 Rage gained past the cap becomes a Frenzy stack: x% damage each, up to 5, for 6h.",
+    "iconPath": "images/skills/warrior_frenzy.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.03,
+        "valueScaler": 0.005,
+        "statModifierType": 47
+      }
+    ]
+  },
+  {
+    "id": "warrior-4-cold_fury",
+    "class": 0,
+    "tier": 4,
+    "name": "Cold Fury",
+    "description": "The counter bonus grows with the Rage you hold: up to x% more at a full bar.",
+    "iconPath": "images/skills/warrior_cold_fury.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.3,
+        "valueScaler": 0.05,
+        "statModifierType": 48
+      }
+    ]
+  },
+  {
+    "id": "warrior-4-ironclad_opening",
+    "class": 0,
+    "tier": 4,
+    "name": "Ironclad Opening",
+    "description": "An enemy whose attack is Blocked or fully absorbed by your Shield is left Open twice.",
+    "iconPath": "images/skills/warrior_ironclad_opening.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      { "kind": 3, "baseValue": 1, "valueScaler": 0, "statModifierType": 49 }
+    ]
   }
 ]

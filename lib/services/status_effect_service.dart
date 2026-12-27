@@ -583,7 +583,52 @@ class StatusEffectService {
     StatusEffectType.warCry,
     StatusEffectType.challengersMark,
     StatusEffectType.momentum,
+    StatusEffectType.frenzy,
   ];
+
+  // Self-buffs that regrow the player's Shield every whole hour they last
+  // (Aegis Rebound; the Warrior's Unbreakable later), and how long each
+  // lasts. Magnitude = HP per hour, stacks = hours already paid.
+  static const shieldRegrowths = {
+    StatusEffectType.aegisRebound: Duration(hours: 6),
+  };
+  static const regrownShieldDuration = Duration(hours: 12);
+
+  // Whole hours of regrowth due [at], for a buff that started at [start]
+  // and lasts [total]. Pure.
+  static int regrowHoursDue(DateTime start, DateTime at, Duration total) =>
+      at.difference(start).inHours.clamp(0, total.inHours).toInt();
+
+  // Pays every regrowth hour that has passed since the last call, capped
+  // at [maxShield]. Runs before anything resolves in a reconcile, so time
+  // away regrows the shield before the hits it would soak (and a buff that
+  // ran out pays its last hours before its expiry removes it).
+  Future<void> regrowShields(String characterId,
+      {required int maxShield, DateTime? now}) async {
+    final at = now ?? Clock.now();
+    for (final entry in shieldRegrowths.entries) {
+      final buff =
+          await statusEffectRepository.getInstance(characterId, entry.key);
+      if (buff == null || buff.magnitude <= 0) continue;
+      final timer = await scheduledTimerRepository.getTimerForOwner(
+          timerOwnerId(characterId, entry.key),
+          ScheduledTimerKind.statusEffectExpiry);
+      if (timer == null) continue;
+      final hours = regrowHoursDue(
+          timer.nextTriggerAt.subtract(entry.value), at, entry.value);
+      final owed = hours - buff.stacks;
+      if (owed <= 0) continue;
+      await statusEffectRepository.upsertInstance(buff.copyWith(stacks: hours));
+      await applyShield(
+        targetId: characterId,
+        encounterId: timer.encounterId,
+        magnitude: (buff.magnitude * owed).round(),
+        duration: regrownShieldDuration,
+        maxMagnitude: maxShield,
+        now: at,
+      );
+    }
+  }
 
   // Pushes [buff]'s end on [targetId] back by [extra] (Undying
   // Ascendance), storing [magnitude] on it. No-op without the buff.
@@ -1326,6 +1371,10 @@ class StatusEffectService {
     var lifestealHeal = 0;
     var playerDamageTaken = 0;
     final at = now ?? Clock.now();
+    if (characterId != null && playerCombatStats != null) {
+      await regrowShields(characterId,
+          maxShield: playerCombatStats.maxHealth, now: at);
+    }
     var timers =
         (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
             .where((t) =>
@@ -1607,7 +1656,8 @@ class StatusEffectService {
     if (instance == null) return 0;
     // The Warrior gains Rage from the tick's raw size (no floor).
     await hooks.onPlayerDotTick(
-        this, characterId, (instance.magnitude * instance.stacks).round());
+        this, characterId, (instance.magnitude * instance.stacks).round(),
+        encounterId: due.encounterId);
     final damageType = effectType!.damageType!;
     final stats = playerCombatStats;
     final tickDamage = DamageFormula.landHit(

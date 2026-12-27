@@ -578,8 +578,11 @@ class _PlayerBuffs extends StatelessWidget {
         return 'Mark +${(effect.magnitude * 100).round()}%';
       case StatusEffectType.momentum:
         return 'Momentum +${(effect.magnitude * 100).round()}%';
+      // Frenzied Rampage doubles Rage from hits; "Frenzied" is Frenzy's.
       case StatusEffectType.frenziedRampage:
-        return 'Frenzied';
+        return 'Rage ×2';
+      case StatusEffectType.frenzy:
+        return 'Frenzied ×${effect.stacks} +${(effect.magnitude * 100).round()}%';
       default:
         return effect.effectType.label;
     }

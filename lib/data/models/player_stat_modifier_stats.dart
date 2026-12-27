@@ -50,6 +50,10 @@ class PlayerStatModifierStats {
   final double fortressArmor;
   final double fortressRetaliation;
   final double bloodthirstLifesteal;
+  final double smolderingWrath;
+  final double frenzyPerStack;
+  final double coldFury;
+  final double ironcladOpening;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -97,6 +101,10 @@ class PlayerStatModifierStats {
     this.fortressArmor = 0,
     this.fortressRetaliation = 0,
     this.bloodthirstLifesteal = 0,
+    this.smolderingWrath = 0,
+    this.frenzyPerStack = 0,
+    this.coldFury = 0,
+    this.ironcladOpening = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -155,6 +163,10 @@ class PlayerStatModifierStats {
     double fortressArmor = 0;
     double fortressRetaliation = 0;
     double bloodthirstLifesteal = 0;
+    double smolderingWrath = 0;
+    double frenzyPerStack = 0;
+    double coldFury = 0;
+    double ironcladOpening = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -303,6 +315,18 @@ class PlayerStatModifierStats {
         case StatModifierType.bloodthirstLifesteal:
           bloodthirstLifesteal += value;
           break;
+        case StatModifierType.smolderingWrath:
+          smolderingWrath += value;
+          break;
+        case StatModifierType.frenzyPerStack:
+          frenzyPerStack += value;
+          break;
+        case StatModifierType.coldFury:
+          coldFury += value;
+          break;
+        case StatModifierType.ironcladOpening:
+          ironcladOpening += value;
+          break;
       }
     }
 
@@ -372,6 +396,10 @@ class PlayerStatModifierStats {
       fortressArmor: fortressArmor,
       fortressRetaliation: fortressRetaliation,
       bloodthirstLifesteal: bloodthirstLifesteal,
+      smolderingWrath: smolderingWrath,
+      frenzyPerStack: frenzyPerStack,
+      coldFury: coldFury,
+      ironcladOpening: ironcladOpening,
     );
   }
 }
