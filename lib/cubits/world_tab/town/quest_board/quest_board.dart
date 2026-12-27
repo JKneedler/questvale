@@ -408,33 +408,45 @@ class _ZoneDetail extends StatelessWidget {
                         children: [
                           chip(floors),
                           chip(encounters),
-                          // The completion bonus only, paid for a full
-                          // clear; enemy rewards come on top and aren't
-                          // counted here.
-                          if (zone.completionMaxGold > 0)
-                            chip(
-                                '${_range(zone.completionMinGold, zone.completionMaxGold)} '
-                                'gold on clear',
-                                icon: GameIcons.goldCoin,
-                                iconColor: goldIconColor(context)),
-                          if (zone.completionExp > 0)
-                            chip('${zone.completionExp} exp on clear',
-                                icon: GameIcons.star,
-                                iconColor: goldIconColor(context)),
-                          // The tier's upgrade material, paid only for a
-                          // full clear (the completion bonus).
-                          if (completionMaterial != null)
-                            chip(
-                                '${_range(zone.completionMinMaterials, zone.completionMaxMaterials)} '
-                                '${completionMaterial.name} on clear',
-                                leading: Image.asset(completionMaterial.image,
-                                    width: 16,
-                                    height: 16,
-                                    filterQuality: FilterQuality.none,
-                                    errorBuilder: (_, __, ___) =>
-                                        const SizedBox(width: 16))),
                         ],
                       ),
+                      // The completion bonus only, paid for a full clear;
+                      // enemy rewards come on top and aren't counted here.
+                      // One label covers the row so each chip stays short.
+                      if (zone.completionMaxGold > 0 ||
+                          zone.completionExp > 0 ||
+                          completionMaterial != null) ...[
+                        const SizedBox(height: 12),
+                        Text('Clear reward',
+                            style:
+                                QvType.small.copyWith(color: muted, height: 1)),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (zone.completionMaxGold > 0)
+                              chip(
+                                  '${_range(zone.completionMinGold, zone.completionMaxGold)} gold',
+                                  icon: GameIcons.goldCoin,
+                                  iconColor: goldIconColor(context)),
+                            if (zone.completionExp > 0)
+                              chip('${zone.completionExp} exp',
+                                  icon: GameIcons.star,
+                                  iconColor: goldIconColor(context)),
+                            if (completionMaterial != null)
+                              chip(
+                                  '${_range(zone.completionMinMaterials, zone.completionMaxMaterials)} '
+                                  '${completionMaterial.name}',
+                                  leading: Image.asset(completionMaterial.image,
+                                      width: 16,
+                                      height: 16,
+                                      filterQuality: FilterQuality.none,
+                                      errorBuilder: (_, __, ___) =>
+                                          const SizedBox(width: 16))),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
