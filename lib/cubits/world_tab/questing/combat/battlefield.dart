@@ -21,6 +21,9 @@ import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/combat_effect_info.dart';
+import 'package:questvale/combat_events/combat_log.dart';
+import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/combat_log_sheet.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/away_recap_sheet.dart';
 import 'package:questvale/widgets/qv_shield_bar.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/player_effects.dart';
@@ -81,9 +84,15 @@ class _BattlefieldState extends State<Battlefield> {
     if (recap == null || !TickerMode.valuesOf(context).enabled) return;
     final cubit = context.read<CombatCubit>();
     cubit.recapOpened(recap);
-    await showAwayRecapSheet(context, recap);
+    await showAwayRecapSheet(context, recap, onSeeLog: _seeLog(context));
     await cubit.recapClosed(recap);
   }
+
+  // "See full log" while the combat log is shown (developer mode).
+  VoidCallback? _seeLog(BuildContext context) =>
+      combatLogVisible(developerMode: context.read<DeveloperModeCubit>().state)
+          ? () => showCombatLogSheet(context)
+          : null;
 
   // Whether the fight was on screen at the last tick: coming back to the
   // tab reloads, so what happened meanwhile opens as a recap.
@@ -296,14 +305,37 @@ class _BattlefieldState extends State<Battlefield> {
                   height: 44,
                   buttonColor: ButtonColor.surface,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  onTap: () =>
-                      showAwayRecapSheet(context, combatState.lastRecap!),
+                  onTap: () => showAwayRecapSheet(
+                      context, combatState.lastRecap!,
+                      onSeeLog: _seeLog(context)),
                   child: Center(
                     child: Text('While away',
                         style: QvType.body.copyWith(
                             color: Theme.of(context).colorScheme.onSurface,
                             height: 1)),
                   ),
+                ),
+              ),
+            ),
+          // The combat log, a playtest tool (developer mode; see
+          // combat_log.dart).
+          if (combatLogVisible(
+                  developerMode: context.watch<DeveloperModeCubit>().state) &&
+              combatState.status != CombatStatus.complete)
+            Positioned(
+              top: 4,
+              left: 12,
+              child: QvButton(
+                width: 52,
+                height: 44,
+                buttonColor: ButtonColor.surface,
+                padding: EdgeInsets.zero,
+                onTap: () => showCombatLogSheet(context),
+                child: Center(
+                  child: Text('Log',
+                      style: QvType.body.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          height: 1)),
                 ),
               ),
             ),
