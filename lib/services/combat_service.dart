@@ -21,6 +21,7 @@ import 'package:questvale/services/class_resource_resolver.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/services/mote_service.dart';
+import 'package:questvale/services/rage_service.dart';
 import 'package:questvale/services/reaction_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -69,7 +70,7 @@ class DamageResolution {
 // whether to reload combat state or surface a blocked-cast reason. Real UI
 // for the blocked reasons is its own pass (see the Skill System Foundations
 // ticket) — for now a block just means "nothing happened."
-enum SkillCastBlockReason { insufficientAp, onCooldown, noMotes }
+enum SkillCastBlockReason { insufficientAp, onCooldown, noMotes, noRage }
 
 class SkillCastResult {
   final bool wasCast;
@@ -95,6 +96,8 @@ class SkillCastResult {
       wasCast: false, blockReason: SkillCastBlockReason.onCooldown);
   static const noMotes = SkillCastResult._(
       wasCast: false, blockReason: SkillCastBlockReason.noMotes);
+  static const noRage = SkillCastResult._(
+      wasCast: false, blockReason: SkillCastBlockReason.noRage);
 }
 
 // Everything CombatService.castSkill resolved before handing control to the
@@ -134,6 +137,15 @@ class SkillCastContext {
     return result is MoteClassResourceResult
         ? result.moteResult
         : MoteInteractionResult.none;
+  }
+
+  // What a Warrior cast took from the Rage bar (none for other classes and
+  // for Rage-free skills). Spend-all finishers scale off rageSpent.spent.
+  RageSpend get rageSpent {
+    final result = resourceResult;
+    return result is RageClassResourceResult
+        ? result.rageSpend
+        : RageSpend.none;
   }
 }
 
@@ -229,6 +241,14 @@ class CombatService {
       final motes = await characterRepository.getMageMotes(character.id);
       if (!MoteService.meetsMoteRequirement(skillData, motes)) {
         return SkillCastResult.noMotes;
+      }
+    }
+    // Rage prices (fixed or spend-all minimum) likewise.
+    if (character.characterClass == CharacterClass.warrior &&
+        !skillData.rageCost.isNone) {
+      final rage = await characterRepository.getWarriorRage(character.id);
+      if (!RageService.canPay(skillData.rageCost, rage.rage)) {
+        return SkillCastResult.noRage;
       }
     }
 

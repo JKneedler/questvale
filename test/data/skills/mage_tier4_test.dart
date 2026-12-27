@@ -36,7 +36,9 @@ void main() {
 
   group('Tier 4 data', () {
     test('3 actives and 3 passives open at level 60, cap 6', () {
-      final tier4 = gameData.skills.where((s) => s.tier == 4).toList();
+      final tier4 = gameData.skills
+          .where((s) => s.characterClass == CharacterClass.mage && s.tier == 4)
+          .toList();
       expect(tier4.where((s) => s.type == SkillType.active), hasLength(3));
       expect(tier4.where((s) => s.type == SkillType.passive), hasLength(3));
       expect(SkillProgressionService.requiredLevelForTier(4), 60);

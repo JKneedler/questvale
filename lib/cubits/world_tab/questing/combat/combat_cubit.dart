@@ -155,6 +155,12 @@ class CombatCubit extends Cubit<CombatState> {
       enemyDataFor: combatService.enemyDataFor,
       hooks: hooks,
     );
+    final nextAttackResource = EnemyAttackSchedulingService.nextAttackResource(
+      attackTimersByEnemyId: reconciliation.attackTimersByEnemyId,
+      enemies: enemies,
+      enemyDataFor: combatService.enemyDataFor,
+      hooks: hooks,
+    );
     final enemyStatuses = <String, List<StatusEffectInstance>>{
       for (final enemy in enemies)
         enemy.id: await statusEffectService.statusEffectRepository
@@ -181,6 +187,7 @@ class CombatCubit extends Cubit<CombatState> {
         target: SkillTarget.none,
         attackTimers: reconciliation.attackTimersByEnemyId,
         nextAttackDamage: nextAttackDamage,
+        nextAttackResource: nextAttackResource,
         skillCooldowns: skillCooldowns,
         enemyStatuses: enemyStatuses,
         lastEnemyDamageTaken:

@@ -46,7 +46,9 @@ void main() {
 
   group('Tier 2 data (vault: Mage skill tree)', () {
     test('every Tier 2 skill opens at level 20', () {
-      final tier2 = gameData.skills.where((s) => s.tier == 2).toList();
+      final tier2 = gameData.skills
+          .where((s) => s.characterClass == CharacterClass.mage && s.tier == 2)
+          .toList();
       expect(tier2.map((s) => s.id).toSet(), {
         'mage-2-frostfire_spark',
         'mage-2-flame_surge',

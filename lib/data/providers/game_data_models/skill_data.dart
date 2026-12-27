@@ -107,6 +107,35 @@ class MoteRequirement {
   String toString() => 'MoteRequirement(fire: $fire, ice: $ice)';
 }
 
+// A Warrior skill's Rage price (vault: Warrior skill tree, "Spending
+// Rage"): a fixed [amount] ("rage": {"cost": 30}), or spend-all with a
+// minimum ("rage": {"all": true, "min": 50}) for the finishers. A skill the
+// bar can't pay for is refused before AP is spent.
+class RageCost {
+  final int amount;
+  final bool spendAll;
+
+  const RageCost({this.amount = 0, this.spendAll = false});
+
+  static const none = RageCost();
+
+  bool get isNone => amount <= 0 && !spendAll;
+
+  // The Rage the bar must hold to cast.
+  int get minimum => amount;
+
+  factory RageCost.fromJson(Map<String, dynamic> json) {
+    final all = json['all'] as bool? ?? false;
+    return RageCost(
+      amount: (all ? json['min'] : json['cost']) as int? ?? 0,
+      spendAll: all,
+    );
+  }
+
+  @override
+  String toString() => 'RageCost(amount: $amount, spendAll: $spendAll)';
+}
+
 // What a single numeric knob on a skill actually does — see the Skill
 // System Foundations ticket, subtask 6. Replaces the old fixed
 // primaryBaseValue/secondaryBaseValue pair, which was already straining
@@ -220,6 +249,8 @@ class SkillData {
   // name and what it adds, shown on the skill tree. Null until written.
   final String? masteryName;
   final String? masteryDescription;
+  // Warrior skills: what the cast takes from the Rage bar.
+  final RageCost rageCost;
 
   const SkillData({
     required this.id,
@@ -239,6 +270,7 @@ class SkillData {
     this.declaredMoteRequirement = MoteRequirement.none,
     this.masteryName,
     this.masteryDescription,
+    this.rageCost = RageCost.none,
   });
 
   // The gate a cast must pass. A declared one wins; otherwise a spender
@@ -353,6 +385,9 @@ class SkillData {
           : MoteRequirement.none,
       masteryName: json['masteryName'] as String?,
       masteryDescription: json['masteryDescription'] as String?,
+      rageCost: json['rage'] != null
+          ? RageCost.fromJson(json['rage'] as Map<String, dynamic>)
+          : RageCost.none,
     );
   }
 }

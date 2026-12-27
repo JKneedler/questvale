@@ -41,8 +41,10 @@ void main() {
 
   test('every Tier 1 and Tier 2 active has its Mastery written', () async {
     final gameData = await GameData.load();
-    final actives = gameData.skills.where(
-        (s) => s.type == SkillType.active && (s.tier == 1 || s.tier == 2));
+    final actives = gameData.skills.where((s) =>
+        s.characterClass == CharacterClass.mage &&
+        s.type == SkillType.active &&
+        (s.tier == 1 || s.tier == 2));
     for (final s in actives) {
       expect(s.masteryName, isNotNull, reason: s.id);
       expect(s.masteryDescription, isNotNull, reason: s.id);

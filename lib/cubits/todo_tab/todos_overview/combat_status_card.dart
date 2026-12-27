@@ -10,6 +10,8 @@ import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.da
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
+import 'package:questvale/widgets/qv_rage_bar.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -112,6 +114,7 @@ class _CombatStatusCardState extends State<CombatStatusCard> {
                   child: _Vitals(
                     character: character,
                     mageMotes: state.mageMotes,
+                    warriorRage: state.warriorRage,
                     isExpanded: isExpanded,
                   ),
                 ),
@@ -429,10 +432,12 @@ class _EnemyCard extends StatelessWidget {
 class _Vitals extends StatelessWidget {
   final Character character;
   final MageMotes? mageMotes;
+  final WarriorRage? warriorRage;
   final bool isExpanded;
   const _Vitals({
     required this.character,
     required this.mageMotes,
+    this.warriorRage,
     required this.isExpanded,
   });
 
@@ -448,6 +453,8 @@ class _Vitals extends StatelessWidget {
     final expForNextLevel = LevelingService.expForLevel(character.level);
     final motes =
         character.characterClass == CharacterClass.mage ? mageMotes : null;
+    final rage =
+        character.characterClass == CharacterClass.warrior ? warriorRage : null;
     // Room for a raised box's lip and shadow under its content.
     final depth = (style.lip + style.shadow) * style.px;
 
@@ -566,6 +573,13 @@ class _Vitals extends StatelessWidget {
                 ),
               ),
             ),
+            if (rage != null) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: QvRageBar(rage: rage, height: _barHeight),
+              ),
+            ],
             if (motes != null) ...[
               const SizedBox(width: 10),
               Expanded(

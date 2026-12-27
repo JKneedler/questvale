@@ -132,12 +132,18 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
           .getSkillCooldownsForCharacter(character.id);
     }
 
+    // Read after the reconcile: hits taken while away fill the Rage bar.
+    final warriorRage = character.characterClass == CharacterClass.warrior
+        ? await characterRepository.getWarriorRage(character.id)
+        : null;
+
     if (!isClosed) {
       emit(
         TodosOverviewState(
           character: reconciledCharacter,
           characterStats: stats,
           mageMotes: mageMotes,
+          warriorRage: warriorRage,
           todos: todos,
           availableTags: availableTags
               .map((tag) => Tag(
@@ -332,6 +338,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       character: state.character,
       characterStats: state.characterStats,
       mageMotes: state.mageMotes,
+      warriorRage: state.warriorRage,
       todos: state.todos,
       availableTags: state.availableTags,
       filter: filter,

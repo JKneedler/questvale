@@ -55,6 +55,10 @@ class CombatState extends Equatable {
   // Enemy.id: the number its nameplate shows (B10).
   final Map<String, int> nextAttackDamage;
 
+  // What each enemy's next attack would give the player's class resource
+  // (the Warrior's "+N Rage"), keyed by Enemy.id. Empty for other classes.
+  final Map<String, int> nextAttackResource;
+
   // Real skill-cooldown timers for this encounter, keyed by skill id
   // (BaseActiveSkill.id / SkillData.id, which are the same string — see
   // CombatService.buildCooldownTimer's payload) — reloaded alongside
@@ -85,6 +89,7 @@ class CombatState extends Equatable {
     this.targetingSkill,
     this.attackTimers = const {},
     this.nextAttackDamage = const {},
+    this.nextAttackResource = const {},
     this.skillCooldowns = const {},
     this.lastEnemyDamageTaken,
     this.enemyStatuses = const {},
@@ -109,6 +114,7 @@ class CombatState extends Equatable {
     BaseActiveSkill? targetingSkill,
     Map<String, ScheduledTimer>? attackTimers,
     Map<String, int>? nextAttackDamage,
+    Map<String, int>? nextAttackResource,
     Map<String, ScheduledTimer>? skillCooldowns,
     int? lastEnemyDamageTaken,
     Map<String, List<StatusEffectInstance>>? enemyStatuses,
@@ -122,6 +128,7 @@ class CombatState extends Equatable {
         targetingSkill: targetingSkill ?? this.targetingSkill,
         attackTimers: attackTimers ?? this.attackTimers,
         nextAttackDamage: nextAttackDamage ?? this.nextAttackDamage,
+        nextAttackResource: nextAttackResource ?? this.nextAttackResource,
         skillCooldowns: skillCooldowns ?? this.skillCooldowns,
         lastEnemyDamageTaken: lastEnemyDamageTaken,
         enemyStatuses: enemyStatuses ?? this.enemyStatuses,
@@ -137,6 +144,7 @@ class CombatState extends Equatable {
         targetingSkill,
         attackTimers,
         nextAttackDamage,
+        nextAttackResource,
         skillCooldowns,
         lastEnemyDamageTaken,
         enemyStatuses,

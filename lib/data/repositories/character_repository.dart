@@ -5,6 +5,7 @@ import 'package:questvale/data/models/character_stats.dart';
 import 'package:questvale/data/models/character_summary.dart';
 import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/models/todo_tag.dart';
 import 'package:questvale/data/models/character_material.dart';
@@ -217,6 +218,8 @@ class CharacterRepository {
             CharacterStats.characterIdColumnName, me);
         await deleteWhere(
             MageMotes.mageMotesTableName, MageMotes.characterIdColumnName, me);
+        await deleteWhere(
+            WarriorRage.tableName, WarriorRage.characterIdColumnName, me);
         await deleteWhere(CharacterMaterial.tableName,
             CharacterMaterial.characterIdColumnName, me);
         await deleteWhere(
@@ -489,6 +492,31 @@ class CharacterRepository {
       where: '${MageMotes.characterIdColumnName} = ?',
       whereArgs: [motes.characterId],
     );
+  }
+
+  // WARRIOR RAGE METHODS
+  // Lazily created on first read, like getMageMotes: no row means 0 Rage.
+  Future<WarriorRage> getWarriorRage(String characterId) async {
+    final maps = await db.query(
+      WarriorRage.tableName,
+      where: '${WarriorRage.characterIdColumnName} = ?',
+      whereArgs: [characterId],
+      limit: 1,
+    );
+    if (maps.isEmpty) {
+      final rage = WarriorRage(characterId: characterId);
+      await db.insert(WarriorRage.tableName, rage.toMap());
+      return rage;
+    }
+    return WarriorRage(
+      characterId: characterId,
+      rage: maps[0][WarriorRage.rageColumnName] as int? ?? 0,
+    );
+  }
+
+  Future<void> updateWarriorRage(WarriorRage rage) async {
+    await db.insert(WarriorRage.tableName, rage.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> insertCharacterSkill(CharacterSkill skill) async {

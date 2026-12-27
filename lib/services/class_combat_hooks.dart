@@ -11,6 +11,9 @@ class PlayerHitEvent {
   final Character character;
   final String encounterId;
   final int damageTaken;
+  // The attack's raw size: before damage reduction, Armor/resist, block and
+  // the shield (Rage and retaliation measure this).
+  final int rawDamage;
   // How much the player's shield soaked, and whether that used it up.
   final int shieldAbsorbed;
   final bool shieldBroke;
@@ -20,6 +23,7 @@ class PlayerHitEvent {
     required this.character,
     required this.encounterId,
     this.damageTaken = 0,
+    this.rawDamage = 0,
     this.shieldAbsorbed = 0,
     this.shieldBroke = false,
   });
@@ -57,6 +61,16 @@ class ClassCombatHooks {
   Future<PlayerHitOutcome> onPlayerHit(
           CombatService combat, PlayerHitEvent event) async =>
       PlayerHitOutcome.none;
+
+  // An enemy's DoT ticked on the player for [rawTick] (its size before
+  // Armor/resist and the shield). The Warrior gains Rage from it.
+  Future<void> onPlayerDotTick(
+      StatusEffectService statuses, String characterId, int rawTick) async {}
+
+  // What an enemy attack of [rawDamage] would give the player's class
+  // resource, for the nameplate preview ("+N Rage"). Null when the class
+  // has nothing to show.
+  int? resourcePreviewForAttack(int rawDamage) => null;
 
   // Extra +% on the player's DoT ticks of [type] landing on an enemy now
   // (Hearthfire: per banked Fire mote). Read at tick time.

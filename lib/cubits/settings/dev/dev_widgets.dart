@@ -70,6 +70,7 @@ class DevLabel extends StatelessWidget {
 }
 
 /// A small − value + control. Buttons outside [min]–[max] are dimmed.
+/// [step] is how far one tap moves (clamped to the range).
 /// Tap targets are 44pt even though the drawn buttons are smaller.
 class DevStepper extends StatelessWidget {
   final int value;
@@ -78,6 +79,7 @@ class DevStepper extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final String Function(int value)? label;
   final double valueWidth;
+  final int step;
 
   const DevStepper({
     super.key,
@@ -87,13 +89,15 @@ class DevStepper extends StatelessWidget {
     required this.onChanged,
     this.label,
     this.valueWidth = 36,
+    this.step = 1,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    Widget step(String glyph, int to) {
-      final enabled = to >= min && to <= max;
+    Widget button(String glyph, int target) {
+      final to = target.clamp(min, max).toInt();
+      final enabled = to != value && to >= min && to <= max;
       return SizedBox(
         width: 44,
         height: 44,
@@ -118,7 +122,7 @@ class DevStepper extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        step('-', value - 1),
+        button('-', value - step),
         SizedBox(
           width: valueWidth,
           child: Text(
@@ -127,7 +131,7 @@ class DevStepper extends StatelessWidget {
             style: QvType.body.copyWith(color: colorScheme.onSurface),
           ),
         ),
-        step('+', value + 1),
+        button('+', value + step),
       ],
     );
   }

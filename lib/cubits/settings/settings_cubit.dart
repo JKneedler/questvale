@@ -13,6 +13,7 @@ import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/character_stats.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -455,6 +456,10 @@ class SettingsCubit extends Cubit<SettingsState> {
     if (updated.characterClass == CharacterClass.mage) {
       await characterRepository
           .updateMageMotes(MageMotes(characterId: updated.id));
+    }
+    if (updated.characterClass == CharacterClass.warrior) {
+      await characterRepository
+          .updateWarriorRage(WarriorRage(characterId: updated.id));
     }
 
     // Re-equip a starter weapon rather than leaving the reset character

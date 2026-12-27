@@ -22,11 +22,12 @@ import 'package:questvale/data/models/todo_tag.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/models/character_tag.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 29;
+  static const version = 30;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -45,6 +46,7 @@ class QuestvaleDB {
     await db.execute(Character.createTableSQL);
     await db.execute(CharacterStats.createTableSQL);
     await db.execute(MageMotes.createTableSQL);
+    await db.execute(WarriorRage.createTableSQL);
     await db.execute(CharacterSkill.createTableSQL);
     await db.execute(Quest.createTableSQL);
     await db.execute(Encounter.createTableSQL);
@@ -284,6 +286,18 @@ class QuestvaleDB {
       // Developer test kit (QUES-33): the No cooldowns toggle.
       await migrateNoCooldowns(db);
     }
+    if (oldVersion < 30) {
+      // The Warrior (C7): its Rage table.
+      await migrateWarriorRage(db);
+    }
+  }
+
+  // Version 30 (C7). IF NOT EXISTS, so running it twice is harmless. No
+  // rows are seeded: a Warrior's row is created with the character, or
+  // lazily on first read.
+  static Future<void> migrateWarriorRage(DatabaseExecutor db) async {
+    await db.execute(WarriorRage.createTableSQL
+        .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
   }
 
   // Version 29 (QUES-33). Checks first, so running it twice is harmless.

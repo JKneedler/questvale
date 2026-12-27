@@ -741,5 +741,19 @@
         "statModifierType": 38
       }
     ]
+  },
+  {
+    "id": "warrior-1-slash",
+    "class": 0,
+    "tier": 1,
+    "name": "Slash",
+    "description": "Cuts at a single enemy, dealing x% Physical damage. The class's always-ready basic attack: no cooldown, no Rage.",
+    "iconPath": "images/skills/warrior_slash.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 0,
+    "targetingType": 1,
+    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }]
   }
 ]

@@ -10,6 +10,7 @@ import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/data/skills/scorch.dart';
@@ -189,6 +190,24 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
                   onChanged: (ice) => _edit(() async {
                     final saved = await widget.service.setMotes(_characterId,
                         fire: motes.fireMotes, ice: ice, cap: cap);
+                    return saved == null ? CombatEditorService.notTest : null;
+                  }),
+                )),
+          ]),
+        ],
+        if (player.warriorRage != null) ...[
+          DevLabel('Rage · ${player.warriorRage!.rage} / ${WarriorRage.cap}'),
+          DevWell(children: [
+            _row(
+                'Rage',
+                DevStepper(
+                  value: player.warriorRage!.rage,
+                  min: 0,
+                  max: WarriorRage.cap,
+                  step: 10,
+                  onChanged: (rage) => _edit(() async {
+                    final saved =
+                        await widget.service.setRage(_characterId, rage);
                     return saved == null ? CombatEditorService.notTest : null;
                   }),
                 )),

@@ -34,7 +34,9 @@ void main() {
 
   group('Tier 3 data', () {
     test('eight skills open at level 40, actives with Masteries', () {
-      final tier3 = gameData.skills.where((s) => s.tier == 3).toList();
+      final tier3 = gameData.skills
+          .where((s) => s.characterClass == CharacterClass.mage && s.tier == 3)
+          .toList();
       expect(tier3, hasLength(8));
       expect(SkillProgressionService.requiredLevelForTier(3), 40);
       for (final s in tier3.where((s) => s.type == SkillType.active)) {

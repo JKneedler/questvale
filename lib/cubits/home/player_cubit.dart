@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_state.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
@@ -66,6 +67,10 @@ class PlayerCubit extends Cubit<PlayerState> {
     final MageMotes? mageMotes = character.characterClass == CharacterClass.mage
         ? await characterRepository.getMageMotes(character.id)
         : null;
+    final WarriorRage? warriorRage =
+        character.characterClass == CharacterClass.warrior
+            ? await characterRepository.getWarriorRage(character.id)
+            : null;
     // Developer free casting and No cooldowns: always off on a real
     // character.
     final devFlags = await devRepository.getFlags(character.id);
@@ -75,6 +80,7 @@ class PlayerCubit extends Cubit<PlayerState> {
           playerSkills: playerSkills,
           playerCombatStats: playerCombatStats,
           mageMotes: mageMotes,
+          warriorRage: warriorRage,
           freeCasting: devFlags.freeCasting,
           noCooldowns: devFlags.noCooldowns));
     }
