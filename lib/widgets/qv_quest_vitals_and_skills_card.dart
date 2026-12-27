@@ -74,6 +74,7 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
         skill: combatState.targetingSkill!,
         combatState: combatState,
         actionPoints: character.actionPoints,
+        freeCasting: context.watch<PlayerCubit>().state.freeCasting,
         motes: mageMotes,
       );
     } else if (chestRarity != null) {
@@ -125,6 +126,10 @@ class _NormalContent extends StatelessWidget {
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     final maxHealth =
         context.watch<PlayerCubit>().state.playerCombatStats?.maxHealth ?? 0;
+    final playerState = context.watch<PlayerCubit>().state;
+    final freeCasting = playerState.freeCasting;
+    int costOf(BaseActiveSkill skill) =>
+        playerState.apCostOf(skill.data.apCost ?? 0);
     final combatState = this.combatState;
     final motes = mageMotes;
     final skills = [
@@ -208,7 +213,9 @@ class _NormalContent extends StatelessWidget {
               compact: true,
               padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
               child: Text(
-                '${character.actionPoints}/${context.read<GameData>().balance.apHoldingHardCap} AP',
+                freeCasting
+                    ? 'Free casting'
+                    : '${character.actionPoints}/${context.read<GameData>().balance.apHoldingHardCap} AP',
                 style: QvType.body
                     .copyWith(color: colorScheme.onPrimary, height: 1),
               ),
@@ -233,16 +240,16 @@ class _NormalContent extends StatelessWidget {
                       darkened: (combatState.status ==
                                   CombatStatus.targetingSkill &&
                               combatState.targetingSkill?.id != skill.id) ||
-                          (skill.data.apCost ?? 0) > character.actionPoints ||
+                          costOf(skill) > character.actionPoints ||
                           !MoteService.meetsMoteRequirement(skill.data, motes),
                       cooldownTimer: combatState.skillCooldownFor(skill),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${skill.data.apCost ?? 0} AP',
+                      freeCasting ? 'Free' : '${skill.data.apCost ?? 0} AP',
                       style: QvType.small.copyWith(
                         height: 1,
-                        color: (skill.data.apCost ?? 0) > character.actionPoints
+                        color: costOf(skill) > character.actionPoints
                             ? colorScheme.error
                             : muted,
                       ),
@@ -319,6 +326,7 @@ class _SkillContent extends StatefulWidget {
   final BaseActiveSkill skill;
   final CombatState combatState;
   final int actionPoints;
+  final bool freeCasting;
   final MageMotes? motes;
 
   const _SkillContent({
@@ -326,6 +334,7 @@ class _SkillContent extends StatefulWidget {
     required this.skill,
     required this.combatState,
     required this.actionPoints,
+    this.freeCasting = false,
     required this.motes,
   });
 
@@ -385,7 +394,7 @@ class _SkillContentState extends State<_SkillContent> {
     if (stats == null) return const SizedBox.shrink();
 
     final skill = widget.skill;
-    final cost = skill.data.apCost ?? 0;
+    final cost = widget.freeCasting ? 0 : skill.data.apCost ?? 0;
     final left =
         widget.combatState.skillCooldownFor(skill)?.remainingAt(Clock.now());
     final onCooldown = left != null && left > Duration.zero;

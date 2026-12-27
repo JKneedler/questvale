@@ -6,6 +6,9 @@ import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/character_select/new_character_page.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
 import 'package:questvale/cubits/settings/dev/time_skip_sheet.dart';
+import 'package:questvale/cubits/settings/dev/character_setup_sheets.dart';
+import 'package:questvale/cubits/settings/dev/dev_widgets.dart';
+import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
@@ -36,6 +39,7 @@ class AccountView extends StatelessWidget {
     final developerMode = context.watch<DeveloperModeCubit>().state;
     final activeState = context.watch<ActiveCharacterCubit>().state;
     final isTest = activeState.activeIsTest;
+    final freeCasting = context.watch<PlayerCubit>().state.freeCasting;
 
     void confirm({
       required String title,
@@ -152,6 +156,45 @@ class AccountView extends StatelessWidget {
                     label: 'Dev · Character',
                     children: [
                       _Row(
+                        label: 'Set level',
+                        value: 'LVL ${character.level}',
+                        chevron: true,
+                        onTap: () => showDevSheet(
+                            context,
+                            BlocProvider.value(
+                                value: cubit, child: const SetLevelSheet())),
+                      ),
+                      _Row(
+                        label: 'Skills',
+                        value: '${character.skills.length} owned',
+                        chevron: true,
+                        onTap: () => showDevSheet(
+                            context,
+                            BlocProvider.value(
+                                value: cubit, child: const SkillsSheet())),
+                      ),
+                      _Row(
+                        label: 'Refill AP and health',
+                        value: '${character.actionPoints} AP',
+                        onTap: run(
+                            cubit.refill,
+                            (_, after) =>
+                                'Now ${after.actionPoints} AP and full health'),
+                      ),
+                      _Row(
+                        label: 'Free casting',
+                        value: freeCasting ? 'On' : 'Off',
+                        onTap: () async {
+                          await cubit.setFreeCasting(!freeCasting);
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              freeCasting
+                                  ? 'Skills cost AP again'
+                                  : 'Skills cost no AP');
+                        },
+                      ),
+                      _Row(
                         label: 'Add 500 gold',
                         value: '${character.gold} gold',
                         onTap: run(() => cubit.addGold(500),
@@ -168,47 +211,6 @@ class AccountView extends StatelessWidget {
                                   ? 'No upgrade material'
                                   : 'Added 20 $name');
                         },
-                      ),
-                      _Row(
-                        label: 'Add 10 AP',
-                        value: '${character.actionPoints} AP',
-                        onTap: run(() => cubit.addAp(10),
-                            (_, after) => 'Now ${after.actionPoints} AP'),
-                      ),
-                      _Row(
-                        label: 'Reset AP and daily AP to 0',
-                        onTap: run(cubit.resetAp, (_, __) => 'AP reset to 0'),
-                      ),
-                      _Row(
-                        label: 'Level up',
-                        value: 'LVL ${character.level}',
-                        onTap: run(
-                          cubit.levelUp,
-                          (before, after) => after.level > before.level
-                              ? 'Now level ${after.level}'
-                              : 'Level unchanged',
-                        ),
-                      ),
-                      _Row(
-                        label: 'Unlock next skill',
-                        value: '${character.skillPoints} pts',
-                        onTap: run(
-                          cubit.unlockNextSkill,
-                          (before, after) =>
-                              after.skills.length > before.skills.length
-                                  ? 'Skill unlocked'
-                                  : 'Nothing to unlock',
-                        ),
-                      ),
-                      _Row(
-                        label: 'Upgrade first owned skill',
-                        onTap: run(
-                          cubit.upgradeFirstSkill,
-                          (before, after) =>
-                              after.skillPoints < before.skillPoints
-                                  ? 'Skill upgraded'
-                                  : 'Nothing to upgrade',
-                        ),
                       ),
                       _Row(
                         label: 'Add 50 Mastery AP to every skill',

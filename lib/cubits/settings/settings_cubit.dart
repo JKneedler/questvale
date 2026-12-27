@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
@@ -24,8 +23,9 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/todo_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
-import 'package:questvale/services/leveling_service.dart';
-import 'package:questvale/services/skill_progression_service.dart';
+import 'package:questvale/services/dev_character_service.dart';
+import 'package:questvale/data/repositories/dev_repository.dart';
+import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -139,84 +139,70 @@ class SettingsCubit extends Cubit<SettingsState> {
     return material.name;
   }
 
-  Future<void> resetAp() async {
+  // Developer character setup (vault: Account Page, "Character setup and
+  // free casting"). Test characters only.
+  int _maxHealthAt(Character character) => PlayerCombatStats(
+        playerLevel: character.level,
+        characterClass: character.characterClass,
+        equipments: character.equippedEquipmentList,
+        passiveModifiers:
+            playerCubit.skillService.passiveModifiersFor(character),
+      ).maxHealth;
+
+  Future<void> setLevel(int level) async {
     if (!isTestCharacter) return;
+    final levelled = DevCharacterService.withLevel(state.character, level);
     final updated = await characterRepository.updateCharacter(
-      state.character.copyWith(actionPoints: 0, dailyApEarned: 0),
+        levelled.copyWith(currentHealth: _maxHealthAt(levelled)));
+    emit(state.copyWith(character: updated));
+    await playerCubit.loadCharacter();
+  }
+
+  // The class's skills, in skill-tree order.
+  List<SkillData> get classSkills => gameData.skills
+      .where((s) => s.characterClass == state.character.characterClass)
+      .toList();
+
+  Future<void> setSkill(String skillId,
+      {required int level, required bool mastered, required int tokens}) async {
+    if (!isTestCharacter) return;
+    final updated = await DevCharacterService(db: db).setSkill(
+      state.character,
+      skillId: skillId,
+      level: level,
+      mastered: mastered,
+      tokens: tokens,
+      isStarter: state.character.characterClass.starterSkillId == skillId,
     );
     emit(state.copyWith(character: updated));
     await playerCubit.loadCharacter();
   }
 
-  // Leaves dailyApEarned alone, so testing doesn't use up the day's AP.
-  Future<void> addAp(int amount) async {
+  Future<void> masterAllSkills() async {
     if (!isTestCharacter) return;
-    final updated = await characterRepository.updateCharacter(
-      state.character
-          .copyWith(actionPoints: state.character.actionPoints + amount),
-    );
+    final updated = await DevCharacterService(db: db)
+        .masterAll(state.character, classSkills.map((s) => s.id));
     emit(state.copyWith(character: updated));
     await playerCubit.loadCharacter();
   }
 
-  // Grants exactly enough exp to cross the next level threshold — a
-  // minimal call site for LevelingService (see the Skills UI ticket's
-  // subtask 1) so a level-up (and its Skill Point) can be triggered on
-  // demand instead of needing a real encounter reward.
-  Future<void> levelUp() async {
+  // AP to its cap and health to full. Leaves dailyApEarned alone, so
+  // testing doesn't use up the day's AP.
+  Future<void> refill() async {
     if (!isTestCharacter) return;
     final character = state.character;
-    final expNeeded =
-        LevelingService.expForLevel(character.level) - character.currentExp;
-    final levelUpResult = LevelingService.applyExp(
-      level: character.level,
-      currentExp: character.currentExp,
-      expGained: expNeeded,
-    );
-    final updated = await characterRepository.updateCharacter(
-      character.copyWith(
-        level: levelUpResult.level,
-        currentExp: levelUpResult.currentExp,
-        skillPoints: character.skillPoints + levelUpResult.skillPointsGained,
-      ),
-    );
+    final updated =
+        await characterRepository.updateCharacter(character.copyWith(
+      actionPoints: gameData.balance.apHoldingHardCap,
+      currentHealth: _maxHealthAt(character),
+    ));
     emit(state.copyWith(character: updated));
     await playerCubit.loadCharacter();
   }
 
-  // Minimal call site for SkillProgressionService — see the Skills UI
-  // ticket's subtask 2, which is deliberately UI-less (the real Skills
-  // Gear-Up screen is subtask 3). Picks the first not-yet-owned skill in
-  // game-data declaration order, a no-op if every skill is already owned
-  // or the next one is tier-locked/unaffordable.
-  Future<void> unlockNextSkill() async {
+  Future<void> setFreeCasting(bool on) async {
     if (!isTestCharacter) return;
-    final skillProgressionService =
-        SkillProgressionService(db: db, gameData: gameData);
-    final character = state.character;
-    final nextSkill = gameData.skills.firstWhereOrNull(
-        (skill) => !character.skills.any((owned) => owned.skillId == skill.id));
-    if (nextSkill == null) return;
-    await skillProgressionService.unlockSkill(
-        character: character, skillId: nextSkill.id);
-    final updated = await characterRepository.getCharacterById(character.id);
-    emit(state.copyWith(character: updated));
-    await playerCubit.loadCharacter();
-  }
-
-  // Same minimal-call-site reasoning as unlockNextSkill — upgrades
-  // whichever owned skill happens to be first, a no-op if the character
-  // owns nothing yet or has no Skill Points left.
-  Future<void> upgradeFirstSkill() async {
-    if (!isTestCharacter) return;
-    final skillProgressionService =
-        SkillProgressionService(db: db, gameData: gameData);
-    final character = state.character;
-    if (character.skills.isEmpty) return;
-    await skillProgressionService.upgradeSkill(
-        character: character, skillId: character.skills.first.skillId);
-    final updated = await characterRepository.getCharacterById(character.id);
-    emit(state.copyWith(character: updated));
+    await DevRepository(db: db).setFreeCasting(state.character.id, on);
     await playerCubit.loadCharacter();
   }
 

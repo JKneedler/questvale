@@ -47,25 +47,34 @@ class PlayerState extends Equatable {
   // will get their own analogous class-resource fields once those trees
   // exist, rather than this one being repurposed for them.
   final MageMotes? mageMotes;
+  // Developer test kit: skills cost no AP (vault: Account Page, "Character
+  // setup and free casting"). Only ever true on a test character.
+  final bool freeCasting;
 
   const PlayerState({
     required this.character,
     required this.playerSkills,
     required this.playerCombatStats,
     this.mageMotes,
+    this.freeCasting = false,
   });
+
+  // What casting [apCost] actually takes.
+  int apCostOf(int apCost) => freeCasting ? 0 : apCost;
 
   PlayerState copyWith({
     Character? character,
     PlayerSkills? playerSkills,
     PlayerCombatStats? playerCombatStats,
     MageMotes? mageMotes,
+    bool? freeCasting,
   }) {
     return PlayerState(
       character: character ?? this.character,
       playerSkills: playerSkills ?? this.playerSkills,
       playerCombatStats: playerCombatStats ?? this.playerCombatStats,
       mageMotes: mageMotes ?? this.mageMotes,
+      freeCasting: freeCasting ?? this.freeCasting,
     );
   }
 
@@ -75,5 +84,6 @@ class PlayerState extends Equatable {
         playerSkills,
         playerCombatStats,
         mageMotes,
+        freeCasting,
       ];
 }
