@@ -165,3 +165,47 @@ class DevWell extends StatelessWidget {
     );
   }
 }
+
+/// One choice in a developer sheet: Primary when chosen, dimmed when it
+/// can't be picked.
+class DevChoiceChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final Color? swatch;
+  final VoidCallback onTap;
+
+  const DevChoiceChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.enabled = true,
+    this.swatch,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textColor = selected ? colorScheme.onPrimary : colorScheme.onSurface;
+    return Opacity(
+      opacity: enabled || selected ? 1 : 0.4,
+      child: QvButton(
+        buttonColor:
+            selected ? ButtonColor.primary : ButtonColor.surfaceContainer,
+        onTap: enabled || selected ? onTap : null,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (swatch != null) ...[
+              Container(width: 10, height: 10, color: swatch),
+              const SizedBox(width: 6),
+            ],
+            Text(label, style: QvType.small.copyWith(color: textColor)),
+          ],
+        ),
+      ),
+    );
+  }
+}

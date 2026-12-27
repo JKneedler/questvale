@@ -343,6 +343,10 @@ class Equipment {
     return '$material ${_baseName(equipmentType, classType)}';
   }
 
+  // The item's kind as shown to the player ("Staff", "Focus", "Robe").
+  static String baseNameFor(EquipmentType type, CharacterClass cls) =>
+      _baseName(type, cls);
+
   static String _baseName(EquipmentType type, CharacterClass cls) {
     switch (type) {
       case EquipmentType.staff:

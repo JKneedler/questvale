@@ -118,6 +118,28 @@ class SettingsCubit extends Cubit<SettingsState> {
     await playerCubit.loadCharacter();
   }
 
+  // Developer gear builder: saves [item] (built by GearBuilder) to the bag,
+  // and wears it if [equip]. A ring goes on an empty ring finger first.
+  Future<void> createGear(Equipment item, {bool equip = false}) async {
+    if (!isTestCharacter) return;
+    await equipmentRepository.insertEquipment(item);
+    if (equip) {
+      final character = state.character;
+      final Character worn;
+      if (item.type.slot == EquipmentSlot.ring) {
+        worn =
+            character.equippedRing1 != null && character.equippedRing2 == null
+                ? character.copyWith(equippedRing2: item)
+                : character.copyWith(equippedRing1: item);
+      } else {
+        worn = character.copyWithEquippedForSlot(item.type.slot, item);
+      }
+      final updated = await characterRepository.updateCharacter(worn);
+      emit(state.copyWith(character: updated));
+    }
+    await playerCubit.loadCharacter();
+  }
+
   // For testing the Forge without clearing quests.
   Future<void> addGold(int amount) async {
     if (!isTestCharacter) return;
