@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/game_icons.dart';
+import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet.dart';
@@ -327,6 +328,9 @@ class _Nameplate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final resourceIsShadow =
+        context.watch<PlayerCubit>().state.character?.characterClass ==
+            CharacterClass.rogue;
     const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
@@ -425,7 +429,12 @@ class _Nameplate extends StatelessWidget {
                         .copyWith(color: colorScheme.onSurface, height: 1)),
                 if (resourcePreview != null) ...[
                   const SizedBox(width: 6),
-                  QvIcon(GameIcons.flame, size: 12, color: RAGE_COLOR),
+                  // Rage (a flame) or Shadow (a mint swatch: a sprung
+                  // trick's refill).
+                  if (resourceIsShadow)
+                    Container(width: 8, height: 8, color: SHADOW_COLOR)
+                  else
+                    QvIcon(GameIcons.flame, size: 12, color: RAGE_COLOR),
                   const SizedBox(width: 2),
                   Text('+$resourcePreview',
                       style: QvType.small
@@ -473,6 +482,9 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.deadline:
     case CombatMarkerType.rallied:
       return RAGE_COLOR;
+    // A Rogue's trick: springing it refills Shadow.
+    case CombatMarkerType.rigged:
+      return SHADOW_COLOR;
     default:
       return null;
   }
@@ -511,7 +523,11 @@ class _StatusRow extends StatelessWidget {
             label:
                 marker.markerType == CombatMarkerType.open && marker.stacks > 1
                     ? '${marker.markerType.label} ${marker.stacks}'
-                    : marker.markerType.label,
+                    // A trick shows by name ("Tripwire").
+                    : marker.markerType == CombatMarkerType.rigged
+                        ? RogueTrick.fromStacks(marker.stacks)?.label ??
+                            marker.markerType.label
+                        : marker.markerType.label,
           ),
       ],
     );

@@ -57,6 +57,8 @@ class PlayerStatModifierStats {
   final double shieldCapBonus;
   final double undyingRage;
   final double masterOfTheField;
+  final double trickDamage;
+  final double trickRefill;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -111,6 +113,8 @@ class PlayerStatModifierStats {
     this.shieldCapBonus = 0,
     this.undyingRage = 0,
     this.masterOfTheField = 0,
+    this.trickDamage = 0,
+    this.trickRefill = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -176,6 +180,8 @@ class PlayerStatModifierStats {
     double shieldCapBonus = 0;
     double undyingRage = 0;
     double masterOfTheField = 0;
+    double trickDamage = 0;
+    double trickRefill = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -345,6 +351,12 @@ class PlayerStatModifierStats {
         case StatModifierType.masterOfTheField:
           masterOfTheField += value;
           break;
+        case StatModifierType.trickDamage:
+          trickDamage += value;
+          break;
+        case StatModifierType.trickRefill:
+          trickRefill += value;
+          break;
       }
     }
 
@@ -421,6 +433,8 @@ class PlayerStatModifierStats {
       shieldCapBonus: shieldCapBonus,
       undyingRage: undyingRage,
       masterOfTheField: masterOfTheField,
+      trickDamage: trickDamage,
+      trickRefill: trickRefill,
     );
   }
 }

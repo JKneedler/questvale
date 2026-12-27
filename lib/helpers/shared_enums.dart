@@ -245,7 +245,12 @@ enum StatusEffectType {
   unbreakable,
   // Rallying Banner (Call to Arms' Mastery): every enemy that hits you is
   // left Open twice.
-  rallyingBanner;
+  rallyingBanner,
+  // Rogue self-buffs (C11), appended. Shadowstep (Tier 1): for 12h the
+  // next enemy attack on you deals 50% less (stacks 2 while that part is
+  // unused, 1 once used) and your next damaging cast gets +magnitude crit
+  // chance (0 once used). It ends when both are used.
+  shadowstep;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -267,7 +272,8 @@ enum StatusEffectType {
       this == StatusEffectType.frenzy ||
       this == StatusEffectType.aegisRebound ||
       this == StatusEffectType.unbreakable ||
-      this == StatusEffectType.rallyingBanner;
+      this == StatusEffectType.rallyingBanner ||
+      this == StatusEffectType.shadowstep;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -372,6 +378,7 @@ enum StatusEffectType {
         StatusEffectType.aegisRebound: 'Aegis Rebound',
         StatusEffectType.unbreakable: 'Unbreakable',
         StatusEffectType.rallyingBanner: 'Rallying Banner',
+        StatusEffectType.shadowstep: 'Shadowstep',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -404,5 +411,6 @@ enum StatusEffectType {
         StatusEffectType.aegisRebound: null,
         StatusEffectType.unbreakable: null,
         StatusEffectType.rallyingBanner: null,
+        StatusEffectType.shadowstep: null,
       }[this];
 }

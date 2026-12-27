@@ -251,6 +251,9 @@ ButtonColor _buttonColorForSkill(SkillButtonColor color) {
       return ButtonColor.iceBlue;
     case SkillButtonColor.arcanePurple:
       return ButtonColor.arcanePurple;
+    case SkillButtonColor.poisonGreen:
+      // No green skill tone in ButtonColor; Uncommon's green is closest.
+      return ButtonColor.uncommon;
   }
 }
 

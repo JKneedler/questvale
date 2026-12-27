@@ -248,6 +248,11 @@ String markerChipLabel(CombatMarker marker) {
   if (type == CombatMarkerType.rallied) {
     return '${type.label}: Rage ×2, Opening ×2';
   }
+  // Rigged shows its trick ("Rigged: Tripwire").
+  if (type == CombatMarkerType.rigged) {
+    final trick = RogueTrick.fromStacks(marker.stacks);
+    return trick == null ? type.label : '${type.label}: ${trick.label}';
+  }
   if (type == CombatMarkerType.challengerMark) {
     return '${type.label} +${marker.stacks}%';
   }

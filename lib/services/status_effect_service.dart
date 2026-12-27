@@ -1447,6 +1447,7 @@ class StatusEffectService {
     final lingeringCold =
         await getMarker(attackerId, CombatMarkerType.lingeringCold);
     final goaded = await getMarker(attackerId, CombatMarkerType.goaded);
+    final trick = await riggedTrick(attackerId);
     return [
       if (stacks > 0) poisonDamageReduction(stacks, venomPotency: venomPotency),
       // Lingering Cold (Ice Spike's Mastery): the attacker's first attack
@@ -1455,8 +1456,23 @@ class StatusEffectService {
       // Goad (Provoke's Mastery): the pulled attack is weakened; Rage
       // still counts its full size.
       if (goaded != null) goaded.stacks / 100,
+      // A partial trick on the attacker (Tripwire half): the attack that
+      // springs it is weakened (B10: partial tricks feed this pool).
+      if (trick != null && trick.damageReduction > 0) trick.damageReduction,
     ];
   }
+
+  // The trick [ownerId] is rigged with, or null (vault: Rogue skill tree,
+  // Tricks; the Rigged marker's stacks hold the trick's code).
+  Future<RogueTrick?> riggedTrick(String ownerId) async {
+    final marker = await getMarker(ownerId, CombatMarkerType.rigged);
+    return marker == null ? null : RogueTrick.fromStacks(marker.stacks);
+  }
+
+  // Rigs [ownerId] with [trick], replacing any trick already on it (one
+  // per enemy).
+  Future<void> rig(String ownerId, RogueTrick trick) =>
+      setMarker(ownerId, CombatMarkerType.rigged, stacks: trick.code);
 
   // Whether [targetId] is Frozen right now (takes 25% less damage, attack
   // timer halted).

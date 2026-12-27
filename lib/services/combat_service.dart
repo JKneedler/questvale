@@ -205,6 +205,8 @@ class CombatService {
   // lifeStealFor); null outside a cast (the stats' own).
   double? _castLifeSteal;
   bool _deepColdOn = false;
+  // Extra crit chance on every hit of this cast (Shadowstep).
+  double _castCritBonus = 0;
   PlayerCombatStats? _castStats;
   // Frostfire Ascendance (Tier 5): while the buff is on, each Fire or Ice
   // cast hit also lands the other element's part at this share of its
@@ -368,7 +370,15 @@ class CombatService {
     // Warrior self-buffs (War Cry): one pooled line for every hit.
     final selfBuffs =
         await statusEffectService.selfBuffDamageBonus(updatedCharacter.id);
+    _castCritBonus = skillData.damageEffect == null
+        ? 0
+        : await hooks.takeCastCritBonus(
+            statusEffectService, updatedCharacter.id, skillData);
     _castLines = [
+      // Ambush Damage % (Rogue gloves) on every hit of an ambush.
+      if (skillData.isAmbush &&
+          playerCombatStats.statModifierStats.ambushDamageMultiplier > 0)
+        playerCombatStats.statModifierStats.ambushDamageMultiplier,
       if (cadence > 0) cadence,
       if (balance > 0) balance,
       if (selfBuffs > 0) selfBuffs,
@@ -391,6 +401,7 @@ class CombatService {
     _castSkill = null;
     _castLifeSteal = null;
     _deepColdOn = false;
+    _castCritBonus = 0;
     _castStats = null;
     _ascendShare = 0;
     _undyingCap = Duration.zero;
@@ -711,9 +722,12 @@ class CombatService {
     Iterable<double> extraDamageLines = const [],
     double armorPiercing = 0,
   }) async {
+    // Every hit of an ambush skill counts as an ambush (always crits on an
+    // Exposed target).
     final crit = isCrit ??
         await rollCritOn(enemyId, playerCombatStats,
-            bonus: critChanceBonus, isAmbush: isAmbush);
+            bonus: critChanceBonus + _castCritBonus,
+            isAmbush: isAmbush || (_castSkill?.isAmbush ?? false));
     final enemy = await enemyRepository.getEnemyById(enemyId);
     // A class's separate multiplier on this cast hit (the Warrior's
     // counter bonus, spending the target's Opening). The Ascendance part
