@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:math';
 
 import 'package:questvale/data/models/character.dart';
@@ -117,6 +119,7 @@ class RageService {
     final result = add(current, amount);
     if (result.gained > 0) {
       await characterRepository.updateWarriorRage(result.rage);
+      CombatEvents.resource(CombatResource.rage, result.gained);
     }
     return result;
   }
@@ -130,6 +133,7 @@ class RageService {
     final spent = amountSpent(cost, current.rage);
     final updated = current.copyWith(rage: current.rage - spent);
     await characterRepository.updateWarriorRage(updated);
+    CombatEvents.resource(CombatResource.rage, -spent, skillId: skillData.id);
     return RageSpend(rage: updated, spent: spent);
   }
 

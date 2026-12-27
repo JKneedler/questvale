@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
@@ -592,6 +594,9 @@ class EnemyAttackSchedulingService {
       if (due == null) break;
       final enemy = enemiesById[due.ownerId];
       timers = timers.where((t) => t.id != due.id).toList();
+      // Events from this attack are stamped with when it was due.
+      CombatEvents.eventTime =
+          due.nextTriggerAt.isAfter(now) ? now : due.nextTriggerAt;
 
       if (enemy == null || enemy.currentHealth <= 0) {
         // Dead/missing enemies don't get to land a last hit from a stale
@@ -629,6 +634,12 @@ class EnemyAttackSchedulingService {
               attack: attack,
               enemies: enemiesById.values.toList(),
               encounterId: encounter.id);
+      if (outcome == EnemyAttackOutcome.missed) {
+        CombatEvents.record(CombatEventKind.miss,
+            actorId: enemy.id,
+            targetId: currentCharacter.id,
+            damageType: attack.damageType);
+      }
       if (outcome != EnemyAttackOutcome.hit) {
         // Missed or redirected: nothing reaches the player, but it still
         // counts as this enemy's attack. A redirect may have hurt or killed
@@ -668,7 +679,9 @@ class EnemyAttackSchedulingService {
           hooks: hooks);
       final damageResult = await combatService.applyEnemyAttackDamage(
           attack, currentCharacter, playerCombatStats,
-          zoneTier: zoneTier, damageReduction: damageReduction);
+          zoneTier: zoneTier,
+          damageReduction: damageReduction,
+          attackerId: enemy.id);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
       // A class's last stand (the Warrior's Unyielding), before anything
@@ -717,6 +730,13 @@ class EnemyAttackSchedulingService {
             damageResult.reflectedDamage, enemy);
         await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
         enemiesById[enemy.id] = resolved.updatedEnemy;
+        CombatEvents.damage(
+            cause: CombatEventCause.reflection,
+            actorId: currentCharacter.id,
+            targetId: enemy.id,
+            amount: resolved.result.damageDone,
+            damageType: DamageType.physical,
+            killed: resolved.result.didKill);
         final heal = DamageFormula.lifestealFor(
             resolved.result.damageDone, playerCombatStats.lifeSteal,
             source: DamageSource.selfFiring);
@@ -747,6 +767,7 @@ class EnemyAttackSchedulingService {
       timers = [...timers, nextTimer];
     }
 
+    CombatEvents.eventTime = null;
     final timersByEnemyId = {for (final t in timers) t.ownerId: t};
     await refreshAttackWarnings(
       attackTimersByEnemyId: timersByEnemyId,

@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:math';
 
 import 'package:questvale/data/models/character.dart';
@@ -211,6 +213,8 @@ class ShadowService {
         await characterRepository.getRogueShadow(caster.id), skillData, at,
         restartsLurk: restartsLurk, deepCap: deepCap);
     await characterRepository.updateRogueShadow(result.shadow!);
+    CombatEvents.resource(CombatResource.shadow, -result.spent,
+        skillId: skillData.id);
     return result;
   }
 
@@ -220,6 +224,7 @@ class ShadowService {
     final result = add(await characterRepository.getRogueShadow(characterId),
         amount, now ?? Clock.now());
     await characterRepository.updateRogueShadow(result.shadow);
+    CombatEvents.resource(CombatResource.shadow, result.gained);
     return result;
   }
 

@@ -1,5 +1,7 @@
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class StatusEffectRepository {
@@ -33,7 +35,18 @@ class StatusEffectRepository {
   // Upsert — callers always pass the full post-merge/post-application
   // state (see StatusEffectService), so a plain replace is correct rather
   // than needing a separate insert-vs-update branch at every call site.
+  //
+  // A new status, or more stacks of one, is a combat event.
   Future<void> upsertInstance(StatusEffectInstance instance) async {
+    if (CombatEvents.characterId != null) {
+      final before = await getInstance(instance.ownerId, instance.effectType);
+      if (before == null || instance.stacks > before.stacks) {
+        CombatEvents.record(CombatEventKind.statusGained,
+            targetId: instance.ownerId,
+            amount: instance.stacks,
+            detail: instance.effectType.index);
+      }
+    }
     await db.insert(
       StatusEffectInstance.statusEffectInstanceTableName,
       instance.toMap(),
@@ -43,12 +56,16 @@ class StatusEffectRepository {
 
   Future<void> deleteInstance(
       String ownerId, StatusEffectType effectType) async {
-    await db.delete(
+    final removed = await db.delete(
       StatusEffectInstance.statusEffectInstanceTableName,
       where:
           '${StatusEffectInstance.ownerIdColumnName} = ? AND ${StatusEffectInstance.effectTypeColumnName} = ?',
       whereArgs: [ownerId, effectType.index],
     );
+    if (removed > 0) {
+      CombatEvents.record(CombatEventKind.statusEnded,
+          targetId: ownerId, detail: effectType.index);
+    }
   }
 
   // Enemy death/encounter cleanup — clears every effect an owner carries,

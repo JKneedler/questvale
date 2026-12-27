@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
@@ -367,14 +369,23 @@ class WarriorCombatHooks extends ClassCombatHooks {
         return null;
       }
       await statuses.setMarker(downed.id, CombatMarkerType.undyingSpent);
-      return statuses.characterRepository.updateCharacter(downed.copyWith(
-          currentHealth: unyieldingHealth(playerCombatStats.maxHealth, heal)));
+      return _lastStand(statuses, downed, heal);
     }
     final rage = RageService(characterRepository: statuses.characterRepository);
     if ((await rage.rageOf(downed.id)).unyieldingUsed) return null;
     await rage.markUnyieldingUsed(downed.id);
-    return statuses.characterRepository.updateCharacter(downed.copyWith(
-        currentHealth: unyieldingHealth(playerCombatStats.maxHealth, heal)));
+    return _lastStand(statuses, downed, heal);
+  }
+
+  Future<Character> _lastStand(
+      StatusEffectService statuses, Character downed, double heal) {
+    final health = unyieldingHealth(playerCombatStats.maxHealth, heal);
+    CombatEvents.record(CombatEventKind.heal,
+        cause: CombatEventCause.lastStand,
+        targetId: downed.id,
+        amount: health - downed.currentHealth);
+    return statuses.characterRepository
+        .updateCharacter(downed.copyWith(currentHealth: health));
   }
 
   // The HP Unyielding leaves: 1, plus [heal] of [maxHealth]. Pure.
@@ -462,6 +473,7 @@ class WarriorCombatHooks extends ClassCombatHooks {
       playerCombatStats: playerCombatStats,
       enemyId: targetId,
       ignoreArmor: true,
+      cause: CombatEventCause.retaliation,
     );
     // Lifesteal as the Warrior has it now (Bloodthirst, Sanguine Rush).
     final heal = DamageFormula.lifestealFor(

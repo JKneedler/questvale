@@ -1,4 +1,6 @@
 import 'package:questvale/data/models/combat_marker.dart';
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class CombatMarkerRepository {
@@ -24,18 +26,32 @@ class CombatMarkerRepository {
     return maps.map(CombatMarker.fromMap).toList();
   }
 
+  // A new marker, or more stacks of one, is a combat event.
   Future<void> upsertMarker(CombatMarker marker) async {
+    if (CombatEvents.characterId != null) {
+      final before = await getMarker(marker.ownerId, marker.markerType);
+      if (before == null || marker.stacks > before.stacks) {
+        CombatEvents.record(CombatEventKind.markerGained,
+            targetId: marker.ownerId,
+            amount: marker.stacks,
+            detail: marker.markerType.index);
+      }
+    }
     await db.insert(CombatMarker.tableName, marker.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> deleteMarker(String ownerId, CombatMarkerType markerType) async {
-    await db.delete(
+    final removed = await db.delete(
       CombatMarker.tableName,
       where:
           '${CombatMarker.ownerIdColumnName} = ? AND ${CombatMarker.markerTypeColumnName} = ?',
       whereArgs: [ownerId, markerType.index],
     );
+    if (removed > 0) {
+      CombatEvents.record(CombatEventKind.markerEnded,
+          targetId: ownerId, detail: markerType.index);
+    }
   }
 
   Future<void> deleteAllMarkersForOwner(String ownerId) async {

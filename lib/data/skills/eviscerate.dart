@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_event.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/ambush.dart';
@@ -56,6 +57,7 @@ class Eviscerate extends BaseActiveSkill {
         combatService.random);
     if (next == null) return;
     await combatService.applySelfFiringDamage(
+      cause: CombatEventCause.burst,
       raw: overkill * overkillShare,
       damageType: DamageType.physical,
       playerCombatStats: playerCombatStats,

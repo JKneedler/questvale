@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'dart:async';
 
@@ -133,6 +134,8 @@ class CombatCubit extends Cubit<CombatState> {
     }
     encounter = await encounterRepository.getEncounterById(encounterId);
     await playerCubit.loadCharacter();
+    // Saves what this pass (and any cast before it) recorded.
+    await CombatEvents.flush(enemyRepository.db);
 
     // Real skill-cooldown timers, keyed by skill id — the one timer kind
     // this cubit surfaces directly rather than reconciling (a cooldown

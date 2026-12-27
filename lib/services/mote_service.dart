@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -126,6 +128,7 @@ class MoteService {
         cap: MageMotes.capForLevel(caster.level));
     if (result.motes != null) {
       await characterRepository.updateMageMotes(result.motes!);
+      _recordChange(motes, result.motes!, skillId: skillData.id);
     }
     return result;
   }
@@ -138,9 +141,23 @@ class MoteService {
     final generated =
         motes.generate(element, cap: MageMotes.capForLevel(caster.level));
     final fizzled = identical(generated, motes);
-    if (!fizzled) await characterRepository.updateMageMotes(generated);
+    if (!fizzled) {
+      await characterRepository.updateMageMotes(generated);
+      _recordChange(motes, generated);
+    }
     return MoteInteractionResult(
         motes: generated, moteGenerated: !fizzled, moteFizzled: fizzled);
+  }
+
+  // Combat events for what a bank change moved.
+  static void _recordChange(MageMotes before, MageMotes after,
+      {String? skillId}) {
+    CombatEvents.resource(
+        CombatResource.fireMote, after.fireMotes - before.fireMotes,
+        skillId: skillId);
+    CombatEvents.resource(
+        CombatResource.iceMote, after.iceMotes - before.iceMotes,
+        skillId: skillId);
   }
 
   // The bank empties when the quest ends (cleared, fled or dead — vault:

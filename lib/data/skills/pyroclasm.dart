@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_event.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
@@ -62,6 +63,7 @@ class Pyroclasm extends BaseActiveSkill {
           await combatService.enemyRepository.getEnemyById(entry.key);
       if (target.currentHealth <= 0) continue;
       final result = await combatService.applySelfFiringDamage(
+        cause: CombatEventCause.burst,
         raw: entry.value,
         damageType: DamageType.fire,
         playerCombatStats: playerCombatStats,
@@ -80,6 +82,7 @@ class Pyroclasm extends BaseActiveSkill {
       final living = await combatService.livingEnemies(context.encounterId);
       for (final enemy in living) {
         final result = await combatService.applySelfFiringDamage(
+          cause: CombatEventCause.burst,
           raw: raw,
           damageType: DamageType.fire,
           playerCombatStats: playerCombatStats,

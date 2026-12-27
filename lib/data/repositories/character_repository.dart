@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_event.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_skill.dart';
@@ -226,6 +227,8 @@ class CharacterRepository {
             RogueShadow.tableName, RogueShadow.characterIdColumnName, me);
         await deleteWhere(CharacterMaterial.tableName,
             CharacterMaterial.characterIdColumnName, me);
+        await deleteWhere(
+            CombatEvent.tableName, CombatEvent.characterIdColumn, me);
         await deleteWhere(
             Character.characterTableName, Character.idColumnName, me);
 
