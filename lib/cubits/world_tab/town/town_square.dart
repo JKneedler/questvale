@@ -480,6 +480,7 @@ class _SkillsCard extends StatelessWidget {
                   height: size,
                   skillIconPath: slots[i]!.data.iconPath,
                   skillButtonColor: slots[i]!.data.buttonColor,
+                  mastered: slots[i]!.isMastered,
                   onTap: () => showSkillSlotSheet(context, slotNumber: i + 1),
                 ),
           ],

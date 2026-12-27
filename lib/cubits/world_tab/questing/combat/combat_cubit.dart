@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/data/models/enemy.dart';
@@ -267,6 +268,12 @@ class CombatCubit extends Cubit<CombatState> {
       if (!result.wasCast) {
         print('Skill cast blocked: ${result.blockReason}');
         return;
+      }
+      if (result.becameMastered && context.mounted) {
+        // The skill buttons read Mastery from the player's skills.
+        showMessageToast(
+            context, '${previousState.targetingSkill!.data.name} Mastered!');
+        await context.read<PlayerCubit>().loadCharacter();
       }
       reload();
     }

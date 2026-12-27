@@ -293,6 +293,28 @@ class CharacterRepository {
     );
   }
 
+  // Adds [ap] to a skill's Mastery progress (MasteryService.recordCast).
+  // Returns the updated row, or null if the character doesn't own it.
+  Future<CharacterSkill?> addMasteryAp(
+      String characterId, String skillId, int ap) async {
+    await db.rawUpdate(
+      'UPDATE ${CharacterSkill.characterSkillTableName} '
+      'SET ${CharacterSkill.masteryApColumnName} = '
+      '${CharacterSkill.masteryApColumnName} + ? '
+      'WHERE ${CharacterSkill.characterIdColumnName} = ? '
+      'AND ${CharacterSkill.skillIdColumnName} = ?',
+      [ap, characterId, skillId],
+    );
+    final rows = await db.query(
+      CharacterSkill.characterSkillTableName,
+      where: '${CharacterSkill.characterIdColumnName} = ? '
+          'AND ${CharacterSkill.skillIdColumnName} = ?',
+      whereArgs: [characterId, skillId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : _getSkillFromMap(rows.first);
+  }
+
   Future<List<CharacterSkill>> getSkillsByCharacterId(
       String characterId) async {
     final skillMaps = await db.query(
@@ -330,6 +352,8 @@ class CharacterRepository {
       characterId: map[CharacterSkill.characterIdColumnName] as String,
       skillId: map[CharacterSkill.skillIdColumnName] as String,
       level: map[CharacterSkill.levelColumnName] as int,
+      masteryAp: map[CharacterSkill.masteryApColumnName] as int? ?? 0,
+      masteryTokens: map[CharacterSkill.masteryTokensColumnName] as int? ?? 0,
     );
   }
 }

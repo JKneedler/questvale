@@ -156,6 +156,15 @@ class AccountView extends StatelessWidget {
                       ),
                     ),
                     _Row(
+                      label: 'Add 50 Mastery AP to every skill',
+                      onTap: run(
+                        cubit.addMasteryApToAllSkills,
+                        (before, after) => after.skills.isEmpty
+                            ? 'No skills owned'
+                            : 'Mastery AP added',
+                      ),
+                    ),
+                    _Row(
                       label: 'Defeat all enemies in this fight',
                       onTap: () async {
                         final defeated = await cubit.defeatAllEnemies();

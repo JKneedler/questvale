@@ -193,6 +193,18 @@ class SettingsCubit extends Cubit<SettingsState> {
     await playerCubit.loadCharacter();
   }
 
+  // Developer: +50 Mastery AP on every owned skill (passives too; they
+  // never show it), to test Mastery without weeks of casting.
+  Future<void> addMasteryApToAllSkills() async {
+    final character = state.character;
+    for (final skill in character.skills) {
+      await characterRepository.addMasteryAp(character.id, skill.skillId, 50);
+    }
+    final updated = await characterRepository.getCharacterById(character.id);
+    emit(state.copyWith(character: updated));
+    await playerCubit.loadCharacter();
+  }
+
   Future<void> deleteAllTags() async {
     await characterRepository.deleteAllTags(state.character.id);
     await playerCubit.loadCharacter();

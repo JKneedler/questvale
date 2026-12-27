@@ -212,6 +212,10 @@ class SkillData {
   // From skills.json "moteRequires" ({"fire": 2}); see moteRequirement for
   // the gate actually enforced.
   final MoteRequirement declaredMoteRequirement;
+  // The active skill's Mastery (vault: each class's Mastery tables): its
+  // name and what it adds, shown on the skill tree. Null until written.
+  final String? masteryName;
+  final String? masteryDescription;
 
   const SkillData({
     required this.id,
@@ -229,6 +233,8 @@ class SkillData {
     this.moteInteraction = MoteInteractionType.none,
     this.moteElement,
     this.declaredMoteRequirement = MoteRequirement.none,
+    this.masteryName,
+    this.masteryDescription,
   });
 
   // The gate a cast must pass. A declared one wins; otherwise a spender
@@ -320,6 +326,8 @@ class SkillData {
           ? MoteRequirement.fromJson(
               json['moteRequires'] as Map<String, dynamic>)
           : MoteRequirement.none,
+      masteryName: json['masteryName'] as String?,
+      masteryDescription: json['masteryDescription'] as String?,
     );
   }
 }

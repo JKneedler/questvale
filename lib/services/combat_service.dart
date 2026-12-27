@@ -16,6 +16,7 @@ import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_resource_resolver.dart';
 import 'package:questvale/services/damage_formula.dart';
+import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -63,10 +64,15 @@ enum SkillCastBlockReason { insufficientAp, onCooldown, noMotes }
 class SkillCastResult {
   final bool wasCast;
   final SkillCastBlockReason? blockReason;
+  // This cast's AP made the skill Mastered (vault: Skills Overview).
+  final bool becameMastered;
 
-  const SkillCastResult._({required this.wasCast, this.blockReason});
+  const SkillCastResult._(
+      {required this.wasCast, this.blockReason, this.becameMastered = false});
 
   static const success = SkillCastResult._(wasCast: true);
+  static const successAndMastered =
+      SkillCastResult._(wasCast: true, becameMastered: true);
   static const insufficientAp = SkillCastResult._(
       wasCast: false, blockReason: SkillCastBlockReason.insufficientAp);
   static const onCooldown = SkillCastResult._(
@@ -224,7 +230,17 @@ class CombatService {
     }
     _pendingLifestealHeal = 0;
 
-    return SkillCastResult.success;
+    // Mastery progress is AP spent casting the skill, for every class.
+    final mastered =
+        await MasteryService(characterRepository: characterRepository)
+            .recordCast(
+                characterId: character.id,
+                skillId: skillData.id,
+                apSpent: apCost);
+
+    return mastered
+        ? SkillCastResult.successAndMastered
+        : SkillCastResult.success;
   }
 
   // A composite owner id so one character's several skills each get their

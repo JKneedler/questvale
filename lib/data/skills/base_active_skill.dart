@@ -2,17 +2,26 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/services/combat_service.dart';
+import 'package:questvale/services/mastery_service.dart';
 
 abstract class BaseActiveSkill {
   final String id;
   final SkillData data;
   final int level;
 
+  // This skill's Mastery for the caster (vault: Skills Overview →
+  // Mastery). Set by SkillService.getSkillById from the owned
+  // CharacterSkill; SkillMastery.none for previews. A skill's Mastery
+  // effect checks [isMastered] and reads token steps from it.
+  SkillMastery mastery = SkillMastery.none;
+
   BaseActiveSkill({
     required this.id,
     required this.data,
     required this.level,
   });
+
+  bool get isMastered => mastery.isMastered;
 
   String get description;
 

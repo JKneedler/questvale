@@ -28,24 +28,19 @@ class PlayerCubit extends Cubit<PlayerState> {
     final playerSkills = PlayerSkills(
       investedActiveSkills: [],
       activeSkillSlot1: character.activeSkillSlot1 != null
-          ? skillService.getSkillById(character.activeSkillSlot1!.skillId,
-              level: character.activeSkillSlot1!.level)
+          ? skillService.ownedSkill(character.activeSkillSlot1!)
           : null,
       activeSkillSlot2: character.activeSkillSlot2 != null
-          ? skillService.getSkillById(character.activeSkillSlot2!.skillId,
-              level: character.activeSkillSlot2!.level)
+          ? skillService.ownedSkill(character.activeSkillSlot2!)
           : null,
       activeSkillSlot3: character.activeSkillSlot3 != null
-          ? skillService.getSkillById(character.activeSkillSlot3!.skillId,
-              level: character.activeSkillSlot3!.level)
+          ? skillService.ownedSkill(character.activeSkillSlot3!)
           : null,
       activeSkillSlot4: character.activeSkillSlot4 != null
-          ? skillService.getSkillById(character.activeSkillSlot4!.skillId,
-              level: character.activeSkillSlot4!.level)
+          ? skillService.ownedSkill(character.activeSkillSlot4!)
           : null,
       activeSkillSlot5: character.activeSkillSlot5 != null
-          ? skillService.getSkillById(character.activeSkillSlot5!.skillId,
-              level: character.activeSkillSlot5!.level)
+          ? skillService.ownedSkill(character.activeSkillSlot5!)
           : null,
     );
     final equipments = character.equippedEquipmentList;

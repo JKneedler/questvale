@@ -1,4 +1,5 @@
 import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -12,6 +13,7 @@ import 'package:questvale/data/skills/frost_armor.dart';
 import 'package:questvale/data/skills/frost_shard.dart';
 import 'package:questvale/data/skills/hoarfrost_burst.dart';
 import 'package:questvale/data/skills/kindling_spirit.dart';
+import 'package:questvale/services/mastery_service.dart';
 
 // Both directions of a registry check between skills.json and a
 // getSkillById/getPassiveSkillById switch: an id skills.json declares that
@@ -110,7 +112,19 @@ class SkillService {
   // row to read from yet (e.g. previewing a not-yet-unlocked skill on the
   // Skills Gear-Up screen) — an owned skill's actual level should always
   // be passed explicitly, same as getPassiveSkillById.
-  BaseActiveSkill getSkillById(String id, {int level = 1}) {
+  // [mastery] is the owned skill's Mastery state (SkillMastery.of its
+  // CharacterSkill); previews leave it at none.
+  BaseActiveSkill getSkillById(String id,
+      {int level = 1, SkillMastery mastery = SkillMastery.none}) {
+    return _buildActive(id, level)..mastery = mastery;
+  }
+
+  // An owned skill, with its level and Mastery.
+  BaseActiveSkill ownedSkill(CharacterSkill skill) =>
+      getSkillById(skill.skillId,
+          level: skill.level, mastery: SkillMastery.of(skill));
+
+  BaseActiveSkill _buildActive(String id, int level) {
     final skillData = gameData.getSkillDataById(id);
     switch (skillData.id) {
       case 'mage-1-arcane_bolt':
