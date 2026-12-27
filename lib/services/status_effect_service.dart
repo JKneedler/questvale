@@ -1109,6 +1109,27 @@ class StatusEffectService {
   Future<void> clearMarker(String ownerId, CombatMarkerType markerType) =>
       combatMarkerRepository.deleteMarker(ownerId, markerType);
 
+  // Takes [effectType] off [targetId] outright, with no expiry side effects:
+  // no Thawed, no Freeze riders, no last tick (the developer combat
+  // editor's Clear). A Slow or Freeze gives the attack timer back its speed.
+  Future<void> removeEffect(String targetId, StatusEffectType effectType,
+      {DateTime? now}) async {
+    await statusEffectRepository.deleteInstance(targetId, effectType);
+    await scheduledTimerRepository
+        .deleteTimersByOwnerId(timerOwnerId(targetId, effectType));
+    if (effectType == StatusEffectType.freeze) {
+      await combatMarkerRepository.deleteMarker(
+          targetId, CombatMarkerType.absoluteZero);
+      await combatMarkerRepository.deleteMarker(
+          targetId, CombatMarkerType.rimeEternal);
+    }
+    if (effectType == StatusEffectType.slow ||
+        effectType == StatusEffectType.freeze) {
+      await _setRate(targetId, ScheduledTimerKind.enemyMove,
+          await _strongestRateFor(targetId), now ?? Clock.now());
+    }
+  }
+
   // [enemyId] just made an attack — however it turned out (B10: a
   // redirected, missed or forced attack still counts). Clears Staggered
   // and Thawed.
