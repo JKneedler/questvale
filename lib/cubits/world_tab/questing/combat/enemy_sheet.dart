@@ -256,6 +256,9 @@ String markerChipLabel(CombatMarker marker) {
   if (type == CombatMarkerType.turncoat) {
     return '${type.label}: next attack turns';
   }
+  if (type == CombatMarkerType.festering) {
+    return '${type.label}: Poison weakens attacks ×2';
+  }
   if (type == CombatMarkerType.deadfall) {
     return '${type.label}: next ambush costs 40';
   }

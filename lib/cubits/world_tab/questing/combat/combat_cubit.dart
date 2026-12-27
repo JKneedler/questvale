@@ -187,7 +187,12 @@ class CombatCubit extends Cubit<CombatState> {
     };
     final enemyMarkers = <String, List<CombatMarker>>{
       for (final enemy in enemies)
-        enemy.id: await statusEffectService.markersFor(enemy.id),
+        enemy.id: [
+          for (final marker in await statusEffectService.markersFor(enemy.id))
+            if (marker.markerType != CombatMarkerType.festering ||
+                StatusEffectService.festeringActive(marker, Clock.now()))
+              marker
+        ],
     };
     CombatStatus newStatus = state.status;
     if (state.status != CombatStatus.complete &&

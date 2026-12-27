@@ -319,6 +319,16 @@ class CombatService {
               0,
           currentHealth: character.currentHealth,
           maxHealth: playerCombatStats.maxHealth,
+          targetExposed: targets.isNotEmpty &&
+              await statusEffectService.statusEffectRepository.getInstance(
+                      targets.first.id, StatusEffectType.exposed) !=
+                  null,
+          targetPoisonStacks: targets.isEmpty
+              ? 0
+              : await statusEffectService.poisonStacks(targets.first.id),
+          targetRigged: targets.isNotEmpty &&
+              await statusEffectService.hasMarker(
+                  targets.first.id, CombatMarkerType.rigged),
         )) {
       return SkillCastResult.gated;
     }
@@ -326,8 +336,18 @@ class CombatService {
     final updatedCharacter = await characterRepository.updateCharacter(
         character.copyWith(actionPoints: character.actionPoints - apCharged));
 
-    final resolver = ClassResourceResolver.forCharacterClass(
-        character.characterClass, characterRepository);
+    // Unseen: a class can keep an attacking cast from restarting the lurk.
+    final lurkOverride = character.characterClass == CharacterClass.rogue
+        ? await hooks.castRestartsLurk(statusEffectService, skillData,
+            targets.where((e) => e.currentHealth > 0).toList())
+        : null;
+    final resolver = lurkOverride != null
+        ? RogueShadowResolver(
+            shadowService:
+                ShadowService(characterRepository: characterRepository),
+            restartsLurk: lurkOverride)
+        : ClassResourceResolver.forCharacterClass(
+            character.characterClass, characterRepository);
     final resourceResult = await resolver.resolve(skillData, character);
 
     ScheduledTimer? cooldownTimer;

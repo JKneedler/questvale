@@ -472,6 +472,33 @@ class StatusEffectService {
     return true;
   }
 
+  // Resets [targetId]'s [effectType] DoT to [duration] from now (Fester),
+  // keeping its stacks and tick size. False when it has none.
+  Future<bool> resetDotDuration({
+    required String targetId,
+    required StatusEffectType effectType,
+    required String encounterId,
+    required Duration duration,
+    DateTime? now,
+  }) async {
+    final at = now ?? Clock.now();
+    final instance =
+        await statusEffectRepository.getInstance(targetId, effectType);
+    final existing = await scheduledTimerRepository.getTimerForOwner(
+        timerOwnerId(targetId, effectType),
+        ScheduledTimerKind.statusEffectTick);
+    if (instance == null || existing == null) return false;
+    await scheduledTimerRepository.updateTimer(buildDotTimer(
+      effectType: effectType,
+      targetId: targetId,
+      encounterId: encounterId,
+      remainingMs: duration.inMilliseconds,
+      now: at,
+      id: existing.id,
+    ));
+    return true;
+  }
+
   // Typed Weakness (B10): lowers [damageType]'s resist by [amount] points
   // (Fire, Poison; floor −100%), or Armor by [amount] as a fraction
   // (Physical — Sunder; floor 0). One per type, strongest wins: an equal
@@ -1451,7 +1478,10 @@ class StatusEffectService {
     final goaded = await getMarker(attackerId, CombatMarkerType.goaded);
     final trick = await riggedTrick(attackerId);
     return [
-      if (stacks > 0) poisonDamageReduction(stacks, venomPotency: venomPotency),
+      if (stacks > 0)
+        poisonDamageReduction(stacks, venomPotency: venomPotency) *
+            // Fester: the weakening doubles while it festers.
+            (await isFestering(attackerId) ? 2 : 1),
       // Lingering Cold (Ice Spike's Mastery): the attacker's first attack
       // after its Freeze is weakened; the marker clears with that attack.
       if (lingeringCold != null) lingeringCold.stacks / 100,
@@ -1473,8 +1503,24 @@ class StatusEffectService {
 
   // Rigs [ownerId] with [trick], replacing any trick already on it (one
   // per enemy).
-  Future<void> rig(String ownerId, RogueTrick trick) =>
-      setMarker(ownerId, CombatMarkerType.rigged, stacks: trick.code);
+  // [extra] is the trick's own number (RogueTrick.stacksWith).
+  Future<void> rig(String ownerId, RogueTrick trick, {int extra = 0}) =>
+      setMarker(ownerId, CombatMarkerType.rigged,
+          stacks: trick.stacksWith(extra: extra));
+
+  // Whether [ownerId]'s Poison is Festering now (Fester: its attack
+  // weakening doubles until setAt + stacks hours).
+  Future<bool> isFestering(String ownerId, {DateTime? now}) async =>
+      festeringActive(await getMarker(ownerId, CombatMarkerType.festering),
+          now ?? Clock.now());
+
+  // Whether a festering [marker] still holds at [now] (an ended one stays
+  // saved until Fester is cast again, so the UI checks this too).
+  static bool festeringActive(CombatMarker? marker, DateTime now) {
+    final since = marker?.setAt;
+    if (marker == null || since == null) return false;
+    return now.isBefore(since.add(Duration(hours: marker.stacks)));
+  }
 
   // Whether [targetId] is Frozen right now (takes 25% less damage, attack
   // timer halted).

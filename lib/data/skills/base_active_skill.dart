@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -168,6 +169,18 @@ abstract class BaseActiveSkill {
     Duration duration = poisonDuration,
   }) async {
     if (stacks <= 0) return false;
+    // Dirty Fighting: Poison on an Exposed or Rigged enemy gains stacks.
+    final dirty = playerCombatStats.statModifierStats.dirtyFighting.round();
+    if (dirty > 0) {
+      final statuses = combatService.statusEffectService;
+      final exposed = await statuses.statusEffectRepository
+              .getInstance(target.id, StatusEffectType.exposed) !=
+          null;
+      if (exposed ||
+          await statuses.hasMarker(target.id, CombatMarkerType.rigged)) {
+        stacks += dirty;
+      }
+    }
     return combatService.statusEffectService.applyPoison(
       targetId: target.id,
       encounterId: encounterId,
@@ -178,6 +191,20 @@ abstract class BaseActiveSkill {
       durationMultiplier: playerCombatStats.statusDurationMultiplier,
     );
   }
+
+  // The Rogue's Exposed on [enemyId] for [duration], plus Lethality's
+  // hours, grown by Status Duration %.
+  static Future<void> expose(
+          CombatService combatService,
+          PlayerCombatStats playerCombatStats,
+          String enemyId,
+          String encounterId,
+          Duration duration) =>
+      combatService.statusEffectService.applyExposed(
+          targetId: enemyId,
+          encounterId: encounterId,
+          duration: duration + playerCombatStats.exposedDurationBonus,
+          durationMultiplier: playerCombatStats.statusDurationMultiplier);
 
   // context is everything CombatService.castSkill already resolved before
   // execute() ever runs — AP was checked/spent, the cooldown was checked/

@@ -151,6 +151,12 @@ class ClassCombatHooks {
           required String encounterId}) async =>
       EnemyAttackOutcome.hit;
 
+  // Whether a cast of [skillData] at [targets] restarts the Rogue's lurk
+  // delay; null leaves it to the skill (Unseen returns false).
+  Future<bool?> castRestartsLurk(StatusEffectService statuses,
+          SkillData skillData, List<Enemy> targets) async =>
+      null;
+
   // Damage-reduction sources on the player for an incoming enemy attack,
   // beyond the shared ones (Winter's Heart: per banked Ice mote).
   Future<List<double>> playerDamageReductionSources(

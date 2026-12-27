@@ -137,6 +137,10 @@ class PlayerCombatStats {
       statModifierStats.venomPotencyMultiplier +
       statModifierStats.poisonWeakeningPerStack / poisonBasePerStack;
 
+  // Hours Lethality adds to the Rogue's Exposed.
+  Duration get exposedDurationBonus =>
+      Duration(minutes: (statModifierStats.exposedDurationBonus * 60).round());
+
   // Hours Venomcraft adds to the Rogue's Poison.
   Duration get poisonDurationBonus =>
       Duration(minutes: (statModifierStats.poisonDurationBonus * 60).round());

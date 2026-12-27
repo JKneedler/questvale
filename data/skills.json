@@ -1753,5 +1753,171 @@
       { "kind": 3, "baseValue": 2, "valueScaler": 0.5, "statModifierType": 56 },
       { "kind": 3, "baseValue": 0.01, "statModifierType": 57 }
     ]
+  },
+  {
+    "id": "rogue-3-eviscerate",
+    "class": 1,
+    "tier": 3,
+    "name": "Eviscerate",
+    "description": "Needs an Exposed target, at least 40 Shadow, and spends all of it. Strikes for 100% Physical damage plus up to x% more, scaled to the Shadow spent, ignoring 50% of the target's Armor.",
+    "iconPath": "images/skills/rogue_eviscerate.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 6,
+    "targetingType": 1,
+    "category": 1,
+    "gate": 5,
+    "shadow": { "min": 40 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
+    ],
+    "masteryName": "Shadow Pierce",
+    "masteryDescription": "If Eviscerate kills, the overkill passes to a random other enemy at 50% and ignores its Armor entirely. Tokens: up to 100%."
+  },
+  {
+    "id": "rogue-3-fester",
+    "class": 1,
+    "tier": 3,
+    "name": "Fester",
+    "description": "Needs a target with 5 Poison. Deals x% Poison damage; its Poison's duration resets to full and its attack weakening doubles for that time.",
+    "iconPath": "images/skills/rogue_fester.png",
+    "buttonColor": 4,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 6,
+    "targetingType": 1,
+    "category": 0,
+    "gate": 6,
+    "effects": [
+      { "kind": 0, "baseValue": 0.4, "valueScaler": 0.1, "damageType": 3 }
+    ],
+    "masteryName": "Wither",
+    "masteryDescription": "A Festering enemy also loses 2% Armor per Poison stack for that time. Tokens: up to 4%."
+  },
+  {
+    "id": "rogue-3-corrode",
+    "class": 1,
+    "tier": 3,
+    "name": "Corrode",
+    "description": "A dart: x% Poison damage, 2 Poison stacks, and lowers the target's Poison resist by y% for 8h.",
+    "iconPath": "images/skills/rogue_corrode.png",
+    "buttonColor": 4,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 4,
+    "targetingType": 1,
+    "category": 0,
+    "effects": [
+      {
+        "kind": 0,
+        "baseValue": 0.6,
+        "valueScaler": 0.15,
+        "damageType": 3
+      },
+      {
+        "kind": 4,
+        "baseValue": 2,
+        "statusEffectType": 5
+      },
+      {
+        "kind": 4,
+        "baseValue": 0.2,
+        "valueScaler": 0.05,
+        "statusEffectType": 6
+      }
+    ],
+    "masteryName": "Eat Through",
+    "masteryDescription": "Corrode's Poison Weakness spreads to every Poisoned enemy. Tokens: up to +20% Weakness."
+  },
+  {
+    "id": "rogue-3-backfire",
+    "class": 1,
+    "tier": 3,
+    "name": "Backfire",
+    "description": "Rig an enemy. Its next attack hits itself instead, at full size and with its own damage type. A sprung trick refills 25 Shadow.",
+    "iconPath": "images/skills/rogue_backfire.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 12,
+    "targetingType": 1,
+    "category": 2,
+    "effects": [
+    ],
+    "masteryName": "Double Cross",
+    "masteryDescription": "After hitting itself, the enemy is left rigged with a free Tripwire. Tokens: Tripwire damage up to +50%."
+  },
+  {
+    "id": "rogue-3-spring",
+    "class": 1,
+    "tier": 3,
+    "name": "Spring",
+    "description": "Needs a Rigged target. Sets its trick off now at 75% effect, counting as a sprung trick. A Mirror or Backfire makes the enemy attack at once. Not an attack, so the Shadow refill keeps going.",
+    "iconPath": "images/skills/rogue_spring.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 4,
+    "targetingType": 1,
+    "category": 0,
+    "gate": 7,
+    "attack": false,
+    "effects": [
+    ],
+    "masteryName": "Hair Trigger",
+    "masteryDescription": "Springs every Rigged enemy's trick at once. Tokens: effect strength up to 100%."
+  },
+  {
+    "id": "rogue-3-unseen",
+    "class": 1,
+    "tier": 3,
+    "name": "Unseen",
+    "description": "Hits on an enemy whose trick sprang in the last 2h don't pause the Shadow refill.",
+    "iconPath": "images/skills/rogue_unseen.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [{ "kind": 3, "baseValue": 1, "statModifierType": 58 }]
+  },
+  {
+    "id": "rogue-3-lethality",
+    "class": 1,
+    "tier": 3,
+    "name": "Lethality",
+    "description": "Crit damage +x%, and the Exposed you apply lasts 2h longer.",
+    "iconPath": "images/skills/rogue_lethality.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 6
+      },
+      {
+        "kind": 3,
+        "baseValue": 2,
+        "statModifierType": 59
+      }
+    ]
+  },
+  {
+    "id": "rogue-3-dirty_fighting",
+    "class": 1,
+    "tier": 3,
+    "name": "Dirty Fighting",
+    "description": "Poison you apply to an Exposed or Rigged enemy gains x more stacks.",
+    "iconPath": "images/skills/rogue_dirty_fighting.png",
+    "buttonColor": 4,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 1,
+        "valueScaler": 0.25,
+        "statModifierType": 60
+      }
+    ]
   }
 ]

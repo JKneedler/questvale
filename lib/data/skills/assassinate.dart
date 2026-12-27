@@ -64,11 +64,8 @@ class Assassinate extends BaseActiveSkill {
     for (final other
         in await combatService.livingEnemies(context.encounterId)) {
       if (other.id == target.id) continue;
-      await combatService.statusEffectService.applyExposed(
-          targetId: other.id,
-          encounterId: context.encounterId,
-          duration: panicDuration,
-          durationMultiplier: playerCombatStats.statusDurationMultiplier);
+      await BaseActiveSkill.expose(combatService, playerCombatStats, other.id,
+          context.encounterId, panicDuration);
     }
   }
 }

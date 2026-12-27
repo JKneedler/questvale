@@ -197,7 +197,15 @@ enum SkillGate {
   // The caster must be below 50% of max HP (Rampage).
   belowHalfHealth,
   // At least two living enemies must be Open (Onslaught).
-  twoOpenEnemies;
+  twoOpenEnemies,
+  // Rogue Tier 3 (appended by C11): the target must be Exposed
+  // (Eviscerate), carry at least 5 Poison stacks (Fester), or be Rigged
+  // (Spring).
+  exposedTarget,
+  fivePoisonTarget,
+  riggedTarget;
+
+  static const poisonStacksNeeded = 5;
 
   // The line a blocked skill shows.
   String get needs {
@@ -212,18 +220,28 @@ enum SkillGate {
         return 'Needs you below half health';
       case SkillGate.twoOpenEnemies:
         return 'Needs 2 Open enemies';
+      case SkillGate.exposedTarget:
+        return 'Needs an Exposed target';
+      case SkillGate.fivePoisonTarget:
+        return 'Needs a target with 5 Poison';
+      case SkillGate.riggedTarget:
+        return 'Needs a Rigged target';
     }
   }
 
   // Whether the gate is met. [targetOpen] matters only for openTarget
   // (null = no target chosen yet: met if any enemy is Open); [openEnemies]
-  // only for twoOpenEnemies. Pure.
+  // only for twoOpenEnemies. The Rogue's take the target's state
+  // ([targetExposed], [targetPoisonStacks], [targetRigged]). Pure.
   bool met({
     bool targetOpen = false,
     int openEnemies = 0,
     bool hasShield = false,
     int currentHealth = 0,
     int maxHealth = 1,
+    bool targetExposed = false,
+    int targetPoisonStacks = 0,
+    bool targetRigged = false,
   }) {
     switch (this) {
       case SkillGate.none:
@@ -236,6 +254,12 @@ enum SkillGate {
         return currentHealth < maxHealth * 0.5;
       case SkillGate.twoOpenEnemies:
         return openEnemies >= 2;
+      case SkillGate.exposedTarget:
+        return targetExposed;
+      case SkillGate.fivePoisonTarget:
+        return targetPoisonStacks >= poisonStacksNeeded;
+      case SkillGate.riggedTarget:
+        return targetRigged;
     }
   }
 }
