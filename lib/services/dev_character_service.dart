@@ -128,4 +128,29 @@ class DevCharacterService {
     }
     return characterRepository.getCharacterById(character.id);
   }
+
+  // The character with nothing worn. Character.copyWith can't null a field
+  // (its `?? this.field` pattern treats an explicit null as "unchanged"),
+  // so this builds a new Character, omitting every equipped* param.
+  static Character unequipped(Character c) => Character(
+        id: c.id,
+        name: c.name,
+        characterClass: c.characterClass,
+        level: c.level,
+        gold: c.gold,
+        currentExp: c.currentExp,
+        currentHealth: c.currentHealth,
+        actionPoints: c.actionPoints,
+        skills: c.skills,
+        activeSkillSlot1: c.activeSkillSlot1,
+        activeSkillSlot2: c.activeSkillSlot2,
+        activeSkillSlot3: c.activeSkillSlot3,
+        activeSkillSlot4: c.activeSkillSlot4,
+        activeSkillSlot5: c.activeSkillSlot5,
+        dailyApEarned: c.dailyApEarned,
+        dailyApEarnedDate: c.dailyApEarnedDate,
+        themeId: c.themeId,
+        skillPoints: c.skillPoints,
+        combatStatusCardExpanded: c.combatStatusCardExpanded,
+      );
 }

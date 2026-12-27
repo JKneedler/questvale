@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
+import 'package:questvale/cubits/settings/dev/preset_sheet.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/character_creation_service.dart';
+import 'package:questvale/services/dev_preset_service.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 
@@ -26,6 +28,9 @@ class _NewCharacterPageState extends State<NewCharacterPage> {
   String _name = '';
   CharacterClass _class = CharacterClass.playable.first;
   bool _creating = false;
+  // Test characters only: the preset they start as (vault: Account Page,
+  // "Presets").
+  DevPreset _preset = DevPreset.fresh;
 
   Future<void> _create() async {
     if (_creating) return;
@@ -37,6 +42,7 @@ class _NewCharacterPageState extends State<NewCharacterPage> {
             characterClass: _class,
             themeId: context.read<ThemeCubit>().state.theme.id,
             isTest: widget.isTest,
+            preset: widget.isTest ? _preset : null,
           );
       // The app's root has already switched to the new character; this
       // page is the only thing left on top of it.
@@ -138,6 +144,17 @@ class _NewCharacterPageState extends State<NewCharacterPage> {
                     ],
                   ],
                 ),
+                if (widget.isTest) ...[
+                  label('Start as'),
+                  for (final preset in DevPreset.values) ...[
+                    PresetOption(
+                      preset: preset,
+                      selected: preset == _preset,
+                      onTap: () => setState(() => _preset = preset),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ],
               ],
             ),
           ),

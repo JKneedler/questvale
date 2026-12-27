@@ -1,4 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/data/providers/game_data.dart';
+import 'package:questvale/services/dev_preset_service.dart';
 import 'package:questvale/cubits/character_select/active_character_state.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
@@ -15,8 +17,9 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
   final CharacterRepository characterRepository;
   final CharacterCreationService creationService;
   final DevRepository devRepository;
+  final Database db;
 
-  ActiveCharacterCubit({required Database db})
+  ActiveCharacterCubit({required this.db})
       : characterRepository = CharacterRepository(db: db),
         creationService = CharacterCreationService(db: db),
         devRepository = DevRepository(db: db),
@@ -68,13 +71,20 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
     required CharacterClass characterClass,
     required String themeId,
     bool isTest = false,
+    DevPreset? preset,
   }) async {
-    await creationService.create(
+    final created = await creationService.create(
       name: name,
       characterClass: characterClass,
       themeId: themeId,
       isTest: isTest,
     );
+    // A new test character can start as a preset (vault: Account Page,
+    // "Presets"). Fresh is what creating already gives.
+    if (isTest && preset != null && preset != DevPreset.fresh) {
+      await DevPresetService(db: db, gameData: await GameData.load())
+          .apply(created.id, preset);
+    }
     await load();
   }
 
