@@ -2,6 +2,7 @@ import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
+import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/damage_formula.dart';
@@ -181,15 +182,25 @@ abstract class BaseActiveSkill {
         stacks += dirty;
       }
     }
-    return combatService.statusEffectService.applyPoison(
+    final statuses = combatService.statusEffectService;
+    final landed = await statuses.applyPoison(
       targetId: target.id,
       encounterId: encounterId,
       tickDamage: poisonTickDamage(combatService, playerCombatStats, target,
           percentOfAttackPower: percentOfAttackPower),
       applicationDuration: duration + playerCombatStats.poisonDurationBonus,
       stacks: stacks,
+      stackCap: playerCombatStats.poisonStackCap,
       durationMultiplier: playerCombatStats.statusDurationMultiplier,
     );
+    // Creeping Venom's clock starts when the Poison does.
+    if (landed &&
+        playerCombatStats.statModifierStats.creepingVenom > 0 &&
+        !await statuses.hasMarker(target.id, CombatMarkerType.creeping)) {
+      await statuses.setMarker(target.id, CombatMarkerType.creeping,
+          setAt: Clock.now());
+    }
+    return landed;
   }
 
   // The Rogue's Exposed on [enemyId] for [duration], plus Lethality's

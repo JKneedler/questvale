@@ -72,7 +72,17 @@ enum CombatMarkerType {
   festering,
   // Rogue (Unseen, Tier 3 passive): a trick on this enemy sprang at setAt.
   // For 2h after, the Rogue's hits on it don't pause the Shadow refill.
-  sprung;
+  sprung,
+  // Rogue (Creeping Venom, Tier 4 passive): this enemy's Poison creeps.
+  // setAt = when it was last caught up; stacks = minutes of lurking
+  // carried toward the next stack.
+  creeping,
+  // Rogue (Overflow, Tier 4 passive): this enemy's trick has already
+  // re-armed once; the next spring uses it up.
+  rearmed,
+  // Rogue (Neurotoxin, Venom Storm's Mastery): this enemy's next attack is
+  // weakened by stacks %. Cleared when it attacks.
+  neurotoxin;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -89,7 +99,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.challengerMark ||
       this == CombatMarkerType.deadline ||
       this == CombatMarkerType.rallied ||
-      this == CombatMarkerType.turncoat;
+      this == CombatMarkerType.turncoat ||
+      this == CombatMarkerType.neurotoxin;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -105,12 +116,14 @@ enum CombatMarkerType {
       case CombatMarkerType.goaded:
       case CombatMarkerType.turncoat:
       case CombatMarkerType.festering:
+      case CombatMarkerType.neurotoxin:
       case CombatMarkerType.relentless:
       case CombatMarkerType.challengerMark:
       case CombatMarkerType.deadline:
         return 100;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
+      case CombatMarkerType.creeping:
         return 1 << 30;
       default:
         return 1;
@@ -137,6 +150,9 @@ enum CombatMarkerType {
         CombatMarkerType.deadfall: 'Deadfall',
         CombatMarkerType.festering: 'Festering',
         CombatMarkerType.sprung: 'Sprung',
+        CombatMarkerType.creeping: 'Creeping',
+        CombatMarkerType.rearmed: 'Re-armed',
+        CombatMarkerType.neurotoxin: 'Neurotoxin',
       }[this]!;
 }
 
@@ -153,7 +169,10 @@ enum RogueTrick {
   // The attack lands at 75% and the enemy is Exposed for 8h.
   snare(3, 'Snare', 0.25),
   // The attack hits the attacker itself, at full size and its own type.
-  backfire(4, 'Backfire', 0);
+  backfire(4, 'Backfire', 0),
+  // Smoke Bomb (Tier 4, rigs every enemy): the attack lands at half damage
+  // (it can't see the Rogue).
+  smokeBomb(5, 'Smoke Bomb', 0.5);
 
   final int code;
   final String label;
@@ -175,7 +194,9 @@ enum RogueTrick {
   // Partial tricks spring after the rigged enemy's hit lands; Mirror and
   // Backfire turn the attack before it lands instead.
   bool get sprungOnHit =>
-      this == RogueTrick.tripwire || this == RogueTrick.snare;
+      this == RogueTrick.tripwire ||
+      this == RogueTrick.snare ||
+      this == RogueTrick.smokeBomb;
 
   int stacksWith({int extra = 0}) => code + extraStep * extra;
 }

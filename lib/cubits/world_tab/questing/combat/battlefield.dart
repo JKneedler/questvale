@@ -496,6 +496,8 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.dormantToxin:
     // Poison doubled in its attack weakening (Fester).
     case CombatMarkerType.festering:
+    // An attack weakened by Neurotoxin.
+    case CombatMarkerType.neurotoxin:
       return dormantToxinColor;
     default:
       return null;
@@ -661,6 +663,9 @@ String _markerShortLabel(CombatMarker marker) {
   // A trick shows by name ("Tripwire").
   if (type == CombatMarkerType.rigged) {
     return RogueTrick.fromStacks(marker.stacks)?.label ?? type.label;
+  }
+  if (type == CombatMarkerType.neurotoxin) {
+    return 'Neuro −${marker.stacks}%';
   }
   // A Dormant Toxin shows how ripe it is now ("Toxin 5").
   if (type == CombatMarkerType.dormantToxin) {

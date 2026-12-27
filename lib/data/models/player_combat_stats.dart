@@ -147,6 +147,10 @@ class PlayerCombatStats {
 
   // The most Burn stacks the player's Burns hold: 10, 15 with Eternal Flame
   // (vault: Mage skill tree, Tier 5).
+  // The most Poison stacks the Rogue's Poison reaches (Pandemic raises it
+  // at Tier 5).
+  int get poisonStackCap => StatusEffectType.poison.stackCap;
+
   int get burnStackCap =>
       StatusEffectType.burn.stackCap +
       statModifierStats.burnStackCapBonus.round();

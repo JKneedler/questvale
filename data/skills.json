@@ -1919,5 +1919,110 @@
         "statModifierType": 60
       }
     ]
+  },
+  {
+    "id": "rogue-4-massacre",
+    "class": 1,
+    "tier": 4,
+    "name": "Massacre",
+    "description": "Needs at least 40 Shadow and spends all of it. Strikes every enemy for 100% Physical damage plus up to x% more, scaled to the Shadow spent. Exposed enemies always take a crit.",
+    "iconPath": "images/skills/rogue_massacre.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 12,
+    "targetingType": 2,
+    "category": 1,
+    "shadow": { "min": 40 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.0, "valueScaler": 0.25, "damageType": 0 }
+    ],
+    "masteryName": "Red Harvest",
+    "masteryDescription": "Exposed enemies are hit as if by Eviscerate, ignoring 50% of their Armor. Tokens: up to 100%."
+  },
+  {
+    "id": "rogue-4-venom_storm",
+    "class": 1,
+    "tier": 4,
+    "name": "Venom Storm",
+    "description": "Bursts every Dormant Toxin in play, then puts x Poison stacks on every enemy. Deals no damage, so the Shadow refill keeps going.",
+    "iconPath": "images/skills/rogue_venom_storm.png",
+    "buttonColor": 4,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 12,
+    "targetingType": 2,
+    "category": 0,
+    "attack": false,
+    "effects": [
+      { "kind": 4, "baseValue": 3, "valueScaler": 0.5, "statusEffectType": 5 }
+    ],
+    "masteryName": "Neurotoxin",
+    "masteryDescription": "Enemies at max Poison after the storm have their next attack weakened by an extra 50%. Tokens: up to 80%."
+  },
+  {
+    "id": "rogue-4-smoke_bomb",
+    "class": 1,
+    "tier": 4,
+    "name": "Smoke Bomb",
+    "description": "Rigs every enemy that isn't already rigged. Its next attack lands at half damage, because it can't see you. Each one that springs refills 25 Shadow.",
+    "iconPath": "images/skills/rogue_smoke_bomb.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 12,
+    "targetingType": 2,
+    "category": 2,
+    "effects": [
+    ],
+    "masteryName": "Vanishing Act",
+    "masteryDescription": "For 2h after the bomb, none of your hits pause the Shadow refill. Tokens: up to 4h."
+  },
+  {
+    "id": "rogue-4-deep_shadows",
+    "class": 1,
+    "tier": 4,
+    "name": "Deep Shadows",
+    "description": "Each hour your Shadow bar sits full adds 10% to your next ambush's Shadow bonus, up to x%.",
+    "iconPath": "images/skills/rogue_deep_shadows.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.3,
+        "valueScaler": 0.05,
+        "statModifierType": 61
+      }
+    ]
+  },
+  {
+    "id": "rogue-4-creeping_venom",
+    "class": 1,
+    "tier": 4,
+    "name": "Creeping Venom",
+    "description": "While you're lurking (the Shadow refill is running), every Poisoned enemy gains 1 Poison stack every x hours, up to its cap.",
+    "iconPath": "images/skills/rogue_creeping_venom.png",
+    "buttonColor": 4,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 4,
+        "valueScaler": -0.25,
+        "statModifierType": 62
+      }
+    ]
+  },
+  {
+    "id": "rogue-4-overflow",
+    "class": 1,
+    "tier": 4,
+    "name": "Overflow",
+    "description": "A trick that springs while your Shadow bar is full re-arms once on that enemy instead of wasting its refill.",
+    "iconPath": "images/skills/rogue_overflow.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [{ "kind": 3, "baseValue": 1, "statModifierType": 63 }]
   }
 ]

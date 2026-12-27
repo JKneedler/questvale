@@ -565,6 +565,8 @@ class EnemyAttackSchedulingService {
     // A regrowing Shield catches up before any hit lands.
     await combatService.statusEffectService.regrowShields(character.id,
         maxShield: playerCombatStats.shieldCap, now: now);
+    // Time-driven class rules (Creeping Venom) catch up first.
+    await hooks.catchUp(combatService, encounter.id);
 
     // Self-heals any living enemy with no timer at all — e.g. an encounter
     // already in progress when this feature shipped, so spawn-time

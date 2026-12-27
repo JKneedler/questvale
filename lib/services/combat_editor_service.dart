@@ -48,7 +48,9 @@ enum DevStatus {
   // Vanish: the next attack on you deals 30% less (strength = %).
   vanish,
   // Miasma: each enemy attack Poisons the attacker (stacks per attack).
-  miasma;
+  miasma,
+  // Vanishing Act: none of your hits pause the Shadow refill.
+  vanishingAct;
 
   String get label {
     switch (this) {
@@ -84,6 +86,8 @@ enum DevStatus {
         return 'Vanish';
       case DevStatus.miasma:
         return 'Miasma';
+      case DevStatus.vanishingAct:
+        return 'Vanishing Act';
     }
   }
 
@@ -121,6 +125,8 @@ enum DevStatus {
         return StatusEffectType.vanish;
       case DevStatus.miasma:
         return StatusEffectType.miasma;
+      case DevStatus.vanishingAct:
+        return StatusEffectType.vanishingAct;
     }
   }
 
@@ -185,6 +191,8 @@ enum DevStatus {
         return const Duration(hours: 12);
       case DevStatus.frenzy:
         return const Duration(hours: 6);
+      case DevStatus.vanishingAct:
+        return const Duration(hours: 2);
       default:
         return const Duration(hours: 4);
     }
@@ -419,6 +427,14 @@ class CombatEditorService {
           buff: StatusEffectType.miasma,
           duration: duration,
           magnitude: request.stacks.clamp(1, 3).toDouble(),
+        );
+        break;
+      case DevStatus.vanishingAct:
+        await statusEffectService.applySelfBuff(
+          targetId: targetId,
+          encounterId: encounterId,
+          buff: StatusEffectType.vanishingAct,
+          duration: duration,
         );
         break;
       case DevStatus.shield:

@@ -23,8 +23,12 @@ class Ambush extends BaseActiveSkill {
   double get vanishingShare => mastery.tokenStep(0.3, 0.6);
 
   // The hit's multiplier for [spent] Shadow. Pure.
-  double multiplierFor(int spent) => ShadowService.ambushMultiplier(
-      base: baseMultiplier, bonusAtFull: bonusAtFull, spent: spent);
+  double multiplierFor(int spent, {double depth = 0}) =>
+      ShadowService.ambushMultiplier(
+          base: baseMultiplier,
+          bonusAtFull: bonusAtFull,
+          spent: spent,
+          depth: depth);
 
   @override
   String get description =>
@@ -48,7 +52,8 @@ class Ambush extends BaseActiveSkill {
     final spent = context.shadowSpent.spent;
     final results = await basicEnemyDamage(
         combatService, playerCombatStats, targettedEnemies,
-        damageMultiplierOverride: multiplierFor(spent));
+        damageMultiplierOverride:
+            multiplierFor(spent, depth: context.shadowSpent.depth));
     await deadfall(combatService, context, targettedEnemies.first);
     if (isMastered && results.isNotEmpty && results.first.didKill) {
       await refund(combatService, context, (spent * vanishingShare).round());

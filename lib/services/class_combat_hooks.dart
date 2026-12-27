@@ -151,6 +151,10 @@ class ClassCombatHooks {
           required String encounterId}) async =>
       EnemyAttackOutcome.hit;
 
+  // Brings time-driven class rules up to now in [encounterId] (Creeping
+  // Venom), before a reconcile and before each cast can change them.
+  Future<void> catchUp(CombatService combat, String encounterId) async {}
+
   // Whether a cast of [skillData] at [targets] restarts the Rogue's lurk
   // delay; null leaves it to the skill (Unseen returns false).
   Future<bool?> castRestartsLurk(StatusEffectService statuses,
