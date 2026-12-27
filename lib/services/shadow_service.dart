@@ -197,6 +197,18 @@ class ShadowService {
     return result;
   }
 
+  // Ends the lurk delay now (Vanish): the refill starts from here.
+  static RogueShadow endLurkNow(RogueShadow shadow, DateTime now) =>
+      settle(shadow, now).copyWith(clearLastAttack: true);
+
+  Future<RogueShadow> endLurk(String characterId, {DateTime? now}) async {
+    final updated = endLurkNow(
+        await characterRepository.getRogueShadow(characterId),
+        now ?? Clock.now());
+    await characterRepository.updateRogueShadow(updated);
+    return updated;
+  }
+
   // Sets the bar (developer tools), clamped to 0–cap, and ends any lurk
   // delay so it refills from there.
   Future<RogueShadow> set(String characterId, int value,

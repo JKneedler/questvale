@@ -207,6 +207,7 @@ class CombatService {
   bool _deepColdOn = false;
   // Extra crit chance on every hit of this cast (Shadowstep).
   double _castCritBonus = 0;
+  String? _castEncounterId;
   PlayerCombatStats? _castStats;
   // Frostfire Ascendance (Tier 5): while the buff is on, each Fire or Ice
   // cast hit also lands the other element's part at this share of its
@@ -361,6 +362,7 @@ class CombatService {
     _reactionsOn = ReactionRules.enabledFor(character);
     _reactions = [];
     _hooks = hooks;
+    _castEncounterId = encounterId;
     _castStats = playerCombatStats;
     _deepColdOn = character.skills.any((s) => s.skillId == deepColdSkillId);
     final cadence = await _advanceCadence(
@@ -402,6 +404,7 @@ class CombatService {
     _castLifeSteal = null;
     _deepColdOn = false;
     _castCritBonus = 0;
+    _castEncounterId = null;
     _castStats = null;
     _ascendShare = 0;
     _undyingCap = Duration.zero;
@@ -563,9 +566,12 @@ class CombatService {
     bool targetFrozen = false,
     double redirectBonus = 0,
     int zoneTier = 1,
+    double share = 1,
   }) =>
       DamageFormula.landHit(
-        attack.damage * DamageFormula.damageBonusMultiplier([redirectBonus]),
+        attack.damage *
+            share *
+            DamageFormula.damageBonusMultiplier([redirectBonus]),
         attack.damageType,
         targetArmor: StatusEffectService.effectiveArmor(
             (targetData?.armor ?? 0).toDouble(), armorSunder),
@@ -741,6 +747,9 @@ class CombatService {
           damageMultiplier: damageData.damageMultiplier * counter,
           damageType: damageData.damageType);
     }
+    final classLines = castSkill == null || _ascending
+        ? const <double>[]
+        : await _hooks.castHitLines(statusEffectService, enemy, castSkill);
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     final blazing = await _blazingSpiritLine(enemy, damageType,
         playerCombatStats.statModifierStats.burningEnemyFireDamage);
@@ -757,6 +766,7 @@ class CombatService {
       extraDamageLines: [
         ...extraDamageLines,
         ..._castLines,
+        ...classLines,
         if (blazing > 0) blazing,
       ],
       armorPiercing: armorPiercing,
@@ -771,6 +781,10 @@ class CombatService {
     if (!result.didKill) {
       await _ascend(damageData, playerCombatStats, enemyId, crit,
           extraDamageLines: extraDamageLines, armorPiercing: armorPiercing);
+      final encounterId = _castEncounterId;
+      if (castSkill != null && !_ascending && encounterId != null) {
+        await _hooks.afterCastHit(this, enemy, castSkill, encounterId);
+      }
     }
     return result;
   }
@@ -1090,14 +1104,15 @@ class CombatService {
       exposed ? StatusEffectService.exposedCritChanceBonus : 0;
 
   // Lands [attack] from [attackerId] on [targetId] as a redirected attack
-  // (see computeRedirectedHit). No lifesteal; a kill counts as the
-  // player's. The caller still owes the attacker its "attacked" event
+  // (see computeRedirectedHit), at [share] of its size (Turncoat). No
+  // lifesteal; a kill counts as the player's. The caller still owes the attacker its "attacked" event
   // (EnemyAttackSchedulingService.completeAttack).
   Future<DamageResult> applyRedirectedAttack({
     required String attackerId,
     required String targetId,
     required EnemyAttackData attack,
     required PlayerCombatStats playerCombatStats,
+    double share = 1,
   }) async {
     final target = await enemyRepository.getEnemyById(targetId);
     final reduction = DamageFormula.pooledDamageReduction(
@@ -1117,6 +1132,7 @@ class CombatService {
       redirectBonus:
           playerCombatStats.statModifierStats.redirectDamageMultiplier,
       zoneTier: zoneTier,
+      share: share,
     );
     return _landOnEnemy(damage, target, playerCombatStats,
         source: DamageSource.redirected);

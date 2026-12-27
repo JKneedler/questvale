@@ -20,7 +20,9 @@ enum CombatMarkerType {
   // Set when a Freeze ends; cleared when the enemy attacks. While Thawed
   // the enemy can't be Frozen again.
   thawed,
-  // Rogue: ripens up to 8, burst by a Rogue hit.
+  // Rogue (Dormant Toxin, Tier 2): planted with stacks 1 at setAt; ripens
+  // +1 per hour up to 8 (computed from setAt, DormantToxin.ripened). The
+  // Rogue's next cast hit on the holder bursts it into Poison stacks.
   dormantToxin,
   // Mage (Ice Spike's Mastery, Lingering Cold; appended by C10): set when
   // the Mastered Ice Spike Freezes an enemy, so its first attack after the
@@ -57,7 +59,14 @@ enum CombatMarkerType {
   payback,
   // Warrior (Call to Arms, Tier 5): this pulled attack gives double Rage
   // and leaves a double Opening. Cleared when the enemy attacks.
-  rallied;
+  rallied,
+  // Rogue (Turncoat, Mirror's Mastery; appended by C11): this enemy was
+  // hit by a Mirrored attack, so its next attack also goes at the enemy
+  // in refId, at stacks % of its size. Cleared when the enemy attacks.
+  turncoat,
+  // Rogue (Deadfall, Snare's Mastery): this enemy was Snared low; the
+  // Rogue's next ambush on it costs only the minimum Shadow. Spent by it.
+  deadfall;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -73,7 +82,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.goaded ||
       this == CombatMarkerType.challengerMark ||
       this == CombatMarkerType.deadline ||
-      this == CombatMarkerType.rallied;
+      this == CombatMarkerType.rallied ||
+      this == CombatMarkerType.turncoat;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -87,6 +97,7 @@ enum CombatMarkerType {
         return 3;
       case CombatMarkerType.lingeringCold:
       case CombatMarkerType.goaded:
+      case CombatMarkerType.turncoat:
       case CombatMarkerType.relentless:
       case CombatMarkerType.challengerMark:
       case CombatMarkerType.deadline:
@@ -115,6 +126,8 @@ enum CombatMarkerType {
         CombatMarkerType.undyingSpent: 'Undying',
         CombatMarkerType.payback: 'Payback',
         CombatMarkerType.rallied: 'Rallied',
+        CombatMarkerType.turncoat: 'Turncoat',
+        CombatMarkerType.deadfall: 'Deadfall',
       }[this]!;
 }
 
@@ -125,7 +138,11 @@ enum CombatMarkerType {
 // only (codes are saved).
 enum RogueTrick {
   // The attack lands at half damage and the enemy takes Physical damage.
-  tripwire(1, 'Tripwire', 0.5);
+  tripwire(1, 'Tripwire', 0.5),
+  // The attack hits a random other enemy instead (fizzles if none).
+  mirror(2, 'Mirror', 0),
+  // The attack lands at 75% and the enemy is Exposed for 8h.
+  snare(3, 'Snare', 0.25);
 
   final int code;
   final String label;
@@ -149,12 +166,18 @@ class CombatMarker extends Equatable {
   static const ownerIdColumnName = 'ownerId';
   static const markerTypeColumnName = 'markerType';
   static const stacksColumnName = 'stacks';
+  // v33 (C11): when the marker was set (Dormant Toxin ripens from it) and
+  // another enemy it points at (Turncoat's target). Both optional.
+  static const setAtColumnName = 'setAt';
+  static const refIdColumnName = 'refId';
 
   static const createTableSQL = '''
     CREATE TABLE IF NOT EXISTS $tableName (
       $ownerIdColumnName VARCHAR NOT NULL,
       $markerTypeColumnName INTEGER NOT NULL,
       $stacksColumnName INTEGER NOT NULL DEFAULT 1,
+      $setAtColumnName INTEGER,
+      $refIdColumnName VARCHAR,
       PRIMARY KEY ($ownerIdColumnName, $markerTypeColumnName)
     );
   ''';
@@ -163,28 +186,42 @@ class CombatMarker extends Equatable {
   final CombatMarkerType markerType;
   // How many: Open's stacks at Warrior Tier 5, Dormant Toxin's ripeness.
   final int stacks;
+  final DateTime? setAt;
+  final String? refId;
 
   const CombatMarker({
     required this.ownerId,
     required this.markerType,
     this.stacks = 1,
+    this.setAt,
+    this.refId,
   });
 
   Map<String, Object?> toMap() => {
         ownerIdColumnName: ownerId,
         markerTypeColumnName: markerType.index,
         stacksColumnName: stacks,
+        setAtColumnName: setAt?.millisecondsSinceEpoch,
+        refIdColumnName: refId,
       };
 
   factory CombatMarker.fromMap(Map<String, Object?> map) => CombatMarker(
         ownerId: map[ownerIdColumnName] as String,
         markerType: CombatMarkerType.values[map[markerTypeColumnName] as int],
         stacks: map[stacksColumnName] as int,
+        setAt: map[setAtColumnName] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(map[setAtColumnName] as int),
+        refId: map[refIdColumnName] as String?,
       );
 
   CombatMarker copyWith({int? stacks}) => CombatMarker(
-      ownerId: ownerId, markerType: markerType, stacks: stacks ?? this.stacks);
+      ownerId: ownerId,
+      markerType: markerType,
+      stacks: stacks ?? this.stacks,
+      setAt: setAt,
+      refId: refId);
 
   @override
-  List<Object?> get props => [ownerId, markerType, stacks];
+  List<Object?> get props => [ownerId, markerType, stacks, setAt, refId];
 }

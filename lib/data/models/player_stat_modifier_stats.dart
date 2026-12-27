@@ -59,6 +59,9 @@ class PlayerStatModifierStats {
   final double masterOfTheField;
   final double trickDamage;
   final double trickRefill;
+  final double opportunistDamage;
+  final double poisonDurationBonus;
+  final double poisonWeakeningPerStack;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -115,6 +118,9 @@ class PlayerStatModifierStats {
     this.masterOfTheField = 0,
     this.trickDamage = 0,
     this.trickRefill = 0,
+    this.opportunistDamage = 0,
+    this.poisonDurationBonus = 0,
+    this.poisonWeakeningPerStack = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -182,6 +188,9 @@ class PlayerStatModifierStats {
     double masterOfTheField = 0;
     double trickDamage = 0;
     double trickRefill = 0;
+    double opportunistDamage = 0;
+    double poisonDurationBonus = 0;
+    double poisonWeakeningPerStack = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -357,6 +366,15 @@ class PlayerStatModifierStats {
         case StatModifierType.trickRefill:
           trickRefill += value;
           break;
+        case StatModifierType.opportunistDamage:
+          opportunistDamage += value;
+          break;
+        case StatModifierType.poisonDurationBonus:
+          poisonDurationBonus += value;
+          break;
+        case StatModifierType.poisonWeakeningPerStack:
+          poisonWeakeningPerStack += value;
+          break;
       }
     }
 
@@ -435,6 +453,9 @@ class PlayerStatModifierStats {
       masterOfTheField: masterOfTheField,
       trickDamage: trickDamage,
       trickRefill: trickRefill,
+      opportunistDamage: opportunistDamage,
+      poisonDurationBonus: poisonDurationBonus,
+      poisonWeakeningPerStack: poisonWeakeningPerStack,
     );
   }
 }

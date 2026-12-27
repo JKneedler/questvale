@@ -130,7 +130,16 @@ class PlayerCombatStats {
   double get tenacityMultiplier =>
       1 - statModifierStats.tenacityPercentage.clamp(0.0, tenacityCap);
   // Venom Potency %: grows Poison's weakening of enemy attacks.
-  double get venomPotency => statModifierStats.venomPotencyMultiplier;
+  // Venomcraft's +1% per stack joins it as its share of the 2% base (+50%),
+  // so the whole weakening is one figure; gear's % doesn't grow that part.
+  static const poisonBasePerStack = 0.02;
+  double get venomPotency =>
+      statModifierStats.venomPotencyMultiplier +
+      statModifierStats.poisonWeakeningPerStack / poisonBasePerStack;
+
+  // Hours Venomcraft adds to the Rogue's Poison.
+  Duration get poisonDurationBonus =>
+      Duration(minutes: (statModifierStats.poisonDurationBonus * 60).round());
 
   // The most Burn stacks the player's Burns hold: 10, 15 with Eternal Flame
   // (vault: Mage skill tree, Tier 5).

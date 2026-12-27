@@ -334,8 +334,9 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
     final colorScheme = Theme.of(context).colorScheme;
     final markers = combat.enemyMarkers[enemy.id] ?? const <CombatMarker>[];
     Widget row(CombatMarkerType type, String onLabel, String offLabel,
-        {int stacks = 1, String? label}) {
-      final on = markers.any((m) => m.markerType == type);
+        {int stacks = 1, String? label, bool matchStacks = false}) {
+      final on = markers.any(
+          (m) => m.markerType == type && (!matchStacks || m.stacks == stacks));
       return _row(
         '${label ?? type.label} · ${on ? onLabel : offLabel}',
         QvButton(
@@ -360,8 +361,13 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
       DevWell(children: [
         row(CombatMarkerType.open, 'charged', 'spent'),
         row(CombatMarkerType.staggered, 'on', 'off'),
-        row(CombatMarkerType.rigged, 'on', 'off',
-            stacks: RogueTrick.tripwire.code, label: 'Rigged (Tripwire)'),
+        for (final trick in RogueTrick.values)
+          row(CombatMarkerType.rigged, 'on', 'off',
+              stacks: trick.code,
+              label: 'Rigged (${trick.label})',
+              matchStacks: true),
+        // Planted now at 1 stack; a time skip ripens it.
+        row(CombatMarkerType.dormantToxin, 'planted', 'none'),
       ]),
     ];
   }

@@ -1449,7 +1449,9 @@
     "cooldown": 0,
     "targetingType": 1,
     "category": 4,
-    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }]
+    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }],
+    "masteryName": "Lingering Strike",
+    "masteryDescription": "Against a target that's already Poisoned, also adds 1 Poison stack (never starts a Poison). Tokens: +0% → +30% damage against Poisoned targets."
   },
   {
     "id": "rogue-1-precise_strike",
@@ -1466,7 +1468,9 @@
     "category": 0,
     "effects": [
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
-    ]
+    ],
+    "masteryName": "Flurry",
+    "masteryDescription": "On a crit, it strikes again at 50% of its damage. Tokens: the second strike grows to 100%."
   },
   {
     "id": "rogue-1-ambush",
@@ -1484,7 +1488,9 @@
     "shadow": { "min": 40 },
     "effects": [
       { "kind": 0, "baseValue": 2.0, "valueScaler": 0.5, "damageType": 0 }
-    ]
+    ],
+    "masteryName": "Vanishing Strike",
+    "masteryDescription": "If Ambush kills, 30% of the Shadow it spent comes back. Tokens: up to 60%."
   },
   {
     "id": "rogue-1-envenom",
@@ -1502,7 +1508,9 @@
     "effects": [
       { "kind": 0, "baseValue": 0.8, "damageType": 0 },
       { "kind": 4, "baseValue": 2, "valueScaler": 0.5, "statusEffectType": 5 }
-    ]
+    ],
+    "masteryName": "Contagion",
+    "masteryDescription": "Envenom's Poison also lands on a second enemy at 50% of the stacks. Tokens: up to 100%."
   },
   {
     "id": "rogue-1-tripwire",
@@ -1519,7 +1527,9 @@
     "category": 2,
     "effects": [
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
-    ]
+    ],
+    "masteryName": "Caltrops",
+    "masteryDescription": "The sprung wire also Poisons the enemy with 3 stacks. Tokens: up to 6."
   },
   {
     "id": "rogue-1-shadowstep",
@@ -1535,7 +1545,9 @@
     "targetingType": 0,
     "category": 3,
     "effects": [
-    ]
+    ],
+    "masteryName": "Fade",
+    "masteryDescription": "When Shadowstep softens a hit, you gain 20 Shadow. Tokens: up to 40."
   },
   {
     "id": "rogue-1-keen_eye",
@@ -1583,6 +1595,163 @@
         "valueScaler": 0.0375,
         "statModifierType": 53
       }
+    ]
+  },
+  {
+    "id": "rogue-2-assassinate",
+    "class": 1,
+    "tier": 2,
+    "name": "Assassinate",
+    "description": "Needs at least 40 Shadow and spends all of it. Strikes one enemy for 100% Physical damage plus up to x% more, scaled to the Shadow spent, and +y% for every 10% of health it's missing.",
+    "iconPath": "images/skills/rogue_assassinate.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 4,
+    "targetingType": 1,
+    "category": 1,
+    "shadow": { "min": 40 },
+    "effects": [
+      { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
+    ],
+    "masteryName": "Panic",
+    "masteryDescription": "If Assassinate kills, every other enemy is Exposed for 4h. Tokens: up to 8h."
+  },
+  {
+    "id": "rogue-2-vanish",
+    "class": 1,
+    "tier": 2,
+    "name": "Vanish",
+    "description": "Ends the lurk delay at once, so Shadow starts refilling now. For 12h, the next attack on you deals x% less.",
+    "iconPath": "images/skills/rogue_vanish.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 12,
+    "targetingType": 0,
+    "category": 3,
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.3,
+        "valueScaler": 0.025,
+        "statusEffectType": 26
+      }
+    ],
+    "masteryName": "Smoke and Mirrors",
+    "masteryDescription": "Vanish makes the next attack on you miss entirely, and the attacker is Exposed for 2h. Tokens: up to 6h."
+  },
+  {
+    "id": "rogue-2-dormant_toxin",
+    "class": 1,
+    "tier": 2,
+    "name": "Dormant Toxin",
+    "description": "Plants a dormant dose on one enemy. It ripens by 1 stack every hour, up to 8. Your next hit on that enemy bursts it into that many Poison stacks, each dealing x% of attack power every 30 minutes. Deals no damage, so the Shadow refill keeps going.",
+    "iconPath": "images/skills/rogue_dormant_toxin.png",
+    "buttonColor": 4,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 6,
+    "targetingType": 1,
+    "category": 0,
+    "attack": false,
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.04,
+        "valueScaler": 0.005,
+        "statusEffectType": 5
+      }
+    ],
+    "masteryName": "Ripe Venom",
+    "masteryDescription": "A dose that ripened 4h or more also applies 20% Poison Weakness for 8h when it bursts. Tokens: up to 40%."
+  },
+  {
+    "id": "rogue-2-toxic_cloud",
+    "class": 1,
+    "tier": 2,
+    "name": "Toxic Cloud",
+    "description": "A thrown vial: x% Poison damage and 2 Poison stacks on every enemy.",
+    "iconPath": "images/skills/rogue_toxic_cloud.png",
+    "buttonColor": 4,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 8,
+    "targetingType": 2,
+    "category": 0,
+    "effects": [
+      { "kind": 0, "baseValue": 0.4, "valueScaler": 0.1, "damageType": 3 },
+      { "kind": 4, "baseValue": 2, "statusEffectType": 5 }
+    ],
+    "masteryName": "Miasma",
+    "masteryDescription": "The cloud lingers for 12h: each enemy attack made inside it adds 1 Poison stack to the attacker. Tokens: up to 3."
+  },
+  {
+    "id": "rogue-2-mirror",
+    "class": 1,
+    "tier": 2,
+    "name": "Mirror",
+    "description": "Rig an enemy. Its next attack hits a random other enemy instead, at full size and with its own damage type. If no other enemy is alive it fizzles and hits you. A sprung trick refills 25 Shadow.",
+    "iconPath": "images/skills/rogue_mirror.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 8,
+    "targetingType": 1,
+    "category": 2,
+    "effects": [
+    ],
+    "masteryName": "Turncoat",
+    "masteryDescription": "The enemy that was hit turns: its next attack also goes at the Mirrored enemy, at 50% of its size. Tokens: up to 100%."
+  },
+  {
+    "id": "rogue-2-snare",
+    "class": 1,
+    "tier": 2,
+    "name": "Snare",
+    "description": "Rig an enemy. When it attacks it's caught: the attack lands at 75%, and it's Exposed for 8h. A sprung trick refills 25 Shadow.",
+    "iconPath": "images/skills/rogue_snare.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 6,
+    "targetingType": 1,
+    "category": 2,
+    "effects": [
+    ],
+    "masteryName": "Deadfall",
+    "masteryDescription": "If the Snared enemy is below 30% health when it springs, your next ambush on it costs only the 40 minimum and keeps the rest of the bar. Tokens: below 50%."
+  },
+  {
+    "id": "rogue-2-opportunist",
+    "class": 1,
+    "tier": 2,
+    "name": "Opportunist",
+    "description": "Increases damage by x% against enemies carrying any of your effects (Poison, Poison Weakness, Exposed, a trick or a Dormant Toxin).",
+    "iconPath": "images/skills/rogue_opportunist.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 55
+      }
+    ]
+  },
+  {
+    "id": "rogue-2-venomcraft",
+    "class": 1,
+    "tier": 2,
+    "name": "Venomcraft",
+    "description": "Your Poison lasts x hours longer, and each stack weakens the enemy's attacks by 1% more.",
+    "iconPath": "images/skills/rogue_venomcraft.png",
+    "buttonColor": 4,
+    "type": 1,
+    "effects": [
+      { "kind": 3, "baseValue": 2, "valueScaler": 0.5, "statModifierType": 56 },
+      { "kind": 3, "baseValue": 0.01, "statModifierType": 57 }
     ]
   }
 ]

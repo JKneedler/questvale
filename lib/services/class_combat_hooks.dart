@@ -3,6 +3,8 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
+import 'package:questvale/services/enemy_attack_scheduling_service.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/services/status_effect_service.dart';
 
 // An enemy's attack has just landed on the player (after Armor/resist,
@@ -126,6 +128,28 @@ class ClassCombatHooks {
   Future<double> takeCastCritBonus(StatusEffectService statuses,
           String casterId, SkillData skillData) async =>
       0;
+
+  // Extra +% lines on one cast hit of [skillData] against [enemy] (the
+  // Rogue's Opportunist), pooled with the rest. Called once per target.
+  Future<List<double>> castHitLines(StatusEffectService statuses, Enemy enemy,
+          SkillData skillData) async =>
+      const [];
+
+  // A cast hit of [skillData] just landed on [enemy] and didn't kill it
+  // (the Rogue bursts a Dormant Toxin here).
+  Future<void> afterCastHit(CombatService combat, Enemy enemy,
+      SkillData skillData, String encounterId) async {}
+
+  // An enemy attack is about to land: the class decides its outcome (the
+  // Rogue's Mirror, Turncoat and Smoke and Mirrors). A redirect lands it
+  // here (CombatService.applyRedirectedAttack) and returns redirected; a
+  // miss returns missed. [enemies] is the fight as it stands.
+  Future<EnemyAttackOutcome> decideAttack(CombatService combat,
+          {required Enemy attacker,
+          required EnemyAttackData attack,
+          required List<Enemy> enemies,
+          required String encounterId}) async =>
+      EnemyAttackOutcome.hit;
 
   // Damage-reduction sources on the player for an incoming enemy attack,
   // beyond the shared ones (Winter's Heart: per banked Ice mote).

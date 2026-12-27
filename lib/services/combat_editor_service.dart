@@ -11,6 +11,8 @@ import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/skills/shadowstep.dart';
+import 'package:questvale/data/skills/vanish.dart';
+import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -42,7 +44,11 @@ enum DevStatus {
   unbreakable,
   // Rogue self-buffs (C11). Shadowstep: both parts unused (next attack on
   // you −50%, next damaging cast +25% crit).
-  shadowstep;
+  shadowstep,
+  // Vanish: the next attack on you deals 30% less (strength = %).
+  vanish,
+  // Miasma: each enemy attack Poisons the attacker (stacks per attack).
+  miasma;
 
   String get label {
     switch (this) {
@@ -74,6 +80,10 @@ enum DevStatus {
         return 'Unbreakable';
       case DevStatus.shadowstep:
         return 'Shadowstep';
+      case DevStatus.vanish:
+        return 'Vanish';
+      case DevStatus.miasma:
+        return 'Miasma';
     }
   }
 
@@ -107,6 +117,10 @@ enum DevStatus {
         return StatusEffectType.unbreakable;
       case DevStatus.shadowstep:
         return StatusEffectType.shadowstep;
+      case DevStatus.vanish:
+        return StatusEffectType.vanish;
+      case DevStatus.miasma:
+        return StatusEffectType.miasma;
     }
   }
 
@@ -122,7 +136,8 @@ enum DevStatus {
   bool get hasStacks =>
       this == DevStatus.burn ||
       this == DevStatus.poison ||
-      this == DevStatus.frenzy;
+      this == DevStatus.frenzy ||
+      this == DevStatus.miasma;
 
   // Only the statuses a reaction spends carry a charge.
   bool get chargeable =>
@@ -140,6 +155,7 @@ enum DevStatus {
       case DevStatus.weaknessPhysical:
       case DevStatus.warCry:
       case DevStatus.retaliate:
+      case DevStatus.vanish:
         return DevStrength.percent;
       case DevStatus.shield:
       case DevStatus.unbreakable:
@@ -164,6 +180,8 @@ enum DevStatus {
       case DevStatus.retaliate:
       case DevStatus.unbreakable:
       case DevStatus.shadowstep:
+      case DevStatus.vanish:
+      case DevStatus.miasma:
         return const Duration(hours: 12);
       case DevStatus.frenzy:
         return const Duration(hours: 6);
@@ -384,6 +402,25 @@ class CombatEditorService {
           magnitude: Shadowstep.critBonus,
         );
         break;
+      case DevStatus.vanish:
+        await statusEffectService.applySelfBuff(
+          targetId: targetId,
+          encounterId: encounterId,
+          buff: StatusEffectType.vanish,
+          duration: duration,
+          stacks: Vanish.softens,
+          magnitude: (request.strength <= 0 ? 30 : request.strength) / 100,
+        );
+        break;
+      case DevStatus.miasma:
+        await statusEffectService.applySelfBuff(
+          targetId: targetId,
+          encounterId: encounterId,
+          buff: StatusEffectType.miasma,
+          duration: duration,
+          magnitude: request.stacks.clamp(1, 3).toDouble(),
+        );
+        break;
       case DevStatus.shield:
         final amount = request.strength < 1 ? 1 : request.strength;
         await statusEffectService.applyShield(
@@ -442,7 +479,11 @@ class CombatEditorService {
       int stacks = 1}) async {
     if (!await _isTest(characterId)) return false;
     if (on) {
-      await statusEffectService.setMarker(enemyId, markerType, stacks: stacks);
+      await statusEffectService.setMarker(enemyId, markerType,
+          stacks: stacks,
+          // Dormant Toxin ripens from when it was planted.
+          setAt:
+              markerType == CombatMarkerType.dormantToxin ? Clock.now() : null);
     } else {
       await statusEffectService.clearMarker(enemyId, markerType);
     }
