@@ -32,9 +32,15 @@ class DamageResult {
   final int damageDone;
   final bool didKill;
   final bool isCrit;
+  // Lifesteal this hit earned (0 for redirected attacks). Inside a cast
+  // it's also banked and healed by castSkill; outside one the caller heals.
+  final int lifestealHeal;
 
   DamageResult(
-      {required this.damageDone, required this.didKill, this.isCrit = false});
+      {required this.damageDone,
+      required this.didKill,
+      this.isCrit = false,
+      this.lifestealHeal = 0});
 }
 
 // Bundles resolveDamageAgainstEnemy's two outputs — the DamageResult a
@@ -119,6 +125,10 @@ class CombatService {
   final Random random;
   // Lifesteal banked by applyDamage during one cast, healed by castSkill.
   int _pendingLifestealHeal = 0;
+  // The character casting right now (set by castSkill), so a hit can find
+  // what shrinks the caster's own hits (step 0, e.g. enemy Poison on the
+  // player).
+  String? _casterId;
   late CharacterRepository characterRepository;
   late EnemyRepository enemyRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
@@ -201,7 +211,9 @@ class CombatService {
     );
 
     _pendingLifestealHeal = 0;
+    _casterId = character.id;
     await skill.execute(this, playerCombatStats, targets, context);
+    _casterId = null;
     if (_pendingLifestealHeal > 0) {
       final current = await characterRepository.getCharacterById(character.id);
       await healCharacter(
@@ -254,11 +266,14 @@ class CombatService {
     return cooldownTimer.isDueAt(now);
   }
 
-  // The outgoing hit (player → enemy), steps 1–6 of the vault's Combat
-  // Formulas: attack power for the skill's damage type (element bonus %
-  // included) × the skill's multiplier, × crit on a crit, then the
-  // target's Armor (Physical) or resist % (elemental), Freeze, and
-  // rounding with a minimum of 1. [enemyData] null means no defenses.
+  // The outgoing hit (player → enemy), step 0 and steps 1–6 of the
+  // vault's Combat Formulas: base attack power × (1 + the +% damage pool:
+  // the type %, Elite & Boss % against an elite or boss, and any
+  // [extraDamageLines]) × the skill's multiplier, × crit on a crit, then
+  // the attacker's [damageReduction] (step 0, already pooled and capped),
+  // the target's Armor (Physical) or resist % (elemental) less Penetration
+  // and the skill's [armorPiercing], Freeze, and rounding with a minimum
+  // of 1. [enemyData] null means no defenses.
   //
   // Pure — no DB, no dice (the crit roll is passed in) — so it's unit
   // testable on its own (see combat_service_test.dart).
@@ -269,10 +284,15 @@ class CombatService {
     int zoneTier = 1,
     bool isCrit = false,
     bool targetFrozen = false,
+    double damageReduction = 0,
+    Iterable<double> extraDamageLines = const [],
+    double armorPiercing = 0,
   }) {
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     return DamageFormula.outgoingHit(
-      attackPower: playerCombatStats.attackPowerFor(damageData.damageType),
+      attackPower: playerCombatStats.attackPowerWith(damageType,
+          targetIsEliteOrBoss: enemyData?.role.isEliteOrBoss ?? false,
+          extraLines: extraDamageLines),
       damageMultiplier: damageData.damageMultiplier,
       damageType: damageType,
       isCrit: isCrit,
@@ -281,8 +301,38 @@ class CombatService {
       targetResist: enemyData?.resistFor(damageType) ?? 0,
       zoneTier: zoneTier,
       targetFrozen: targetFrozen,
+      damageReduction: damageReduction,
+      armorPenetration: DamageFormula.armorIgnored(
+          playerCombatStats.penetration,
+          armorPiercing: armorPiercing),
+      resistPenetration: playerCombatStats.penetration,
     );
   }
+
+  // A hybrid (e.g. Fire + Ice) cast on one target (B10): one crit roll
+  // shared by every part, then each part goes through its own resist and
+  // rounds on its own, so an immune part deals 0 while the other lands.
+  // Pure; returns one amount per part, in order.
+  static List<int> computeHybridHitDamages(
+    List<DamageData> parts,
+    PlayerCombatStats playerCombatStats, {
+    EnemyData? enemyData,
+    int zoneTier = 1,
+    bool isCrit = false,
+    bool targetFrozen = false,
+    double damageReduction = 0,
+    Iterable<double> extraDamageLines = const [],
+  }) =>
+      [
+        for (final part in parts)
+          computeHitDamage(part, playerCombatStats,
+              enemyData: enemyData,
+              zoneTier: zoneTier,
+              isCrit: isCrit,
+              targetFrozen: targetFrozen,
+              damageReduction: damageReduction,
+              extraDamageLines: extraDamageLines),
+      ];
 
   // The clamp-against-current-HP/did-this-kill-it math, factored out as a
   // pure function so StatusEffectService's Burn tick resolution can share
@@ -312,30 +362,127 @@ class CombatService {
 
   int get zoneTier => questZone?.tier ?? 1;
 
-  // A player hit on one enemy: rolls crit, resolves the hit against the
+  // A cast hit on one enemy: rolls crit (one roll per target, so an area
+  // hit rolls for each target — B10), resolves the hit against the
   // enemy's defenses, lets an enemy shield soak it, and banks lifesteal
   // off the HP it removed (castSkill heals it once the cast is done).
-  Future<DamageResult> applyDamage(DamageData damageData,
-      PlayerCombatStats playerCombatStats, String enemyId) async {
+  //
+  // [critChanceBonus] is a per-target bonus such as Exposed's; [isCrit]
+  // forces the roll's outcome (a hybrid cast's shared roll, an ambush on
+  // an Exposed target). [extraDamageLines] add into the +% damage pool;
+  // [armorPiercing] is the skill's own.
+  Future<DamageResult> applyDamage(
+    DamageData damageData,
+    PlayerCombatStats playerCombatStats,
+    String enemyId, {
+    double critChanceBonus = 0,
+    bool? isCrit,
+    Iterable<double> extraDamageLines = const [],
+    double armorPiercing = 0,
+  }) async {
+    final crit = isCrit ?? rollCrit(playerCombatStats, bonus: critChanceBonus);
     final enemy = await enemyRepository.getEnemyById(enemyId);
-    final isCrit = random.nextDouble() < playerCombatStats.critChance;
     final damage = computeHitDamage(
       damageData,
       playerCombatStats,
       enemyData: enemyDataFor(enemy),
       zoneTier: zoneTier,
-      isCrit: isCrit,
+      isCrit: crit,
       targetFrozen: await statusEffectService.isFrozen(enemyId),
+      damageReduction: await _casterDamageReduction(enemyId),
+      extraDamageLines: extraDamageLines,
+      armorPiercing: armorPiercing,
     );
-    final afterShield = await statusEffectService.absorbDamage(enemyId, damage);
+    return _landOnEnemy(damage, enemy, playerCombatStats,
+        source: DamageSource.cast, isCrit: crit);
+  }
+
+  // A hybrid cast on one enemy: one crit roll for the whole cast, then
+  // each part lands on its own (see computeHybridHitDamages). Returns one
+  // result per part.
+  Future<List<DamageResult>> applyHybridDamage(
+    List<DamageData> parts,
+    PlayerCombatStats playerCombatStats,
+    String enemyId, {
+    double critChanceBonus = 0,
+    bool? isCrit,
+    Iterable<double> extraDamageLines = const [],
+  }) async {
+    final crit = isCrit ?? rollCrit(playerCombatStats, bonus: critChanceBonus);
+    final results = <DamageResult>[];
+    for (final part in parts) {
+      final result = await applyDamage(part, playerCombatStats, enemyId,
+          isCrit: crit, extraDamageLines: extraDamageLines);
+      results.add(result);
+      if (result.didKill) break;
+    }
+    return results;
+  }
+
+  // Self-firing damage (B10: DoT-like hits that fire later on their own —
+  // retaliation, Whiteout's repeat hits, reaction damage…): [raw] is the
+  // amount after steps 1–3 (pool already applied by the caller; never a
+  // crit). Runs step 0 and steps 4–6 against the enemy now, then shield,
+  // HP and lifesteal. [ignoreArmor] for retaliation, which skips Armor.
+  // The lifesteal is banked like a cast's and healed by castSkill, or
+  // returned in the result for callers outside a cast to heal themselves.
+  Future<DamageResult> applySelfFiringDamage({
+    required double raw,
+    required DamageType damageType,
+    required PlayerCombatStats playerCombatStats,
+    required String enemyId,
+    bool ignoreArmor = false,
+  }) async {
+    final enemy = await enemyRepository.getEnemyById(enemyId);
+    final enemyData = enemyDataFor(enemy);
+    final damage = DamageFormula.landHit(
+      raw,
+      damageType,
+      targetArmor: ignoreArmor ? 0 : (enemyData?.armor ?? 0).toDouble(),
+      targetResist: enemyData?.resistFor(damageType) ?? 0,
+      zoneTier: zoneTier,
+      targetFrozen: await statusEffectService.isFrozen(enemyId),
+      armorPenetration: playerCombatStats.penetration,
+      resistPenetration: playerCombatStats.penetration,
+    );
+    return _landOnEnemy(damage, enemy, playerCombatStats,
+        source: DamageSource.selfFiring);
+  }
+
+  // Rolls crit for a cast hit: the player's chance plus [bonus], capped at
+  // 100%.
+  bool rollCrit(PlayerCombatStats playerCombatStats, {double bonus = 0}) =>
+      random.nextDouble() < playerCombatStats.critChanceWith(bonus: bonus);
+
+  // What shrinks the caster's own hits right now (step 0): effects on the
+  // caster and on its target, pooled and capped at 75%.
+  Future<double> _casterDamageReduction(String targetId) async {
+    final casterId = _casterId;
+    if (casterId == null) return 0;
+    return DamageFormula.pooledDamageReduction(await statusEffectService
+        .damageReductionSources(attackerId: casterId, defenderId: targetId));
+  }
+
+  Future<DamageResult> _landOnEnemy(
+    int damage,
+    Enemy enemy,
+    PlayerCombatStats playerCombatStats, {
+    required DamageSource source,
+    bool isCrit = false,
+  }) async {
+    final afterShield =
+        await statusEffectService.absorbDamage(enemy.id, damage);
     final resolved = resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
-    _pendingLifestealHeal += DamageFormula.roundNoMinimum(
-        resolved.result.damageDone * max(0, playerCombatStats.lifeSteal));
+    final heal = DamageFormula.lifestealFor(
+        resolved.result.damageDone, playerCombatStats.lifeSteal,
+        source: source);
+    _pendingLifestealHeal += heal;
     return DamageResult(
       damageDone: resolved.result.damageDone,
       didKill: resolved.result.didKill,
       isCrit: isCrit,
+      lifestealHeal: heal,
     );
   }
 
@@ -360,10 +507,15 @@ class CombatService {
   // (stops the whole hit), then the shield, then HP. Enemies never crit.
   // Reflection is worked out after the block, before the shield, and is
   // returned for the caller to apply to the attacker.
+  //
+  // [damageReduction] is step 0: the pooled reduction from effects on the
+  // attacker and on the player (see StatusEffectService
+  // .damageReductionSources), capped by the player's own cap.
   Future<EnemyAttackDamageResult> applyEnemyAttackDamage(EnemyAttackData attack,
       Character character, PlayerCombatStats playerCombatStats,
-      {int zoneTier = 1}) async {
+      {int zoneTier = 1, double damageReduction = 0}) async {
     final hit = DamageFormula.incomingHit(
+      damageReduction: damageReduction,
       damage: attack.damage,
       damageType: attack.damageType,
       playerArmor: playerCombatStats.armor,

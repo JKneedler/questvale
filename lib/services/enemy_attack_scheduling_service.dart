@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:collection/collection.dart';
+
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
@@ -9,6 +11,7 @@ import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/services/combat_service.dart';
+import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -82,7 +85,8 @@ class EnemyAttackSchedulingService {
     required DateTime now,
     required String id,
   }) {
-    final remainingWorkMs = (move.cooldown * Duration.millisecondsPerHour).round();
+    final remainingWorkMs =
+        (move.cooldown * Duration.millisecondsPerHour).round();
     return ScheduledTimer(
       id: id,
       ownerId: enemy.id,
@@ -108,7 +112,8 @@ class EnemyAttackSchedulingService {
     required double newRate,
     required DateTime at,
   }) {
-    final elapsedInSegmentMs = at.difference(timer.segmentStartedAt).inMilliseconds;
+    final elapsedInSegmentMs =
+        at.difference(timer.segmentStartedAt).inMilliseconds;
     final consumedMs = (elapsedInSegmentMs * timer.currentRate).round();
     final remainingWorkMs = max(0, timer.remainingWorkMs - consumedMs);
     // A rate of 0 (e.g. a future Freeze) halts the timer entirely rather
@@ -130,10 +135,53 @@ class EnemyAttackSchedulingService {
   // replay requirement — reconcile() calls this once per iteration rather
   // than resolving every overdue timer against a single elapsed-time
   // subtraction, so multiple overdue events always process oldest-first.
-  static ScheduledTimer? nextDueTimer(List<ScheduledTimer> timers, DateTime now) {
+  static ScheduledTimer? nextDueTimer(
+      List<ScheduledTimer> timers, DateTime now) {
     final due = timers.where((t) => !t.nextTriggerAt.isAfter(now)).toList()
       ..sort((a, b) => a.nextTriggerAt.compareTo(b.nextTriggerAt));
     return due.isEmpty ? null : due.first;
+  }
+
+  // Step 0 of an enemy attack on the player: every damage-reduction source
+  // on the attacker and the player, pooled and capped at [cap] (the
+  // player's cap: 75%, raised only by Artifacts).
+  Future<double> attackDamageReduction({
+    required String attackerId,
+    required String defenderId,
+    required double cap,
+  }) async =>
+      DamageFormula.pooledDamageReduction(
+          await combatService.statusEffectService.damageReductionSources(
+              attackerId: attackerId, defenderId: defenderId),
+          cap: cap);
+
+  // The number each enemy's nameplate shows for its next attack: the
+  // attack after step 0 (damage reduction), before the player's Armor or
+  // resist (B10). Keyed by Enemy.id; enemies with no timer or unknown
+  // attack are left out.
+  Future<Map<String, int>> nextAttackFigures({
+    required Map<String, ScheduledTimer> attackTimersByEnemyId,
+    required List<Enemy> enemies,
+    required String characterId,
+    required PlayerCombatStats playerCombatStats,
+    required EnemyData? Function(Enemy enemy) enemyDataFor,
+  }) async {
+    final figures = <String, int>{};
+    for (final enemy in enemies) {
+      final timer = attackTimersByEnemyId[enemy.id];
+      if (timer == null || enemy.currentHealth <= 0) continue;
+      final attack = enemyDataFor(enemy)
+          ?.attacks
+          .firstWhereOrNull((a) => a.name == timer.payload);
+      if (attack == null) continue;
+      figures[enemy.id] = DamageFormula.reducedAttack(
+          attack.damage,
+          await attackDamageReduction(
+              attackerId: enemy.id,
+              defenderId: characterId,
+              cap: playerCombatStats.damageReductionCap));
+    }
+    return figures;
   }
 
   // Picks a move for `enemy` and persists a fresh timer for it, replacing
@@ -200,9 +248,10 @@ class EnemyAttackSchedulingService {
     // not just enemyMove (skillCooldown/statusEffect* timers are stored the
     // same way) — filter to the one kind this reconcile() actually knows
     // how to process. See ScheduledTimerKind's doc comment.
-    var timers = (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
-        .where((t) => t.kind == ScheduledTimerKind.enemyMove)
-        .toList();
+    var timers =
+        (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
+            .where((t) => t.kind == ScheduledTimerKind.enemyMove)
+            .toList();
     var currentCharacter = character;
     var totalDamageDealt = 0;
     final now = DateTime.now();
@@ -251,20 +300,32 @@ class EnemyAttackSchedulingService {
         orElse: () => enemyData.attacks.first,
       );
 
+      final damageReduction = await attackDamageReduction(
+          attackerId: enemy.id,
+          defenderId: currentCharacter.id,
+          cap: playerCombatStats.damageReductionCap);
       final damageResult = await combatService.applyEnemyAttackDamage(
           attack, currentCharacter, playerCombatStats,
-          zoneTier: zoneTier);
+          zoneTier: zoneTier, damageReduction: damageReduction);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
 
       // Damage Reflection (B6): the attacker takes its share straight off
-      // HP, ignoring its armor and resist. If that kills it, it doesn't
-      // get a next move.
+      // HP, ignoring its armor and resist. It's self-firing damage, so it
+      // heals through lifesteal (B10). If that kills it, it doesn't get a
+      // next move.
       if (damageResult.reflectedDamage > 0) {
         final resolved = CombatService.resolveDamageAgainstEnemy(
             damageResult.reflectedDamage, enemy);
         await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
         enemiesById[enemy.id] = resolved.updatedEnemy;
+        final heal = DamageFormula.lifestealFor(
+            resolved.result.damageDone, playerCombatStats.lifeSteal,
+            source: DamageSource.selfFiring);
+        if (heal > 0) {
+          currentCharacter = await combatService.healCharacter(
+              currentCharacter, heal, playerCombatStats.maxHealth);
+        }
         if (resolved.result.didKill) {
           await NotificationService().cancelEnemyAttackWarning(due.id);
           await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);

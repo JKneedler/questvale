@@ -311,8 +311,8 @@ class StatusEffectService {
     final existingTimer = await scheduledTimerRepository.getTimerForOwner(
         ownerId, ScheduledTimerKind.statusEffectExpiry);
 
-    final newMagnitude = min(
-        (existingInstance?.magnitude ?? 0) + magnitude, maxMagnitude.toDouble());
+    final newMagnitude = min((existingInstance?.magnitude ?? 0) + magnitude,
+        maxMagnitude.toDouble());
     await statusEffectRepository.upsertInstance(StatusEffectInstance(
       ownerId: targetId,
       effectType: StatusEffectType.shield,
@@ -365,8 +365,8 @@ class StatusEffectService {
         targetId, StatusEffectType.shield);
     if (instance == null || instance.magnitude <= 0) return incomingDamage;
 
-    final resolved = resolveShieldAbsorption(
-        instance.magnitude.round(), incomingDamage);
+    final resolved =
+        resolveShieldAbsorption(instance.magnitude.round(), incomingDamage);
     if (resolved.remainingShield <= 0) {
       await statusEffectRepository.deleteInstance(
           targetId, StatusEffectType.shield);
@@ -388,8 +388,8 @@ class StatusEffectService {
   // slow yet, but the StatusEffectInstance/expiry timer above still exist
   // so a later move-scheduling pass (or a future UI) can still see Slow is
   // active.
-  Future<void> _setRate(
-      String targetId, ScheduledTimerKind kind, double rate, DateTime at) async {
+  Future<void> _setRate(String targetId, ScheduledTimerKind kind, double rate,
+      DateTime at) async {
     final timer =
         await scheduledTimerRepository.getTimerForOwner(targetId, kind);
     if (timer == null) return;
@@ -410,7 +410,9 @@ class StatusEffectService {
   // Each Burn tick runs the outgoing hit's steps 4–6 when it lands (B6):
   // the target's resist % at that moment, Freeze, then rounding.
   // [enemyDataFor] supplies the target's defenses (none if null) and
-  // [zoneTier] the Armor constant. Returns the lifesteal the player's
+  // [zoneTier] the Armor constant, [penetration] the player's gear
+  // Penetration (read live at each tick, like the target's defenses).
+  // Returns the lifesteal the player's
   // ticks earned ([lifeSteal] × the HP each tick removed, each rounded
   // with no minimum) for the caller to heal, clamped to max HP.
   Future<int> reconcile({
@@ -418,16 +420,17 @@ class StatusEffectService {
     EnemyData? Function(Enemy enemy)? enemyDataFor,
     int zoneTier = 1,
     double lifeSteal = 0,
+    double penetration = 0,
     DateTime? now,
   }) async {
     var lifestealHeal = 0;
     final at = now ?? DateTime.now();
-    var timers = (await scheduledTimerRepository
-            .getTimersByEncounterId(encounter.id))
-        .where((t) =>
-            t.kind == ScheduledTimerKind.statusEffectTick ||
-            t.kind == ScheduledTimerKind.statusEffectExpiry)
-        .toList();
+    var timers =
+        (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
+            .where((t) =>
+                t.kind == ScheduledTimerKind.statusEffectTick ||
+                t.kind == ScheduledTimerKind.statusEffectExpiry)
+            .toList();
 
     while (true) {
       final due = EnemyAttackSchedulingService.nextDueTimer(timers, at);
@@ -436,15 +439,30 @@ class StatusEffectService {
 
       if (due.kind == ScheduledTimerKind.statusEffectTick) {
         final damageDone = await _resolveTick(due, at,
-            enemyDataFor: enemyDataFor, zoneTier: zoneTier);
-        lifestealHeal += DamageFormula.roundNoMinimum(
-            damageDone * max(0, lifeSteal));
+            enemyDataFor: enemyDataFor,
+            zoneTier: zoneTier,
+            penetration: penetration);
+        lifestealHeal += DamageFormula.lifestealFor(damageDone, lifeSteal,
+            source: DamageSource.selfFiring);
       } else {
         await _resolveExpiry(due, at);
       }
     }
     return lifestealHeal;
   }
+
+  // Every step-0 damage-reduction source for a hit from [attackerId] on
+  // [defenderId] (vault: Combat Formulas, Incoming Hit Order step 0):
+  // effects on the attacker that shrink its hits, and effects on the
+  // defender that shrink hits it takes. The caller adds them into one
+  // pool and caps it (DamageFormula.pooledDamageReduction). Each entry is
+  // a fraction (0.2 = 20% less). No status shrinks hits yet; Poison adds
+  // −2% per stack, and class self-buffs add theirs.
+  Future<List<double>> damageReductionSources({
+    required String attackerId,
+    required String defenderId,
+  }) async =>
+      const [];
 
   // Whether [targetId] is Frozen right now (takes 25% less damage). Nothing
   // applies Freeze yet; the check is here so hits honour it once it does.
@@ -459,6 +477,7 @@ class StatusEffectService {
     DateTime at, {
     EnemyData? Function(Enemy enemy)? enemyDataFor,
     int zoneTier = 1,
+    double penetration = 0,
   }) async {
     if (due.payload != StatusEffectType.burn.name) {
       // No other tick-based effect exists yet — an unrecognized payload
@@ -493,9 +512,10 @@ class StatusEffectService {
       targetResist: enemyData?.resistFor(damageType) ?? 0,
       zoneTier: zoneTier,
       targetFrozen: await isFrozen(targetId),
+      armorPenetration: penetration,
+      resistPenetration: penetration,
     );
-    final resolved =
-        CombatService.resolveDamageAgainstEnemy(tickDamage, enemy);
+    final resolved = CombatService.resolveDamageAgainstEnemy(tickDamage, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
 
     final remainingAfterTick =

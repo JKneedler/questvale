@@ -117,6 +117,9 @@ class GameData {
             in ((json['resists'] as Map<String, dynamic>?) ?? {}).entries)
           DamageType.values.byName(entry.key): (entry.value as num).toDouble(),
       },
+      role: json['role'] == null
+          ? EnemyRole.normal
+          : EnemyRole.values.byName(json['role'] as String),
       attacks: (json['attacks'] as List<dynamic>)
           .map((attack) => enemyAttackFromJson(attack))
           .toList(),

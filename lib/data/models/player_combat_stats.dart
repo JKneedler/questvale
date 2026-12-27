@@ -36,54 +36,96 @@ class PlayerCombatStats {
         passiveModifiers: passiveModifiers);
   }
 
-  get physicalAttackPower =>
-      statModifierStats.baseAttackPower *
-      (1 + statModifierStats.physicalDamageMultiplier);
-  get fireAttackPower =>
-      statModifierStats.baseAttackPower *
-      (1 + statModifierStats.fireDamageMultiplier);
-  get iceAttackPower =>
-      statModifierStats.baseAttackPower *
-      (1 + statModifierStats.iceDamageMultiplier);
-  get poisonAttackPower =>
-      statModifierStats.baseAttackPower *
-      (1 + statModifierStats.poisonDamageMultiplier);
+  // Attack power with each type's +% damage pool (no extra lines): what
+  // the stat sheets show, and what a skill of that type scales from.
+  double get physicalAttackPower => attackPowerWith(DamageType.physical);
+  double get fireAttackPower => attackPowerWith(DamageType.fire);
+  double get iceAttackPower => attackPowerWith(DamageType.ice);
+  double get poisonAttackPower => attackPowerWith(DamageType.poison);
+
+  double get baseAttackPower => statModifierStats.baseAttackPower;
+
+  // The damage-type % line for [damageType] (Elemental Damage % is
+  // already summed into Fire and Ice).
+  double typeDamageBonus(DamageType damageType) {
+    switch (damageType) {
+      case DamageType.physical:
+        return statModifierStats.physicalDamageMultiplier;
+      case DamageType.fire:
+        return statModifierStats.fireDamageMultiplier;
+      case DamageType.ice:
+        return statModifierStats.iceDamageMultiplier;
+      case DamageType.poison:
+        return statModifierStats.poisonDamageMultiplier;
+    }
+  }
+
+  // Every "+X% damage" line that applies to one hit, as a list to add into
+  // the one +% damage pool (vault: Combat Formulas, B10): the damage-type
+  // %, Elite & Boss Damage % against an elite or boss, then whatever the
+  // caller adds ([extraLines]: narrower gear lines such as Burn Damage %,
+  // passives, self-buffs). A redirected enemy attack gets none of these,
+  // only Redirect Damage %.
+  List<double> damageBonusLines(
+    DamageType damageType, {
+    DamageSource source = DamageSource.cast,
+    bool targetIsEliteOrBoss = false,
+    Iterable<double> extraLines = const [],
+  }) {
+    if (!source.getsDamageBonusPool) {
+      return [statModifierStats.redirectDamageMultiplier];
+    }
+    return [
+      typeDamageBonus(damageType),
+      if (targetIsEliteOrBoss) statModifierStats.eliteBossDamageMultiplier,
+      ...extraLines,
+    ];
+  }
+
+  // Base attack power × (1 + the +% damage pool), steps 1 of the outgoing
+  // hit. Only the skill multiplier, crit, the counter bonus, Armor/resist
+  // and Freeze multiply on top of this.
+  double attackPowerWith(
+    DamageType damageType, {
+    DamageSource source = DamageSource.cast,
+    bool targetIsEliteOrBoss = false,
+    Iterable<double> extraLines = const [],
+  }) =>
+      baseAttackPower *
+      DamageFormula.damageBonusMultiplier(damageBonusLines(damageType,
+          source: source,
+          targetIsEliteOrBoss: targetIsEliteOrBoss,
+          extraLines: extraLines));
 
   // The single seam CombatService.applyDamage reads to turn a skill's
   // declared SkillDamageType into an actual number — see the Skill System
   // Foundations ticket (subtask 2). weaponType defers to whichever element
   // the equipped weapon rolls; every other case picks its matching getter
   // above directly.
-  double attackPowerFor(SkillDamageType damageType) {
-    switch (damageType) {
-      case SkillDamageType.weaponType:
-        return _attackPowerForDamageType(weaponDamageType);
-      case SkillDamageType.physical:
-        return physicalAttackPower;
-      case SkillDamageType.fire:
-        return fireAttackPower;
-      case SkillDamageType.ice:
-        return iceAttackPower;
-      case SkillDamageType.poison:
-        return poisonAttackPower;
-    }
-  }
+  double attackPowerFor(SkillDamageType damageType) =>
+      attackPowerWith(damageTypeFor(damageType));
 
-  double _attackPowerForDamageType(DamageType damageType) {
-    switch (damageType) {
-      case DamageType.physical:
-        return physicalAttackPower;
-      case DamageType.fire:
-        return fireAttackPower;
-      case DamageType.ice:
-        return iceAttackPower;
-      case DamageType.poison:
-        return poisonAttackPower;
-    }
-  }
-
-  double get critChance =>
+  // Capped at 100% (B10); chance past it is wasted.
+  double get critChance => critChanceWith();
+  // Crit chance with a per-target bonus (Exposed's +25%), still capped.
+  double critChanceWith({double bonus = 0}) =>
+      DamageFormula.cappedCritChance(BASE_CRIT_CHANCE +
+          statModifierStats.additionalCritChancePercentage +
+          bonus);
+  // The uncapped total, so a stat sheet can say when chance is wasted.
+  double get uncappedCritChance =>
       BASE_CRIT_CHANCE + statModifierStats.additionalCritChancePercentage;
+  // Share of the target's positive Armor and resist ignored (gear
+  // Penetration), 0..100%. Skills with their own armor piercing add to it
+  // through DamageFormula.armorIgnored.
+  double get penetration =>
+      statModifierStats.penetrationPercentage.clamp(0.0, 1.0).toDouble();
+  // How many Artifacts raise the damage-reduction cap. Artifacts aren't
+  // built yet, so it's 0 and the cap is the base 75%.
+  int get damageReductionCapRaises => 0;
+  // The player's damage-reduction cap (step 0 of the hit order).
+  double get damageReductionCap => DamageFormula.damageReductionCap(
+      artifactRaises: damageReductionCapRaises);
   double get critDamage =>
       BASE_CRIT_DAMAGE_MULTIPLIER +
       statModifierStats.additionalCritDamagePercentage;
