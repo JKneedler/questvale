@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:questvale/widgets/qv_shield_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/helpers/game_icons.dart';
@@ -195,14 +196,16 @@ class _NormalContent extends StatelessWidget {
           children: [
             Expanded(
               flex: 3,
-              child: QvBar(
-                currentValue: character.currentHealth,
-                maxValue: maxHealth,
-                resource: QvBarResource.health,
+              // The Shield is drawn on the bar (vault: Combat Feedback).
+              child: QvShieldedHealthBar(
+                currentHealth: character.currentHealth,
+                maxHealth: maxHealth,
+                shield: shieldIn(combatState?.playerStatuses ?? const []),
                 insetBackgroundType: troughType,
                 height: 22,
                 child: Text(
-                  '${character.currentHealth} / $maxHealth',
+                  healthWithShield('${character.currentHealth} / $maxHealth',
+                      shieldIn(combatState?.playerStatuses ?? const [])),
                   style: QvType.small.copyWith(
                     color: Colors.white,
                     height: 1,

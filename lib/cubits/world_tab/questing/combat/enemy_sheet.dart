@@ -17,6 +17,9 @@ import 'package:questvale/data/repositories/status_effect_repository.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
+import 'package:questvale/widgets/qv_effect_chips.dart';
+import 'package:questvale/widgets/qv_shield_bar.dart';
+import 'package:questvale/helpers/combat_effect_info.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/data/skills/dormant_toxin.dart';
@@ -133,14 +136,16 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 14),
-        QvBar(
-          currentValue: enemy.currentHealth,
-          maxValue: widget.enemyData.health,
-          resource: QvBarResource.health,
+        QvShieldedHealthBar(
+          currentHealth: enemy.currentHealth,
+          maxHealth: widget.enemyData.health,
+          shield: shieldIn(_effects),
           insetBackgroundType: QvInsetBackgroundType.surface,
           height: 22,
           child: Text(
-            '${enemy.currentHealth} / ${widget.enemyData.health}',
+            healthWithShield(
+                '${enemy.currentHealth} / ${widget.enemyData.health}',
+                shieldIn(_effects)),
             style: QvType.small.copyWith(
               color: Colors.white,
               height: 1,
@@ -200,21 +205,27 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
             child: Text('Active effects',
                 style: QvType.body.copyWith(color: muted)),
           ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
+          // Tap a chip to read what it does (vault: Combat Feedback).
+          QvEffectChips(
+            items: [
               for (final effect in _effects)
-                QvInfoChip(
+                EffectChipItem(
                   label: effectChipLabel(effect),
-                  color: effect.effectType.color,
+                  color: statusSwatchColor(effect.effectType),
                   glow: effect.isCharged,
+                  dim: effect.effectType.chargeable && !effect.isCharged,
+                  title: effect.effectType.label,
+                  description: statusDescription(effect.effectType),
                 ),
               for (final marker in _markers)
-                QvInfoChip(
-                  label: markerChipLabel(marker),
-                  glow: marker.markerType.isChargeLike,
-                ),
+                if (markerSwatchColor(marker.markerType) != null)
+                  EffectChipItem(
+                    label: markerChipLabel(marker),
+                    color: markerSwatchColor(marker.markerType),
+                    glow: marker.markerType.isChargeLike,
+                    title: marker.markerType.label,
+                    description: markerDescription(marker.markerType),
+                  ),
             ],
           ),
         ],

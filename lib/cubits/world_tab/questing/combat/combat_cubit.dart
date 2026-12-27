@@ -1,6 +1,7 @@
 import 'package:questvale/combat_events/combat_events.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'dart:async';
+import 'package:questvale/helpers/combat_effect_info.dart';
 import 'package:questvale/combat_events/combat_event.dart';
 import 'package:questvale/combat_events/combat_event_repository.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/floating_numbers.dart';
@@ -183,18 +184,27 @@ class CombatCubit extends Cubit<CombatState> {
       enemyDataFor: combatService.enemyDataFor,
       hooks: hooks,
     );
-    final playerStatuses = (await statusEffectService.statusEffectRepository
-            .getInstancesForOwner(character.id))
-        .where((e) =>
-            e.effectType.isSelfBuff || e.effectType == StatusEffectType.shield)
-        .toList();
+    // Everything on the player (vault: Combat Feedback, "Statuses"): their
+    // own buffs, stances, fields and Shield, and what enemies put on them.
+    final playerStatuses = await statusEffectService.statusEffectRepository
+        .getInstancesForOwner(character.id);
     final playerStatusEnds = <StatusEffectType, DateTime>{};
     for (final effect in playerStatuses) {
-      final timer = await scheduledTimerRepository.getTimerForOwner(
-          StatusEffectService.timerOwnerId(character.id, effect.effectType),
-          ScheduledTimerKind.statusEffectExpiry);
+      final ownerId =
+          StatusEffectService.timerOwnerId(character.id, effect.effectType);
+      final expiry = await scheduledTimerRepository.getTimerForOwner(
+          ownerId, ScheduledTimerKind.statusEffectExpiry);
+      final tick = expiry != null
+          ? null
+          : await scheduledTimerRepository.getTimerForOwner(
+              ownerId, ScheduledTimerKind.statusEffectTick);
+      final timer = expiry ?? tick;
       if (timer != null) {
-        playerStatusEnds[effect.effectType] = timer.nextTriggerAt;
+        playerStatusEnds[effect.effectType] = statusEndFrom(
+            nextTriggerAt: timer.nextTriggerAt,
+            ticks: tick != null,
+            segmentStartedAt: timer.segmentStartedAt,
+            remainingWorkMs: timer.remainingWorkMs);
       }
     }
     final enemyStatuses = <String, List<StatusEffectInstance>>{
@@ -213,13 +223,13 @@ class CombatCubit extends Cubit<CombatState> {
               marker
         ],
     };
-    // Master of Tricks' self-trick and a live Plague, shown under the
-    // player.
+    // The player's markers (the self-trick, Payback, Relentless, a live
+    // Plague…), less the bookkeeping ones nothing shows.
     final now = Clock.now();
     final playerMarkers = [
       for (final marker in await statusEffectService.markersFor(character.id))
-        if (marker.markerType == CombatMarkerType.rigged ||
-            (marker.markerType == CombatMarkerType.plague &&
+        if (markerSwatchColor(marker.markerType) != null &&
+            (marker.markerType != CombatMarkerType.plague ||
                 StatusEffectService.timedMarkerActive(marker, now)))
           marker
     ];
