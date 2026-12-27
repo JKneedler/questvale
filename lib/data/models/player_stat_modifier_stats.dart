@@ -22,7 +22,6 @@ class PlayerStatModifierStats {
   final double fireResistPercentage;
   final double iceResistPercentage;
   final double poisonResistPercentage;
-  final double additionalMotePotencyPercentage;
   final double penetrationPercentage;
   final double tenacityPercentage;
   final double eliteBossDamageMultiplier;
@@ -55,7 +54,6 @@ class PlayerStatModifierStats {
     required this.fireResistPercentage,
     required this.iceResistPercentage,
     required this.poisonResistPercentage,
-    required this.additionalMotePotencyPercentage,
     required this.penetrationPercentage,
     required this.tenacityPercentage,
     required this.eliteBossDamageMultiplier,
@@ -70,10 +68,9 @@ class PlayerStatModifierStats {
 
   // Equipment and equipped passive skills both feed this same accumulator
   // (Skill System Foundations ticket, subtask 5) — the only difference is
-  // which tier-value formula prices a given StatModifier's contribution:
-  // equipment-sourced ones scale by the item's own tier
-  // (equipmentTierValue), passive-sourced ones by the skill's level
-  // (skillTierValue, via PassiveStatModifier.level — see
+  // where a StatModifier's value comes from: equipment-sourced ones scale
+  // by the item's own tier (equipmentTierValue), passive-sourced ones carry
+  // the skill's own value at its level (PassiveStatModifier.value — see
   // BasePassiveSkill.statModifiers). passiveModifiers defaults to empty so
   // every existing non-passive call site is unaffected.
   static PlayerStatModifierStats fromStatModifiers(
@@ -100,7 +97,6 @@ class PlayerStatModifierStats {
     double fireResistPercentage = 0;
     double iceResistPercentage = 0;
     double poisonResistPercentage = 0;
-    double additionalMotePotencyPercentage = 0;
     double penetrationPercentage = 0;
     double tenacityPercentage = 0;
     double eliteBossDamageMultiplier = 0;
@@ -113,7 +109,7 @@ class PlayerStatModifierStats {
     double redirectDamageMultiplier = 0;
 
     // One accumulation switch shared by both sources below — each source
-    // resolves its own `value` (equipmentTierValue vs skillTierValue)
+    // resolves its own `value` (equipmentTierValue vs the passive's own value)
     // before calling in, so this only ever deals with "how does this
     // StatModifierType affect the totals", not where the number came from.
     void accumulate(StatModifierType type, double value) {
@@ -177,9 +173,6 @@ class PlayerStatModifierStats {
           break;
         case StatModifierType.poisonResist:
           poisonResistPercentage += value;
-          break;
-        case StatModifierType.motePotency:
-          additionalMotePotencyPercentage += value;
           break;
         case StatModifierType.elementalDamage:
           // Fire & Ice Damage %: adds to both elements (vault: Equipment
@@ -261,7 +254,6 @@ class PlayerStatModifierStats {
       fireResistPercentage: fireResistPercentage,
       iceResistPercentage: iceResistPercentage,
       poisonResistPercentage: poisonResistPercentage,
-      additionalMotePotencyPercentage: additionalMotePotencyPercentage,
       penetrationPercentage: penetrationPercentage,
       tenacityPercentage: tenacityPercentage,
       eliteBossDamageMultiplier: eliteBossDamageMultiplier,

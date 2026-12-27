@@ -71,12 +71,11 @@ List<String> _statLines(SkillData skill, int currentLevel, bool owned) {
   }
   for (final mod in skill.statModifierEffects) {
     final type = mod.statModifierType;
-    // Inert data (Mote Potency today) — no real StatModifierType means
-    // nothing is actually consumed for it yet, so there's no honest
-    // number to preview here.
+    // A component with no StatModifierType contributes nothing, so there's
+    // no honest number to preview.
     if (type == null) continue;
-    lines.add(line(type.displayName, type.skillTierValue(currentLevel),
-        type.skillTierValue(nextLevel),
+    lines.add(line(type.displayName, mod.valueAtLevel(currentLevel),
+        mod.valueAtLevel(nextLevel),
         isPercent: type.isPercentage()));
   }
   return lines;

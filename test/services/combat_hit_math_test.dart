@@ -45,7 +45,6 @@ PlayerCombatStats _stats({
     fireResistPercentage: 0,
     iceResistPercentage: 0,
     poisonResistPercentage: 0,
-    additionalMotePotencyPercentage: 0,
     penetrationPercentage: penetration,
     tenacityPercentage: 0,
     eliteBossDamageMultiplier: eliteBoss,

@@ -19,47 +19,24 @@ abstract class BasePassiveSkill {
   String percentText(double? value) => '${((value ?? 0) * 100).round()}%';
 
   // Generic default: substitutes the first statModifier-kind effect
-  // component's *actual contributed value at this passive's level* into
-  // the skill's description template — reads through
-  // StatModifierType.skillTierValue(level), the same call statModifiers()
-  // below makes, so the description can never show a different number
-  // than what's really being applied. Falls back to the component's flat
-  // baseValue when statModifierType is null (skillTierValue has no type
-  // to call).
-  //
-  // Note this is a different (and, past level 1, numerically different)
-  // curve than SkillEffectComponent.valueAtLevel, which governs active
-  // skills' damage/shield magnitudes — skillTierValue is StatModifier's
-  // pre-existing tier-scaling mechanism, shared with equipment's
-  // equipmentTierValue, and passives were wired onto it in subtask 5
-  // before valueAtLevel existed. Unifying the two is a bigger change
-  // (StatModifier would need to carry a real per-component value instead
-  // of a type+tier lookup) than this pass's scope.
-  String get description {
-    final effect = data.statModifierEffects.firstOrNull;
-    final displayValue = effect?.statModifierType != null
-        ? effect!.statModifierType!.skillTierValue(level)
-        : effect?.baseValue;
-    return data.description.replaceAll('x%', percentText(displayValue));
-  }
+  // component's value at this passive's level into the description
+  // template — the same SkillEffectComponent.valueAtLevel statModifiers()
+  // below applies, so the text can never show a different number.
+  String get description => data.description.replaceAll('x%',
+      percentText(data.statModifierEffects.firstOrNull?.valueAtLevel(level)));
 
-  // Stat modifiers this passive contributes while equipped/invested — see
-  // PlayerStatModifierStats.fromStatModifiers's passiveModifiers param
-  // (Skill System Foundations ticket, subtask 5). Generic default:
-  // converts every statModifier-kind effect component that declares a
-  // real StatModifierType (subtask 6) into a PassiveStatModifier at this
-  // skill's level, so it scales via
-  // StatModifierType.skillTierValue the same way an equipped item's own
-  // modifiers scale via equipmentTierValue.
-  //
-  // A component with a null statModifierType contributes nothing.
-  // Override this method if a future passive needs real conditional logic
-  // instead of a flat per-level value (e.g. a stacking bonus).
+  // Stat modifiers this passive contributes while invested — see
+  // PlayerStatModifierStats.fromStatModifiers's passiveModifiers param.
+  // Generic default: every statModifier-kind effect component that
+  // declares a real StatModifierType becomes a PassiveStatModifier worth
+  // that component's value at this skill's level. A component with a null
+  // statModifierType contributes nothing. Override for a passive that
+  // needs real conditional logic instead of a flat per-level value.
   List<PassiveStatModifier> statModifiers() {
     return data.statModifierEffects
         .where((e) => e.statModifierType != null)
-        .map(
-            (e) => PassiveStatModifier(type: e.statModifierType!, level: level))
+        .map((e) => PassiveStatModifier(
+            type: e.statModifierType!, value: e.valueAtLevel(level)))
         .toList();
   }
 }

@@ -11,7 +11,7 @@ import 'package:questvale/data/skills/firebolt.dart';
 import 'package:questvale/data/skills/frost_armor.dart';
 import 'package:questvale/data/skills/frost_shard.dart';
 import 'package:questvale/data/skills/hoarfrost_burst.dart';
-import 'package:questvale/data/skills/mote_potency.dart';
+import 'package:questvale/data/skills/kindling_spirit.dart';
 
 // Both directions of a registry check between skills.json and a
 // getSkillById/getPassiveSkillById switch: an id skills.json declares that
@@ -53,14 +53,9 @@ class SkillService {
     'mage-1-frost_armor',
   };
 
-  // Same idea, for getPassiveSkillById — added alongside passives actually
-  // becoming constructible (subtask 5). Mote Potency is registered here
-  // despite being inert (see its own doc comment) — "constructible but
-  // does nothing yet" is a different, later state than "not registered at
-  // all". Ice Ward (AP-cost reduction for Ice skills) was removed —
-  // individual skills modifying AP cost isn't a mechanic this game wants.
+  // Same idea, for getPassiveSkillById.
   static const registeredPassiveSkillIds = {
-    'mage-1-mote_potency',
+    'mage-1-kindling_spirit',
     'mage-1-elemental_affinity',
   };
 
@@ -145,8 +140,8 @@ class SkillService {
     switch (skillData.id) {
       case 'mage-1-elemental_affinity':
         return ElementalAffinity(data: skillData, level: level);
-      case 'mage-1-mote_potency':
-        return MotePotency(data: skillData, level: level);
+      case 'mage-1-kindling_spirit':
+        return KindlingSpirit(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

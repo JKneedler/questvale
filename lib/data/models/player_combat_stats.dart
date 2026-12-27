@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:collection/collection.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/player_stat_modifier_stats.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
@@ -13,11 +12,6 @@ class PlayerCombatStats {
   late PlayerStatModifierStats statModifierStats;
   final int playerLevel;
   final CharacterClass characterClass;
-  // The equipped weapon's own DamageType — resolves a skill's `weaponType`
-  // damage type (e.g. Arcane Bolt) to whichever element the weapon actually
-  // is. Physical if nothing's equipped in the weapon slot, matching a
-  // fresh/ungeared character rather than throwing.
-  final DamageType weaponDamageType;
   // List<StatusEffect> activeStatusEffects;
 
   // passiveModifiers is pre-flattened by the caller (see
@@ -30,10 +24,7 @@ class PlayerCombatStats {
     required this.characterClass,
     required List<Equipment> equipments,
     List<PassiveStatModifier> passiveModifiers = const [],
-  }) : weaponDamageType = equipments
-                .firstWhereOrNull((e) => e.type.slot == EquipmentSlot.weapon)
-                ?.damageType ??
-            DamageType.physical {
+  }) {
     statModifierStats = PlayerStatModifierStats.fromStatModifiers(equipments,
         passiveModifiers: passiveModifiers);
   }
@@ -99,11 +90,8 @@ class PlayerCombatStats {
           targetIsEliteOrBoss: targetIsEliteOrBoss,
           extraLines: extraLines));
 
-  // The single seam CombatService.applyDamage reads to turn a skill's
-  // declared SkillDamageType into an actual number — see the Skill System
-  // Foundations ticket (subtask 2). weaponType defers to whichever element
-  // the equipped weapon rolls; every other case picks its matching getter
-  // above directly.
+  // A skill's declared SkillDamageType as attack power with that type's
+  // +% damage pool.
   double attackPowerFor(SkillDamageType damageType) =>
       attackPowerWith(damageTypeFor(damageType));
 
@@ -144,6 +132,10 @@ class PlayerCombatStats {
   // Venom Potency %: grows Poison's weakening of enemy attacks.
   double get venomPotency => statModifierStats.venomPotencyMultiplier;
   double get armor => statModifierStats.baseArmor;
+  // × (1 + Shield Strength %) on every shield the player gains (gear and
+  // Kindling Spirit; vault: Mage skill tree).
+  double get shieldStrengthMultiplier =>
+      1 + statModifierStats.shieldStrengthMultiplier;
   // The single source of truth for max HP: the class base plus the class's
   // per-level gain for each level past 1 (vault: Level Base Values), raised
   // by gear's Max HP % (vault: Equipment Modifiers — Max HP is a percentage,
@@ -177,12 +169,10 @@ class PlayerCombatStats {
     return DamageFormula.clampResist(raw - max(0.0, weakness), isPlayer: true);
   }
 
-  // A skill's declared damage type as the element it actually deals —
-  // weaponType resolves to the equipped weapon's own type.
+  // A skill's declared damage type as the element it deals. Weapons have
+  // no damage type (vault: Combat Formulas), so this never looks at gear.
   DamageType damageTypeFor(SkillDamageType damageType) {
     switch (damageType) {
-      case SkillDamageType.weaponType:
-        return weaponDamageType;
       case SkillDamageType.physical:
         return DamageType.physical;
       case SkillDamageType.fire:
@@ -193,9 +183,4 @@ class PlayerCombatStats {
         return DamageType.poison;
     }
   }
-
-  // Bonus effect from consumed Motes (Ember Burst/Hoarfrost Burst), gear's
-  // and the Mote Potency passive's Mote-axis analog to attackPower. Applied
-  // through BaseActiveSkill.motePotencyMultiplier.
-  get motePotency => statModifierStats.additionalMotePotencyPercentage;
 }

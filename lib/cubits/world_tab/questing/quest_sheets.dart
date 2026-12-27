@@ -10,7 +10,6 @@ import 'package:questvale/cubits/world_tab/questing/quest_loot_rows.dart';
 import 'package:questvale/cubits/world_tab/town/town_square.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
-import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/widgets/qv_equipment_item.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -110,10 +109,7 @@ class _PlayerBody extends StatelessWidget {
 
     final rows = <List<String>>[
       ['Health', '${character.currentHealth} / ${stats.maxHealth}'],
-      [
-        '${_capitalized(stats.weaponDamageType.name)} attack',
-        number(stats.attackPowerFor(SkillDamageType.weaponType)),
-      ],
+      ['Attack', number(stats.baseAttackPower)],
       ['Armor', number(stats.armor)],
       ['Crit chance', percent(stats.critChance)],
       ['Crit damage', percent(stats.critDamage)],

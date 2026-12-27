@@ -24,7 +24,7 @@ SavedModifierRow _row(String id, int v19Type,
     SavedModifierRow(
       id: id,
       equipmentId: equipmentId,
-      v19Type: v19Type,
+      savedType: v19Type,
       equipmentType: type?.index,
       characterClass: cls.index,
     );
@@ -40,8 +40,7 @@ void main() {
           StatModifierType.armor.index);
       expect(QuestvaleDB.v19ToV22TypeIndex(_v19GoldGain),
           StatModifierType.goldGain.index);
-      expect(QuestvaleDB.v19ToV22TypeIndex(_v19MotePotency),
-          StatModifierType.motePotency.index);
+      expect(QuestvaleDB.v19ToV22TypeIndex(_v19MotePotency), 20);
     });
 
     test('Status Effect Chance and Resource Regen are gone', () {
@@ -111,6 +110,59 @@ void main() {
       ], Random(1));
       expect(plan['x'], StatModifierType.armor.index);
       expect(plan['y'], isNull);
+    });
+  });
+
+  group('v24: Mote Potency removed', () {
+    // v23 indexes.
+    const v23FireDamage = 2;
+    const v23MotePotency = 20;
+    const v23Penetration = 21;
+    const v23BurnDamage = 25;
+    const v23RedirectDamage = 31;
+
+    test('later indexes move down one; Mote Potency is gone', () {
+      expect(QuestvaleDB.v23ToV24TypeIndex(v23FireDamage),
+          StatModifierType.fireDamage.index);
+      expect(QuestvaleDB.v23ToV24TypeIndex(v23MotePotency), isNull);
+      expect(QuestvaleDB.v23ToV24TypeIndex(v23Penetration),
+          StatModifierType.penetration.index);
+      expect(QuestvaleDB.v23ToV24TypeIndex(v23BurnDamage),
+          StatModifierType.burnDamage.index);
+      expect(QuestvaleDB.v23ToV24TypeIndex(v23RedirectDamage),
+          StatModifierType.redirectDamage.index);
+    });
+
+    test('a saved Mote Potency modifier is re-rolled from the item\'s pool',
+        () {
+      for (var seed = 0; seed < 30; seed++) {
+        final plan = QuestvaleDB.planModifierRemap([
+          _row('fire', v23FireDamage, type: EquipmentType.gloves),
+          _row('burn', v23BurnDamage, type: EquipmentType.gloves),
+          _row('mote', v23MotePotency, type: EquipmentType.gloves),
+        ], QuestvaleDB.v23ToV24TypeIndex, Random(seed));
+        expect(plan['fire'], StatModifierType.fireDamage.index);
+        expect(plan['burn'], StatModifierType.burnDamage.index);
+        final pool = StatModifierType.availableStatModifierTypes(
+            EquipmentSlot.hands, CharacterClass.mage);
+        final rerolled = StatModifierType.values[plan['mote']!];
+        expect(pool, contains(rerolled));
+        expect(
+            rerolled,
+            isNot(anyOf(
+                StatModifierType.fireDamage, StatModifierType.burnDamage)));
+      }
+    });
+
+    test('v19 → today maps through both removals', () {
+      expect(QuestvaleDB.v19ToCurrentTypeIndex(_v19MotePotency), isNull);
+      expect(QuestvaleDB.v19ToCurrentTypeIndex(_v19GoldGain),
+          StatModifierType.goldGain.index);
+    });
+
+    test('the passive keeps its skill row under the new id', () {
+      expect(QuestvaleDB.motePotencySkillId, 'mage-1-mote_potency');
+      expect(QuestvaleDB.kindlingSpiritSkillId, 'mage-1-kindling_spirit');
     });
   });
 }

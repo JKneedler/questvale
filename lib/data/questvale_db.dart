@@ -293,7 +293,87 @@ class QuestvaleDB {
         // Shared combat core (C12): charged/spent statuses and markers.
         await migrateCombatChargesAndMarkers(db);
       }
-    }, version: 23);
+      if (oldVersion < 24) {
+        // Mote Potency removed (C10). A database older than v22 had its
+        // modifiers written straight to today's indexes by v22 above, so
+        // only v22/v23 modifiers still need remapping.
+        await migrateRemoveMotePotency(db, remapModifiers: oldVersion >= 22);
+      }
+    }, version: 24);
+  }
+
+  // Version 24 (Mage Tiers 2–5, C10): Mote Potency is removed from the game
+  // (vault: Mage skill tree, 2026-12-26).
+  // - StatModifierType index 20 (Mote Potency) is gone, so every later
+  //   index moves down one. Any saved Mote Potency modifier is re-rolled
+  //   from its item's pool like v22 did (gear stopped rolling it in v22, so
+  //   there should be none).
+  // - The Mote Potency passive became Kindling Spirit: saved skill rows are
+  //   renamed, keeping their level, so the skill point isn't lost.
+  static Future<void> migrateRemoveMotePotency(DatabaseExecutor db,
+      {bool remapModifiers = true, Random? random}) async {
+    await db.update(
+      CharacterSkill.characterSkillTableName,
+      {CharacterSkill.skillIdColumnName: kindlingSpiritSkillId},
+      where: '${CharacterSkill.skillIdColumnName} = ?',
+      whereArgs: [motePotencySkillId],
+    );
+    if (!remapModifiers) return;
+    final rows = await _savedModifierRows(db);
+    final plan = planModifierRemap(rows, v23ToV24TypeIndex, random ?? Random());
+    await _applyModifierPlan(db, plan);
+  }
+
+  static const motePotencySkillId = 'mage-1-mote_potency';
+  static const kindlingSpiritSkillId = 'mage-1-kindling_spirit';
+
+  // v23 StatModifierType index → v24's (today's), or null for Mote Potency.
+  static int? v23ToV24TypeIndex(int v23Index) {
+    const motePotency = 20;
+    if (v23Index == motePotency) return null;
+    return v23Index > motePotency ? v23Index - 1 : v23Index;
+  }
+
+  // Every saved modifier with its item's type and its owner's class.
+  static Future<List<SavedModifierRow>> _savedModifierRows(
+      DatabaseExecutor db) async {
+    const s = StatModifier.statModifierTableName;
+    const e = Equipment.equipmentTableName;
+    const c = Character.characterTableName;
+    final rows = await db.rawQuery('''
+      SELECT $s.${StatModifier.idColumnName} AS id,
+        $s.${StatModifier.equipmentIdColumnName} AS equipmentId,
+        $s.${StatModifier.typeColumnName} AS type,
+        $e.${Equipment.typeColumnName} AS equipmentType,
+        $c.${Character.characterClassColumnName} AS characterClass
+      FROM $s
+      LEFT JOIN $e ON $e.${Equipment.idColumnName} = $s.${StatModifier.equipmentIdColumnName}
+      LEFT JOIN $c ON $c.${Character.idColumnName} = $e.${Equipment.characterIdColumnName}
+    ''');
+    return [
+      for (final row in rows)
+        SavedModifierRow(
+          id: row['id'] as String,
+          equipmentId: row['equipmentId'] as String?,
+          savedType: row['type'] as int,
+          equipmentType: row['equipmentType'] as int?,
+          characterClass: row['characterClass'] as int?,
+        ),
+    ];
+  }
+
+  static Future<void> _applyModifierPlan(
+      DatabaseExecutor db, Map<String, int?> plan) async {
+    const s = StatModifier.statModifierTableName;
+    for (final entry in plan.entries) {
+      if (entry.value == null) {
+        await db.delete(s,
+            where: '${StatModifier.idColumnName} = ?', whereArgs: [entry.key]);
+      } else {
+        await db.update(s, {StatModifier.typeColumnName: entry.value},
+            where: '${StatModifier.idColumnName} = ?', whereArgs: [entry.key]);
+      }
+    }
   }
 
   // Version 23 (C12): a charges column on status instances (charged /
@@ -345,44 +425,13 @@ class QuestvaleDB {
   static Future<void> migrateEquipmentCleanup(DatabaseExecutor db,
       {Random? random}) async {
     const s = StatModifier.statModifierTableName;
-    const e = Equipment.equipmentTableName;
-    const c = Character.characterTableName;
     final columns = await db.rawQuery('PRAGMA table_info($s)');
     if (!columns.any((column) => column['name'] == 'tier')) {
       return; // already cleaned up (a device that ran this as v20)
     }
-    final rows = await db.rawQuery('''
-      SELECT $s.${StatModifier.idColumnName} AS id,
-        $s.${StatModifier.equipmentIdColumnName} AS equipmentId,
-        $s.${StatModifier.typeColumnName} AS type,
-        $e.${Equipment.typeColumnName} AS equipmentType,
-        $c.${Character.characterClassColumnName} AS characterClass
-      FROM $s
-      LEFT JOIN $e ON $e.${Equipment.idColumnName} = $s.${StatModifier.equipmentIdColumnName}
-      LEFT JOIN $c ON $c.${Character.idColumnName} = $e.${Equipment.characterIdColumnName}
-    ''');
-    final plan = planEquipmentCleanup(
-      [
-        for (final row in rows)
-          SavedModifierRow(
-            id: row['id'] as String,
-            equipmentId: row['equipmentId'] as String?,
-            v19Type: row['type'] as int,
-            equipmentType: row['equipmentType'] as int?,
-            characterClass: row['characterClass'] as int?,
-          ),
-      ],
-      random ?? Random(),
-    );
-    for (final entry in plan.entries) {
-      if (entry.value == null) {
-        await db.delete(s,
-            where: '${StatModifier.idColumnName} = ?', whereArgs: [entry.key]);
-      } else {
-        await db.update(s, {StatModifier.typeColumnName: entry.value},
-            where: '${StatModifier.idColumnName} = ?', whereArgs: [entry.key]);
-      }
-    }
+    final plan =
+        planEquipmentCleanup(await _savedModifierRows(db), random ?? Random());
+    await _applyModifierPlan(db, plan);
     await db.execute('ALTER TABLE $s DROP COLUMN tier');
   }
 
@@ -398,18 +447,34 @@ class QuestvaleDB {
         (v19Index > resourceRegen ? 1 : 0);
   }
 
+  // v22 index → today's. v22 writes today's indexes, so it maps through
+  // every later removal (v24: Mote Potency).
+  static int? v19ToCurrentTypeIndex(int v19Index) {
+    final v22 = v19ToV22TypeIndex(v19Index);
+    return v22 == null ? null : v23ToV24TypeIndex(v22);
+  }
+
   // The v22 migration's decisions, as pure logic: saved modifier id →
   // its new type index, or null to delete it. Rows already valid are
   // included too (their index may have moved).
   static Map<String, int?> planEquipmentCleanup(
-      List<SavedModifierRow> rows, Random random) {
+          List<SavedModifierRow> rows, Random random) =>
+      planModifierRemap(rows, v19ToCurrentTypeIndex, random);
+
+  // Remaps saved modifiers to today's enum: [toCurrent] turns a saved
+  // index into today's (null when the type is gone). Every modifier its
+  // item's class can't roll in that slot any more is re-rolled from the
+  // pool, skipping types the item already has; with nothing left (or no
+  // item) it's deleted. Pure.
+  static Map<String, int?> planModifierRemap(List<SavedModifierRow> rows,
+      int? Function(int savedIndex) toCurrent, Random random) {
     final plan = <String, int?>{};
     final byItem = <String?, List<SavedModifierRow>>{};
     for (final row in rows) {
       if (row.equipmentType == null) {
         // Not on an item (or its item is gone): keep only if the type
         // still exists.
-        final mapped = v19ToV22TypeIndex(row.v19Type);
+        final mapped = toCurrent(row.savedType);
         plan[row.id] = mapped != null && mapped < StatModifierType.values.length
             ? mapped
             : null;
@@ -426,7 +491,7 @@ class QuestvaleDB {
       final taken = <StatModifierType>{};
       final toReroll = <SavedModifierRow>[];
       for (final row in itemRows) {
-        final mapped = v19ToV22TypeIndex(row.v19Type);
+        final mapped = toCurrent(row.savedType);
         final type = mapped == null || mapped >= StatModifierType.values.length
             ? null
             : StatModifierType.values[mapped];
@@ -452,18 +517,19 @@ class QuestvaleDB {
   }
 }
 
-// One saved StatModifier row as the v22 migration reads it.
+// One saved StatModifier row as a migration reads it; [savedType] is the
+// index as saved, in that migration's old enum order.
 class SavedModifierRow {
   final String id;
   final String? equipmentId;
-  final int v19Type;
+  final int savedType;
   final int? equipmentType;
   final int? characterClass;
 
   const SavedModifierRow({
     required this.id,
     this.equipmentId,
-    required this.v19Type,
+    required this.savedType,
     this.equipmentType,
     this.characterClass,
   });

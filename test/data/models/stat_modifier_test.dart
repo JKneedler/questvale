@@ -48,9 +48,11 @@ void main() {
     test('saved indices (the v22 migration and skills.json rely on them)', () {
       expect(StatModifierType.statusEffectDuration.index, 8);
       expect(StatModifierType.fireResist.index, 17);
-      expect(StatModifierType.motePotency.index, 20);
-      expect(StatModifierType.penetration.index, 21);
-      expect(StatModifierType.redirectDamage.index, 31);
+      // Mote Potency (20) was removed in v24.
+      expect(StatModifierType.penetration.index, 20);
+      expect(StatModifierType.burnDamage.index, 24);
+      expect(StatModifierType.shieldStrength.index, 25);
+      expect(StatModifierType.redirectDamage.index, 30);
     });
   });
 
@@ -140,13 +142,9 @@ void main() {
           isFalse);
     });
 
-    test('gear never rolls Mote Potency', () {
-      for (final cls in CharacterClass.values) {
-        for (final slot in EquipmentSlot.values) {
-          expect(
-              _pool(slot, cls), isNot(contains(StatModifierType.motePotency)));
-        }
-      }
+    test('Mote Potency is gone from the enum (v24)', () {
+      expect(StatModifierType.values.map((t) => t.name),
+          isNot(contains('motePotency')));
     });
 
     test('every class has at least 4 choices in every slot', () {
@@ -235,15 +233,14 @@ void main() {
   });
 
   group('passive modifiers', () {
-    test('scale by skillTierValue at the skill\'s level', () {
+    test('add their own value', () {
       final stats = PlayerStatModifierStats.fromStatModifiers(
         const [],
         passiveModifiers: const [
-          PassiveStatModifier(type: StatModifierType.fireDamage, level: 3)
+          PassiveStatModifier(type: StatModifierType.fireDamage, value: 0.125)
         ],
       );
-      expect(stats.fireDamageMultiplier,
-          closeTo(StatModifierType.fireDamage.skillTierValue(3), 1e-9));
+      expect(stats.fireDamageMultiplier, closeTo(0.125, 1e-9));
     });
 
     test('add to the same stat as gear', () {
@@ -252,7 +249,7 @@ void main() {
           _item(EquipmentType.ring, mods: [StatModifierType.iceDamage])
         ],
         passiveModifiers: const [
-          PassiveStatModifier(type: StatModifierType.iceDamage, level: 1)
+          PassiveStatModifier(type: StatModifierType.iceDamage, value: 0.05)
         ],
       );
       expect(stats.iceDamageMultiplier, closeTo(0.1, 1e-9));
