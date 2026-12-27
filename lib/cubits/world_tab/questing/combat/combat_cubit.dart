@@ -4,6 +4,8 @@ import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/reconcile_queue.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:questvale/data/models/scheduled_timer.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
@@ -155,12 +157,28 @@ class CombatCubit extends Cubit<CombatState> {
       enemyDataFor: combatService.enemyDataFor,
       hooks: hooks,
     );
-    final nextAttackResource = EnemyAttackSchedulingService.nextAttackResource(
+    final nextAttackResource =
+        await enemyAttackSchedulingService.nextAttackResource(
       attackTimersByEnemyId: reconciliation.attackTimersByEnemyId,
       enemies: enemies,
+      characterId: character.id,
       enemyDataFor: combatService.enemyDataFor,
       hooks: hooks,
     );
+    final playerStatuses = (await statusEffectService.statusEffectRepository
+            .getInstancesForOwner(character.id))
+        .where((e) =>
+            e.effectType.isSelfBuff || e.effectType == StatusEffectType.shield)
+        .toList();
+    final playerStatusEnds = <StatusEffectType, DateTime>{};
+    for (final effect in playerStatuses) {
+      final timer = await scheduledTimerRepository.getTimerForOwner(
+          StatusEffectService.timerOwnerId(character.id, effect.effectType),
+          ScheduledTimerKind.statusEffectExpiry);
+      if (timer != null) {
+        playerStatusEnds[effect.effectType] = timer.nextTriggerAt;
+      }
+    }
     final enemyStatuses = <String, List<StatusEffectInstance>>{
       for (final enemy in enemies)
         enemy.id: await statusEffectService.statusEffectRepository
@@ -188,6 +206,8 @@ class CombatCubit extends Cubit<CombatState> {
         attackTimers: reconciliation.attackTimersByEnemyId,
         nextAttackDamage: nextAttackDamage,
         nextAttackResource: nextAttackResource,
+        playerStatuses: playerStatuses,
+        playerStatusEnds: playerStatusEnds,
         skillCooldowns: skillCooldowns,
         enemyStatuses: enemyStatuses,
         lastEnemyDamageTaken:

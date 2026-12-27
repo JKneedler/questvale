@@ -185,11 +185,16 @@ void main() {
       expect((await characters.getWarriorRage(warrior.id)).rage, 5);
     });
 
-    test('the nameplate preview matches what the hit gives', () {
+    test('the nameplate preview matches what the hit gives', () async {
       final hooks = hooksFor(warrior);
-      expect(hooks.resourcePreviewForAttack(12), 30);
-      expect(hooks.resourcePreviewForAttack(1), 10);
-      expect(ClassCombatHooks.none.resourcePreviewForAttack(12), isNull);
+      final statuses = CombatService(db: db).statusEffectService;
+      expect(
+          await hooks.resourcePreviewForAttack(statuses, warrior.id, 12), 30);
+      expect(await hooks.resourcePreviewForAttack(statuses, warrior.id, 1), 10);
+      expect(
+          await ClassCombatHooks.none
+              .resourcePreviewForAttack(statuses, warrior.id, 12),
+          isNull);
     });
 
     test('a Rage price refuses the cast before AP is spent, then spends',

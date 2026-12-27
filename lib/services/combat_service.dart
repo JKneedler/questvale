@@ -297,7 +297,14 @@ class CombatService {
         updatedCharacter, skillData, playerCombatStats, encounterId);
     final balance = await _perfectBalanceLine(
         updatedCharacter, playerCombatStats.statModifierStats);
-    _castLines = [if (cadence > 0) cadence, if (balance > 0) balance];
+    // Warrior self-buffs (War Cry): one pooled line for every hit.
+    final selfBuffs =
+        await statusEffectService.selfBuffDamageBonus(updatedCharacter.id);
+    _castLines = [
+      if (cadence > 0) cadence,
+      if (balance > 0) balance,
+      if (selfBuffs > 0) selfBuffs,
+    ];
     _ascendShare = await _ascendanceShare(updatedCharacter.id);
     _undyingCap = undyingCapFor(character);
     // Area skills (and any list of targets) only hit enemies still alive.
@@ -812,6 +819,12 @@ class CombatService {
   // Banks lifesteal for self-firing [damageDone] landed outside
   // applySelfFiringDamage during a cast (an Absolute Zero shatter set off
   // by Shatter); castSkill heals it with the rest.
+  // A skill's own heal (Reckless Swing's "heal 25% of the damage dealt"),
+  // healed with the cast's lifesteal once the cast ends, capped at max HP.
+  void bankHeal(int amount) {
+    if (amount > 0) _pendingLifestealHeal += amount;
+  }
+
   void bankSelfFiringLifesteal(
       int damageDone, PlayerCombatStats playerCombatStats) {
     _pendingLifestealHeal += DamageFormula.lifestealFor(

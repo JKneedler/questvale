@@ -397,6 +397,7 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
               .getSkillById('mage-3-scorch', level: 5);
           if (scorch is Scorch) return (scorch.weaknessAmount * 100).round();
         }
+        if (status == DevStatus.warCry) return 40;
         return 20;
       case DevStrength.amount:
         return (stats.maxHealth * 0.2).round();

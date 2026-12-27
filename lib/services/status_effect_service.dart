@@ -558,6 +558,14 @@ class StatusEffectService {
     await _armExpiry(targetId, buff, encounterId, duration, now);
   }
 
+  // The +% damage [ownerId]'s own self-buffs add to every hit's pool (War
+  // Cry; later Frenzy and Momentum). One line, read once per cast.
+  Future<double> selfBuffDamageBonus(String ownerId) async {
+    final warCry = await statusEffectRepository.getInstance(
+        ownerId, StatusEffectType.warCry);
+    return warCry?.magnitude ?? 0;
+  }
+
   // Pushes [buff]'s end on [targetId] back by [extra] (Undying
   // Ascendance), storing [magnitude] on it. No-op without the buff.
   Future<bool> extendSelfBuff(

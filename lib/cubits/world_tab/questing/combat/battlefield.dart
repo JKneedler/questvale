@@ -91,7 +91,19 @@ class _BattlefieldState extends State<Battlefield> {
                       showPlayerSheet(context);
                     }
                   },
-                  child: const QuestPlayerSprite(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const QuestPlayerSprite(),
+                      if (combatState.playerStatuses.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        _PlayerBuffs(
+                          statuses: combatState.playerStatuses,
+                          ends: combatState.playerStatusEnds,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -480,6 +492,69 @@ class _StatusRow extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The player's shield and self-buffs as badges under the sprite (vault:
+/// Warrior skill tree — self-buffs must be clearly visible): a raised pill
+/// with the buff's name (and size or strength) and the time it has left.
+class _PlayerBuffs extends StatelessWidget {
+  final List<StatusEffectInstance> statuses;
+  final Map<StatusEffectType, DateTime> ends;
+
+  const _PlayerBuffs({required this.statuses, required this.ends});
+
+  static String label(StatusEffectInstance effect) {
+    switch (effect.effectType) {
+      case StatusEffectType.shield:
+        return 'Shield ${effect.magnitude.round()}';
+      case StatusEffectType.warCry:
+        return 'War Cry +${(effect.magnitude * 100).round()}%';
+      default:
+        return effect.effectType.label;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    const style = QvPixelStyle.standard;
+    final now = Clock.now();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 150),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final effect in statuses)
+            QvPixelBox(
+              style: style.withRadius(4),
+              colors: theme.surfaceContainerColors,
+              compact: true,
+              padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label(effect),
+                      style: QvType.small
+                          .copyWith(color: colorScheme.onSurface, height: 1)),
+                  if (ends[effect.effectType] != null) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                        DataFormatters.formatCountdown(
+                            ends[effect.effectType]!.difference(now)),
+                        style: QvType.small.copyWith(
+                            color: colorScheme.onSurface.withValues(alpha: 0.6),
+                            height: 1)),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
