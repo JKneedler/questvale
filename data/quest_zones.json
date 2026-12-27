@@ -210,9 +210,9 @@
     "maxFloors": 2,
     "minEncountersPerFloor": 5,
     "maxEncountersPerFloor": 8,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 49,
+    "completionMaxGold": 73,
+    "completionExp": 147,
     "enemies": []
   },
   {
@@ -224,9 +224,9 @@
     "maxFloors": 2,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 8,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 60,
+    "completionMaxGold": 90,
+    "completionExp": 180,
     "enemies": []
   },
   {
@@ -238,9 +238,9 @@
     "maxFloors": 2,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 9,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 73,
+    "completionMaxGold": 110,
+    "completionExp": 220,
     "enemies": []
   },
   {
@@ -252,9 +252,9 @@
     "maxFloors": 3,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 9,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 90,
+    "completionMaxGold": 135,
+    "completionExp": 270,
     "enemies": []
   },
   {
@@ -266,9 +266,9 @@
     "maxFloors": 3,
     "minEncountersPerFloor": 6,
     "maxEncountersPerFloor": 10,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 110,
+    "completionMaxGold": 165,
+    "completionExp": 331,
     "enemies": []
   },
   {
@@ -280,9 +280,9 @@
     "maxFloors": 3,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 10,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 135,
+    "completionMaxGold": 202,
+    "completionExp": 405,
     "enemies": []
   },
   {
@@ -294,9 +294,9 @@
     "maxFloors": 4,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 10,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 165,
+    "completionMaxGold": 248,
+    "completionExp": 496,
     "enemies": []
   },
   {
@@ -308,9 +308,9 @@
     "maxFloors": 4,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 11,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 202,
+    "completionMaxGold": 304,
+    "completionExp": 608,
     "enemies": []
   },
   {
@@ -322,9 +322,9 @@
     "maxFloors": 5,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 11,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 248,
+    "completionMaxGold": 372,
+    "completionExp": 744,
     "enemies": []
   },
   {
@@ -336,9 +336,9 @@
     "maxFloors": 5,
     "minEncountersPerFloor": 7,
     "maxEncountersPerFloor": 12,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 304,
+    "completionMaxGold": 456,
+    "completionExp": 911,
     "enemies": []
   },
   {
@@ -350,9 +350,9 @@
     "maxFloors": 6,
     "minEncountersPerFloor": 8,
     "maxEncountersPerFloor": 12,
-    "completionMinGold": 0,
-    "completionMaxGold": 0,
-    "completionExp": 0,
+    "completionMinGold": 372,
+    "completionMaxGold": 558,
+    "completionExp": 1116,
     "enemies": []
   }
 ]

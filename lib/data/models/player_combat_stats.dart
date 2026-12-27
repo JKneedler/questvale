@@ -91,15 +91,16 @@ class PlayerCombatStats {
   get statusEffectDurationMultiplier =>
       1 + statModifierStats.additionalStatusEffectDurationMultiplier;
   double get armor => statModifierStats.baseArmor;
-  // The single source of truth for max HP: the class base plus the level
-  // term, raised by gear's Max HP % (vault: Equipment Modifiers — Max HP
-  // is a percentage, so it's worth the same share to every class).
+  // The single source of truth for max HP: the class base plus the class's
+  // per-level gain for each level past 1 (vault: Level Base Values), raised
+  // by gear's Max HP % (vault: Equipment Modifiers — Max HP is a percentage,
+  // so it's worth the same share to every class).
   // Rounded to int: it feeds int-typed sinks (QvBar.maxValue, the
   // applyEnemyAttackDamage clamp).
-  int get maxHealth =>
-      ((characterClass.baseMaxHealth + (BASE_HEALTH_PER_LEVEL * playerLevel)) *
-              (1 + statModifierStats.maxHealthPercentage))
-          .round();
+  int get maxHealth => ((characterClass.baseMaxHealth +
+              characterClass.healthPerLevel * (playerLevel - 1)) *
+          (1 + statModifierStats.maxHealthPercentage))
+      .round();
   // Cooldown reduction, capped at 50% (DamageFormula.cooldownMultiplier).
   double get cooldownMultiplier => DamageFormula.cooldownMultiplier(
       statModifierStats.cooldownReductionPercentage);

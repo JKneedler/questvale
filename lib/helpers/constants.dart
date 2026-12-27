@@ -26,9 +26,9 @@ const PRIORITY_MEDIUM_COLOR = Color(0xFFFFA500); // Orange
 const PRIORITY_HIGH_COLOR = Color(0xFFDC143C); // Red
 
 // Combat
-// No flat BASE_HEALTH here — max HP's base term is per-class
-// (CharacterClass.baseMaxHealth), read by PlayerCombatStats.maxHealth.
-const BASE_HEALTH_PER_LEVEL = 10;
+// No flat BASE_HEALTH here — max HP's base and per-level terms are per-class
+// (CharacterClass.baseMaxHealth / healthPerLevel), read by
+// PlayerCombatStats.maxHealth.
 const BASE_CRIT_CHANCE = .05;
 const BASE_CRIT_DAMAGE_MULTIPLIER = 1.5;
 

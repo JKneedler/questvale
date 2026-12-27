@@ -292,7 +292,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
     // No gear at this point (about to be wiped below anyway), so
     // PlayerCombatStats.maxHealth here is exactly
-    // characterClass.baseMaxHealth + BASE_HEALTH_PER_LEVEL*level — routed
+    // the class's level-1 base health (no per-level term yet) — routed
     // through the one canonical formula instead of hand-duplicating it, so
     // this can't drift out of sync with it again. Uses level 1 (not
     // c.level) since a reset character's level resets too, same as

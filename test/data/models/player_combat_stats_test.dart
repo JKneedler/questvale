@@ -228,9 +228,9 @@ void main() {
           playerLevel: 10,
           characterClass: CharacterClass.mage,
           equipments: [equipment]);
-      // (baseMaxHealth(mage)=60 + 10*10) × (1 + Max HP % tier-2 (8%))
-      // = 172.8 → 173.
-      expect(stats.maxHealth, 173);
+      // (baseMaxHealth(mage)=60 + 3*(10-1)) × (1 + Max HP % tier-2 (8%))
+      // = 93.96 → 94.
+      expect(stats.maxHealth, 94);
     });
 
     test('differs by class at the same level with no gear', () {
@@ -241,6 +241,24 @@ void main() {
       final mage = PlayerCombatStats(
           playerLevel: 1, characterClass: CharacterClass.mage, equipments: []);
       expect(warrior.maxHealth, isNot(mage.maxHealth));
+    });
+
+    test('matches the vault\'s per-class values with no gear', () {
+      const expected = {
+        CharacterClass.warrior: {1: 100, 20: 195, 60: 395, 120: 695},
+        CharacterClass.rogue: {1: 80, 20: 156, 60: 316, 120: 556},
+        CharacterClass.mage: {1: 60, 20: 117, 60: 237, 120: 417},
+      };
+      expected.forEach((characterClass, byLevel) {
+        byLevel.forEach((level, health) {
+          final stats = PlayerCombatStats(
+              playerLevel: level,
+              characterClass: characterClass,
+              equipments: const []);
+          expect(stats.maxHealth, health,
+              reason: '${characterClass.name} level $level');
+        });
+      });
     });
   });
 }

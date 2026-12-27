@@ -17,6 +17,19 @@ enum CharacterClass {
         return 60;
     }
   }
+
+  // Max HP gained per level past 1: 5% of the class base, so every class
+  // ends at ×6.95 its base at level 120 (vault: Level Base Values).
+  int get healthPerLevel {
+    switch (this) {
+      case CharacterClass.warrior:
+        return 5;
+      case CharacterClass.rogue:
+        return 4;
+      case CharacterClass.mage:
+        return 3;
+    }
+  }
 }
 
 enum Rarity {
