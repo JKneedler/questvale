@@ -10,6 +10,7 @@ import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/tag.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/services/habit_service.dart';
 
 enum TodoFilter {
   none,
@@ -106,7 +107,7 @@ class TodosOverviewState extends Equatable {
     this.mageMotes,
     this.todos = const [],
     this.availableTags = const [],
-    this.filter = TodoFilter.none,
+    this.filter = TodoFilter.today,
     this.filterTag,
     this.filterPriority,
     this.sort = TodoSort.dueDate,
@@ -160,15 +161,26 @@ class TodosOverviewState extends Equatable {
 
   ScheduledTimer? skillCooldownFor(String skillId) => skillCooldowns[skillId];
 
-  // "Today"/"This Week" are scoped by due date but don't hide completed
-  // items — per the design, completion only dims a row; only the active
-  // filter removes it from view. Habits and items with no due date are
-  // always considered current, since they aren't tied to one calendar day.
-  List<Todo> get visibleTodos {
-    final now = DateTime.now();
+  // "Today" (the default) and "This Week" are scoped by due date, and
+  // completing an item only dims it in place (vault: Tasks & Habits, Main
+  // List View). A finished Task stays until the next habit-day rollover
+  // (2am) after it was ticked, then drops off. Habits and undated items are
+  // always current, and an open Task that's overdue stays in view until
+  // it's done.
+  List<Todo> get visibleTodos => visibleTodosAt(DateTime.now());
+
+  List<Todo> visibleTodosAt(DateTime now) {
     final startOfToday = DateTime(now.year, now.month, now.day);
     final endOfToday = startOfToday.add(const Duration(days: 1));
     final endOfWeek = startOfToday.add(const Duration(days: 7));
+    final startOfHabitDay = HabitService.startOfPeriodContaining(now);
+
+    // A finished Task only lingers through the habit day it was ticked in.
+    bool finishedBeforeToday(Todo todo) =>
+        !todo.isHabit &&
+        todo.isCompleted &&
+        (todo.completedAt == null ||
+            todo.completedAt!.isBefore(startOfHabitDay));
 
     bool isDueWithin(Todo todo, DateTime start, DateTime end) {
       if (todo.isHabit) {
@@ -190,9 +202,12 @@ class TodosOverviewState extends Equatable {
         }
         return true;
       }
+      if (finishedBeforeToday(todo)) return false;
       if (todo.dueDate == null) return true;
-      final dueDate = todo.dueDate!;
-      return !dueDate.isBefore(start) && dueDate.isBefore(end);
+      // Anything due before the window's end counts, overdue included:
+      // an open overdue Task stays until it's done, and one ticked today
+      // stays (dimmed) until the rollover like any other.
+      return todo.dueDate!.isBefore(end);
     }
 
     Iterable<Todo> filtered;

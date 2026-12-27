@@ -129,6 +129,7 @@ class Todo {
   static const repeatIntervalColumnName = 'repeatInterval';
   static const repeatWeekdaysColumnName = 'repeatWeekdays';
   static const monthlyRepeatModeColumnName = 'monthlyRepeatMode';
+  static const completedAtColumnName = 'completedAt';
 
   static const createTableSQL = '''
 		CREATE TABLE ${Todo.todoTableName}(
@@ -151,7 +152,8 @@ class Todo {
 			${Todo.completionCountedColumnName} BOOLEAN DEFAULT 0,
 			${Todo.repeatIntervalColumnName} INTEGER DEFAULT 1,
 			${Todo.repeatWeekdaysColumnName} INTEGER DEFAULT 0,
-			${Todo.monthlyRepeatModeColumnName} INTEGER DEFAULT 0
+			${Todo.monthlyRepeatModeColumnName} INTEGER DEFAULT 0,
+			${Todo.completedAtColumnName} INTEGER
 		);
 	''';
 
@@ -204,6 +206,11 @@ class Todo {
   final Set<int> repeatWeekdays;
   // Only meaningful when timeframe == monthly.
   final MonthlyRepeatMode monthlyRepeatMode;
+  // When a one-time Task was last checked off; null while it's open. The
+  // Today / This Week filters keep a finished Task (dimmed) until the next
+  // habit-day rollover after this, then drop it (vault: Tasks & Habits).
+  // Not used for habits, which reset with their own period.
+  final DateTime? completedAt;
 
   const Todo({
     required this.id,
@@ -228,6 +235,7 @@ class Todo {
     this.repeatInterval = 1,
     this.repeatWeekdays = const {},
     this.monthlyRepeatMode = MonthlyRepeatMode.dayOfMonth,
+    this.completedAt,
   });
 
   Map<String, Object?> toMap() {
@@ -254,6 +262,7 @@ class Todo {
       Todo.repeatIntervalColumnName: repeatInterval,
       Todo.repeatWeekdaysColumnName: Todo.weekdaysToBitmask(repeatWeekdays),
       Todo.monthlyRepeatModeColumnName: monthlyRepeatMode.index,
+      Todo.completedAtColumnName: completedAt?.millisecondsSinceEpoch,
     };
   }
 
@@ -293,6 +302,10 @@ class Todo {
     int? repeatInterval,
     Set<int>? repeatWeekdays,
     MonthlyRepeatMode? monthlyRepeatMode,
+    DateTime? completedAt,
+    // copyWith's `??` fallback can't null a field out, so clearing the
+    // completion date (un-ticking a Task) is its own flag.
+    bool clearCompletedAt = false,
   }) {
     return Todo(
       id: id,
@@ -319,6 +332,7 @@ class Todo {
       repeatInterval: repeatInterval ?? this.repeatInterval,
       repeatWeekdays: repeatWeekdays ?? this.repeatWeekdays,
       monthlyRepeatMode: monthlyRepeatMode ?? this.monthlyRepeatMode,
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
     );
   }
 }

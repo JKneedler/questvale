@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
@@ -74,7 +75,9 @@ class TodosOverviewView extends StatelessWidget {
               ),
             ),
           ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          // Lower-middle (vault: Tasks & Habits): reachable by either thumb.
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerFloat,
           body: Column(
             children: [
               QvAppBar(
@@ -104,11 +107,14 @@ class TodosOverviewView extends StatelessWidget {
                     }
                     final visibleTodos = todosOverviewState.visibleTodos;
                     final list = QvFadingScrollable(
-                      child: ListView.builder(
+                      // One row open at a time; tapping elsewhere closes it.
+                      child: SlidableAutoCloseBehavior(
+                        child: ListView.builder(
                           shrinkWrap: true,
                           itemCount: visibleTodos.length + 1,
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 10),
+                          // The bottom space lets the last row scroll clear
+                          // of the centred add button.
+                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 90),
                           itemBuilder: (context, index) {
                             if (index == 0) {
                               return const CombatStatusCard();
@@ -116,7 +122,9 @@ class TodosOverviewView extends StatelessWidget {
                             final todo = visibleTodos[index - 1];
                             return TodosOverviewItem(
                                 key: ValueKey(todo.id), todo: todo);
-                          }),
+                          },
+                        ),
+                      ),
                     );
 
                     return Column(
@@ -518,9 +526,9 @@ class _FilterBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 7),
             children: [
               for (final f in [
-                TodoFilter.none,
                 TodoFilter.today,
                 TodoFilter.thisWeek,
+                TodoFilter.none,
                 TodoFilter.all,
                 TodoFilter.completed,
               ])

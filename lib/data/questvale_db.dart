@@ -265,7 +265,22 @@ class QuestvaleDB {
       if (oldVersion < 19) {
         await migrateRemoveApEfficiency(db);
       }
-    }, version: 19);
+      if (oldVersion < 21) {
+        // When a Task was checked off, so the Today filter can keep it
+        // (dimmed) until the next rollover — see Todo.completedAt. Tasks
+        // already done have no date and read as finished before today.
+        // v21, not v20: A8 (equipment cleanup) took v20 in parallel. The
+        // column check keeps this safe to run whichever lands first.
+        final columns =
+            await db.rawQuery('PRAGMA table_info(${Todo.todoTableName})');
+        final hasCompletedAt = columns
+            .any((column) => column['name'] == Todo.completedAtColumnName);
+        if (!hasCompletedAt) {
+          await db.execute(
+              'ALTER TABLE ${Todo.todoTableName} ADD COLUMN ${Todo.completedAtColumnName} INTEGER');
+        }
+      }
+    }, version: 21);
   }
 
   // Version 19 (Quest Logic Pass, A5): AP Efficiency is removed from the
