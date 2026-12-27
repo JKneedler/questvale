@@ -136,6 +136,7 @@ class GameData {
       damageType: DamageType.values[json['damageType'] as int],
       cooldown: json['cooldown'] as double,
       weight: json['weight'] as double,
+      isUltimate: (json['ultimate'] as bool?) ?? false,
     );
   }
 

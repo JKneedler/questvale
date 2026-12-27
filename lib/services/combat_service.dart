@@ -347,6 +347,50 @@ class CombatService {
               armorSunder: weaknesses[DamageType.physical] ?? 0),
       ];
 
+  // A redirected enemy attack (Mirror, Backfire, Turncoat, Puppet Master —
+  // vault: Status Effects, Instant Effects): the attacker's damage and
+  // type, shrunk by the attacker's own damage reduction (a Poisoned
+  // attacker hits its friend softer; the player's doesn't apply), then the
+  // target's Armor/resist (after Weakness) and Freeze, then the Rogue's
+  // Redirect Damage % ([redirectBonus], the only +% line it gets). Never
+  // crits. Pure.
+  static int computeRedirectedHit({
+    required EnemyAttackData attack,
+    double attackerDamageReduction = 0,
+    EnemyData? targetData,
+    double resistWeakness = 0,
+    double armorSunder = 0,
+    bool targetFrozen = false,
+    double redirectBonus = 0,
+    int zoneTier = 1,
+  }) =>
+      DamageFormula.landHit(
+        attack.damage * DamageFormula.damageBonusMultiplier([redirectBonus]),
+        attack.damageType,
+        targetArmor: StatusEffectService.effectiveArmor(
+            (targetData?.armor ?? 0).toDouble(), armorSunder),
+        targetResist: StatusEffectService.effectiveResist(
+            targetData?.resistFor(attack.damageType) ?? 0, resistWeakness,
+            isPlayer: false),
+        zoneTier: zoneTier,
+        targetFrozen: targetFrozen,
+        damageReduction: attackerDamageReduction,
+      );
+
+  // Where a redirected attack goes: a random other living enemy, or the
+  // attacker itself for [backfire]. Null when there's no one else alive
+  // (Mirror fizzles). Pure apart from [random].
+  static Enemy? pickRedirectTarget(
+      Enemy attacker, List<Enemy> enemies, Random random,
+      {bool backfire = false}) {
+    if (backfire) return attacker;
+    final others = enemies
+        .where((e) => e.id != attacker.id && e.currentHealth > 0)
+        .toList();
+    if (others.isEmpty) return null;
+    return others[random.nextInt(others.length)];
+  }
+
   // The clamp-against-current-HP/did-this-kill-it math, factored out as a
   // pure function so StatusEffectService's Burn tick resolution can share
   // it without needing a full CombatService instance — CombatService
@@ -498,6 +542,39 @@ class CombatService {
   // Exposed's crit chance bonus. Pure.
   static double exposedCritBonus({required bool exposed}) =>
       exposed ? StatusEffectService.exposedCritChanceBonus : 0;
+
+  // Lands [attack] from [attackerId] on [targetId] as a redirected attack
+  // (see computeRedirectedHit). No lifesteal; a kill counts as the
+  // player's. The caller still owes the attacker its "attacked" event
+  // (EnemyAttackSchedulingService.completeAttack).
+  Future<DamageResult> applyRedirectedAttack({
+    required String attackerId,
+    required String targetId,
+    required EnemyAttackData attack,
+    required PlayerCombatStats playerCombatStats,
+  }) async {
+    final target = await enemyRepository.getEnemyById(targetId);
+    final reduction = DamageFormula.pooledDamageReduction(
+        await statusEffectService.damageReductionSources(
+            attackerId: attackerId,
+            defenderId: targetId,
+            venomPotency: playerCombatStats.venomPotency));
+    final damage = computeRedirectedHit(
+      attack: attack,
+      attackerDamageReduction: reduction,
+      targetData: enemyDataFor(target),
+      resistWeakness:
+          await statusEffectService.weaknessAmount(targetId, attack.damageType),
+      armorSunder: await statusEffectService.weaknessAmount(
+          targetId, DamageType.physical),
+      targetFrozen: await statusEffectService.isFrozen(targetId),
+      redirectBonus:
+          playerCombatStats.statModifierStats.redirectDamageMultiplier,
+      zoneTier: zoneTier,
+    );
+    return _landOnEnemy(damage, target, playerCombatStats,
+        source: DamageSource.redirected);
+  }
 
   // What shrinks the caster's own hits right now (step 0): effects on the
   // caster and on its target, pooled and capped at 75%.
