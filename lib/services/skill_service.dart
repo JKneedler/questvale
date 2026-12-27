@@ -57,6 +57,14 @@ import 'package:questvale/data/skills/mirror.dart';
 import 'package:questvale/data/skills/snare.dart';
 import 'package:questvale/data/skills/opportunist.dart';
 import 'package:questvale/data/skills/venomcraft.dart';
+import 'package:questvale/data/skills/eviscerate.dart';
+import 'package:questvale/data/skills/fester.dart';
+import 'package:questvale/data/skills/corrode.dart';
+import 'package:questvale/data/skills/backfire.dart';
+import 'package:questvale/data/skills/spring.dart';
+import 'package:questvale/data/skills/unseen.dart';
+import 'package:questvale/data/skills/lethality.dart';
+import 'package:questvale/data/skills/dirty_fighting.dart';
 import 'package:questvale/data/skills/precise_strike.dart';
 import 'package:questvale/data/skills/ambush.dart';
 import 'package:questvale/data/skills/envenom.dart';
@@ -190,6 +198,11 @@ class SkillService {
     'rogue-2-toxic_cloud',
     'rogue-2-mirror',
     'rogue-2-snare',
+    'rogue-3-eviscerate',
+    'rogue-3-fester',
+    'rogue-3-corrode',
+    'rogue-3-backfire',
+    'rogue-3-spring',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -227,6 +240,9 @@ class SkillService {
     'rogue-1-cunning',
     'rogue-2-opportunist',
     'rogue-2-venomcraft',
+    'rogue-3-unseen',
+    'rogue-3-lethality',
+    'rogue-3-dirty_fighting',
   };
 
   SkillService({required this.gameData}) {
@@ -365,6 +381,16 @@ class SkillService {
         return Mirror(data: skillData, level: level);
       case 'rogue-2-snare':
         return Snare(data: skillData, level: level);
+      case 'rogue-3-eviscerate':
+        return Eviscerate(data: skillData, level: level);
+      case 'rogue-3-fester':
+        return Fester(data: skillData, level: level);
+      case 'rogue-3-corrode':
+        return Corrode(data: skillData, level: level);
+      case 'rogue-3-backfire':
+        return Backfire(data: skillData, level: level);
+      case 'rogue-3-spring':
+        return Spring(data: skillData, level: level);
       case 'warrior-1-provoke':
         return Provoke(data: skillData, level: level);
       case 'warrior-1-heavy_blow':
@@ -460,6 +486,12 @@ class SkillService {
         return Opportunist(data: skillData, level: level);
       case 'rogue-2-venomcraft':
         return Venomcraft(data: skillData, level: level);
+      case 'rogue-3-unseen':
+        return Unseen(data: skillData, level: level);
+      case 'rogue-3-lethality':
+        return Lethality(data: skillData, level: level);
+      case 'rogue-3-dirty_fighting':
+        return DirtyFighting(data: skillData, level: level);
       case 'warrior-2-battle_sense':
         return BattleSense(data: skillData, level: level);
       case 'warrior-2-bloodlust':

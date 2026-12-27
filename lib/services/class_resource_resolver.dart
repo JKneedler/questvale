@@ -106,13 +106,16 @@ class WarriorRageResolver implements ClassResourceResolver {
 // an attacking cast restarts the lurk delay.
 class RogueShadowResolver implements ClassResourceResolver {
   final ShadowService shadowService;
+  // Overrides whether this cast restarts the lurk (Unseen: false); null =
+  // the skill's own isAttack.
+  final bool? restartsLurk;
 
-  RogueShadowResolver({required this.shadowService});
+  RogueShadowResolver({required this.shadowService, this.restartsLurk});
 
   @override
   Future<ClassResourceResult> resolve(
       SkillData skillData, Character caster) async {
-    return ShadowClassResourceResult(
-        await shadowService.spendFor(skillData, caster));
+    return ShadowClassResourceResult(await shadowService
+        .spendFor(skillData, caster, restartsLurk: restartsLurk));
   }
 }

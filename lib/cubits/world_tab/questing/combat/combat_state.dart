@@ -116,7 +116,8 @@ class CombatState extends Equatable {
 
   // Whether a skill's hard gate is met before a target is picked: an Open
   // target needs some living enemy to be Open (castSkill checks the chosen
-  // one); a Shield needs one up; low health needs < 50% HP.
+  // one); a Shield needs one up; low health needs < 50% HP; the Rogue's
+  // target gates need some living enemy to qualify.
   bool gateMet(SkillGate gate,
       {required int currentHealth, required int maxHealth}) {
     final open = enemies
@@ -125,13 +126,28 @@ class CombatState extends Equatable {
             (enemyMarkers[e.id] ?? const [])
                 .any((m) => m.markerType == CombatMarkerType.open))
         .length;
+    final living = enemies.where((e) => e.currentHealth > 0);
+    bool anyStatus(bool Function(StatusEffectInstance s) test) =>
+        living.any((e) => (enemyStatuses[e.id] ?? const []).any(test));
+    final poisonMost = living
+        .map((e) => (enemyStatuses[e.id] ?? const [])
+            .where((s) => s.effectType == StatusEffectType.poison)
+            .fold<int>(0, (most, s) => s.stacks > most ? s.stacks : most))
+        .fold<int>(0, (most, n) => n > most ? n : most);
     return gate.met(
         targetOpen: open > 0,
         openEnemies: open,
         hasShield: playerStatuses.any(
             (s) => s.effectType == StatusEffectType.shield && s.magnitude > 0),
         currentHealth: currentHealth,
-        maxHealth: maxHealth);
+        maxHealth: maxHealth,
+        // The Rogue's: some living enemy qualifies (castSkill checks the
+        // chosen one).
+        targetExposed:
+            anyStatus((s) => s.effectType == StatusEffectType.exposed),
+        targetPoisonStacks: poisonMost,
+        targetRigged: living.any((e) => (enemyMarkers[e.id] ?? const [])
+            .any((m) => m.markerType == CombatMarkerType.rigged)));
   }
 
   ScheduledTimer? skillCooldownFor(BaseActiveSkill skill) =>

@@ -66,7 +66,13 @@ enum CombatMarkerType {
   turncoat,
   // Rogue (Deadfall, Snare's Mastery): this enemy was Snared low; the
   // Rogue's next ambush on it costs only the minimum Shadow. Spent by it.
-  deadfall;
+  deadfall,
+  // Rogue (Fester, Tier 3): this enemy's Poison festers until setAt +
+  // stacks hours: its attack weakening doubles for that time.
+  festering,
+  // Rogue (Unseen, Tier 3 passive): a trick on this enemy sprang at setAt.
+  // For 2h after, the Rogue's hits on it don't pause the Shadow refill.
+  sprung;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -98,6 +104,7 @@ enum CombatMarkerType {
       case CombatMarkerType.lingeringCold:
       case CombatMarkerType.goaded:
       case CombatMarkerType.turncoat:
+      case CombatMarkerType.festering:
       case CombatMarkerType.relentless:
       case CombatMarkerType.challengerMark:
       case CombatMarkerType.deadline:
@@ -128,6 +135,8 @@ enum CombatMarkerType {
         CombatMarkerType.rallied: 'Rallied',
         CombatMarkerType.turncoat: 'Turncoat',
         CombatMarkerType.deadfall: 'Deadfall',
+        CombatMarkerType.festering: 'Festering',
+        CombatMarkerType.sprung: 'Sprung',
       }[this]!;
 }
 
@@ -142,7 +151,9 @@ enum RogueTrick {
   // The attack hits a random other enemy instead (fizzles if none).
   mirror(2, 'Mirror', 0),
   // The attack lands at 75% and the enemy is Exposed for 8h.
-  snare(3, 'Snare', 0.25);
+  snare(3, 'Snare', 0.25),
+  // The attack hits the attacker itself, at full size and its own type.
+  backfire(4, 'Backfire', 0);
 
   final int code;
   final String label;
@@ -150,12 +161,23 @@ enum RogueTrick {
 
   const RogueTrick(this.code, this.label, this.damageReduction);
 
-  // Room for later flags beside the code (Overflow's re-arm, Double
-  // Cross's free Tripwire).
-  static const maxCode = 1023;
+  // A Rigged marker's stacks are code + 100 × extra. The extra is the
+  // trick's own number: Double Cross's Tripwire bonus %, or a Mirror or
+  // Backfire set off by Spring (its share of the attack, %).
+  static const extraStep = 100;
+  static const maxCode = 100 * extraStep + 99;
 
   static RogueTrick? fromStacks(int stacks) =>
-      RogueTrick.values.firstWhereOrNull((t) => t.code == stacks % 100);
+      RogueTrick.values.firstWhereOrNull((t) => t.code == stacks % extraStep);
+
+  static int extraOf(int stacks) => stacks ~/ extraStep;
+
+  // Partial tricks spring after the rigged enemy's hit lands; Mirror and
+  // Backfire turn the attack before it lands instead.
+  bool get sprungOnHit =>
+      this == RogueTrick.tripwire || this == RogueTrick.snare;
+
+  int stacksWith({int extra = 0}) => code + extraStep * extra;
 }
 
 // One marker on one holder (an enemy, or the player: the Rogue can rig

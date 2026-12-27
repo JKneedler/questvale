@@ -494,6 +494,8 @@ Color? markerSwatchColor(CombatMarkerType type) {
       return SHADOW_COLOR;
     // A dose waiting to burst into Poison.
     case CombatMarkerType.dormantToxin:
+    // Poison doubled in its attack weakening (Fester).
+    case CombatMarkerType.festering:
       return dormantToxinColor;
     default:
       return null;

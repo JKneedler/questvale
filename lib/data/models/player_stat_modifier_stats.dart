@@ -62,6 +62,9 @@ class PlayerStatModifierStats {
   final double opportunistDamage;
   final double poisonDurationBonus;
   final double poisonWeakeningPerStack;
+  final double unseen;
+  final double exposedDurationBonus;
+  final double dirtyFighting;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -121,6 +124,9 @@ class PlayerStatModifierStats {
     this.opportunistDamage = 0,
     this.poisonDurationBonus = 0,
     this.poisonWeakeningPerStack = 0,
+    this.unseen = 0,
+    this.exposedDurationBonus = 0,
+    this.dirtyFighting = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -191,6 +197,9 @@ class PlayerStatModifierStats {
     double opportunistDamage = 0;
     double poisonDurationBonus = 0;
     double poisonWeakeningPerStack = 0;
+    double unseen = 0;
+    double exposedDurationBonus = 0;
+    double dirtyFighting = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -375,6 +384,15 @@ class PlayerStatModifierStats {
         case StatModifierType.poisonWeakeningPerStack:
           poisonWeakeningPerStack += value;
           break;
+        case StatModifierType.unseen:
+          unseen += value;
+          break;
+        case StatModifierType.exposedDurationBonus:
+          exposedDurationBonus += value;
+          break;
+        case StatModifierType.dirtyFighting:
+          dirtyFighting += value;
+          break;
       }
     }
 
@@ -456,6 +474,9 @@ class PlayerStatModifierStats {
       opportunistDamage: opportunistDamage,
       poisonDurationBonus: poisonDurationBonus,
       poisonWeakeningPerStack: poisonWeakeningPerStack,
+      unseen: unseen,
+      exposedDurationBonus: exposedDurationBonus,
+      dirtyFighting: dirtyFighting,
     );
   }
 }

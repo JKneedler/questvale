@@ -6,6 +6,7 @@ import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
+import 'package:questvale/data/skills/backfire.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/data/skills/dormant_toxin.dart';
 import 'package:questvale/data/skills/mirror.dart';
@@ -39,6 +40,10 @@ import 'package:questvale/services/status_effect_service.dart';
 // - Dormant Toxin bursts on the Rogue's next cast hit (afterCastHit);
 //   Ripe Venom adds Poison Weakness to a dose that ripened 4h or more.
 // - Opportunist: +% on cast hits against enemies carrying a Rogue effect.
+// - Tier 3: Backfire turns the attack on the attacker (Double Cross leaves
+//   a free Tripwire); Spring sets tricks off now through springTrick (a
+//   Mirror or Backfire by forcing the attack, at its share); Unseen keeps
+//   hits on a recently sprung enemy from restarting the lurk.
 // - The nameplate preview: the Shadow a rigged enemy's attack would give.
 class RogueCombatHooks extends ClassCombatHooks {
   final Character character;
@@ -114,62 +119,120 @@ class RogueCombatHooks extends ClassCombatHooks {
       await statuses.removeEffect(character.id, StatusEffectType.vanish);
     }
 
+    // A partial trick on the attacker springs now that its attack landed
+    // (Mirror and Backfire turned the attack in decideAttack instead).
     final attacker = event.attacker;
     final trick = await statuses.riggedTrick(attacker.id);
-    if (trick != null && trick != RogueTrick.mirror) {
-      await statuses.clearMarker(attacker.id, CombatMarkerType.rigged);
-      final current = await combat.enemyRepository.getEnemyById(attacker.id);
-      final alive = current.currentHealth > 0;
+    if (trick != null && trick.sprungOnHit) {
+      final marker =
+          await statuses.getMarker(attacker.id, CombatMarkerType.rigged);
+      final sprung = await springTrick(
+          combat, attacker.id, trick, event.encounterId,
+          extra: RogueTrick.extraOf(marker?.stacks ?? 0));
+      heal += sprung.lifestealHeal;
+      changed = changed || sprung.enemiesChanged;
+    }
+    return PlayerHitOutcome(lifestealHeal: heal, enemiesChanged: changed);
+  }
+
+  // Sets off a partial [trick] (Tripwire, Snare) on [enemyId]: sprung by
+  // its attack, or by Spring at [strength] (75% → 100%). Clears the marker,
+  // marks the enemy as just sprung (Unseen), does the trick's effect and
+  // refills Shadow. [extra] is the trick's own number (Double Cross's
+  // Tripwire bonus %).
+  Future<PlayerHitOutcome> springTrick(CombatService combat, String enemyId,
+      RogueTrick trick, String encounterId,
+      {double strength = 1, int extra = 0}) async {
+    final statuses = combat.statusEffectService;
+    await statuses.clearMarker(enemyId, CombatMarkerType.rigged);
+    await markSprung(statuses, enemyId);
+    final enemy = await combat.enemyRepository.getEnemyById(enemyId);
+    var heal = 0;
+    var changed = false;
+    if (enemy.currentHealth > 0) {
       switch (trick) {
         case RogueTrick.tripwire:
           final raw = springDamage(trick,
-              targetIsEliteOrBoss:
-                  combat.enemyDataFor(attacker)?.role.isEliteOrBoss ?? false);
-          if (raw > 0 && alive) {
+                  targetIsEliteOrBoss:
+                      combat.enemyDataFor(enemy)?.role.isEliteOrBoss ?? false) *
+              strength *
+              (1 + extra / 100);
+          if (raw > 0) {
             final result = await combat.applySelfFiringDamage(
               raw: raw,
               damageType: DamageType.physical,
               playerCombatStats: playerCombatStats,
-              enemyId: attacker.id,
+              enemyId: enemyId,
             );
             heal += result.lifestealHeal;
             changed = true;
             // Caltrops (Tripwire's Mastery): the wire also Poisons.
             if (!result.didKill && _mastered(Tripwire.skillId)) {
+              final stacks =
+                  _owned(Tripwire.skillId)!.mastery.tokenStep(3, 6) * strength;
               await BaseActiveSkill.poisonOn(
-                  combat, playerCombatStats, current, event.encounterId,
-                  stacks: _owned(Tripwire.skillId)!
-                      .mastery
-                      .tokenStep(3, 6)
-                      .round());
+                  combat,
+                  playerCombatStats,
+                  await combat.enemyRepository.getEnemyById(enemyId),
+                  encounterId,
+                  stacks: stacks.round().clamp(1, 99).toInt());
             }
           }
           break;
         case RogueTrick.snare:
-          if (alive) {
-            await statuses.applyExposed(
-                targetId: attacker.id,
-                encounterId: event.encounterId,
-                duration: Snare.exposedFor,
-                durationMultiplier: playerCombatStats.statusDurationMultiplier);
-            // Deadfall (Snare's Mastery): caught low, the next ambush on
-            // it costs only the minimum.
-            final snare = _owned(Snare.skillId);
-            final maxHealth = combat.enemyDataFor(current)?.health ?? 0;
-            if (snare is Snare &&
-                snare.isMastered &&
-                maxHealth > 0 &&
-                current.currentHealth < maxHealth * snare.deadfallThreshold) {
-              await statuses.setMarker(attacker.id, CombatMarkerType.deadfall);
-            }
+          await BaseActiveSkill.expose(combat, playerCombatStats, enemyId,
+              encounterId, Snare.exposedFor * strength);
+          // Deadfall (Snare's Mastery): caught low, the next ambush on it
+          // costs only the minimum.
+          final snare = _owned(Snare.skillId);
+          final maxHealth = combat.enemyDataFor(enemy)?.health ?? 0;
+          if (snare is Snare &&
+              snare.isMastered &&
+              maxHealth > 0 &&
+              enemy.currentHealth < maxHealth * snare.deadfallThreshold) {
+            await statuses.setMarker(enemyId, CombatMarkerType.deadfall);
           }
           break;
         case RogueTrick.mirror:
+        case RogueTrick.backfire:
           break;
       }
-      await _gainShadow(statuses, trickRefill);
     }
+    await _gainShadow(statuses, trickRefill);
     return PlayerHitOutcome(lifestealHeal: heal, enemiesChanged: changed);
+  }
+
+  static const unseenWindow = Duration(hours: 2);
+
+  // Marks [enemyId] as just sprung (Unseen's 2h window).
+  static Future<void> markSprung(StatusEffectService statuses, String enemyId,
+          {DateTime? now}) =>
+      statuses.setMarker(enemyId, CombatMarkerType.sprung,
+          setAt: now ?? Clock.now());
+
+  // Whether a trick on [enemyId] sprang within Unseen's window.
+  static Future<bool> recentlySprung(
+      StatusEffectService statuses, String enemyId,
+      {DateTime? now}) async {
+    final marker = await statuses.getMarker(enemyId, CombatMarkerType.sprung);
+    final at = marker?.setAt;
+    return at != null && (now ?? Clock.now()).isBefore(at.add(unseenWindow));
+  }
+
+  // Unseen: an attacking cast whose every target had a trick spring in the
+  // last 2h doesn't restart the lurk.
+  @override
+  Future<bool?> castRestartsLurk(StatusEffectService statuses,
+      SkillData skillData, List<Enemy> targets) async {
+    if (playerCombatStats.statModifierStats.unseen <= 0 ||
+        !skillData.isAttack ||
+        targets.isEmpty) {
+      return null;
+    }
+    for (final target in targets) {
+      if (!await recentlySprung(statuses, target.id)) return null;
+    }
+    return false;
   }
 
   // Miasma, Turncoat, Mirror and Smoke and Mirrors, before the attack
@@ -215,24 +278,44 @@ class RogueCombatHooks extends ClassCombatHooks {
     }
 
     // Mirror: the attack hits a random other living enemy instead; with
-    // none left it fizzles (hits the Rogue, no Shadow).
-    if (await statuses.riggedTrick(attacker.id) == RogueTrick.mirror) {
+    // none left it fizzles (hits the Rogue, no Shadow). Backfire: it hits
+    // the attacker itself. Set off by Spring, the marker's extra holds the
+    // share of the attack.
+    final trick = await statuses.riggedTrick(attacker.id);
+    if (trick == RogueTrick.mirror || trick == RogueTrick.backfire) {
+      final marker =
+          await statuses.getMarker(attacker.id, CombatMarkerType.rigged);
+      final extra = RogueTrick.extraOf(marker?.stacks ?? 0);
+      final share = extra > 0 ? extra / 100 : 1.0;
       await statuses.clearMarker(attacker.id, CombatMarkerType.rigged);
       final living = <Enemy>[
         for (final e in enemies) await combat.enemyRepository.getEnemyById(e.id)
       ];
-      final target =
-          CombatService.pickRedirectTarget(attacker, living, combat.random);
+      final target = CombatService.pickRedirectTarget(
+          attacker, living, combat.random,
+          backfire: trick == RogueTrick.backfire);
       if (target != null) {
-        await redirect(target);
+        await markSprung(statuses, attacker.id);
+        await redirect(target, share: share);
         await _gainShadow(statuses, trickRefill);
         final mirror = _owned(Mirror.skillId);
-        if (mirror is Mirror && mirror.isMastered) {
-          final hit = await combat.enemyRepository.getEnemyById(target.id);
-          if (hit.currentHealth > 0) {
-            await statuses.setMarker(hit.id, CombatMarkerType.turncoat,
-                stacks: mirror.turncoatPercent, refId: attacker.id);
-          }
+        final hit = await combat.enemyRepository.getEnemyById(target.id);
+        if (trick == RogueTrick.mirror &&
+            mirror is Mirror &&
+            mirror.isMastered &&
+            hit.currentHealth > 0) {
+          await statuses.setMarker(hit.id, CombatMarkerType.turncoat,
+              stacks: mirror.turncoatPercent, refId: attacker.id);
+        }
+        // Double Cross (Backfire's Mastery): left rigged with a free
+        // Tripwire (a Tripwire never re-rigs).
+        final backfire = _owned(Backfire.skillId);
+        if (trick == RogueTrick.backfire &&
+            backfire is Backfire &&
+            backfire.isMastered &&
+            hit.currentHealth > 0) {
+          await statuses.rig(hit.id, RogueTrick.tripwire,
+              extra: backfire.doubleCrossBonus);
         }
         return EnemyAttackOutcome.redirected;
       }
@@ -244,13 +327,12 @@ class RogueCombatHooks extends ClassCombatHooks {
     if (vanish != null && vanish.stacks == Vanish.misses) {
       await statuses.removeEffect(character.id, StatusEffectType.vanish);
       final owned = _owned(Vanish.skillId);
-      await statuses.applyExposed(
-          targetId: attacker.id,
-          encounterId: encounterId,
-          duration: owned is Vanish
-              ? owned.exposeAfterMiss
-              : const Duration(hours: 2),
-          durationMultiplier: playerCombatStats.statusDurationMultiplier);
+      await BaseActiveSkill.expose(
+          combat,
+          playerCombatStats,
+          attacker.id,
+          encounterId,
+          owned is Vanish ? owned.exposeAfterMiss : const Duration(hours: 2));
       return EnemyAttackOutcome.missed;
     }
     return EnemyAttackOutcome.hit;

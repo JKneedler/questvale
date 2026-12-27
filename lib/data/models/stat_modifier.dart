@@ -71,7 +71,10 @@ enum StatModifierType {
   trickRefill, // Keen Eye: extra Shadow per sprung trick (flat)
   opportunistDamage, // Opportunist: +% damage on targets carrying a Rogue effect
   poisonDurationBonus, // Venomcraft: hours added to the Rogue's Poison
-  poisonWeakeningPerStack; // Venomcraft: extra attack weakening per Poison stack
+  poisonWeakeningPerStack, // Venomcraft: extra attack weakening per Poison stack
+  unseen, // Unseen: 1 = hits on a recently sprung enemy don't pause the Shadow refill
+  exposedDurationBonus, // Lethality: hours added to the Rogue's Exposed
+  dirtyFighting; // Dirty Fighting: extra Poison stacks on an Exposed or Rigged enemy
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -265,6 +268,9 @@ enum StatModifierType {
       case opportunistDamage:
       case poisonDurationBonus:
       case poisonWeakeningPerStack:
+      case unseen:
+      case exposedDurationBonus:
+      case dirtyFighting:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -317,6 +323,9 @@ enum StatModifierType {
       StatModifierType.burnStackCapBonus,
       StatModifierType.trickRefill,
       StatModifierType.poisonDurationBonus,
+      StatModifierType.unseen,
+      StatModifierType.exposedDurationBonus,
+      StatModifierType.dirtyFighting,
     ].contains(this);
   }
 
@@ -438,6 +447,12 @@ enum StatModifierType {
         return 'Poison Duration';
       case StatModifierType.poisonWeakeningPerStack:
         return 'Poison Weakening';
+      case StatModifierType.unseen:
+        return 'Unseen';
+      case StatModifierType.exposedDurationBonus:
+        return 'Exposed Duration';
+      case StatModifierType.dirtyFighting:
+        return 'Dirty Fighting';
     }
   }
 
