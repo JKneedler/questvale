@@ -1,0 +1,206 @@
+[
+  {
+    "id": "training-grounds",
+    "name": "Training Grounds",
+    "dev": true,
+    "requiredLevel": 1,
+    "maxLevel": 120,
+    "tier": 1,
+    "minFloors": 1,
+    "maxFloors": 1,
+    "minEncountersPerFloor": 1,
+    "maxEncountersPerFloor": 1,
+    "completionMinGold": 0,
+    "completionMaxGold": 0,
+    "completionExp": 0,
+    "enemies": [
+      {
+        "id": "dummy",
+        "name": "Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "armored-dummy",
+        "name": "Armored Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 120,
+        "resists": {},
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "fire-immune-dummy",
+        "name": "Fire-immune Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "fire": 1.0
+        },
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "ice-immune-dummy",
+        "name": "Ice-immune Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "ice": 1.0
+        },
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "poison-immune-dummy",
+        "name": "Poison-immune Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "poison": 1.0
+        },
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "fire-weak-dummy",
+        "name": "Fire-weak Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "fire": -0.5
+        },
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "ice-weak-dummy",
+        "name": "Ice-weak Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "ice": -0.5
+        },
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "poison-weak-dummy",
+        "name": "Poison-weak Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "poison": -0.5
+        },
+        "attacks": [],
+        "drops": []
+      },
+      {
+        "id": "elite-dummy",
+        "name": "Elite Dummy",
+        "rarity": 3,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [],
+        "drops": [],
+        "role": "elite"
+      },
+      {
+        "id": "boss-dummy",
+        "name": "Boss Dummy",
+        "rarity": 4,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [],
+        "drops": [],
+        "role": "boss"
+      },
+      {
+        "id": "sparring-dummy",
+        "name": "Sparring Dummy",
+        "rarity": 0,
+        "enemyType": 8,
+        "experience": 0,
+        "health": 1000000,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Jab",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 0.1667,
+            "weight": 1.0
+          }
+        ],
+        "drops": []
+      }
+    ]
+  }
+]

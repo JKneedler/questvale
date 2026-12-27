@@ -27,6 +27,10 @@ class QuestZone {
   final int completionMinMaterials;
   final int completionMaxMaterials;
   final List<EnemyData> enemies;
+  // A developer zone (Training Grounds; vault: Account Page, "Training
+  // Grounds"): from data/dev_zones.json, never in questZones, shown only in
+  // developer mode on a test character.
+  final bool isDev;
 
   QuestZone({
     required this.id,
@@ -45,6 +49,7 @@ class QuestZone {
     this.completionMinMaterials = 0,
     this.completionMaxMaterials = 0,
     this.enemies = const [],
+    this.isDev = false,
   });
 
   @override
@@ -68,6 +73,7 @@ class QuestZone {
     int? completionMinMaterials,
     int? completionMaxMaterials,
     List<EnemyData>? enemies,
+    bool? isDev,
   }) {
     return QuestZone(
       id: id,
@@ -90,6 +96,7 @@ class QuestZone {
       completionMaxMaterials:
           completionMaxMaterials ?? this.completionMaxMaterials,
       enemies: enemies ?? this.enemies,
+      isDev: isDev ?? this.isDev,
     );
   }
 }

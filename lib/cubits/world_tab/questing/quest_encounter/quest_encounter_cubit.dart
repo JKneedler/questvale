@@ -7,6 +7,7 @@ import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
@@ -35,6 +36,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   late StatusEffectService statusEffectService;
   late SkillCooldownService skillCooldownService;
   late MaterialRepository materialRepository;
+  late DevRepository devRepository;
 
   final QuestZone questZone;
 
@@ -56,6 +58,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     statusEffectService = StatusEffectService(db: db);
     skillCooldownService = SkillCooldownService(db: db);
     materialRepository = MaterialRepository(db: db);
+    devRepository = DevRepository(db: db);
     init();
   }
 
@@ -110,13 +113,17 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     if (quest == null) {
       throw Exception('Quest not found');
     }
-    final newEncounter = await questService.generateEncounter(quest, questZone);
+    // Training Grounds fights hold the dummies picked in its setup sheet.
+    final newEncounter = await questService.generateEncounter(quest, questZone,
+        fixedEnemyIds:
+            questZone.isDev ? await devRepository.getTrainingSetup() : null);
     await encounterRepository.insertEncounter(newEncounter);
     for (var enemy in newEncounter.enemies) {
       await enemyRepository.insertEnemy(enemy);
       final enemyData =
           questZone.enemies.firstWhereOrNull((d) => d.id == enemy.enemyDataId);
-      if (enemyData != null) {
+      // Training Grounds dummies with no attacks never get a timer.
+      if (enemyData != null && enemyData.attacks.isNotEmpty) {
         await enemyAttackSchedulingService.scheduleNextMove(
           enemy: enemy,
           enemyData: enemyData,

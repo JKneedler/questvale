@@ -86,9 +86,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     final encounter = quest != null && quest.completedAt == null
         ? await encounterRepository.getEncounterByQuestId(quest.id)
         : null;
-    final questZone = quest != null
-        ? gameData.questZones.firstWhereOrNull((z) => z.id == quest.zoneId)
-        : null;
+    final questZone = quest != null ? gameData.zoneById(quest.zoneId) : null;
 
     // Reconcile any enemy attacks that came due while the app wasn't open —
     // same "checked on every load" idiom as _advanceHabitPeriodIfNeeded

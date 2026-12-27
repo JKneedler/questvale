@@ -74,7 +74,8 @@ class TodoRepository {
   Future<void> deleteAllTodosForCharacter(String characterId) async {
     final todoMaps = await db.query(Todo.todoTableName,
         where: '${Todo.characterIdColumnName} = ?', whereArgs: [characterId]);
-    final todoIds = todoMaps.map((map) => map[Todo.idColumnName] as String).toList();
+    final todoIds =
+        todoMaps.map((map) => map[Todo.idColumnName] as String).toList();
     if (todoIds.isEmpty) return;
     final placeholders = List.filled(todoIds.length, '?').join(',');
     await db.delete(TodoReminder.todoReminderTableName,
@@ -155,7 +156,8 @@ class TodoRepository {
       repeatWeekdays: Todo.bitmaskToWeekdays(
           map[Todo.repeatWeekdaysColumnName] as int? ?? 0),
       monthlyRepeatMode: map[Todo.monthlyRepeatModeColumnName] != null
-          ? MonthlyRepeatMode.values[map[Todo.monthlyRepeatModeColumnName] as int]
+          ? MonthlyRepeatMode
+              .values[map[Todo.monthlyRepeatModeColumnName] as int]
           : MonthlyRepeatMode.dayOfMonth,
       completedAt: map[Todo.completedAtColumnName] != null
           ? DateTime.fromMillisecondsSinceEpoch(
