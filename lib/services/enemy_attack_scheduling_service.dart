@@ -238,18 +238,32 @@ class EnemyAttackSchedulingService {
   // player's cap: 75%, raised only by Artifacts).
   // [venomPotency] is the player's Venom Potency %, growing the weakening
   // of Poison they put on the attacker.
+  //
+  // [controlledReduction] is Crystal Skin's (the player's
+  // controlledDamageReduction): it joins the pool while any of
+  // [livingEnemyIds] is Slowed or Frozen.
   Future<double> attackDamageReduction({
     required String attackerId,
     required String defenderId,
     required double cap,
     double venomPotency = 0,
-  }) async =>
-      DamageFormula.pooledDamageReduction(
-          await combatService.statusEffectService.damageReductionSources(
-              attackerId: attackerId,
-              defenderId: defenderId,
-              venomPotency: venomPotency),
-          cap: cap);
+    double controlledReduction = 0,
+    Iterable<String> livingEnemyIds = const [],
+  }) async {
+    final statuses = combatService.statusEffectService;
+    final controlled = controlledReduction > 0 &&
+        ((await statuses.idsWith(livingEnemyIds, StatusEffectType.slow))
+                .isNotEmpty ||
+            (await statuses.idsWith(livingEnemyIds, StatusEffectType.freeze))
+                .isNotEmpty);
+    return DamageFormula.pooledDamageReduction([
+      ...await statuses.damageReductionSources(
+          attackerId: attackerId,
+          defenderId: defenderId,
+          venomPotency: venomPotency),
+      if (controlled) controlledReduction,
+    ], cap: cap);
+  }
 
   // The number each enemy's nameplate shows for its next attack: the
   // attack after step 0 (damage reduction), before the player's Armor or
@@ -276,7 +290,11 @@ class EnemyAttackSchedulingService {
               attackerId: enemy.id,
               defenderId: characterId,
               cap: playerCombatStats.damageReductionCap,
-              venomPotency: playerCombatStats.venomPotency));
+              venomPotency: playerCombatStats.venomPotency,
+              controlledReduction:
+                  playerCombatStats.statModifierStats.controlledDamageReduction,
+              livingEnemyIds:
+                  enemies.where((e) => e.currentHealth > 0).map((e) => e.id)));
     }
     return figures;
   }
@@ -411,7 +429,11 @@ class EnemyAttackSchedulingService {
             attackerId: enemy.id,
             defenderId: character.id,
             cap: playerCombatStats.damageReductionCap,
-            venomPotency: playerCombatStats.venomPotency),
+            venomPotency: playerCombatStats.venomPotency,
+            controlledReduction:
+                playerCombatStats.statModifierStats.controlledDamageReduction,
+            livingEnemyIds:
+                enemies.where((e) => e.currentHealth > 0).map((e) => e.id)),
         playerArmor: StatusEffectService.effectiveArmor(playerCombatStats.armor,
             await statuses.weaknessAmount(character.id, DamageType.physical)),
         playerResist: playerCombatStats.resistFor(attack.damageType,
@@ -547,7 +569,12 @@ class EnemyAttackSchedulingService {
           attackerId: enemy.id,
           defenderId: currentCharacter.id,
           cap: playerCombatStats.damageReductionCap,
-          venomPotency: playerCombatStats.venomPotency);
+          venomPotency: playerCombatStats.venomPotency,
+          controlledReduction:
+              playerCombatStats.statModifierStats.controlledDamageReduction,
+          livingEnemyIds: enemiesById.values
+              .where((e) => e.currentHealth > 0)
+              .map((e) => e.id));
       final damageResult = await combatService.applyEnemyAttackDamage(
           attack, currentCharacter, playerCombatStats,
           zoneTier: zoneTier, damageReduction: damageReduction);

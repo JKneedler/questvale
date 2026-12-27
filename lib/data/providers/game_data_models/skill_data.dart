@@ -125,6 +125,10 @@ enum SkillEffectKind {
   // Kindling Spirit's burnDamage/shieldStrength, ...) — see BasePassiveSkill.statModifiers,
   // which reads these instead of hardcoding its own numbers.
   statModifier,
+  // A status's own number at this level, tagged with statusEffectType:
+  // Kindle's Burn per stack per tick (fraction of attack power), Ice
+  // Spike's Freeze (hours). Appended.
+  statusMagnitude,
 }
 
 class SkillEffectComponent {
@@ -286,6 +290,12 @@ class SkillData {
   List<SkillEffectComponent> get statusEffectChances => effects
       .where((e) => e.kind == SkillEffectKind.statusEffectChance)
       .toList();
+
+  // The statusMagnitude component for [type], if this skill has one.
+  SkillEffectComponent? statusMagnitude(StatusEffectType type) =>
+      effects.firstWhereOrNull((e) =>
+          e.kind == SkillEffectKind.statusMagnitude &&
+          e.statusEffectType == type);
 
   List<SkillEffectComponent> get statModifierEffects =>
       effects.where((e) => e.kind == SkillEffectKind.statModifier).toList();

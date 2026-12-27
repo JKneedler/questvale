@@ -41,7 +41,11 @@ enum StatModifierType {
   lowHealthDamage, // Warrior: +% damage while below 50% HP
   ambushDamage, // Rogue: +% damage from ambush skills
   venomPotency, // Rogue: +% to Poison's enemy attack weakening
-  redirectDamage; // Rogue: +% damage of enemy attacks the Rogue turns
+  redirectDamage, // Rogue: +% damage of enemy attacks the Rogue turns
+  // Passive-only lines (C10): skills feed them, gear never rolls them (no
+  // pool lists them). Appended, so no saved index moves.
+  burningEnemyFireDamage, // Blazing Spirit: +% Fire damage per Burning enemy
+  controlledDamageReduction; // Crystal Skin: less damage taken while any enemy is Slowed or Frozen
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -208,6 +212,9 @@ enum StatModifierType {
       case venomPotency:
       case redirectDamage:
         return .1;
+      case burningEnemyFireDamage:
+      case controlledDamageReduction:
+        return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
     }
@@ -323,6 +330,10 @@ enum StatModifierType {
         return 'Venom Potency';
       case StatModifierType.redirectDamage:
         return 'Redirect Damage';
+      case StatModifierType.burningEnemyFireDamage:
+        return 'Fire Damage per Burning Enemy';
+      case StatModifierType.controlledDamageReduction:
+        return 'Damage Reduction while an Enemy is Slowed';
     }
   }
 

@@ -1,7 +1,9 @@
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
+import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/mastery_service.dart';
 
 abstract class BaseActiveSkill {
@@ -69,6 +71,53 @@ abstract class BaseActiveSkill {
   // execute() and their combat descriptions use the same number).
   int realShieldAmount(PlayerCombatStats playerCombatStats) => shieldAmount(
       data.shieldEffect?.valueAtLevel(level) ?? 0, playerCombatStats);
+
+  // Burn's shape for every Mage source (vault: "5% ATK over 6h" per
+  // stack); Kindle sets its own per-stack size.
+  static const burnDuration = Duration(hours: 6);
+  static const burnTickPercentOfAttackPower = 0.05;
+
+  // One Burn stack's tick against [target], fixed now at cast time (ticks
+  // reuse it rather than re-reading the caster's stats later). The tick is
+  // self-firing Fire damage, so its +% pool is Fire % plus Burn Damage %
+  // (and Elite & Boss % against one), added together once (B10).
+  static int burnTickDamage(CombatService combatService,
+          PlayerCombatStats playerCombatStats, Enemy target,
+          {double percentOfAttackPower = burnTickPercentOfAttackPower}) =>
+      (percentOfAttackPower *
+              playerCombatStats.attackPowerWith(
+                DamageType.fire,
+                source: DamageSource.selfFiring,
+                targetIsEliteOrBoss:
+                    combatService.enemyDataFor(target)?.role.isEliteOrBoss ??
+                        false,
+                extraLines: [
+                  playerCombatStats.statModifierStats.burnDamageMultiplier
+                ],
+              ))
+          .round();
+
+  // Puts [stacks] Burn stacks on [target] (merged per the vault's rule,
+  // up to [stackCap]). False when it's Fire-immune and nothing landed.
+  static Future<bool> burn(
+    CombatService combatService,
+    PlayerCombatStats playerCombatStats,
+    Enemy target,
+    SkillCastContext context, {
+    int stacks = 1,
+    int? stackCap,
+    double percentOfAttackPower = burnTickPercentOfAttackPower,
+  }) =>
+      combatService.statusEffectService.applyBurn(
+        targetId: target.id,
+        encounterId: context.encounterId,
+        tickDamage: burnTickDamage(combatService, playerCombatStats, target,
+            percentOfAttackPower: percentOfAttackPower),
+        applicationDuration: burnDuration,
+        stacks: stacks,
+        stackCap: stackCap,
+        durationMultiplier: playerCombatStats.statusDurationMultiplier,
+      );
 
   // context is everything CombatService.castSkill already resolved before
   // execute() ever runs — AP was checked/spent, the cooldown was checked/

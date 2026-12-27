@@ -151,6 +151,102 @@
     ]
   },
   {
+    "id": "mage-2-frostfire_spark",
+    "class": 2,
+    "tier": 2,
+    "name": "Frostfire Spark",
+    "description": "Needs a Fire and an Ice mote and spends one of each to strike one enemy for x% Fire and x% Ice damage. Each part can set off its own reaction. Generates no mote.",
+    "iconPath": "images/skills/frostfire_nova.png",
+    "buttonColor": 3,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 3,
+    "targetingType": 1,
+    "effects": [
+      { "kind": 0, "baseValue": 1.2, "valueScaler": 0.3, "damageType": 1 },
+      { "kind": 0, "baseValue": 1.2, "valueScaler": 0.3, "damageType": 2 }
+    ],
+    "moteInteraction": 3
+  },
+  {
+    "id": "mage-2-flame_surge",
+    "class": 2,
+    "tier": 2,
+    "name": "Flame Surge",
+    "description": "Sweeps fire across every enemy, dealing x% Fire Damage to each and setting them all Burning. Generates 1 Fire mote.",
+    "iconPath": "images/skills/elemental_surge.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 6,
+    "targetingType": 2,
+    "effects": [
+      { "kind": 0, "baseValue": 0.6, "valueScaler": 0.15, "damageType": 1 }
+    ],
+    "moteInteraction": 1,
+    "moteElement": 0
+  },
+  {
+    "id": "mage-2-kindle",
+    "class": 2,
+    "tier": 2,
+    "name": "Kindle",
+    "description": "Spends every banked Fire mote to put 2 Burn stacks per mote on one enemy instead of dealing damage. Each stack burns for x% of attack power every 30 minutes.",
+    "iconPath": "images/skills/firebolt.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 4,
+    "targetingType": 1,
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.05,
+        "valueScaler": 0.0125,
+        "statusEffectType": 0
+      }
+    ],
+    "moteInteraction": 2,
+    "moteElement": 0
+  },
+  {
+    "id": "mage-2-ice_spike",
+    "class": 2,
+    "tier": 2,
+    "name": "Ice Spike",
+    "description": "Drives a spike of ice into one enemy, dealing x% Ice Damage. If it's Slowed, it's Frozen for Nh. Generates 1 Ice mote.",
+    "iconPath": "images/skills/ice_spike.png",
+    "buttonColor": 2,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 3,
+    "targetingType": 1,
+    "effects": [
+      { "kind": 0, "baseValue": 1.2, "valueScaler": 0.3, "damageType": 2 },
+      { "kind": 4, "baseValue": 3, "valueScaler": 0.5, "statusEffectType": 2 }
+    ],
+    "moteInteraction": 1,
+    "moteElement": 1
+  },
+  {
+    "id": "mage-2-chilling_wave",
+    "class": 2,
+    "tier": 2,
+    "name": "Chilling Wave",
+    "description": "Sends a freezing wave through every enemy, dealing x% Ice Damage to each and Slowing them all. Generates 1 Ice mote.",
+    "iconPath": "images/skills/frostfire_infusion.png",
+    "buttonColor": 2,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 6,
+    "targetingType": 2,
+    "effects": [
+      { "kind": 0, "baseValue": 0.6, "valueScaler": 0.15, "damageType": 2 }
+    ],
+    "moteInteraction": 1,
+    "moteElement": 1
+  },
+  {
     "id": "mage-2-thermal_shock",
     "class": 2,
     "tier": 2,
@@ -159,5 +255,41 @@
     "iconPath": "images/skills/frostfire_infusion.png",
     "buttonColor": 3,
     "type": 1
+  },
+  {
+    "id": "mage-2-blazing_spirit",
+    "class": 2,
+    "tier": 2,
+    "name": "Blazing Spirit",
+    "description": "Increases your Fire damage by x% for each enemy you have Burning, up to 3.",
+    "iconPath": "images/skills/elemental_ascencion.png",
+    "buttonColor": 1,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.04,
+        "valueScaler": 0.01,
+        "statModifierType": 31
+      }
+    ]
+  },
+  {
+    "id": "mage-2-crystal_skin",
+    "class": 2,
+    "tier": 2,
+    "name": "Crystal Skin",
+    "description": "You take x% less damage while any enemy is Slowed or Frozen.",
+    "iconPath": "images/skills/frostfire_nova.png",
+    "buttonColor": 2,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.025,
+        "statModifierType": 32
+      }
+    ]
   }
 ]

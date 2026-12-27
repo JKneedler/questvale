@@ -6,12 +6,19 @@ import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/arcane_bolt.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/data/skills/base_passive_skill.dart';
+import 'package:questvale/data/skills/blazing_spirit.dart';
+import 'package:questvale/data/skills/chilling_wave.dart';
+import 'package:questvale/data/skills/crystal_skin.dart';
 import 'package:questvale/data/skills/elemental_affinity.dart';
 import 'package:questvale/data/skills/ember_burst.dart';
 import 'package:questvale/data/skills/firebolt.dart';
+import 'package:questvale/data/skills/flame_surge.dart';
 import 'package:questvale/data/skills/frost_armor.dart';
 import 'package:questvale/data/skills/frost_shard.dart';
+import 'package:questvale/data/skills/frostfire_spark.dart';
 import 'package:questvale/data/skills/hoarfrost_burst.dart';
+import 'package:questvale/data/skills/ice_spike.dart';
+import 'package:questvale/data/skills/kindle.dart';
 import 'package:questvale/data/skills/kindling_spirit.dart';
 import 'package:questvale/data/skills/thermal_shock.dart';
 import 'package:questvale/services/mastery_service.dart';
@@ -54,6 +61,11 @@ class SkillService {
     'mage-1-ember_burst',
     'mage-1-hoarfrost_burst',
     'mage-1-frost_armor',
+    'mage-2-frostfire_spark',
+    'mage-2-flame_surge',
+    'mage-2-kindle',
+    'mage-2-ice_spike',
+    'mage-2-chilling_wave',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -61,6 +73,8 @@ class SkillService {
     'mage-1-kindling_spirit',
     'mage-2-thermal_shock',
     'mage-1-elemental_affinity',
+    'mage-2-blazing_spirit',
+    'mage-2-crystal_skin',
   };
 
   SkillService({required this.gameData}) {
@@ -141,6 +155,16 @@ class SkillService {
         return HoarfrostBurst(data: skillData, level: level);
       case 'mage-1-frost_armor':
         return FrostArmor(data: skillData, level: level);
+      case 'mage-2-frostfire_spark':
+        return FrostfireSpark(data: skillData, level: level);
+      case 'mage-2-flame_surge':
+        return FlameSurge(data: skillData, level: level);
+      case 'mage-2-kindle':
+        return Kindle(data: skillData, level: level);
+      case 'mage-2-ice_spike':
+        return IceSpike(data: skillData, level: level);
+      case 'mage-2-chilling_wave':
+        return ChillingWave(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -160,6 +184,10 @@ class SkillService {
         return KindlingSpirit(data: skillData, level: level);
       case 'mage-2-thermal_shock':
         return ThermalShock(data: skillData, level: level);
+      case 'mage-2-blazing_spirit':
+        return BlazingSpirit(data: skillData, level: level);
+      case 'mage-2-crystal_skin':
+        return CrystalSkin(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

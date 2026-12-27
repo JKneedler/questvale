@@ -13,6 +13,7 @@ import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/data/skills/blazing_spirit.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_resource_resolver.dart';
 import 'package:questvale/services/damage_formula.dart';
@@ -512,6 +513,8 @@ class CombatService {
             bonus: critChanceBonus, isAmbush: isAmbush);
     final enemy = await enemyRepository.getEnemyById(enemyId);
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
+    final blazing = await _blazingSpiritLine(enemy, damageType,
+        playerCombatStats.statModifierStats.burningEnemyFireDamage);
     final damage = computeHitDamage(
       damageData,
       playerCombatStats,
@@ -520,7 +523,7 @@ class CombatService {
       isCrit: crit,
       targetFrozen: await statusEffectService.isFrozen(enemyId),
       damageReduction: await _casterDamageReduction(enemyId),
-      extraDamageLines: extraDamageLines,
+      extraDamageLines: [...extraDamageLines, if (blazing > 0) blazing],
       armorPiercing: armorPiercing,
       resistWeakness:
           await statusEffectService.weaknessAmount(enemyId, damageType),
@@ -532,6 +535,22 @@ class CombatService {
     if (_reactionsOn && damage > 0) await _react(enemyId, damageType);
     return result;
   }
+
+  // Blazing Spirit's +% line for a Fire cast hit: [perEnemy] for each
+  // living enemy in the fight that's Burning, up to BlazingSpirit's 3.
+  // 0 for other types or without the passive.
+  Future<double> _blazingSpiritLine(
+      Enemy target, DamageType damageType, double perEnemy) async {
+    if (perEnemy <= 0 || damageType != DamageType.fire) return 0;
+    final living = await livingEnemies(target.encounterId);
+    final burning = await statusEffectService.idsWith(
+        living.map((e) => e.id), StatusEffectType.burn);
+    return blazingSpiritBonus(perEnemy, burning.length);
+  }
+
+  // Pure: Blazing Spirit's bonus for [burningEnemies] Burning enemies.
+  static double blazingSpiritBonus(double perEnemy, int burningEnemies) =>
+      perEnemy * burningEnemies.clamp(0, BlazingSpirit.maxEnemies);
 
   // Thermal Shock (see ReactionRules): a cast hit of Fire or Ice on a
   // target holding a charged opposite status spends the charge and banks
