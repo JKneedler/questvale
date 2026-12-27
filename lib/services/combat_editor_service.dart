@@ -50,7 +50,9 @@ enum DevStatus {
   // Miasma: each enemy attack Poisons the attacker (stacks per attack).
   miasma,
   // Vanishing Act: none of your hits pause the Shadow refill.
-  vanishingAct;
+  vanishingAct,
+  // Puppet Master: every enemy attack is turned onto another enemy.
+  puppetMaster;
 
   String get label {
     switch (this) {
@@ -88,6 +90,8 @@ enum DevStatus {
         return 'Miasma';
       case DevStatus.vanishingAct:
         return 'Vanishing Act';
+      case DevStatus.puppetMaster:
+        return 'Puppet Master';
     }
   }
 
@@ -127,6 +131,8 @@ enum DevStatus {
         return StatusEffectType.miasma;
       case DevStatus.vanishingAct:
         return StatusEffectType.vanishingAct;
+      case DevStatus.puppetMaster:
+        return StatusEffectType.puppetMaster;
     }
   }
 
@@ -188,6 +194,7 @@ enum DevStatus {
       case DevStatus.shadowstep:
       case DevStatus.vanish:
       case DevStatus.miasma:
+      case DevStatus.puppetMaster:
         return const Duration(hours: 12);
       case DevStatus.frenzy:
         return const Duration(hours: 6);
@@ -430,10 +437,11 @@ class CombatEditorService {
         );
         break;
       case DevStatus.vanishingAct:
+      case DevStatus.puppetMaster:
         await statusEffectService.applySelfBuff(
           targetId: targetId,
           encounterId: encounterId,
-          buff: StatusEffectType.vanishingAct,
+          buff: request.status.effectType,
           duration: duration,
         );
         break;
@@ -497,9 +505,12 @@ class CombatEditorService {
     if (on) {
       await statusEffectService.setMarker(enemyId, markerType,
           stacks: stacks,
-          // Dormant Toxin ripens from when it was planted.
-          setAt:
-              markerType == CombatMarkerType.dormantToxin ? Clock.now() : null);
+          // Dormant Toxin ripens from when it was planted; a Death Mark
+          // lasts stacks hours from now.
+          setAt: markerType == CombatMarkerType.dormantToxin ||
+                  markerType == CombatMarkerType.deathMark
+              ? Clock.now()
+              : null);
     } else {
       await statusEffectService.clearMarker(enemyId, markerType);
     }

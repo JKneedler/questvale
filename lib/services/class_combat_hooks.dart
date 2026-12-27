@@ -151,6 +151,13 @@ class ClassCombatHooks {
           required String encounterId}) async =>
       EnemyAttackOutcome.hit;
 
+  // Replaces a cast hit's multiplier on [enemy] (and can add an execute):
+  // Marked for Death makes an ambush on a marked enemy hit as a Death
+  // Mark. Null leaves the hit alone. May spend what it reads.
+  Future<CastHitOverride?> castHitOverride(StatusEffectService statuses,
+          Enemy enemy, SkillData skillData) async =>
+      null;
+
   // Brings time-driven class rules up to now in [encounterId] (Creeping
   // Venom), before a reconcile and before each cast can change them.
   Future<void> catchUp(CombatService combat, String encounterId) async {}
@@ -166,4 +173,13 @@ class ClassCombatHooks {
   Future<List<double>> playerDamageReductionSources(
           StatusEffectService statuses) async =>
       const [];
+}
+
+// A cast hit counted as another skill's: its [multiplier] (replacing the
+// cast's) and an [executeBelow] share of max health.
+class CastHitOverride {
+  final double multiplier;
+  final double executeBelow;
+
+  const CastHitOverride({required this.multiplier, this.executeBelow = 0});
 }

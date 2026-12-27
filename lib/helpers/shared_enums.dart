@@ -259,7 +259,9 @@ enum StatusEffectType {
   // magnitude Poison stacks to the attacker.
   miasma,
   // Vanishing Act (Smoke Bomb's Mastery): none of the Rogue's hits pause the Shadow refill.
-  vanishingAct;
+  vanishingAct,
+  // Puppet Master (Rogue Tier 5 stance): every enemy attack is turned onto another enemy.
+  puppetMaster;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -285,7 +287,8 @@ enum StatusEffectType {
       this == StatusEffectType.shadowstep ||
       this == StatusEffectType.vanish ||
       this == StatusEffectType.miasma ||
-      this == StatusEffectType.vanishingAct;
+      this == StatusEffectType.vanishingAct ||
+      this == StatusEffectType.puppetMaster;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -394,6 +397,7 @@ enum StatusEffectType {
         StatusEffectType.vanish: 'Vanish',
         StatusEffectType.miasma: 'Miasma',
         StatusEffectType.vanishingAct: 'Vanishing Act',
+        StatusEffectType.puppetMaster: 'Puppet Master',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -430,5 +434,6 @@ enum StatusEffectType {
         StatusEffectType.vanish: null,
         StatusEffectType.miasma: null,
         StatusEffectType.vanishingAct: null,
+        StatusEffectType.puppetMaster: null,
       }[this];
 }

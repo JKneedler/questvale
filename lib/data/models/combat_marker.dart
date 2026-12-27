@@ -82,7 +82,17 @@ enum CombatMarkerType {
   rearmed,
   // Rogue (Neurotoxin, Venom Storm's Mastery): this enemy's next attack is
   // weakened by stacks %. Cleared when it attacks.
-  neurotoxin;
+  neurotoxin,
+  // Rogue (Marked for Death, Death Mark's Mastery): the Rogue's next
+  // ambush on this enemy before setAt + stacks hours counts as a Death
+  // Mark. Spent by it.
+  deathMark,
+  // Rogue (Plague, Tier 5; on the Rogue): enemies of the quest in refId
+  // enter later fights at max Poison until setAt + stacks hours.
+  plague,
+  // Rogue (Plague): this enemy has had its Plague (so a later catch-up
+  // doesn't max its Poison again).
+  plagued;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -117,6 +127,8 @@ enum CombatMarkerType {
       case CombatMarkerType.turncoat:
       case CombatMarkerType.festering:
       case CombatMarkerType.neurotoxin:
+      case CombatMarkerType.deathMark:
+      case CombatMarkerType.plague:
       case CombatMarkerType.relentless:
       case CombatMarkerType.challengerMark:
       case CombatMarkerType.deadline:
@@ -153,6 +165,9 @@ enum CombatMarkerType {
         CombatMarkerType.creeping: 'Creeping',
         CombatMarkerType.rearmed: 'Re-armed',
         CombatMarkerType.neurotoxin: 'Neurotoxin',
+        CombatMarkerType.deathMark: 'Death Mark',
+        CombatMarkerType.plague: 'Plague',
+        CombatMarkerType.plagued: 'Plagued',
       }[this]!;
 }
 

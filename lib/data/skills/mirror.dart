@@ -29,8 +29,7 @@ class Mirror extends BaseActiveSkill {
       PlayerCombatStats playerCombatStats,
       List<Enemy> targettedEnemies,
       SkillCastContext context) async {
-    for (final enemy in targettedEnemies) {
-      await combatService.statusEffectService.rig(enemy.id, RogueTrick.mirror);
-    }
+    await BaseActiveSkill.rigTargets(combatService, playerCombatStats,
+        targettedEnemies, context, RogueTrick.mirror);
   }
 }

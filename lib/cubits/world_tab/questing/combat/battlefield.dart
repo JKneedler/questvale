@@ -90,7 +90,10 @@ class _BattlefieldState extends State<Battlefield> {
                 child: GestureDetector(
                   // Only when nothing else is being chosen.
                   onTap: () {
-                    if (combatState.status == CombatStatus.idle) {
+                    // Master of Tricks: aiming a trick, tap yourself.
+                    if (combatState.canAimAtSelf) {
+                      context.read<CombatCubit>().targetSelf();
+                    } else if (combatState.status == CombatStatus.idle) {
                       showPlayerSheet(context);
                     }
                   },
@@ -98,11 +101,18 @@ class _BattlefieldState extends State<Battlefield> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const QuestPlayerSprite(),
-                      if (combatState.playerStatuses.isNotEmpty) ...[
+                      if (combatState.canAimAtSelf) ...[
+                        const SizedBox(height: 4),
+                        _AimAtSelfChip(
+                            aimed: combatState.target == SkillTarget.self),
+                      ],
+                      if (combatState.playerStatuses.isNotEmpty ||
+                          combatState.playerMarkers.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         _PlayerBuffs(
                           statuses: combatState.playerStatuses,
                           ends: combatState.playerStatusEnds,
+                          markers: combatState.playerMarkers,
                         ),
                       ],
                     ],
@@ -491,6 +501,8 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.rigged:
     case CombatMarkerType.turncoat:
     case CombatMarkerType.deadfall:
+    // The next ambush on it hits as a Death Mark.
+    case CombatMarkerType.deathMark:
       return SHADOW_COLOR;
     // A dose waiting to burst into Poison.
     case CombatMarkerType.dormantToxin:
@@ -587,8 +599,23 @@ class _StatusRow extends StatelessWidget {
 class _PlayerBuffs extends StatelessWidget {
   final List<StatusEffectInstance> statuses;
   final Map<StatusEffectType, DateTime> ends;
+  // The Rogue's own trick (Master of Tricks) and a live Plague.
+  final List<CombatMarker> markers;
 
-  const _PlayerBuffs({required this.statuses, required this.ends});
+  const _PlayerBuffs(
+      {required this.statuses, required this.ends, this.markers = const []});
+
+  static String markerLabel(CombatMarker marker) {
+    if (marker.markerType == CombatMarkerType.rigged) {
+      return 'Rigged: ${RogueTrick.fromStacks(marker.stacks)?.label ?? 'Trick'}';
+    }
+    return marker.markerType.label;
+  }
+
+  static DateTime? markerEnd(CombatMarker marker) =>
+      marker.markerType == CombatMarkerType.plague && marker.setAt != null
+          ? marker.setAt!.add(Duration(hours: marker.stacks))
+          : null;
 
   static String label(StatusEffectInstance effect) {
     switch (effect.effectType) {
@@ -612,11 +639,36 @@ class _PlayerBuffs extends StatelessWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _pill(
+      BuildContext context, String text, DateTime? endsAt, DateTime now) {
     final colorScheme = Theme.of(context).colorScheme;
     final theme = context.watch<ThemeCubit>().state.theme;
     const style = QvPixelStyle.standard;
+    return QvPixelBox(
+      style: style.withRadius(4),
+      colors: theme.surfaceContainerColors,
+      compact: true,
+      padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text,
+              style: QvType.small
+                  .copyWith(color: colorScheme.onSurface, height: 1)),
+          if (endsAt != null) ...[
+            const SizedBox(width: 4),
+            Text(DataFormatters.formatCountdown(endsAt.difference(now)),
+                style: QvType.small.copyWith(
+                    color: colorScheme.onSurface.withValues(alpha: 0.6),
+                    height: 1)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final now = Clock.now();
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 150),
@@ -626,31 +678,36 @@ class _PlayerBuffs extends StatelessWidget {
         runSpacing: 4,
         children: [
           for (final effect in statuses)
-            QvPixelBox(
-              style: style.withRadius(4),
-              colors: theme.surfaceContainerColors,
-              compact: true,
-              padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label(effect),
-                      style: QvType.small
-                          .copyWith(color: colorScheme.onSurface, height: 1)),
-                  if (ends[effect.effectType] != null) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                        DataFormatters.formatCountdown(
-                            ends[effect.effectType]!.difference(now)),
-                        style: QvType.small.copyWith(
-                            color: colorScheme.onSurface.withValues(alpha: 0.6),
-                            height: 1)),
-                  ],
-                ],
-              ),
-            ),
+            _pill(context, label(effect), ends[effect.effectType], now),
+          for (final marker in markers)
+            _pill(context, markerLabel(marker), markerEnd(marker), now),
         ],
       ),
+    );
+  }
+}
+
+/// Master of Tricks: while a single-target trick is being aimed, a chip
+/// under the player says it can go on them ("Tap to rig yourself"), and
+/// turns Primary once they're the target.
+class _AimAtSelfChip extends StatelessWidget {
+  final bool aimed;
+
+  const _AimAtSelfChip({required this.aimed});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final colorScheme = Theme.of(context).colorScheme;
+    return QvPixelBox(
+      style: QvPixelStyle.standard.withRadius(4),
+      colors: aimed ? theme.primaryColors : theme.surfaceContainerColors,
+      compact: true,
+      padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
+      child: Text(aimed ? 'Rigging you' : 'Tap to rig yourself',
+          style: QvType.small.copyWith(
+              color: aimed ? colorScheme.onPrimary : colorScheme.onSurface,
+              height: 1)),
     );
   }
 }

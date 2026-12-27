@@ -40,7 +40,8 @@ void main() {
       DevStatus.shadowstep,
       DevStatus.vanish,
       DevStatus.miasma,
-      DevStatus.vanishingAct
+      DevStatus.vanishingAct,
+      DevStatus.puppetMaster
     ]);
     expect(
         DevStatus.forTarget(player: false), isNot(contains(DevStatus.shield)));

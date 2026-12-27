@@ -134,7 +134,7 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
             builder: (context, player) {
               switch (_segment) {
                 case _Segment.you:
-                  return _you(player);
+                  return _you(player, combat);
                 case _Segment.enemies:
                   return _enemies(combat, player);
                 case _Segment.time:
@@ -154,7 +154,7 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
 
   // ---- You ----
 
-  Widget _you(PlayerState player) {
+  Widget _you(PlayerState player, CombatState combat) {
     final character = player.character!;
     final maxHealth = player.playerCombatStats!.maxHealth;
     final motes = player.mageMotes;
@@ -259,6 +259,7 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
           player: player,
           enemy: null,
         ),
+        if (player.rogueShadow != null) ..._selfTrickSection(combat),
       ],
     );
   }
@@ -327,6 +328,46 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
     );
   }
 
+  // Master of Tricks: a trick rigged on yourself, set or cleared outright
+  // (one at a time; setting another replaces it).
+  List<Widget> _selfTrickSection(CombatState combat) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final rigged = combat.playerMarkers
+        .firstWhereOrNull((m) => m.markerType == CombatMarkerType.rigged);
+    return [
+      const DevLabel('Rigged on you'),
+      DevWell(children: [
+        for (final trick
+            in RogueTrick.values.where((t) => t != RogueTrick.smokeBomb))
+          _row(
+            '${trick.label} · '
+            '${RogueTrick.fromStacks(rigged?.stacks ?? 0) == trick ? 'on' : 'off'}',
+            QvButton(
+              buttonColor: ButtonColor.surfaceContainer,
+              darkened: _busy,
+              onTap: _busy
+                  ? null
+                  : () {
+                      final on =
+                          RogueTrick.fromStacks(rigged?.stacks ?? 0) == trick;
+                      _edit(() => _ok(widget.service.setMarker(_characterId,
+                          enemyId: _characterId,
+                          markerType: CombatMarkerType.rigged,
+                          on: !on,
+                          stacks: trick.code)));
+                    },
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+              child: Text(
+                  RogueTrick.fromStacks(rigged?.stacks ?? 0) == trick
+                      ? 'Clear'
+                      : 'Set',
+                  style: QvType.small.copyWith(color: colorScheme.onSurface)),
+            ),
+          ),
+      ]),
+    ];
+  }
+
   // ---- Markers (enemies) ----
 
   // Open (charged or spent) and Staggered, set or cleared outright.
@@ -368,6 +409,8 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
               matchStacks: true),
         // Planted now at 1 stack; a time skip ripens it.
         row(CombatMarkerType.dormantToxin, 'planted', 'none'),
+        // Marked for Death's jumped mark, for 12h.
+        row(CombatMarkerType.deathMark, 'on', 'off', stacks: 12),
       ]),
     ];
   }

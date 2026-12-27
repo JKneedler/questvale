@@ -86,6 +86,14 @@ class CombatState extends Equatable {
   // nameplate shows Open and Staggered; the enemy sheet lists all.
   final Map<String, List<CombatMarker>> enemyMarkers;
 
+  // The player's own markers shown under them: a trick the Rogue rigged on
+  // themselves (Master of Tricks) and a live Plague.
+  final List<CombatMarker> playerMarkers;
+
+  // Whether a single-target trick can be aimed at the player (Master of
+  // Tricks): tapping yourself while aiming one.
+  final bool canRigSelf;
+
   // Thermal Shock: the serial of the last reaction on each enemy, keyed by
   // Enemy.id. A new serial replays the "Shock!" pop over that enemy.
   final Map<String, int> shockSerials;
@@ -108,11 +116,24 @@ class CombatState extends Equatable {
     this.lastEnemyDamageTaken,
     this.enemyStatuses = const {},
     this.enemyMarkers = const {},
+    this.playerMarkers = const [],
+    this.canRigSelf = false,
     this.shockSerials = const {},
     this.lastReactions = const [],
   });
 
   ScheduledTimer? attackTimerFor(Enemy enemy) => attackTimers[enemy.id];
+
+  // Whether the skill being aimed can go on the player (a single-target
+  // trick, with Master of Tricks).
+  bool get canAimAtSelf {
+    final data = targetingSkill?.data;
+    return canRigSelf &&
+        status == CombatStatus.targetingSkill &&
+        data != null &&
+        data.category == SkillCategory.trick &&
+        data.targetingType == SkillTargetingType.singleEnemy;
+  }
 
   // Whether a skill's hard gate is met before a target is picked: an Open
   // target needs some living enemy to be Open (castSkill checks the chosen
@@ -172,6 +193,8 @@ class CombatState extends Equatable {
     int? lastEnemyDamageTaken,
     Map<String, List<StatusEffectInstance>>? enemyStatuses,
     Map<String, List<CombatMarker>>? enemyMarkers,
+    List<CombatMarker>? playerMarkers,
+    bool? canRigSelf,
     Map<String, int>? shockSerials,
     List<ReactionEvent>? lastReactions,
   }) {
@@ -189,6 +212,8 @@ class CombatState extends Equatable {
         lastEnemyDamageTaken: lastEnemyDamageTaken,
         enemyStatuses: enemyStatuses ?? this.enemyStatuses,
         enemyMarkers: enemyMarkers ?? this.enemyMarkers,
+        playerMarkers: playerMarkers ?? this.playerMarkers,
+        canRigSelf: canRigSelf ?? this.canRigSelf,
         shockSerials: shockSerials ?? this.shockSerials,
         lastReactions: lastReactions ?? const []);
   }
@@ -208,6 +233,8 @@ class CombatState extends Equatable {
         lastEnemyDamageTaken,
         enemyStatuses,
         enemyMarkers,
+        playerMarkers,
+        canRigSelf,
         shockSerials,
         lastReactions,
       ];

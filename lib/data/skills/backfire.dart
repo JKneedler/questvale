@@ -27,9 +27,7 @@ class Backfire extends BaseActiveSkill {
       PlayerCombatStats playerCombatStats,
       List<Enemy> targettedEnemies,
       SkillCastContext context) async {
-    for (final enemy in targettedEnemies) {
-      await combatService.statusEffectService
-          .rig(enemy.id, RogueTrick.backfire);
-    }
+    await BaseActiveSkill.rigTargets(combatService, playerCombatStats,
+        targettedEnemies, context, RogueTrick.backfire);
   }
 }
