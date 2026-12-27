@@ -90,7 +90,8 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         playerLevel: character.level,
         characterClass: character.characterClass,
         equipments: character.equippedEquipmentList,
-        passiveModifiers: playerCubit.skillService.passiveModifiersFor(character),
+        passiveModifiers:
+            playerCubit.skillService.passiveModifiersFor(character),
       );
       final reconciliation = await enemyAttackSchedulingService.reconcile(
         encounter: encounter,
@@ -99,6 +100,8 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         enemyDataFor: (enemy) => questZone?.enemies
             .firstWhereOrNull((data) => data.id == enemy.enemyDataId),
         zoneTier: questZone?.tier ?? 1,
+        hooks: playerCubit.skillService
+            .combatHooksFor(reconciledCharacter, playerCombatStats),
       );
       reconciledCharacter = reconciliation.character;
       attackTimers = reconciliation.attackTimersByEnemyId;
@@ -283,11 +286,10 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
 
     final dailyEarned = apRewardService.currentDailyEarned(character);
     final rawAmount = apRewardService.apForCompletion(difficulty, isHabit);
-    final afterDailyCap =
-        apRewardService.applyDailyCap(dailyEarned, rawAmount);
+    final afterDailyCap = apRewardService.applyDailyCap(dailyEarned, rawAmount);
     if (afterDailyCap <= 0) return ApGrant.none;
-    final grant = apRewardService.applyHoldingCap(
-        character.actionPoints, afterDailyCap);
+    final grant =
+        apRewardService.applyHoldingCap(character.actionPoints, afterDailyCap);
     if (grant.amount <= 0) return grant;
 
     final today = DateTime.now();

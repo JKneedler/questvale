@@ -158,7 +158,15 @@ enum StatusEffectType {
   weaknessPoison,
   // The Physical form lowers Armor by a % (the Warrior's Sunder).
   weaknessPhysical,
-  exposed;
+  exposed,
+  // Self-buffs (vault: Status Effects, four kinds — self-buffs are defined
+  // per skill). Appended by C10. Hoarfrost Burst's Mastery: an enemy whose
+  // hit lands on your shield is Slowed.
+  hoarfrostAegis;
+
+  // A temporary state a skill puts on its caster ("your next X does Y").
+  // Status Duration and Tenacity never touch these.
+  bool get isSelfBuff => this == StatusEffectType.hoarfrostAegis;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -227,7 +235,8 @@ enum StatusEffectType {
 
   // Status Duration gear and Tenacity touch every status except Shield
   // (vault: Equipment Modifiers — never self-buffs, markers or Shield).
-  bool get durationGearApplies => this != StatusEffectType.shield;
+  bool get durationGearApplies =>
+      this != StatusEffectType.shield && !isSelfBuff;
 
   // Capitalized label for matching a skill's own description text (e.g.
   // "20% chance to apply Burn") — deliberately not the same as this enum's
@@ -244,6 +253,7 @@ enum StatusEffectType {
         StatusEffectType.weaknessPoison: 'Poison Weakness',
         StatusEffectType.weaknessPhysical: 'Sunder',
         StatusEffectType.exposed: 'Exposed',
+        StatusEffectType.hoarfrostAegis: 'Hoarfrost Aegis',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -260,5 +270,6 @@ enum StatusEffectType {
         StatusEffectType.weaknessPoison: const Color(0xff9BDB3B),
         StatusEffectType.weaknessPhysical: const Color(0xffD4A373),
         StatusEffectType.exposed: null,
+        StatusEffectType.hoarfrostAegis: const Color(0xff3DA9FF),
       }[this];
 }

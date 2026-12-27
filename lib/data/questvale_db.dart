@@ -303,7 +303,25 @@ class QuestvaleDB {
         // Mastery progress and tokens (C10).
         await migrateSkillMastery(db);
       }
-    }, version: 25);
+      if (oldVersion < 26) {
+        // The mote bank remembers its last banked element (C10, Attuned
+        // Bolt).
+        await migrateMoteLastBanked(db);
+      }
+    }, version: 26);
+  }
+
+  // Version 26 (C10): the mote bank's most recently banked element, which
+  // Arcane Bolt's Mastery (Attuned Bolt) strikes with. NULL until the next
+  // mote is banked. Checks first, so running it twice is harmless.
+  static Future<void> migrateMoteLastBanked(DatabaseExecutor db) async {
+    const t = MageMotes.mageMotesTableName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    if (columns.any((c) => c['name'] == MageMotes.lastBankedColumnName)) {
+      return;
+    }
+    await db.execute(
+        'ALTER TABLE $t ADD COLUMN ${MageMotes.lastBankedColumnName} INTEGER');
   }
 
   // Version 25 (C10): Mastery progress and tokens on each owned skill

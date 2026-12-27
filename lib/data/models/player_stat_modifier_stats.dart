@@ -32,6 +32,10 @@ class PlayerStatModifierStats {
   final double ambushDamageMultiplier;
   final double venomPotencyMultiplier;
   final double redirectDamageMultiplier;
+  // Passive-only (C10): Blazing Spirit's +% Fire damage per Burning enemy,
+  // and Crystal Skin's damage reduction while any enemy is Slowed/Frozen.
+  final double burningEnemyFireDamage;
+  final double controlledDamageReduction;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -64,6 +68,8 @@ class PlayerStatModifierStats {
     required this.ambushDamageMultiplier,
     required this.venomPotencyMultiplier,
     required this.redirectDamageMultiplier,
+    this.burningEnemyFireDamage = 0,
+    this.controlledDamageReduction = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -107,6 +113,8 @@ class PlayerStatModifierStats {
     double ambushDamageMultiplier = 0;
     double venomPotencyMultiplier = 0;
     double redirectDamageMultiplier = 0;
+    double burningEnemyFireDamage = 0;
+    double controlledDamageReduction = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -210,6 +218,12 @@ class PlayerStatModifierStats {
         case StatModifierType.redirectDamage:
           redirectDamageMultiplier += value;
           break;
+        case StatModifierType.burningEnemyFireDamage:
+          burningEnemyFireDamage += value;
+          break;
+        case StatModifierType.controlledDamageReduction:
+          controlledDamageReduction += value;
+          break;
       }
     }
 
@@ -264,6 +278,8 @@ class PlayerStatModifierStats {
       ambushDamageMultiplier: ambushDamageMultiplier,
       venomPotencyMultiplier: venomPotencyMultiplier,
       redirectDamageMultiplier: redirectDamageMultiplier,
+      burningEnemyFireDamage: burningEnemyFireDamage,
+      controlledDamageReduction: controlledDamageReduction,
     );
   }
 }

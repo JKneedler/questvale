@@ -268,6 +268,9 @@ class CharacterRepository {
       characterId: map[MageMotes.characterIdColumnName] as String,
       fireMotes: map[MageMotes.fireMotesColumnName] as int? ?? 0,
       iceMotes: map[MageMotes.iceMotesColumnName] as int? ?? 0,
+      lastBanked: map[MageMotes.lastBankedColumnName] == null
+          ? null
+          : MoteElement.values[map[MageMotes.lastBankedColumnName] as int],
     );
   }
 

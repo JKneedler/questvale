@@ -46,11 +46,11 @@ void main() {
     test('flags a skills.json id with no getSkillById case as missing', () {
       final declared = {
         ...SkillService.registeredActiveSkillIds,
-        'mage-2-ice_spike'
+        'mage-9-not_a_skill'
       };
       final mismatch = SkillService.findRegistryMismatches(declared);
       expect(mismatch.isEmpty, isFalse);
-      expect(mismatch.missingFromRegistry, {'mage-2-ice_spike'});
+      expect(mismatch.missingFromRegistry, {'mage-9-not_a_skill'});
       expect(mismatch.staleInRegistry, isEmpty);
     });
 
@@ -67,10 +67,10 @@ void main() {
     test('toString names the offending id(s) for both directions', () {
       final declared = {
         ...SkillService.registeredActiveSkillIds,
-        'mage-2-ice_spike'
+        'mage-9-not_a_skill'
       }..remove('mage-1-frost_armor');
       final mismatch = SkillService.findRegistryMismatches(declared);
-      expect(mismatch.toString(), contains('mage-2-ice_spike'));
+      expect(mismatch.toString(), contains('mage-9-not_a_skill'));
       expect(mismatch.toString(), contains('mage-1-frost_armor'));
     });
   });

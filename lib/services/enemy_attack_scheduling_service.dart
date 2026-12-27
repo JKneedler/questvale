@@ -11,6 +11,7 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
+import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -238,18 +239,32 @@ class EnemyAttackSchedulingService {
   // player's cap: 75%, raised only by Artifacts).
   // [venomPotency] is the player's Venom Potency %, growing the weakening
   // of Poison they put on the attacker.
+  //
+  // [controlledReduction] is Crystal Skin's (the player's
+  // controlledDamageReduction): it joins the pool while any of
+  // [livingEnemyIds] is Slowed or Frozen.
   Future<double> attackDamageReduction({
     required String attackerId,
     required String defenderId,
     required double cap,
     double venomPotency = 0,
-  }) async =>
-      DamageFormula.pooledDamageReduction(
-          await combatService.statusEffectService.damageReductionSources(
-              attackerId: attackerId,
-              defenderId: defenderId,
-              venomPotency: venomPotency),
-          cap: cap);
+    double controlledReduction = 0,
+    Iterable<String> livingEnemyIds = const [],
+  }) async {
+    final statuses = combatService.statusEffectService;
+    final controlled = controlledReduction > 0 &&
+        ((await statuses.idsWith(livingEnemyIds, StatusEffectType.slow))
+                .isNotEmpty ||
+            (await statuses.idsWith(livingEnemyIds, StatusEffectType.freeze))
+                .isNotEmpty);
+    return DamageFormula.pooledDamageReduction([
+      ...await statuses.damageReductionSources(
+          attackerId: attackerId,
+          defenderId: defenderId,
+          venomPotency: venomPotency),
+      if (controlled) controlledReduction,
+    ], cap: cap);
+  }
 
   // The number each enemy's nameplate shows for its next attack: the
   // attack after step 0 (damage reduction), before the player's Armor or
@@ -276,7 +291,11 @@ class EnemyAttackSchedulingService {
               attackerId: enemy.id,
               defenderId: characterId,
               cap: playerCombatStats.damageReductionCap,
-              venomPotency: playerCombatStats.venomPotency));
+              venomPotency: playerCombatStats.venomPotency,
+              controlledReduction:
+                  playerCombatStats.statModifierStats.controlledDamageReduction,
+              livingEnemyIds:
+                  enemies.where((e) => e.currentHealth > 0).map((e) => e.id)));
     }
     return figures;
   }
@@ -411,7 +430,11 @@ class EnemyAttackSchedulingService {
             attackerId: enemy.id,
             defenderId: character.id,
             cap: playerCombatStats.damageReductionCap,
-            venomPotency: playerCombatStats.venomPotency),
+            venomPotency: playerCombatStats.venomPotency,
+            controlledReduction:
+                playerCombatStats.statModifierStats.controlledDamageReduction,
+            livingEnemyIds:
+                enemies.where((e) => e.currentHealth > 0).map((e) => e.id)),
         playerArmor: StatusEffectService.effectiveArmor(playerCombatStats.armor,
             await statuses.weaknessAmount(character.id, DamageType.physical)),
         playerResist: playerCombatStats.resistFor(attack.damageType,
@@ -459,6 +482,7 @@ class EnemyAttackSchedulingService {
     required EnemyData? Function(Enemy enemy) enemyDataFor,
     int zoneTier = 1,
     Random? random,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final enemiesById = {for (final e in encounter.enemies) e.id: e};
     // getTimersByEncounterId returns every kind sharing this encounter,
@@ -547,12 +571,44 @@ class EnemyAttackSchedulingService {
           attackerId: enemy.id,
           defenderId: currentCharacter.id,
           cap: playerCombatStats.damageReductionCap,
-          venomPotency: playerCombatStats.venomPotency);
+          venomPotency: playerCombatStats.venomPotency,
+          controlledReduction:
+              playerCombatStats.statModifierStats.controlledDamageReduction,
+          livingEnemyIds: enemiesById.values
+              .where((e) => e.currentHealth > 0)
+              .map((e) => e.id));
       final damageResult = await combatService.applyEnemyAttackDamage(
           attack, currentCharacter, playerCombatStats,
           zoneTier: zoneTier, damageReduction: damageReduction);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
+
+      // The class's reaction to being hit (Hoarfrost Aegis, Shatterguard…).
+      final hitOutcome = await hooks.onPlayerHit(
+          combatService,
+          PlayerHitEvent(
+            attacker: enemy,
+            character: currentCharacter,
+            encounterId: encounter.id,
+            damageTaken: damageResult.damageDealt,
+            shieldAbsorbed: damageResult.shieldAbsorbed,
+            shieldBroke: damageResult.shieldBroke,
+          ));
+      if (hitOutcome.lifestealHeal > 0) {
+        currentCharacter = await combatService.healCharacter(currentCharacter,
+            hitOutcome.lifestealHeal, playerCombatStats.maxHealth);
+      }
+      if (hitOutcome.enemiesChanged) {
+        for (final id in enemiesById.keys.toList()) {
+          enemiesById[id] =
+              await combatService.enemyRepository.getEnemyById(id);
+        }
+        if (enemiesById[enemy.id]!.currentHealth <= 0) {
+          await NotificationService().cancelEnemyAttackWarning(due.id);
+          await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
+          continue;
+        }
+      }
 
       // Damage Reflection (B6): the attacker takes its share straight off
       // HP, ignoring its armor and resist. It's self-firing damage, so it
@@ -571,6 +627,8 @@ class EnemyAttackSchedulingService {
               currentCharacter, heal, playerCombatStats.maxHealth);
         }
         if (resolved.result.didKill) {
+          await hooks.onEnemyKilled(
+              combatService.statusEffectService, resolved.updatedEnemy);
           await NotificationService().cancelEnemyAttackWarning(due.id);
           await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
           continue;

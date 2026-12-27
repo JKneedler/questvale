@@ -16,6 +16,7 @@ import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/status_effect_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
@@ -516,6 +517,33 @@ class StatusEffectService {
     await _armExpiry(targetId, effectType, encounterId,
         Duration(milliseconds: remainingMs), at);
   }
+
+  // A self-buff on the caster (Hoarfrost Aegis, Cadence, Frostfire
+  // Ascendance): one per kind, reapplying refreshes it to [duration].
+  // [magnitude] is the buff's own number, if it has one. Status Duration
+  // and Tenacity never touch it.
+  Future<void> applySelfBuff({
+    required String targetId,
+    required String encounterId,
+    required StatusEffectType buff,
+    required Duration duration,
+    double magnitude = 0,
+    int stacks = 1,
+    DateTime? now,
+  }) async {
+    assert(buff.isSelfBuff, '$buff is not a self-buff');
+    await statusEffectRepository.upsertInstance(StatusEffectInstance(
+      ownerId: targetId,
+      effectType: buff,
+      stacks: stacks,
+      magnitude: magnitude,
+    ));
+    await _armExpiry(targetId, buff, encounterId, duration, now);
+  }
+
+  // Whether [targetId] holds [effectType] right now.
+  Future<bool> has(String targetId, StatusEffectType effectType) async =>
+      await statusEffectRepository.getInstance(targetId, effectType) != null;
 
   // Arms (or re-arms, keeping the row id) the one-shot expiry timer for a
   // non-ticking effect.
@@ -1045,6 +1073,7 @@ class StatusEffectService {
     String? characterId,
     PlayerCombatStats? playerCombatStats,
     DateTime? now,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     var lifestealHeal = 0;
     var playerDamageTaken = 0;
@@ -1073,7 +1102,8 @@ class StatusEffectService {
         final damageDone = await _resolveTick(due, at,
             enemyDataFor: enemyDataFor ?? this.enemyDataFor,
             zoneTier: zoneTier,
-            penetration: penetration);
+            penetration: penetration,
+            hooks: hooks);
         lifestealHeal += DamageFormula.lifestealFor(damageDone, lifeSteal,
             source: DamageSource.selfFiring);
       } else {
@@ -1099,8 +1129,13 @@ class StatusEffectService {
     double venomPotency = 0,
   }) async {
     final stacks = await poisonStacks(attackerId);
+    final lingeringCold =
+        await getMarker(attackerId, CombatMarkerType.lingeringCold);
     return [
       if (stacks > 0) poisonDamageReduction(stacks, venomPotency: venomPotency),
+      // Lingering Cold (Ice Spike's Mastery): the attacker's first attack
+      // after its Freeze is weakened; the marker clears with that attack.
+      if (lingeringCold != null) lingeringCold.stacks / 100,
     ];
   }
 
@@ -1166,6 +1201,7 @@ class StatusEffectService {
     EnemyData? Function(Enemy enemy)? enemyDataFor,
     int zoneTier = 1,
     double penetration = 0,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final effectType = _dotFor(due);
     final instance = await _liveDotInstance(due, effectType);
@@ -1195,6 +1231,11 @@ class StatusEffectService {
     );
     final resolved = CombatService.resolveDamageAgainstEnemy(tickDamage, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    // A tick kill runs the class's kill rules (Firestorm) while the dead
+    // enemy still holds its statuses.
+    if (resolved.result.didKill) {
+      await hooks.onEnemyKilled(this, resolved.updatedEnemy);
+    }
     await _afterTick(due, effectType, at, resolved.result.didKill);
     return resolved.result.damageDone;
   }

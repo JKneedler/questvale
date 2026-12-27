@@ -1,6 +1,8 @@
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
+import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
 
 class ArcaneBolt extends BaseActiveSkill {
@@ -30,6 +32,40 @@ class ArcaneBolt extends BaseActiveSkill {
       PlayerCombatStats playerCombatStats,
       List<Enemy> targettedEnemies,
       SkillCastContext context) async {
-    await basicEnemyDamage(combatService, playerCombatStats, targettedEnemies);
+    if (!isMastered || targettedEnemies.isEmpty) {
+      await basicEnemyDamage(
+          combatService, playerCombatStats, targettedEnemies);
+      return;
+    }
+    // Attuned Bolt (Mastery): strikes with the element of the most
+    // recently banked mote instead of Physical, so it can react. Still
+    // generates no mote.
+    final motes =
+        await combatService.characterRepository.getMageMotes(context.caster.id);
+    final type = attunedType(motes.lastBanked);
+    await combatService.applyDamage(
+      DamageData(
+        damageMultiplier: (data.damageEffect?.valueAtLevel(level) ?? 1) *
+            (type == SkillDamageType.physical
+                ? 1
+                : mastery.tokenStep(1.0, 1.5)),
+        damageType: type,
+      ),
+      playerCombatStats,
+      targettedEnemies.first.id,
+    );
+  }
+
+  // The element Attuned Bolt strikes with: the last banked mote's, or
+  // Physical before any mote has been banked. Pure.
+  static SkillDamageType attunedType(MoteElement? lastBanked) {
+    switch (lastBanked) {
+      case MoteElement.fire:
+        return SkillDamageType.fire;
+      case MoteElement.ice:
+        return SkillDamageType.ice;
+      case null:
+        return SkillDamageType.physical;
+    }
   }
 }
