@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/data/models/equipment.dart';
-import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/forge_service.dart';
 import 'package:questvale/services/quest_service.dart';
+import 'package:questvale/services/zone_reward_budget.dart';
 
 // The shipped catalogue and zones.
 GameData _shippedData() => GameData.fromJson(
@@ -133,8 +133,28 @@ void main() {
     test('Fieldlands\' completion bonus pays 2 Copper Shards', () {
       final fieldlands =
           data.questZones.firstWhere((z) => z.id == 'fieldlands');
-      expect(fieldlands.completionMaterials,
-          const [MaterialAmount(materialId: 'copper-shard', quantity: 2)]);
+      expect(fieldlands.completionMaterialId, 'copper-shard');
+      expect(fieldlands.completionMinMaterials, 2);
+      expect(fieldlands.completionMaxMaterials, 2);
+    });
+
+    // Shards are budgeted per AP like gold (vault: Quests/Overview): every
+    // run costs about the same AP, so the upper zone of a tier pays about
+    // ×1.225 the lower zone's shards, and never fewer.
+    test('the upper zone of each tier pays about ×1.225 the shards', () {
+      final step = ZoneRewardBudget.zoneMultiplier(2);
+      double average(QuestZone z) =>
+          (z.completionMinMaterials + z.completionMaxMaterials) / 2;
+      final zones = data.questZones;
+      expect(zones.length.isEven, isTrue);
+      for (var i = 0; i < zones.length; i += 2) {
+        final lower = zones[i];
+        final upper = zones[i + 1];
+        expect(average(lower), 2, reason: lower.id);
+        expect(average(upper), greaterThan(average(lower)), reason: upper.id);
+        expect(average(upper), closeTo(average(lower) * step, 0.1),
+            reason: upper.id);
+      }
     });
   });
 }

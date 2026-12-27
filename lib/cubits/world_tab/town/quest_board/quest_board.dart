@@ -332,7 +332,10 @@ class _ZoneDetail extends StatelessWidget {
         );
 
     final expected = QuestService.expectedRun(zone);
-    final gameData = context.read<GameData>();
+    final completionMaterial =
+        zone.completionMaterialId == null || zone.completionMaxMaterials <= 0
+            ? null
+            : context.read<GameData>().materialById(zone.completionMaterialId!);
     final floors = zone.minFloors == zone.maxFloors
         ? '${zone.minFloors} ${zone.minFloors == 1 ? 'floor' : 'floors'}'
         : '${zone.minFloors}-${zone.maxFloors} floors';
@@ -419,16 +422,11 @@ class _ZoneDetail extends StatelessWidget {
                                 iconColor: goldIconColor(context)),
                           // The tier's upgrade material, paid only for a
                           // full clear (the completion bonus).
-                          for (final amount in zone.completionMaterials)
+                          if (completionMaterial != null)
                             chip(
-                                '${amount.quantity} '
-                                '${gameData.materialById(amount.materialId)?.name ?? amount.materialId}'
-                                ' on clear',
-                                leading: Image.asset(
-                                    gameData
-                                            .materialById(amount.materialId)
-                                            ?.image ??
-                                        '',
+                                '${_range(zone.completionMinMaterials, zone.completionMaxMaterials)} '
+                                '${completionMaterial.name} on clear',
+                                leading: Image.asset(completionMaterial.image,
                                     width: 16,
                                     height: 16,
                                     filterQuality: FilterQuality.none,

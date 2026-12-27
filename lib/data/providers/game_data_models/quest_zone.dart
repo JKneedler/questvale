@@ -1,4 +1,3 @@
-import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 
 class QuestZone {
@@ -17,10 +16,13 @@ class QuestZone {
   final int completionMinGold;
   final int completionMaxGold;
   final int completionExp;
-  // The tier's upgrade material, also paid only on a full clear (vault:
-  // Quests/Overview; 2 per clear). Resolved by GameData from the zone's
-  // `completionUpgradeMaterials` count and its tier.
-  final List<MaterialAmount> completionMaterials;
+  // The tier's upgrade material, also paid only on a full clear: a count
+  // in [completionMinMaterials, completionMaxMaterials] (vault:
+  // Quests/Overview, budgeted per AP like gold). GameData resolves the
+  // material from the zone's tier; null when the zone pays none.
+  final String? completionMaterialId;
+  final int completionMinMaterials;
+  final int completionMaxMaterials;
   final List<EnemyData> enemies;
 
   QuestZone({
@@ -35,7 +37,9 @@ class QuestZone {
     required this.completionMinGold,
     required this.completionMaxGold,
     required this.completionExp,
-    this.completionMaterials = const [],
+    this.completionMaterialId,
+    this.completionMinMaterials = 0,
+    this.completionMaxMaterials = 0,
     this.enemies = const [],
   });
 
@@ -46,7 +50,7 @@ class QuestZone {
 
   @override
   String toString() {
-    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, completionMinGold: $completionMinGold, completionMaxGold: $completionMaxGold, completionExp: $completionExp, completionMaterials: $completionMaterials, enemies: $enemies)';
+    return 'QuestZone(id: $id, name: $name, requiredLevel: $requiredLevel, maxLevel: $maxLevel, minFloors: $minFloors, maxFloors: $maxFloors, minEncountersPerFloor: $minEncountersPerFloor, maxEncountersPerFloor: $maxEncountersPerFloor, completionMinGold: $completionMinGold, completionMaxGold: $completionMaxGold, completionExp: $completionExp, completionMaterialId: $completionMaterialId, completionMinMaterials: $completionMinMaterials, completionMaxMaterials: $completionMaxMaterials, enemies: $enemies)';
   }
 
   QuestZone copyWith({
@@ -60,7 +64,9 @@ class QuestZone {
     int? completionMinGold,
     int? completionMaxGold,
     int? completionExp,
-    List<MaterialAmount>? completionMaterials,
+    String? completionMaterialId,
+    int? completionMinMaterials,
+    int? completionMaxMaterials,
     List<EnemyData>? enemies,
   }) {
     return QuestZone(
@@ -77,7 +83,11 @@ class QuestZone {
       completionMinGold: completionMinGold ?? this.completionMinGold,
       completionMaxGold: completionMaxGold ?? this.completionMaxGold,
       completionExp: completionExp ?? this.completionExp,
-      completionMaterials: completionMaterials ?? this.completionMaterials,
+      completionMaterialId: completionMaterialId ?? this.completionMaterialId,
+      completionMinMaterials:
+          completionMinMaterials ?? this.completionMinMaterials,
+      completionMaxMaterials:
+          completionMaxMaterials ?? this.completionMaxMaterials,
       enemies: enemies ?? this.enemies,
     );
   }

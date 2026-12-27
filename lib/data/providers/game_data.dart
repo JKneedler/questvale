@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/providers/game_data_models/balance_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
@@ -88,12 +87,15 @@ class GameData {
           .toList(),
     );
     // The completion bonus pays the zone's own tier's upgrade material.
-    final upgradeCount = (json['completionUpgradeMaterials'] as int?) ?? 0;
+    final maxCount = (json['completionMaxUpgradeMaterials'] as int?) ?? 0;
+    final minCount = (json['completionMinUpgradeMaterials'] as int?) ?? 0;
     final upgradeMaterial = upgradeMaterialForTier(zone.tier);
-    if (upgradeCount <= 0 || upgradeMaterial == null) return zone;
-    return zone.copyWith(completionMaterials: [
-      MaterialAmount(materialId: upgradeMaterial.id, quantity: upgradeCount),
-    ]);
+    if (maxCount <= 0 || upgradeMaterial == null) return zone;
+    return zone.copyWith(
+      completionMaterialId: upgradeMaterial.id,
+      completionMinMaterials: minCount,
+      completionMaxMaterials: maxCount,
+    );
   }
 
   EnemyData enemyFromJson(Map<String, dynamic> json) {
