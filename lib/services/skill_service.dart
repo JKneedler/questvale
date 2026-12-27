@@ -56,6 +56,12 @@ import 'package:questvale/data/skills/hot_blooded.dart';
 import 'package:questvale/data/skills/battle_hardened.dart';
 import 'package:questvale/data/skills/battle_sense.dart';
 import 'package:questvale/data/skills/bloodthirst.dart';
+import 'package:questvale/data/skills/unbreakable.dart';
+import 'package:questvale/data/skills/deathblow.dart';
+import 'package:questvale/data/skills/call_to_arms.dart';
+import 'package:questvale/data/skills/living_fortress.dart';
+import 'package:questvale/data/skills/undying_rage.dart';
+import 'package:questvale/data/skills/master_of_the_field.dart';
 import 'package:questvale/data/skills/earthshaker.dart';
 import 'package:questvale/data/skills/bloodstorm.dart';
 import 'package:questvale/data/skills/onslaught.dart';
@@ -152,6 +158,9 @@ class SkillService {
     'warrior-4-earthshaker',
     'warrior-4-bloodstorm',
     'warrior-4-onslaught',
+    'warrior-5-unbreakable',
+    'warrior-5-deathblow',
+    'warrior-5-call_to_arms',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -182,6 +191,9 @@ class SkillService {
     'warrior-4-frenzy',
     'warrior-4-cold_fury',
     'warrior-4-ironclad_opening',
+    'warrior-5-living_fortress',
+    'warrior-5-undying_rage',
+    'warrior-5-master_of_the_field',
   };
 
   SkillService({required this.gameData}) {
@@ -332,6 +344,12 @@ class SkillService {
         return Bloodstorm(data: skillData, level: level);
       case 'warrior-4-onslaught':
         return Onslaught(data: skillData, level: level);
+      case 'warrior-5-unbreakable':
+        return Unbreakable(data: skillData, level: level);
+      case 'warrior-5-deathblow':
+        return Deathblow(data: skillData, level: level);
+      case 'warrior-5-call_to_arms':
+        return CallToArms(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -397,6 +415,12 @@ class SkillService {
         return ColdFury(data: skillData, level: level);
       case 'warrior-4-ironclad_opening':
         return IroncladOpening(data: skillData, level: level);
+      case 'warrior-5-living_fortress':
+        return LivingFortress(data: skillData, level: level);
+      case 'warrior-5-undying_rage':
+        return UndyingRage(data: skillData, level: level);
+      case 'warrior-5-master_of_the_field':
+        return MasterOfTheField(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

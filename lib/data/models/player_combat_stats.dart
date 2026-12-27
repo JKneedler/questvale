@@ -154,6 +154,10 @@ class PlayerCombatStats {
               characterClass.healthPerLevel * (playerLevel - 1)) *
           (1 + statModifierStats.maxHealthPercentage))
       .round();
+  // The most Shield the player can hold: max HP, raised by Living Fortress
+  // (the Warrior's Tier 5 passive) to 150%.
+  int get shieldCap =>
+      (maxHealth * (1 + statModifierStats.shieldCapBonus)).round();
   // Cooldown reduction, capped at 50% (DamageFormula.cooldownMultiplier).
   double get cooldownMultiplier => DamageFormula.cooldownMultiplier(
       statModifierStats.cooldownReductionPercentage);

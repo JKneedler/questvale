@@ -42,7 +42,7 @@ class ChillingWave extends BaseActiveSkill {
         magnitude: BaseActiveSkill.shieldAmount(
             bulwarkPerEnemy * results.length, playerCombatStats),
         duration: FrostArmor.shieldDuration,
-        maxMagnitude: playerCombatStats.maxHealth,
+        maxMagnitude: playerCombatStats.shieldCap,
       );
     }
     for (var i = 0; i < results.length; i++) {

@@ -65,7 +65,7 @@ class ShieldSlam extends BaseActiveSkill {
         encounterId: context.encounterId,
         magnitude: refill,
         duration: refillDuration,
-        maxMagnitude: playerCombatStats.maxHealth,
+        maxMagnitude: playerCombatStats.shieldCap,
       );
     }
   }

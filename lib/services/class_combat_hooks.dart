@@ -76,6 +76,22 @@ class ClassCombatHooks {
           StatusEffectService statuses, Character downed) async =>
       null;
 
+  // Whether an enemy's attack clears its Opening as it starts (so the
+  // attack can leave a fresh one). The Warrior's Master of the Field keeps
+  // it, and the hit adds a charge instead.
+  bool get clearsOpeningsOnAttack => true;
+
+  // A self-buff on the player ran out (Unbreakable's Payback). [strike]
+  // lands self-firing Physical damage on an enemy, ignoring Armor, and
+  // returns the damage done. Returns the total, for lifesteal.
+  Future<int> onSelfBuffEnded(StatusEffectService statuses,
+          {required String ownerId,
+          required StatusEffectType buff,
+          required String encounterId,
+          required Future<int> Function(Enemy enemy, double raw)
+              strike}) async =>
+      0;
+
   // An enemy's DoT ticked on the player for [rawTick] (its size before
   // Armor/resist and the shield). The Warrior gains Rage from it.
   Future<void> onPlayerDotTick(

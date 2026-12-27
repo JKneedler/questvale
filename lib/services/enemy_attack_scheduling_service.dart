@@ -564,7 +564,7 @@ class EnemyAttackSchedulingService {
     final now = Clock.now();
     // A regrowing Shield catches up before any hit lands.
     await combatService.statusEffectService.regrowShields(character.id,
-        maxShield: playerCombatStats.maxHealth, now: now);
+        maxShield: playerCombatStats.shieldCap, now: now);
 
     // Self-heals any living enemy with no timer at all — e.g. an encounter
     // already in progress when this feature shipped, so spawn-time
@@ -613,8 +613,10 @@ class EnemyAttackSchedulingService {
       // An Opening lasts until the enemy's next attack, however that
       // attack turns out. It's cleared before the outcome so a hit can
       // leave a fresh one (WarriorCombatHooks.onPlayerHit).
-      await combatService.statusEffectService
-          .clearMarker(enemy.id, CombatMarkerType.open);
+      if (hooks.clearsOpeningsOnAttack) {
+        await combatService.statusEffectService
+            .clearMarker(enemy.id, CombatMarkerType.open);
+      }
 
       final outcome =
           await decideAttack?.call(enemy, attack) ?? EnemyAttackOutcome.hit;
