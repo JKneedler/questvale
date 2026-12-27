@@ -4,6 +4,7 @@ import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/rage_service.dart';
+import 'package:questvale/services/shadow_service.dart';
 
 // Marker base for whatever a class resource reports back from a single
 // skill cast — deliberately empty. Each class resource's actual result
@@ -31,12 +32,14 @@ class RageClassResourceResult implements ClassResourceResult {
   const RageClassResourceResult(this.rageSpend);
 }
 
+class ShadowClassResourceResult implements ClassResourceResult {
+  final ShadowSpend shadowSpend;
+  const ShadowClassResourceResult(this.shadowSpend);
+}
+
 // One resolver implementation per class, so CombatService.castSkill doesn't
 // need to switch on characterClass itself to know which resource system to
-// touch — see the vault's Skill System Architecture note. The Rogue doesn't
-// have a resource yet, so it falls back to NoopClassResourceResolver rather
-// than throwing; that's the seam Shadow slots into later without touching
-// castSkill or any skill's execute().
+// touch — see the vault's Skill System Architecture note.
 abstract class ClassResourceResolver {
   Future<ClassResourceResult> resolve(SkillData skillData, Character caster);
 
@@ -50,7 +53,9 @@ abstract class ClassResourceResolver {
         return WarriorRageResolver(
             rageService: RageService(characterRepository: characterRepository));
       case CharacterClass.rogue:
-        return const NoopClassResourceResolver();
+        return RogueShadowResolver(
+            shadowService:
+                ShadowService(characterRepository: characterRepository));
     }
   }
 }
@@ -93,5 +98,21 @@ class WarriorRageResolver implements ClassResourceResolver {
       SkillData skillData, Character caster) async {
     return RageClassResourceResult(
         await rageService.spendFor(skillData, caster));
+  }
+}
+
+// A Rogue cast's effect on the Shadow bar (CombatService.castSkill has
+// already checked an ambush can pay): an ambush spends the whole bar, and
+// an attacking cast restarts the lurk delay.
+class RogueShadowResolver implements ClassResourceResolver {
+  final ShadowService shadowService;
+
+  RogueShadowResolver({required this.shadowService});
+
+  @override
+  Future<ClassResourceResult> resolve(
+      SkillData skillData, Character caster) async {
+    return ShadowClassResourceResult(
+        await shadowService.spendFor(skillData, caster));
   }
 }

@@ -266,20 +266,6 @@ void main() {
       await db.close();
     });
 
-    test('classes that are not built yet are refused', () async {
-      final db = await _freshDb();
-      final service = CharacterCreationService(db: db);
-      for (final c in [CharacterClass.rogue]) {
-        await expectLater(
-          service.create(name: 'X', characterClass: c),
-          throwsA(isA<CharacterCreationException>().having(
-              (e) => e.block, 'block', CharacterCreationBlock.classNotReady)),
-        );
-      }
-      expect(await service.characterRepository.countCharacters(), 0);
-      await db.close();
-    });
-
     test('blockFor checks the cap, the class and the name', () {
       CharacterCreationBlock? block(int count, String name,
               [CharacterClass c = CharacterClass.mage]) =>
@@ -293,13 +279,11 @@ void main() {
       expect(block(0, 'a' * (maxCharacterNameLength + 1)),
           CharacterCreationBlock.nameTooLong);
       expect(block(0, 'Home', CharacterClass.warrior), isNull);
-      expect(block(0, 'Home', CharacterClass.rogue),
-          CharacterCreationBlock.classNotReady);
+      expect(block(0, 'Home', CharacterClass.rogue), isNull);
     });
 
-    test('the Mage and the Warrior are playable (the Rogue waits on C11)', () {
-      expect(CharacterClass.playable,
-          {CharacterClass.mage, CharacterClass.warrior});
+    test('every class is playable (the Rogue since C11)', () {
+      expect(CharacterClass.playable, CharacterClass.values.toSet());
       for (final c in CharacterClass.playable) {
         expect(c.starterSkillId, isNotNull, reason: '$c needs a starter skill');
       }

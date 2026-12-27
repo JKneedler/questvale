@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/warrior_rage.dart';
@@ -50,6 +51,9 @@ class PlayerState extends Equatable {
   final MageMotes? mageMotes;
   // The Warrior's Rage bar; null for other classes.
   final WarriorRage? warriorRage;
+  // The Rogue's Shadow bar as last read (settle it to now to show it);
+  // null for other classes.
+  final RogueShadow? rogueShadow;
   // Developer test kit: skills cost no AP (vault: Account Page, "Character
   // setup and free casting"). Only ever true on a test character.
   final bool freeCasting;
@@ -62,6 +66,7 @@ class PlayerState extends Equatable {
     required this.playerCombatStats,
     this.mageMotes,
     this.warriorRage,
+    this.rogueShadow,
     this.freeCasting = false,
     this.noCooldowns = false,
   });
@@ -75,6 +80,7 @@ class PlayerState extends Equatable {
     PlayerCombatStats? playerCombatStats,
     MageMotes? mageMotes,
     WarriorRage? warriorRage,
+    RogueShadow? rogueShadow,
     bool? freeCasting,
     bool? noCooldowns,
   }) {
@@ -84,6 +90,7 @@ class PlayerState extends Equatable {
       playerCombatStats: playerCombatStats ?? this.playerCombatStats,
       mageMotes: mageMotes ?? this.mageMotes,
       warriorRage: warriorRage ?? this.warriorRage,
+      rogueShadow: rogueShadow ?? this.rogueShadow,
       freeCasting: freeCasting ?? this.freeCasting,
       noCooldowns: noCooldowns ?? this.noCooldowns,
     );
@@ -96,6 +103,7 @@ class PlayerState extends Equatable {
         playerCombatStats,
         mageMotes,
         warriorRage,
+        rogueShadow,
         freeCasting,
         noCooldowns,
       ];

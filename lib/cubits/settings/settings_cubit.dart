@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
+import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
@@ -460,6 +462,10 @@ class SettingsCubit extends Cubit<SettingsState> {
     if (updated.characterClass == CharacterClass.warrior) {
       await characterRepository
           .updateWarriorRage(WarriorRage(characterId: updated.id));
+    }
+    if (updated.characterClass == CharacterClass.rogue) {
+      await characterRepository
+          .updateRogueShadow(RogueShadow.full(updated.id, Clock.now()));
     }
 
     // Re-equip a starter weapon rather than leaving the reset character

@@ -17,7 +17,8 @@ const staggeredMarkerColor = Color(0xff9AA3B5);
 // Goaded (its next hit is weakened) and Challenger's Mark.
 const goadedMarkerColor = Color(0xff8FD18A);
 const challengerMarkColor = Color(0xffFF8A65);
-const FOCUS_COLOR = Color(0xff5CE1A6);
+// The Rogue's Shadow (vault: Rogue skill tree, Shadow; mint 5CE1A6).
+const SHADOW_COLOR = Color(0xff5CE1A6);
 const FIRE_MOTE_COLOR = Color(0xffFF6B3D);
 const ICE_MOTE_COLOR = Color(0xff3DA9FF);
 const EXP_COLOR = Color(0xffFFD966);

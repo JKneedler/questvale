@@ -19,10 +19,8 @@ SkillData _skill() {
 
 void main() {
   group('NoopClassResourceResolver', () {
-    // The Rogue doesn't have a resource yet — this is the seam Shadow
-    // slots into later without touching CombatService.castSkill
-    // or any skill's execute(). Pure/no DB, unlike MageMoteResolver which
-    // wraps MoteService's DB-touching resolve().
+    // The do-nothing resolver for a class with no resource. Pure/no DB,
+    // unlike the Mage, Warrior and Rogue resolvers.
     test('always resolves to NoopClassResourceResult, regardless of skill',
         () async {
       const resolver = NoopClassResourceResolver();

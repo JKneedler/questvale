@@ -1435,5 +1435,20 @@
     "effects": [
       { "kind": 3, "baseValue": 1, "valueScaler": 0, "statModifierType": 52 }
     ]
+  },
+  {
+    "id": "rogue-1-quick_strike",
+    "class": 1,
+    "tier": 1,
+    "name": "Quick Strike",
+    "description": "A fast strike on one enemy, dealing x% Physical damage. The class's always-ready basic attack: no cooldown, and it never touches Shadow.",
+    "iconPath": "images/skills/rogue_quick_strike.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 1,
+    "cooldown": 0,
+    "targetingType": 1,
+    "category": 4,
+    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }]
   }
 ]

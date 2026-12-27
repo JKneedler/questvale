@@ -4,6 +4,7 @@ import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/character_stats.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/warrior_rage.dart';
+import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
@@ -105,6 +106,10 @@ class CharacterCreationService {
     if (characterClass == CharacterClass.warrior) {
       await db.insert(
           WarriorRage.tableName, WarriorRage(characterId: characterId).toMap());
+    }
+    if (characterClass == CharacterClass.rogue) {
+      await db.insert(
+          RogueShadow.tableName, RogueShadow.full(characterId, at).toMap());
     }
     await characterRepository.insertCharacter(Character(
       id: characterId,
