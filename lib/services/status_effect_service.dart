@@ -98,6 +98,8 @@ class StatusEffectService {
   // A single Freeze lasts at most 12h in total from when it was first
   // applied, however often it's extended (B10).
   static const freezeTotalCap = Duration(hours: 12);
+  // Whiteout's storm hits every 3h (vault: Blizzard's Mastery).
+  static const whiteoutTickInterval = Duration(hours: 3);
 
   final Database db;
   // The zone data for an enemy, so applying a DoT can check immunity
@@ -179,10 +181,16 @@ class StatusEffectService {
       );
 
   // The tick interval of a ticking effect (both DoTs tick every 30 min).
-  static Duration tickIntervalFor(StatusEffectType effectType) =>
-      effectType == StatusEffectType.poison
-          ? poisonTickInterval
-          : burnTickInterval;
+  static Duration tickIntervalFor(StatusEffectType effectType) {
+    switch (effectType) {
+      case StatusEffectType.poison:
+        return poisonTickInterval;
+      case StatusEffectType.whiteout:
+        return whiteoutTickInterval;
+      default:
+        return burnTickInterval;
+    }
+  }
 
   // The recurring tick timer for any stacking DoT (Burn, Poison). Pure.
   static ScheduledTimer buildDotTimer({
@@ -1165,6 +1173,16 @@ class StatusEffectService {
 
       if (due.kind == ScheduledTimerKind.statusEffectTick) {
         final targetId = targetIdFromTimerOwnerId(due.ownerId);
+        if (_dotFor(due)?.isField ?? false) {
+          final fieldDamage = await _resolveField(due, at,
+              enemyDataFor: enemyDataFor ?? this.enemyDataFor,
+              zoneTier: zoneTier,
+              penetration: penetration,
+              hooks: hooks);
+          lifestealHeal += DamageFormula.lifestealFor(fieldDamage, lifeSteal,
+              source: DamageSource.selfFiring);
+          continue;
+        }
         if (characterId != null && targetId == characterId) {
           playerDamageTaken += await _resolvePlayerTick(due, at,
               characterId: characterId,
@@ -1266,6 +1284,96 @@ class StatusEffectService {
     ));
   }
 
+  // Starts (or restarts) a field the caster holds — Whiteout: [rawPerHit]
+  // Ice damage to every enemy each tick, [hits] times, +[controlledBonus]
+  // against Slowed or Frozen enemies. Casting again replaces it.
+  Future<void> applyField({
+    required String casterId,
+    required String encounterId,
+    required StatusEffectType field,
+    required double rawPerHit,
+    required int hits,
+    double controlledBonus = 0,
+    DateTime? now,
+  }) async {
+    assert(field.isField, '$field is not a field');
+    if (hits <= 0 || rawPerHit <= 0) return;
+    final at = now ?? DateTime.now();
+    await statusEffectRepository.upsertInstance(StatusEffectInstance(
+      ownerId: casterId,
+      effectType: field,
+      stacks: (controlledBonus * 100).round(),
+      magnitude: rawPerHit,
+    ));
+    final ownerId = timerOwnerId(casterId, field);
+    final existing = await scheduledTimerRepository.getTimerForOwner(
+        ownerId, ScheduledTimerKind.statusEffectTick);
+    final timer = buildDotTimer(
+      effectType: field,
+      targetId: casterId,
+      encounterId: encounterId,
+      remainingMs: tickIntervalFor(field).inMilliseconds * hits,
+      now: at,
+      id: existing?.id ?? const Uuid().v4(),
+    );
+    if (existing != null) {
+      await scheduledTimerRepository.updateTimer(timer);
+    } else {
+      await scheduledTimerRepository.insertTimer(timer);
+    }
+  }
+
+  // One tick of a field: hits every living enemy in the encounter as
+  // self-firing damage (steps 4–6 now; no crit, no reactions). Returns the
+  // HP removed in total.
+  Future<int> _resolveField(
+    ScheduledTimer due,
+    DateTime at, {
+    EnemyData? Function(Enemy enemy)? enemyDataFor,
+    int zoneTier = 1,
+    double penetration = 0,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
+  }) async {
+    final effectType = _dotFor(due);
+    final field = await _liveDotInstance(due, effectType);
+    if (field == null) return 0;
+    final bonus = field.stacks / 100;
+    final damageType = DamageType.ice;
+    var total = 0;
+    final enemies =
+        (await enemyRepository.getEnemiesByEncounterId(due.encounterId))
+            .where((e) => e.currentHealth > 0)
+            .toList();
+    for (final enemy in enemies) {
+      final controlled = await isFrozen(enemy.id) ||
+          await has(enemy.id, StatusEffectType.slow);
+      final enemyData = enemyDataFor?.call(enemy);
+      final damage = DamageFormula.landHit(
+        field.magnitude * (controlled ? 1 + bonus : 1),
+        damageType,
+        targetArmor: 0,
+        targetResist: effectiveResist(enemyData?.resistFor(damageType) ?? 0,
+            await weaknessAmount(enemy.id, damageType),
+            isPlayer: false),
+        zoneTier: zoneTier,
+        targetFrozen: await isFrozen(enemy.id),
+        armorPenetration: penetration,
+        resistPenetration: penetration,
+      );
+      final resolved = CombatService.resolveDamageAgainstEnemy(damage, enemy);
+      await enemyRepository.updateEnemy(resolved.updatedEnemy);
+      total += resolved.result.damageDone;
+      if (resolved.result.didKill) {
+        await hooks.onEnemyKilled(this, resolved.updatedEnemy);
+      }
+    }
+    final anyAlive =
+        (await enemyRepository.getEnemiesByEncounterId(due.encounterId))
+            .any((e) => e.currentHealth > 0);
+    await _afterTick(due, effectType!, at, !anyAlive);
+    return total;
+  }
+
   // A DoT tick on an enemy. Returns the HP the tick removed (0 if it
   // didn't land).
   Future<int> _resolveTick(
@@ -1289,8 +1397,10 @@ class StatusEffectService {
     final enemy = await enemyRepository.getEnemyById(targetId);
     final enemyData = enemyDataFor?.call(enemy);
     final damageType = effectType!.damageType!;
+    // Hearthfire: the caster's banked Fire motes make Burn tick harder.
+    final bonus = await hooks.enemyDotBonus(this, effectType);
     final tickDamage = DamageFormula.landHit(
-      instance.magnitude * instance.stacks,
+      instance.magnitude * instance.stacks * (1 + bonus),
       damageType,
       targetArmor: effectiveArmor((enemyData?.armor ?? 0).toDouble(),
           await weaknessAmount(targetId, DamageType.physical)),
