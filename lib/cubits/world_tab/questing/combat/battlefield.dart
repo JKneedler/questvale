@@ -20,6 +20,9 @@ import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/constants.dart';
+import 'package:questvale/helpers/combat_effect_info.dart';
+import 'package:questvale/widgets/qv_shield_bar.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/player_effects.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -135,7 +138,10 @@ class _BattlefieldState extends State<Battlefield> {
                       if (combatState.canAimAtSelf) {
                         context.read<CombatCubit>().targetSelf();
                       } else if (combatState.status == CombatStatus.idle) {
-                        showPlayerSheet(context);
+                        showPlayerSheet(context,
+                            onYou: BlocProvider.value(
+                                value: context.read<CombatCubit>(),
+                                child: const PlayerEffectsSection()));
                       }
                     },
                     child: Column(
@@ -148,13 +154,18 @@ class _BattlefieldState extends State<Battlefield> {
                           _AimAtSelfChip(
                               aimed: combatState.target == SkillTarget.self),
                         ],
-                        if (combatState.playerStatuses.isNotEmpty ||
+                        if (_shownStatuses(combatState.playerStatuses)
+                                .isNotEmpty ||
                             combatState.playerMarkers.isNotEmpty) ...[
                           const SizedBox(height: 4),
-                          _PlayerBuffs(
-                            statuses: combatState.playerStatuses,
-                            ends: combatState.playerStatusEnds,
-                            markers: combatState.playerMarkers,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 120),
+                            child: _StatusRow(
+                              statuses:
+                                  _shownStatuses(combatState.playerStatuses),
+                              markers: combatState.playerMarkers,
+                              center: true,
+                            ),
                           ),
                         ],
                       ],
@@ -447,16 +458,15 @@ class _Nameplate extends StatelessWidget {
               Expanded(
                 // The same rounded bar as the player's health, at a
                 // smaller corner radius to suit its height.
-                child: QvBar(
+                child: QvShieldedHealthBar(
                   radius: 3,
-                  currentValue: enemy.currentHealth,
-                  maxValue: enemyData.health,
-                  resource: QvBarResource.health,
+                  currentHealth: enemy.currentHealth,
+                  maxHealth: enemyData.health,
+                  shield: shieldIn(statuses),
                   insetBackgroundType: theme.isLight
                       ? QvInsetBackgroundType.surface
                       : QvInsetBackgroundType.surfaceContainer,
                   height: 12,
-                  child: const SizedBox.shrink(),
                 ),
               ),
               const SizedBox(width: 5),
@@ -470,7 +480,9 @@ class _Nameplate extends StatelessWidget {
                     child: Text('${enemyData.health}',
                         style: QvType.small.copyWith(height: 1)),
                   ),
-                  Text('${enemy.currentHealth}',
+                  Text(
+                      healthWithShield(
+                          '${enemy.currentHealth}', shieldIn(statuses)),
                       style: QvType.small
                           .copyWith(color: colorScheme.onSurface, height: 1)),
                 ],
@@ -526,10 +538,10 @@ class _Nameplate extends StatelessWidget {
   }
 }
 
-// The statuses a nameplate shows: those with a colour (not Shield or
-// Exposed, which the enemy sheet lists).
+// The statuses a swatch row shows: all but a Shield, which is drawn on the
+// health bar.
 List<StatusEffectInstance> _shownStatuses(List<StatusEffectInstance> all) =>
-    all.where((e) => e.effectType.color != null).toList();
+    all.where((e) => e.effectType != StatusEffectType.shield).toList();
 
 // The markers a nameplate shows: Open (the Warrior can spend it),
 // Staggered (it can't be pushed back again), Goaded and Marked (its next
@@ -537,75 +549,66 @@ List<StatusEffectInstance> _shownStatuses(List<StatusEffectInstance> all) =>
 List<CombatMarker> _shownMarkers(List<CombatMarker> all) =>
     all.where((m) => markerSwatchColor(m.markerType) != null).toList();
 
-// A nameplate marker's swatch colour; null for markers it doesn't show.
-// Dormant Toxin: a darker Poison green than Poison itself.
-const dormantToxinColor = Color(0xff5E9E1F);
-
-Color? markerSwatchColor(CombatMarkerType type) {
-  switch (type) {
-    case CombatMarkerType.open:
-      return openMarkerColor;
-    case CombatMarkerType.staggered:
-      return staggeredMarkerColor;
-    case CombatMarkerType.goaded:
-      return goadedMarkerColor;
-    case CombatMarkerType.challengerMark:
-      return challengerMarkColor;
-    case CombatMarkerType.deadline:
-    case CombatMarkerType.rallied:
-      return RAGE_COLOR;
-    // A Rogue's trick: springing it refills Shadow. Turncoat and Deadfall
-    // come from the Rogue's tricks too.
-    case CombatMarkerType.rigged:
-    case CombatMarkerType.turncoat:
-    case CombatMarkerType.deadfall:
-    // The next ambush on it hits as a Death Mark.
-    case CombatMarkerType.deathMark:
-      return SHADOW_COLOR;
-    // A dose waiting to burst into Poison.
-    case CombatMarkerType.dormantToxin:
-    // Poison doubled in its attack weakening (Fester).
-    case CombatMarkerType.festering:
-    // An attack weakened by Neurotoxin.
-    case CombatMarkerType.neurotoxin:
-      return dormantToxinColor;
-    default:
-      return null;
-  }
-}
-
-/// A compact row of an enemy's statuses: a swatch in the status colour,
-/// then its short label. A **charged** status (one a reaction can still use;
-/// vault: Status Effects, charged / spent) has a bright swatch with a light
-/// ring; a **spent** one is dimmed.
+/// A compact row of swatches, one per status or marker, with no labels
+/// (vault: Combat Feedback, "Statuses"; the sheets name them). A stacking
+/// status shows its count beside its square. A **charged** status (one a
+/// reaction can still use; vault: Status Effects, charged / spent) has a
+/// bright swatch with a light ring; a **spent** one is dimmed.
 class _StatusRow extends StatelessWidget {
   final List<StatusEffectInstance> statuses;
-  // Open (charged: bright, ringed, like a charged status) and Staggered.
   final List<CombatMarker> markers;
+  final bool center;
 
-  const _StatusRow({required this.statuses, this.markers = const []});
+  const _StatusRow(
+      {required this.statuses, this.markers = const [], this.center = false});
+
+  // The count beside a swatch: stacks of a stacking status or marker.
+  static int? _count(StatusEffectInstance effect) {
+    switch (effect.effectType) {
+      case StatusEffectType.burn:
+      case StatusEffectType.poison:
+      case StatusEffectType.frenzy:
+      case StatusEffectType.momentum:
+        return effect.stacks > 1 ? effect.stacks : null;
+      default:
+        return null;
+    }
+  }
+
+  static int? _markerCount(CombatMarker marker) {
+    switch (marker.markerType) {
+      case CombatMarkerType.open:
+        return marker.stacks > 1 ? marker.stacks : null;
+      case CombatMarkerType.dormantToxin:
+        return DormantToxin.ripened(marker, Clock.now());
+      default:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 6,
+      alignment: center ? WrapAlignment.center : WrapAlignment.start,
+      spacing: 4,
       runSpacing: 4,
       children: [
         for (final effect in statuses)
           _entry(
             context,
-            color: effect.effectType.color!,
+            color: statusSwatchColor(effect.effectType),
             charged: effect.isCharged,
             dimmed: effect.effectType.chargeable && !effect.isCharged,
-            label: _statusShortLabel(effect),
+            count: _count(effect),
           ),
         for (final marker in markers)
-          _entry(
-            context,
-            color: markerSwatchColor(marker.markerType)!,
-            charged: marker.markerType.isChargeLike,
-            label: _markerShortLabel(marker),
-          ),
+          if (markerSwatchColor(marker.markerType) != null)
+            _entry(
+              context,
+              color: markerSwatchColor(marker.markerType)!,
+              charged: marker.markerType.isChargeLike,
+              count: _markerCount(marker),
+            ),
       ],
     );
   }
@@ -614,7 +617,7 @@ class _StatusRow extends StatelessWidget {
       {required Color color,
       required bool charged,
       bool dimmed = false,
-      required String label}) {
+      int? count}) {
     final colorScheme = Theme.of(context).colorScheme;
     const style = QvPixelStyle.standard;
     return Opacity(
@@ -641,104 +644,12 @@ class _StatusRow extends StatelessWidget {
                   : const SizedBox.expand(),
             ),
           ),
-          const SizedBox(width: 3),
-          Text(label,
-              style: QvType.small
-                  .copyWith(color: colorScheme.onSurface, height: 1)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The player's shield and self-buffs as badges under the sprite (vault:
-/// Warrior skill tree — self-buffs must be clearly visible): a raised pill
-/// with the buff's name (and size or strength) and the time it has left.
-class _PlayerBuffs extends StatelessWidget {
-  final List<StatusEffectInstance> statuses;
-  final Map<StatusEffectType, DateTime> ends;
-  // The Rogue's own trick (Master of Tricks) and a live Plague.
-  final List<CombatMarker> markers;
-
-  const _PlayerBuffs(
-      {required this.statuses, required this.ends, this.markers = const []});
-
-  static String markerLabel(CombatMarker marker) {
-    if (marker.markerType == CombatMarkerType.rigged) {
-      return 'Rigged: ${RogueTrick.fromStacks(marker.stacks)?.label ?? 'Trick'}';
-    }
-    return marker.markerType.label;
-  }
-
-  static DateTime? markerEnd(CombatMarker marker) =>
-      marker.markerType == CombatMarkerType.plague && marker.setAt != null
-          ? marker.setAt!.add(Duration(hours: marker.stacks))
-          : null;
-
-  static String label(StatusEffectInstance effect) {
-    switch (effect.effectType) {
-      case StatusEffectType.shield:
-        return 'Shield ${effect.magnitude.round()}';
-      case StatusEffectType.warCry:
-        return 'War Cry +${(effect.magnitude * 100).round()}%';
-      case StatusEffectType.retaliate:
-        return 'Retaliate ${(effect.magnitude * 100).round()}%';
-      case StatusEffectType.challengersMark:
-        return 'Mark +${(effect.magnitude * 100).round()}%';
-      case StatusEffectType.momentum:
-        return 'Momentum +${(effect.magnitude * 100).round()}%';
-      // Frenzied Rampage doubles Rage from hits; "Frenzied" is Frenzy's.
-      case StatusEffectType.frenziedRampage:
-        return 'Rage ×2';
-      case StatusEffectType.frenzy:
-        return 'Frenzied ×${effect.stacks} +${(effect.magnitude * 100).round()}%';
-      default:
-        return effect.effectType.label;
-    }
-  }
-
-  Widget _pill(
-      BuildContext context, String text, DateTime? endsAt, DateTime now) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final theme = context.watch<ThemeCubit>().state.theme;
-    const style = QvPixelStyle.standard;
-    return QvPixelBox(
-      style: style.withRadius(4),
-      colors: theme.surfaceContainerColors,
-      compact: true,
-      padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text,
-              style: QvType.small
-                  .copyWith(color: colorScheme.onSurface, height: 1)),
-          if (endsAt != null) ...[
-            const SizedBox(width: 4),
-            Text(DataFormatters.formatCountdown(endsAt.difference(now)),
-                style: QvType.small.copyWith(
-                    color: colorScheme.onSurface.withValues(alpha: 0.6),
-                    height: 1)),
+          if (count != null) ...[
+            const SizedBox(width: 2),
+            Text('$count',
+                style: QvType.small
+                    .copyWith(color: colorScheme.onSurface, height: 1)),
           ],
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final now = Clock.now();
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 150),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 4,
-        runSpacing: 4,
-        children: [
-          for (final effect in statuses)
-            _pill(context, label(effect), ends[effect.effectType], now),
-          for (final marker in markers)
-            _pill(context, markerLabel(marker), markerEnd(marker), now),
         ],
       ),
     );
@@ -767,41 +678,6 @@ class _AimAtSelfChip extends StatelessWidget {
               color: aimed ? colorScheme.onPrimary : colorScheme.onSurface,
               height: 1)),
     );
-  }
-}
-
-String _markerShortLabel(CombatMarker marker) {
-  final type = marker.markerType;
-  if (type == CombatMarkerType.open && marker.stacks > 1) {
-    return '${type.label} ${marker.stacks}';
-  }
-  // A trick shows by name ("Tripwire").
-  if (type == CombatMarkerType.rigged) {
-    return RogueTrick.fromStacks(marker.stacks)?.label ?? type.label;
-  }
-  if (type == CombatMarkerType.neurotoxin) {
-    return 'Neuro −${marker.stacks}%';
-  }
-  // A Dormant Toxin shows how ripe it is now ("Toxin 5").
-  if (type == CombatMarkerType.dormantToxin) {
-    return 'Toxin ${DormantToxin.ripened(marker, Clock.now())}';
-  }
-  return type.label;
-}
-
-String _statusShortLabel(StatusEffectInstance effect) {
-  switch (effect.effectType) {
-    case StatusEffectType.burn:
-    case StatusEffectType.poison:
-      return effect.stacks > 1
-          ? '${effect.effectType.label} ${effect.stacks}'
-          : effect.effectType.label;
-    case StatusEffectType.weaknessFire:
-    case StatusEffectType.weaknessPoison:
-    case StatusEffectType.weaknessPhysical:
-      return 'Weak';
-    default:
-      return effect.effectType.label;
   }
 }
 

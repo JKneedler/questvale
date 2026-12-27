@@ -79,14 +79,19 @@ class _QuestBagBody extends StatelessWidget {
 }
 
 /// The player's own numbers and what they're wearing, from combat.
-Future<void> showPlayerSheet(BuildContext context) => showQvPickerSheetModal(
+/// [onYou] is the fight's "On you" section (vault: Combat Feedback,
+/// "Statuses"), shown first.
+Future<void> showPlayerSheet(BuildContext context, {Widget? onYou}) =>
+    showQvPickerSheetModal(
       context,
       title: 'Your character',
-      body: const _PlayerBody(),
+      body: _PlayerBody(onYou: onYou),
     );
 
 class _PlayerBody extends StatelessWidget {
-  const _PlayerBody();
+  final Widget? onYou;
+
+  const _PlayerBody({this.onYou});
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +143,7 @@ class _PlayerBody extends StatelessWidget {
               _Fact('${character.actionPoints} AP'),
             ],
           ),
+          if (onYou != null) ...[label('On you'), onYou!],
           label('Stats'),
           _StatWell(rows: rows),
           label('Wearing'),
