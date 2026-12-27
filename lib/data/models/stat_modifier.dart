@@ -53,7 +53,9 @@ enum StatModifierType {
   burnStackCapBonus, // Eternal Flame: + Burn stacks over the cap of 10 (flat)
   perfectBalanceDamage, // Perfect Balance: +% damage while Fire = Ice motes (≥1)
   // Warrior passive-only lines (C7), appended.
-  rageGain; // Hot-Blooded: +% Rage from hits on you
+  rageGain, // Hot-Blooded: +% Rage from hits on you
+  bloodlustCap, // Bloodlust: the most its +% per HP missing can reach
+  unyieldingHeal; // Unyielding: share of max HP healed when it saves you
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -229,6 +231,8 @@ enum StatModifierType {
       case burnStackCapBonus:
       case perfectBalanceDamage:
       case rageGain:
+      case bloodlustCap:
+      case unyieldingHeal:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -364,6 +368,10 @@ enum StatModifierType {
         return 'Damage in Perfect Balance';
       case StatModifierType.rageGain:
         return 'Rage from Hits';
+      case StatModifierType.bloodlustCap:
+        return 'Bloodlust Cap';
+      case StatModifierType.unyieldingHeal:
+        return 'Unyielding Heal';
     }
   }
 

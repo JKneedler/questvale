@@ -44,6 +44,8 @@ class PlayerStatModifierStats {
   final double perfectBalanceDamage;
   // Hot-Blooded: +% Rage from hits on you (and DoT ticks).
   final double rageGain;
+  final double bloodlustCap;
+  final double unyieldingHeal;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -85,6 +87,8 @@ class PlayerStatModifierStats {
     this.burnStackCapBonus = 0,
     this.perfectBalanceDamage = 0,
     this.rageGain = 0,
+    this.bloodlustCap = 0,
+    this.unyieldingHeal = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -137,6 +141,8 @@ class PlayerStatModifierStats {
     double burnStackCapBonus = 0;
     double perfectBalanceDamage = 0;
     double rageGain = 0;
+    double bloodlustCap = 0;
+    double unyieldingHeal = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -267,6 +273,12 @@ class PlayerStatModifierStats {
         case StatModifierType.rageGain:
           rageGain += value;
           break;
+        case StatModifierType.bloodlustCap:
+          bloodlustCap += value;
+          break;
+        case StatModifierType.unyieldingHeal:
+          unyieldingHeal += value;
+          break;
       }
     }
 
@@ -330,6 +342,8 @@ class PlayerStatModifierStats {
       burnStackCapBonus: burnStackCapBonus,
       perfectBalanceDamage: perfectBalanceDamage,
       rageGain: rageGain,
+      bloodlustCap: bloodlustCap,
+      unyieldingHeal: unyieldingHeal,
     );
   }
 }

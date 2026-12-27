@@ -27,7 +27,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 30;
+  static const version = 31;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -290,6 +290,20 @@ class QuestvaleDB {
       // The Warrior (C7): its Rage table.
       await migrateWarriorRage(db);
     }
+    if (oldVersion < 31) {
+      // The Warrior (C7): Unyielding's once-per-quest flag.
+      await migrateUnyieldingUsed(db);
+    }
+  }
+
+  // Version 31 (C7). Checks first, so running it twice is harmless (and a
+  // v30 table created by the new SQL already has the column).
+  static Future<void> migrateUnyieldingUsed(DatabaseExecutor db) async {
+    const t = WarriorRage.tableName;
+    const c = WarriorRage.unyieldingUsedColumnName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    if (columns.any((row) => row['name'] == c)) return;
+    await db.execute('ALTER TABLE $t ADD COLUMN $c INTEGER NOT NULL DEFAULT 0');
   }
 
   // Version 30 (C7). IF NOT EXISTS, so running it twice is harmless. No

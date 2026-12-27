@@ -211,7 +211,17 @@ enum StatusEffectType {
   warCry,
   // Brace (Tier 1): marks the shield as Brace's, so hits that land on it
   // give +25% Rage. Ends with the shield (or its 12h).
-  braced;
+  braced,
+  // Retaliate (Tier 2): for 12h each direct enemy attack strikes back for
+  // magnitude × its raw size (WarriorCombatHooks).
+  retaliate,
+  // Challenger's Mark (Challenge's Mastery): magnitude = +% damage for
+  // 12h, added to every hit's pool, gained when the Marked enemy's hit
+  // lands.
+  challengersMark,
+  // Sanguine Rush (Bloodletting's Mastery): lifesteal is doubled while it
+  // lasts (3h → 6h).
+  sanguineRush;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -223,7 +233,10 @@ enum StatusEffectType {
       this == StatusEffectType.cadence ||
       this == StatusEffectType.ascendance ||
       this == StatusEffectType.warCry ||
-      this == StatusEffectType.braced;
+      this == StatusEffectType.braced ||
+      this == StatusEffectType.retaliate ||
+      this == StatusEffectType.challengersMark ||
+      this == StatusEffectType.sanguineRush;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -318,6 +331,9 @@ enum StatusEffectType {
         StatusEffectType.ascendance: 'Frostfire Ascendance',
         StatusEffectType.warCry: 'War Cry',
         StatusEffectType.braced: 'Braced',
+        StatusEffectType.retaliate: 'Retaliate',
+        StatusEffectType.challengersMark: "Challenger's Mark",
+        StatusEffectType.sanguineRush: 'Sanguine Rush',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -340,5 +356,8 @@ enum StatusEffectType {
         StatusEffectType.ascendance: null,
         StatusEffectType.warCry: null,
         StatusEffectType.braced: null,
+        StatusEffectType.retaliate: null,
+        StatusEffectType.challengersMark: null,
+        StatusEffectType.sanguineRush: null,
       }[this];
 }

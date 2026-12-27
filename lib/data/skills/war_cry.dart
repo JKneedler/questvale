@@ -7,11 +7,18 @@ import 'package:questvale/services/combat_service.dart';
 // Tier 1 (vault: Warrior skill tree): 10 Rage, 1 AP. A 12h self-buff:
 // +20% → 40% damage, pooled with the other +% lines on every hit
 // (StatusEffectService.selfBuffDamageBonus). Recasting refreshes it.
+// Mastery, Rising Fury: while it lasts each direct enemy attack adds +3%,
+// up to +15% → +30% (WarriorCombatHooks; stacks − 1 = attacks counted).
 class WarCry extends BaseActiveSkill {
   static const skillId = 'warrior-1-war_cry';
   static const duration = Duration(hours: 12);
 
   WarCry({super.id = skillId, required super.data, required super.level});
+
+  static const furyPerHit = 0.03;
+
+  // Rising Fury's most added on top (token steps).
+  double get furyCap => mastery.tokenStep(0.15, 0.3);
 
   double get damageBonus =>
       data.statusMagnitude(StatusEffectType.warCry)?.valueAtLevel(level) ?? 0.2;

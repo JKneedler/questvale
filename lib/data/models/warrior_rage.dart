@@ -9,11 +9,14 @@ class WarriorRage extends Equatable {
 
   static const characterIdColumnName = 'characterId';
   static const rageColumnName = 'rage';
+  // Unyielding (Tier 2 passive) has saved the Warrior this quest (v31).
+  static const unyieldingUsedColumnName = 'unyieldingUsed';
 
   static const createTableSQL = '''
     CREATE TABLE $tableName(
       $characterIdColumnName VARCHAR PRIMARY KEY,
-      $rageColumnName INTEGER NOT NULL DEFAULT 0
+      $rageColumnName INTEGER NOT NULL DEFAULT 0,
+      $unyieldingUsedColumnName INTEGER NOT NULL DEFAULT 0
     );
   ''';
 
@@ -23,20 +26,28 @@ class WarriorRage extends Equatable {
 
   final String characterId;
   final int rage;
+  // Kept with the bar because both last one quest (reset together at quest
+  // end).
+  final bool unyieldingUsed;
 
-  const WarriorRage({required this.characterId, this.rage = 0});
+  const WarriorRage(
+      {required this.characterId, this.rage = 0, this.unyieldingUsed = false});
 
-  WarriorRage copyWith({int? rage}) =>
-      WarriorRage(characterId: characterId, rage: rage ?? this.rage);
+  WarriorRage copyWith({int? rage, bool? unyieldingUsed}) => WarriorRage(
+      characterId: characterId,
+      rage: rage ?? this.rage,
+      unyieldingUsed: unyieldingUsed ?? this.unyieldingUsed);
 
   Map<String, Object?> toMap() => {
         characterIdColumnName: characterId,
         rageColumnName: rage,
+        unyieldingUsedColumnName: unyieldingUsed ? 1 : 0,
       };
 
   @override
-  List<Object?> get props => [characterId, rage];
+  List<Object?> get props => [characterId, rage, unyieldingUsed];
 
   @override
-  String toString() => 'WarriorRage(characterId: $characterId, rage: $rage)';
+  String toString() => 'WarriorRage(characterId: $characterId, rage: $rage, '
+      'unyieldingUsed: $unyieldingUsed)';
 }

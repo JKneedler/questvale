@@ -177,6 +177,27 @@ class EnemyAttackSchedulingService {
     );
   }
 
+  // Pull forward by [amount]: the attack lands that much sooner, never
+  // sooner than [floor] from now (Challenge). Works at the timer's rate,
+  // like a push. Null when it can't move (halted, or already inside the
+  // floor). Pure.
+  static ScheduledTimer? pulledBy(
+      ScheduledTimer timer, DateTime now, Duration amount,
+      {Duration floor = pullForwardFloor}) {
+    if (timer.currentRate <= 0) return null;
+    final closed =
+        recomputeSegment(timer: timer, newRate: timer.currentRate, at: now);
+    final floorWork = (floor.inMilliseconds * timer.currentRate).round();
+    if (closed.remainingWorkMs <= floorWork) return null;
+    final remaining =
+        max(floorWork, closed.remainingWorkMs - amount.inMilliseconds);
+    return recomputeSegment(
+      timer: closed.copyWith(remainingWorkMs: remaining),
+      newRate: timer.currentRate,
+      at: now,
+    );
+  }
+
   // Push back: adds [delay] to the time the attack still needs, at the
   // timer's current rate (a Slowed enemy's push lasts longer on the wall
   // clock; a Frozen one banks it for after the Freeze). Pure.
@@ -370,6 +391,18 @@ class EnemyAttackSchedulingService {
         enemyId, ScheduledTimerKind.enemyMove);
     if (timer == null) return false;
     final pulled = pulledForward(timer, now ?? Clock.now());
+    if (pulled == null) return false;
+    await scheduledTimerRepository.updateTimer(pulled);
+    return true;
+  }
+
+  // Pull [enemyId]'s next attack [amount] sooner (never inside the pull
+  // floor). No use limit, like pullForward. Returns whether it moved.
+  Future<bool> pullBy(String enemyId, Duration amount, {DateTime? now}) async {
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        enemyId, ScheduledTimerKind.enemyMove);
+    if (timer == null) return false;
+    final pulled = pulledBy(timer, now ?? Clock.now(), amount);
     if (pulled == null) return false;
     await scheduledTimerRepository.updateTimer(pulled);
     return true;
@@ -621,6 +654,13 @@ class EnemyAttackSchedulingService {
           zoneTier: zoneTier, damageReduction: damageReduction);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
+      // A class's last stand (the Warrior's Unyielding), before anything
+      // reacts to the hit.
+      if (currentCharacter.currentHealth <= 0) {
+        currentCharacter = await hooks.saveFromDeath(
+                combatService.statusEffectService, currentCharacter) ??
+            currentCharacter;
+      }
 
       // The class's reaction to being hit (Hoarfrost Aegis, Shatterguard…).
       final hitOutcome = await hooks.onPlayerHit(

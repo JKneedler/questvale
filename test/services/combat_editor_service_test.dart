@@ -29,8 +29,13 @@ void main() {
   });
 
   test('every status has a place to go', () {
-    expect(DevStatus.forTarget(player: true),
-        [DevStatus.burn, DevStatus.poison, DevStatus.shield, DevStatus.warCry]);
+    expect(DevStatus.forTarget(player: true), [
+      DevStatus.burn,
+      DevStatus.poison,
+      DevStatus.shield,
+      DevStatus.warCry,
+      DevStatus.retaliate
+    ]);
     expect(
         DevStatus.forTarget(player: false), isNot(contains(DevStatus.shield)));
   });

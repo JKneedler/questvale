@@ -30,7 +30,18 @@ enum CombatMarkerType {
   absoluteZero,
   // Mage (Rime Eternal, Tier 5 passive): set when the Mage Freezes an
   // enemy; when the Freeze ends the enemy is left Slowed (charged).
-  rimeEternal;
+  rimeEternal,
+  // Warrior (Goad, Provoke's Mastery; appended by C7): the pulled attack
+  // is weakened by stacks %. Rage still counts its full size. Cleared when
+  // the enemy attacks.
+  goaded,
+  // Warrior (Relentless, Heavy Blow's Mastery), on the player: the next
+  // Heavy Blow after a kill reset deals +stacks % damage. Spent by it.
+  relentless,
+  // Warrior (Challenger's Mark, Challenge's Mastery): when this enemy's
+  // hit lands the Warrior gains Challenger's Mark (stacks = its +%).
+  // Cleared when the enemy attacks.
+  challengerMark;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -42,7 +53,9 @@ enum CombatMarkerType {
   bool get clearedByOwnAttack =>
       this == CombatMarkerType.staggered ||
       this == CombatMarkerType.thawed ||
-      this == CombatMarkerType.lingeringCold;
+      this == CombatMarkerType.lingeringCold ||
+      this == CombatMarkerType.goaded ||
+      this == CombatMarkerType.challengerMark;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -50,6 +63,9 @@ enum CombatMarkerType {
       case CombatMarkerType.dormantToxin:
         return 8;
       case CombatMarkerType.lingeringCold:
+      case CombatMarkerType.goaded:
+      case CombatMarkerType.relentless:
+      case CombatMarkerType.challengerMark:
         return 100;
       case CombatMarkerType.absoluteZero:
         return 1 << 30;
@@ -67,6 +83,9 @@ enum CombatMarkerType {
         CombatMarkerType.lingeringCold: 'Lingering Cold',
         CombatMarkerType.absoluteZero: 'Absolute Zero',
         CombatMarkerType.rimeEternal: 'Rime',
+        CombatMarkerType.goaded: 'Goaded',
+        CombatMarkerType.relentless: 'Relentless',
+        CombatMarkerType.challengerMark: 'Marked',
       }[this]!;
 }
 
