@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 
+// Saved StatModifier rows store a type's .index, so any change to this
+// order needs a DB migration that remaps saved rows (see
+// QuestvaleDB.migrateEquipmentCleanup, v22). New types go at the end.
 enum StatModifierType {
   attackPower, // flat attack power addition
   physicalDamage, // percentage physical damage multiplier
@@ -12,246 +15,209 @@ enum StatModifierType {
   critChance, // percentage crit chance addition
   critDamage, // percentage crit damage addition
   lifeSteal, // percentage life steal addition
-  statusEffectChance, // percentage status effect chance addition
-  statusEffectDuration, // percentage status effect duration addition
+  statusEffectDuration, // percentage duration of statuses you put on enemies
   armor, // flat armor addition
-  health, // flat health addition
+  health, // percentage max HP addition (Max HP %)
   cooldown, // percentage cooldown reduction addition
-  resourceRegen, // flat resource regen addition
-  flaskPotency, // percentage flask heal addition (flask heals go from 50% to 60% with 10% flask potency for example)
+  flaskPotency, // percentage flask heal addition
   damageReflection, // percentage damage reflection addition
   blockChance, // percentage block chance addition
   expGain, // percentage exp gain addition
   goldGain, // percentage gold gain addition
-  // Resist % to one element (Helmet's Elemental Resist modifier). These
-  // took the old yes/no immunity entries' places — players can't be
-  // immune (vault: Combat Formulas, Resistance) — and AP Efficiency was
-  // removed from just above statusEffectChance (B6); the v19 migration in
-  // questvale_db.dart shifts saved rows to match.
-  fireResist, // percentage fire resist addition
+  fireResist, // percentage fire resist addition (Helmet Elemental Resist)
   iceResist, // percentage ice resist addition
   poisonResist, // percentage poison resist addition
-  // Mage's Mote-axis analog to attackPower (see the vault's Mage skill
-  // tree) — percentage bonus to a mote-consumer skill's payoff. Added at
-  // the end of this enum, not alongside attackPower above, since .index is
-  // persisted per equipment's StatModifier rows and reordering would
-  // silently reinterpret every already-saved modifier as the wrong type.
-  motePotency; // percentage bonus to consumed-mote skill effects
+  // Only the Mage's Mote Potency passive still uses this; gear no longer
+  // rolls it (vault: Equipment Modifiers, removed 2026-12-26). It goes
+  // when that passive is replaced (Mage Tiers 2–5).
+  motePotency,
+  // Added by B10 (2026-12-26). Their combat rules are built in the shared
+  // combat core (C12) and the class tickets; here they only roll and sum.
+  penetration, // ignore % of the target's positive Armor and resist
+  tenacity, // enemy statuses on you last % shorter
+  eliteBossDamage, // +% damage to elites, mini-bosses and bosses
+  elementalDamage, // Mage: +% Fire and Ice damage
+  burnDamage, // Mage: +% Burn damage
+  shieldStrength, // Mage and Warrior: +% to shields you gain
+  counterDamage, // Warrior: +% to the counter bonus on Open targets
+  lowHealthDamage, // Warrior: +% damage while below 50% HP
+  ambushDamage, // Rogue: +% damage from ambush skills
+  venomPotency, // Rogue: +% to Poison's enemy attack weakening
+  redirectDamage; // Rogue: +% damage of enemy attacks the Rogue turns
 
-  // Which class this modifier is meaningful for — null (the default, and
-  // every type above motePotency) means every class can roll it, same as
-  // it's always worked. A handful of types only make sense for one class's
-  // kit (Mote Potency needs a Mage's Mote system to do anything), so they
-  // narrow this instead of getting their own copy of the per-slot lists
-  // below. This is a filter composed with availableStatModifierTypes, not
-  // a separate per-class table — the slot lists stay the single source of
-  // truth for "what's thematically right for this slot"; class-gating is
-  // an orthogonal, sparse overlay on top.
-  CharacterClass? get classRestriction {
-    switch (this) {
-      case StatModifierType.motePotency:
-      case StatModifierType.fireDamage:
-      case StatModifierType.iceDamage:
-        return CharacterClass.mage;
-      default:
-        return null;
-    }
-  }
-
-  // characterClass is required (not optional) so no caller can forget to
-  // filter and let e.g. a Warrior roll a Mote Potency modifier by omission
-  // — every real call site already has a Character/class in scope anyway.
+  // What a class can roll in a slot: the vault's "Per-class pools" table
+  // (Equipment Modifiers, B10). A modifier only rolls for a class that can
+  // use it, so there are no dead rolls.
   static List<StatModifierType> availableStatModifierTypes(
       EquipmentSlot equipmentSlot, CharacterClass characterClass) {
-    final forSlot = _statModifierTypesForSlot(equipmentSlot);
-    return forSlot
-        .where((type) =>
-            type.classRestriction == null ||
-            type.classRestriction == characterClass)
-        .toList();
+    return [
+      ..._sharedPool(equipmentSlot),
+      ..._classPool(equipmentSlot, characterClass),
+    ];
   }
 
-  static List<StatModifierType> _statModifierTypesForSlot(
-      EquipmentSlot equipmentSlot) {
-    switch (equipmentSlot) {
+  static List<StatModifierType> _sharedPool(EquipmentSlot slot) {
+    switch (slot) {
       case EquipmentSlot.weapon:
-        return [
-          StatModifierType.attackPower,
-          StatModifierType.physicalDamage,
-          StatModifierType.fireDamage,
-          StatModifierType.iceDamage,
-          StatModifierType.poisonDamage,
-          StatModifierType.critChance,
-          StatModifierType.critDamage,
-          StatModifierType.lifeSteal,
-          StatModifierType.statusEffectChance,
-          StatModifierType.motePotency,
+        return const [
+          attackPower,
+          critChance,
+          critDamage,
+          lifeSteal,
+          penetration,
         ];
       case EquipmentSlot.head:
-        return [
-          StatModifierType.armor,
-          StatModifierType.health,
-          StatModifierType.cooldown,
-          StatModifierType.resourceRegen,
-          // Elemental Resist: one modifier slot in the pool, three
-          // elements — see pickFromPool.
-          StatModifierType.fireResist,
-          StatModifierType.iceResist,
-          StatModifierType.poisonResist,
+        return const [
+          armor,
+          health,
+          cooldown,
+          tenacity,
+          // Elemental Resist: one choice in the pool, three elements — see
+          // pickFromPool.
+          fireResist,
+          iceResist,
+          poisonResist,
         ];
       case EquipmentSlot.body:
-        return [
-          StatModifierType.armor,
-          StatModifierType.health,
-          StatModifierType.lifeSteal,
-          StatModifierType.flaskPotency,
-          StatModifierType.damageReflection,
-        ];
-      case EquipmentSlot.hands:
-        return [
-          StatModifierType.armor,
-          StatModifierType.critChance,
-          StatModifierType.critDamage,
-          StatModifierType.attackPower,
-          StatModifierType.physicalDamage,
-          StatModifierType.fireDamage,
-          StatModifierType.iceDamage,
-          StatModifierType.poisonDamage,
-          StatModifierType.motePotency,
+        return const [
+          armor,
+          health,
+          lifeSteal,
+          flaskPotency,
+          damageReflection,
         ];
       case EquipmentSlot.feet:
-        return [
-          StatModifierType.armor,
-          StatModifierType.cooldown,
-          StatModifierType.blockChance,
-          StatModifierType.statusEffectDuration,
-          StatModifierType.expGain,
-          StatModifierType.goldGain,
-        ];
+        return const [cooldown, blockChance, expGain, goldGain];
+      case EquipmentSlot.hands:
+        return const [attackPower, critChance, critDamage];
       case EquipmentSlot.neck:
-        return [
-          StatModifierType.resourceRegen,
-          StatModifierType.cooldown,
-          StatModifierType.physicalDamage,
-          StatModifierType.fireDamage,
-          StatModifierType.iceDamage,
-          StatModifierType.poisonDamage,
-          StatModifierType.expGain,
-        ];
+        return const [cooldown, expGain, eliteBossDamage];
       case EquipmentSlot.ring:
-        return [
-          StatModifierType.critChance,
-          StatModifierType.critDamage,
-          StatModifierType.lifeSteal,
-          StatModifierType.physicalDamage,
-          StatModifierType.fireDamage,
-          StatModifierType.iceDamage,
-          StatModifierType.poisonDamage,
-        ];
-      default:
-        return [];
+        return const [critChance, critDamage, lifeSteal];
     }
   }
 
-  double equipmentTierValue(int tier) {
-    switch (this) {
-      case StatModifierType.attackPower:
-        return tier * 4;
-      case StatModifierType.physicalDamage:
-        return tier * .05;
-      case StatModifierType.fireDamage:
-        return tier * .05;
-      case StatModifierType.iceDamage:
-        return tier * .05;
-      case StatModifierType.poisonDamage:
-        return tier * .05;
-      case StatModifierType.critChance:
-        return tier * .03;
-      case StatModifierType.critDamage:
-        return tier * .1;
-      case StatModifierType.lifeSteal:
-        return tier * .04;
-      case StatModifierType.statusEffectChance:
-        return tier * .05;
-      case StatModifierType.statusEffectDuration:
-        return tier * .1;
-      case StatModifierType.armor:
-        return tier * 4;
-      case StatModifierType.health:
-        return tier * 10;
-      case StatModifierType.cooldown:
-        return tier * .04;
-      case StatModifierType.resourceRegen:
-        return tier * 10;
-      case StatModifierType.flaskPotency:
-        return tier * .05;
-      case StatModifierType.damageReflection:
-        return tier * .05;
-      case StatModifierType.blockChance:
-        return tier * .04;
-      case StatModifierType.expGain:
-        return tier * .1;
-      case StatModifierType.goldGain:
-        return tier * .1;
-      case StatModifierType.fireResist:
-      case StatModifierType.iceResist:
-      case StatModifierType.poisonResist:
-        return elementalResistTierValue(tier);
-      case StatModifierType.motePotency:
-        return tier * .05;
-      default:
-        return 0.0;
+  static List<StatModifierType> _classPool(
+      EquipmentSlot slot, CharacterClass characterClass) {
+    switch (characterClass) {
+      case CharacterClass.mage:
+        switch (slot) {
+          case EquipmentSlot.weapon:
+            return const [fireDamage, iceDamage, elementalDamage];
+          case EquipmentSlot.head:
+            return const [];
+          case EquipmentSlot.body:
+            return const [shieldStrength];
+          case EquipmentSlot.feet:
+            return const [statusEffectDuration];
+          case EquipmentSlot.hands:
+            return const [fireDamage, iceDamage, burnDamage];
+          case EquipmentSlot.neck:
+          case EquipmentSlot.ring:
+            return const [fireDamage, iceDamage];
+        }
+      case CharacterClass.warrior:
+        switch (slot) {
+          case EquipmentSlot.weapon:
+            return const [physicalDamage, counterDamage];
+          case EquipmentSlot.head:
+          case EquipmentSlot.feet:
+            return const [];
+          case EquipmentSlot.body:
+            return const [shieldStrength];
+          case EquipmentSlot.hands:
+            return const [physicalDamage, lowHealthDamage];
+          case EquipmentSlot.neck:
+          case EquipmentSlot.ring:
+            return const [physicalDamage];
+        }
+      case CharacterClass.rogue:
+        switch (slot) {
+          case EquipmentSlot.weapon:
+            return const [physicalDamage, poisonDamage, redirectDamage];
+          case EquipmentSlot.head:
+            return const [];
+          case EquipmentSlot.body:
+            return const [venomPotency];
+          case EquipmentSlot.feet:
+            return const [statusEffectDuration];
+          case EquipmentSlot.hands:
+            return const [physicalDamage, poisonDamage, ambushDamage];
+          case EquipmentSlot.neck:
+          case EquipmentSlot.ring:
+            return const [physicalDamage, poisonDamage];
+        }
     }
   }
 
-  double skillTierValue(int tier) {
+  // A modifier's value on an item of [tier]: every modifier is valued at
+  // its item's tier (vault: Tiers, "The item's tier is the only tier").
+  // Still the old linear `tier × k`; the vault's two curves come with
+  // tier upgrades (C2).
+  double equipmentTierValue(int tier) =>
+      isElementalResist ? elementalResistTierValue(tier) : tier * _perTier;
+
+  // A passive skill's modifier at skill [level] — same scale.
+  double skillTierValue(int level) =>
+      isElementalResist ? elementalResistTierValue(level) : level * _perTier;
+
+  double get _perTier {
     switch (this) {
-      case StatModifierType.attackPower:
-        return tier * 4;
-      case StatModifierType.physicalDamage:
-        return tier * .05;
-      case StatModifierType.fireDamage:
-        return tier * .05;
-      case StatModifierType.iceDamage:
-        return tier * .05;
-      case StatModifierType.poisonDamage:
-        return tier * .05;
-      case StatModifierType.critChance:
-        return tier * .03;
-      case StatModifierType.critDamage:
-        return tier * .1;
-      case StatModifierType.lifeSteal:
-        return tier * .04;
-      case StatModifierType.statusEffectChance:
-        return tier * .05;
-      case StatModifierType.statusEffectDuration:
-        return tier * .1;
-      case StatModifierType.armor:
-        return tier * 4;
-      case StatModifierType.health:
-        return tier * 10;
-      case StatModifierType.cooldown:
-        return tier * .04;
-      case StatModifierType.resourceRegen:
-        return tier * 10;
-      case StatModifierType.flaskPotency:
-        return tier * .05;
-      case StatModifierType.damageReflection:
-        return tier * .05;
-      case StatModifierType.blockChance:
-        return tier * .04;
-      case StatModifierType.expGain:
-        return tier * .1;
-      case StatModifierType.goldGain:
-        return tier * .1;
-      case StatModifierType.fireResist:
-      case StatModifierType.iceResist:
-      case StatModifierType.poisonResist:
-        return elementalResistTierValue(tier);
-      case StatModifierType.motePotency:
-        return tier * .05;
-      default:
-        return 0.0;
+      case attackPower:
+        return 4;
+      case physicalDamage:
+      case fireDamage:
+      case iceDamage:
+      case poisonDamage:
+        return .05;
+      case critChance:
+        return .03;
+      case critDamage:
+        return .1;
+      case lifeSteal:
+        return .04;
+      case statusEffectDuration:
+        return .1;
+      case armor:
+        return 4;
+      case health:
+        // Max HP %: +4% at Tier I (vault: Tiers, Health % Bonus).
+        return .04;
+      case cooldown:
+        return .04;
+      case flaskPotency:
+        return .05;
+      case damageReflection:
+        return .05;
+      case blockChance:
+        return .04;
+      case expGain:
+      case goldGain:
+        return .1;
+      case fireResist:
+      case iceResist:
+      case poisonResist:
+        return 0; // on the percentage curve instead, see above
+      case motePotency:
+        return .05;
+      case penetration:
+        return .05;
+      case tenacity:
+        return .1;
+      case eliteBossDamage:
+        return .05;
+      case elementalDamage:
+        // About 60% of a single-element roll (vault).
+        return .03;
+      case burnDamage:
+      case shieldStrength:
+      case counterDamage:
+      case ambushDamage:
+      case venomPotency:
+      case redirectDamage:
+        return .1;
+      case lowHealthDamage:
+        return .05;
     }
   }
 
@@ -298,8 +264,6 @@ enum StatModifierType {
     return ![
       StatModifierType.attackPower,
       StatModifierType.armor,
-      StatModifierType.health,
-      StatModifierType.resourceRegen,
     ].contains(this);
   }
 
@@ -321,18 +285,14 @@ enum StatModifierType {
         return 'Crit Damage';
       case StatModifierType.lifeSteal:
         return 'Life Steal';
-      case StatModifierType.statusEffectChance:
-        return 'Status Effect Chance';
       case StatModifierType.statusEffectDuration:
-        return 'Status Effect Duration';
+        return 'Status Duration';
       case StatModifierType.armor:
         return 'Armor';
       case StatModifierType.health:
-        return 'Health';
+        return 'Max HP';
       case StatModifierType.cooldown:
         return 'Skill Cooldown';
-      case StatModifierType.resourceRegen:
-        return 'Resource Regen';
       case StatModifierType.flaskPotency:
         return 'Flask Potency';
       case StatModifierType.damageReflection:
@@ -351,7 +311,38 @@ enum StatModifierType {
         return 'Poison Resist';
       case StatModifierType.motePotency:
         return 'Mote Potency';
+      case StatModifierType.penetration:
+        return 'Penetration';
+      case StatModifierType.tenacity:
+        return 'Tenacity';
+      case StatModifierType.eliteBossDamage:
+        return 'Elite & Boss Damage';
+      case StatModifierType.elementalDamage:
+        return 'Fire & Ice Damage';
+      case StatModifierType.burnDamage:
+        return 'Burn Damage';
+      case StatModifierType.shieldStrength:
+        return 'Shield Strength';
+      case StatModifierType.counterDamage:
+        return 'Counter Damage';
+      case StatModifierType.lowHealthDamage:
+        return 'Low-Health Damage';
+      case StatModifierType.ambushDamage:
+        return 'Ambush Damage';
+      case StatModifierType.venomPotency:
+        return 'Venom Potency';
+      case StatModifierType.redirectDamage:
+        return 'Redirect Damage';
     }
+  }
+
+  // "+5% Crit Chance" for a modifier worth [value].
+  String valueString(double value) {
+    final numberString = isPercentage()
+        ? '${(value * 100).toStringAsFixed(0)}%'
+        : '${value.toInt()}';
+    final sign = this == StatModifierType.cooldown ? '-' : '+';
+    return '$sign$numberString $displayName';
   }
 }
 
@@ -362,6 +353,9 @@ enum StatModifierLocation {
   potion,
 }
 
+// A modifier saved on an item (or, later, a rune or potion). It has no
+// tier of its own: it's valued at its item's tier (vault: Tiers,
+// "Tier-Based Value Formulas"; the column was dropped in v22).
 class StatModifier {
   static const statModifierTableName = 'StatModifiers';
 
@@ -372,7 +366,6 @@ class StatModifier {
   static const gemIdColumnName = 'gemId';
   static const potionIdColumnName = 'potionId';
   static const typeColumnName = 'type';
-  static const tierColumnName = 'tier';
 
   static const createTableSQL = '''
     CREATE TABLE $statModifierTableName (
@@ -382,8 +375,7 @@ class StatModifier {
       $equipmentIdColumnName VARCHAR,
       $gemIdColumnName VARCHAR,
       $potionIdColumnName VARCHAR,
-      $typeColumnName INTEGER NOT NULL,
-      $tierColumnName INTEGER NOT NULL
+      $typeColumnName INTEGER NOT NULL
     );
   ''';
 
@@ -394,7 +386,6 @@ class StatModifier {
   final String? gemId;
   final String? potionId;
   final StatModifierType type;
-  final int tier;
 
   const StatModifier({
     required this.id,
@@ -404,7 +395,6 @@ class StatModifier {
     this.gemId,
     this.potionId,
     required this.type,
-    required this.tier,
   });
 
   Map<String, Object?> toMap() {
@@ -416,22 +406,16 @@ class StatModifier {
       gemIdColumnName: gemId,
       potionIdColumnName: potionId,
       typeColumnName: type.index,
-      tierColumnName: tier,
     };
   }
 
-  String valueString() {
-    final value = type.equipmentTierValue(tier);
-    final numberString = type.isPercentage()
-        ? '${(value * 100).toStringAsFixed(0)}%'
-        : '${value.toInt()}';
-    final sign = type == StatModifierType.cooldown ? '-' : '+';
-    return '$sign$numberString ${type.displayName}';
-  }
+  // "+5% Crit Chance", valued at the tier of the item it's on.
+  String valueString(int itemTier) =>
+      type.valueString(type.equipmentTierValue(itemTier));
 
   @override
   String toString() {
-    return 'StatModifier(id: $id, location: $location, characterId: $characterId, equipmentId: $equipmentId, gemId: $gemId, potionId: $potionId, type: $type, tier: $tier)';
+    return 'StatModifier(id: $id, location: $location, characterId: $characterId, equipmentId: $equipmentId, gemId: $gemId, potionId: $potionId, type: $type)';
   }
 
   StatModifier copyWith({
@@ -442,7 +426,6 @@ class StatModifier {
     String? gemId,
     String? potionId,
     StatModifierType? type,
-    int? tier,
   }) {
     return StatModifier(
       id: id ?? this.id,
@@ -452,7 +435,18 @@ class StatModifier {
       gemId: gemId ?? this.gemId,
       potionId: potionId ?? this.potionId,
       type: type ?? this.type,
-      tier: tier ?? this.tier,
     );
   }
+}
+
+// A passive skill's stat bonus at its current level. Not saved: built
+// from the character's passive skills each time stats are summed
+// (BasePassiveSkill.statModifiers).
+class PassiveStatModifier {
+  final StatModifierType type;
+  final int level;
+
+  const PassiveStatModifier({required this.type, required this.level});
+
+  double get value => type.skillTierValue(level);
 }

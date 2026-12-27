@@ -29,11 +29,8 @@ const PRIORITY_HIGH_COLOR = Color(0xFFDC143C); // Red
 // No flat BASE_HEALTH here — max HP's base term is per-class
 // (CharacterClass.baseMaxHealth), read by PlayerCombatStats.maxHealth.
 const BASE_HEALTH_PER_LEVEL = 10;
-const BASE_RESOURCE_REGEN = 10;
-const BASE_RESOURCE_REGEN_PER_LEVEL = 1;
 const BASE_CRIT_CHANCE = .05;
 const BASE_CRIT_DAMAGE_MULTIPLIER = 1.5;
-const BASE_STATUS_EFFECT_CHANCE = .05;
 
 // Mage's Mote resource: a shared cap across both elements (not per-element)
 // — see the vault's Mage skill tree. A mote generated past this fizzles.

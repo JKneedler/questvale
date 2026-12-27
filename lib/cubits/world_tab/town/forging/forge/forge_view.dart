@@ -71,7 +71,7 @@ class _ForgeViewState extends State<ForgeView> {
       final added =
           after.statModifiers.where((m) => !oldIds.contains(m.id)).toList();
       result = 'Now ${_capitalized(after.rarity.name)}'
-          '${added.isEmpty ? '' : '  ·  New: ${added.map((m) => m.valueString()).join(', ')}'}';
+          '${added.isEmpty ? '' : '  ·  New: ${added.map((m) => m.valueString(after.tier)).join(', ')}'}';
     }
     setState(() {
       _forging = false;

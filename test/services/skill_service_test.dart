@@ -44,14 +44,18 @@ void main() {
     });
 
     test('flags a skills.json id with no getSkillById case as missing', () {
-      final declared = {...SkillService.registeredActiveSkillIds, 'mage-2-ice_spike'};
+      final declared = {
+        ...SkillService.registeredActiveSkillIds,
+        'mage-2-ice_spike'
+      };
       final mismatch = SkillService.findRegistryMismatches(declared);
       expect(mismatch.isEmpty, isFalse);
       expect(mismatch.missingFromRegistry, {'mage-2-ice_spike'});
       expect(mismatch.staleInRegistry, isEmpty);
     });
 
-    test('flags a registered id no longer declared in skills.json as stale', () {
+    test('flags a registered id no longer declared in skills.json as stale',
+        () {
       final declared = {...SkillService.registeredActiveSkillIds}
         ..remove('mage-1-frost_armor');
       final mismatch = SkillService.findRegistryMismatches(declared);
@@ -61,8 +65,10 @@ void main() {
     });
 
     test('toString names the offending id(s) for both directions', () {
-      final declared = {...SkillService.registeredActiveSkillIds, 'mage-2-ice_spike'}
-        ..remove('mage-1-frost_armor');
+      final declared = {
+        ...SkillService.registeredActiveSkillIds,
+        'mage-2-ice_spike'
+      }..remove('mage-1-frost_armor');
       final mismatch = SkillService.findRegistryMismatches(declared);
       expect(mismatch.toString(), contains('mage-2-ice_spike'));
       expect(mismatch.toString(), contains('mage-1-frost_armor'));
@@ -76,7 +82,8 @@ void main() {
       expect(mismatch.isEmpty, isTrue);
     });
 
-    test('flags a skills.json passive id with no getPassiveSkillById case as missing',
+    test(
+        'flags a skills.json passive id with no getPassiveSkillById case as missing',
         () {
       final declared = {
         ...SkillService.registeredPassiveSkillIds,
@@ -110,7 +117,8 @@ void main() {
       expect(skillService.passiveModifiersFor(character), isEmpty);
     });
 
-    test('Elemental Affinity contributes both fireDamage and iceDamage', () async {
+    test('Elemental Affinity contributes both fireDamage and iceDamage',
+        () async {
       final gameData = await GameData.load();
       final skillService = SkillService(gameData: gameData);
       final character = _character(skills: [
@@ -121,11 +129,10 @@ void main() {
             level: 1),
       ]);
       final modifiers = skillService.passiveModifiersFor(character);
-      expect(modifiers.map((m) => m.type),
-          containsAll([StatModifierType.fireDamage, StatModifierType.iceDamage]));
-      expect(modifiers.every((m) => m.location == StatModifierLocation.character),
-          isTrue);
-      expect(modifiers.every((m) => m.characterId == 'character-1'), isTrue);
+      expect(
+          modifiers.map((m) => m.type),
+          containsAll(
+              [StatModifierType.fireDamage, StatModifierType.iceDamage]));
     });
 
     test('Mote Potency contributes a motePotency modifier at its level',
@@ -142,7 +149,7 @@ void main() {
       final modifiers = skillService.passiveModifiersFor(character);
       expect(modifiers, hasLength(1));
       expect(modifiers.single.type, StatModifierType.motePotency);
-      expect(modifiers.single.tier, 1);
+      expect(modifiers.single.level, 1);
     });
   });
 }

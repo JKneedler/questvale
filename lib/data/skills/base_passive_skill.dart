@@ -47,24 +47,19 @@ abstract class BasePassiveSkill {
   // PlayerStatModifierStats.fromStatModifiers's passiveModifiers param
   // (Skill System Foundations ticket, subtask 5). Generic default:
   // converts every statModifier-kind effect component that declares a
-  // real StatModifierType (subtask 6) into a StatModifier for
-  // `characterId`, tier: level, so it scales via
+  // real StatModifierType (subtask 6) into a PassiveStatModifier at this
+  // skill's level, so it scales via
   // StatModifierType.skillTierValue the same way an equipped item's own
   // modifiers scale via equipmentTierValue.
   //
   // A component with a null statModifierType contributes nothing.
   // Override this method if a future passive needs real conditional logic
   // instead of a flat per-level value (e.g. a stacking bonus).
-  List<StatModifier> statModifiers(String characterId) {
+  List<PassiveStatModifier> statModifiers() {
     return data.statModifierEffects
         .where((e) => e.statModifierType != null)
-        .map((e) => StatModifier(
-              id: '$id:${e.statModifierType!.name}',
-              location: StatModifierLocation.character,
-              characterId: characterId,
-              type: e.statModifierType!,
-              tier: level,
-            ))
+        .map(
+            (e) => PassiveStatModifier(type: e.statModifierType!, level: level))
         .toList();
   }
 }

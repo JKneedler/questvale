@@ -20,13 +20,17 @@ class EquipmentService {
 
   // Every new character's starting gear (vault: Equipment/Overview,
   // "Starting Gear"): one Common Tier I weapon of their class, base attack
-  // at the middle of the Tier I range (6 of 4–8), Physical, no modifiers.
-  // The Mage's is the Oak Staff, the Warrior's a sword, the Rogue's
-  // daggers. Also re-equipped by the reset/delete-gear developer actions.
+  // at the middle of its type's Tier I range (the Oak Staff's 5–10 gives
+  // 7), Physical, no modifiers. The Mage's is the Oak Staff, the
+  // Warrior's a sword & shield, the Rogue's daggers. Also re-equipped by
+  // the reset/delete-gear developer actions.
   //
   // Pure — no DB — so it's static and unit testable on its own (see
   // equipment_service_test.dart).
-  static const starterWeaponAttackPower = (tierOneBaseMin + tierOneBaseMax) ~/ 2;
+  static int starterWeaponAttackPower(EquipmentType type) {
+    final range = baseStatRange(1, factor: type.attackFactor);
+    return (range.min + range.max) ~/ 2;
+  }
 
   static EquipmentType starterWeaponType(CharacterClass characterClass) {
     switch (characterClass) {
@@ -44,23 +48,24 @@ class EquipmentService {
 
   static Equipment starterWeaponFor(
       String characterId, CharacterClass characterClass) {
+    final type = starterWeaponType(characterClass);
+    final baseRange = baseStatRange(1);
     return Equipment(
       id: Uuid().v4(),
       characterId: characterId,
       rarity: Rarity.common,
-      type: starterWeaponType(characterClass),
+      type: type,
       tier: 1,
-      attackPower: starterWeaponAttackPower,
+      attackPower: starterWeaponAttackPower(type),
       damageType: DamageType.physical,
-      armorValue: 0,
+      armorValue: type.hasBaseArmor ? (baseRange.min + baseRange.max) ~/ 2 : 0,
       statModifiers: const [],
     );
   }
 
   Future<void> upgradeEquipment(
       Equipment equipment, CharacterClass characterClass) async {
-    final newStatModifier = generateRandomTestStatModifier(
-        equipment.id, equipment.type.slot, characterClass);
+    final newStatModifier = generateStatModifier(equipment, characterClass);
     await statModifiersRepository.insertStatModifier(newStatModifier);
     final upgradedEquipment = equipment.copyWith(
       rarity: Rarity.values[equipment.rarity.index + 1],
@@ -74,18 +79,12 @@ class EquipmentService {
   static const int tierOneBaseMin = 4;
   static const int tierOneBaseMax = 8;
 
-  static BaseStatRange baseStatRange(int tier) {
-    final scale = pow(1.5, tier - 1);
+  // [factor] is a weapon type's attack factor (EquipmentType.attackFactor).
+  static BaseStatRange baseStatRange(int tier, {double factor = 1}) {
+    final scale = pow(1.5, tier - 1) * factor;
     return BaseStatRange(
         (tierOneBaseMin * scale).round(), (tierOneBaseMax * scale).round());
   }
-
-  // Slots with a base Armor value; weapons have Attack, and amulets and
-  // rings have no base stat (vault: Equipment Modifiers).
-  static bool hasBaseArmor(EquipmentSlot slot) =>
-      slot != EquipmentSlot.weapon &&
-      slot != EquipmentSlot.neck &&
-      slot != EquipmentSlot.ring;
 
   // A dropped item (vault: Equipment/Overview, "Gear Drops"): a random slot
   // the character's class can wear, at [tier], with one random modifier
@@ -102,8 +101,8 @@ class EquipmentService {
     final types =
         EquipmentType.availableEquipmentTypes(character.characterClass);
     final type = types[rng.nextInt(types.length)];
-    final range = baseStatRange(tier);
-    int rollBase() => range.min + rng.nextInt(range.max - range.min + 1);
+    BaseStatRange range(double factor) => baseStatRange(tier, factor: factor);
+    int roll(BaseStatRange r) => r.min + rng.nextInt(r.max - r.min + 1);
     final isWeapon = type.slot == EquipmentSlot.weapon;
 
     final pool = [
@@ -119,7 +118,6 @@ class EquipmentService {
         equipmentId: equipmentId,
         type: modifierType,
         location: StatModifierLocation.equipment,
-        tier: tier,
       ));
     }
 
@@ -129,28 +127,29 @@ class EquipmentService {
       rarity: rarity,
       type: type,
       tier: tier,
-      attackPower: isWeapon ? rollBase() : 0,
+      attackPower: isWeapon ? roll(range(type.attackFactor)) : 0,
       damageType: DamageType.physical,
-      armorValue: hasBaseArmor(type.slot) ? rollBase() : 0,
+      armorValue: type.hasBaseArmor ? roll(range(1)) : 0,
       statModifiers: modifiers,
     );
   }
 
-  StatModifier generateRandomTestStatModifier(String equipmentId,
-      EquipmentSlot equipmentSlot, CharacterClass characterClass) {
-    final availableStatModifierTypes =
-        StatModifierType.availableStatModifierTypes(
-            equipmentSlot, characterClass);
-    final statModifierType =
-        StatModifierType.pickFromPool(availableStatModifierTypes, Random());
-    final statModifier = StatModifier(
+  // One new modifier for Raise Rarity: from the item's pool for the
+  // class, skipping types it already has while any are left.
+  static StatModifier generateStatModifier(
+      Equipment equipment, CharacterClass characterClass,
+      {Random? random}) {
+    final pool = StatModifierType.availableStatModifierTypes(
+        equipment.type.slot, characterClass);
+    final existing = equipment.statModifiers.map((m) => m.type).toSet();
+    final fresh = pool.where((t) => !existing.contains(t)).toList();
+    return StatModifier(
       id: Uuid().v4(),
-      equipmentId: equipmentId,
-      type: statModifierType,
+      equipmentId: equipment.id,
+      type: StatModifierType.pickFromPool(
+          fresh.isEmpty ? pool : fresh, random ?? Random()),
       location: StatModifierLocation.equipment,
-      tier: 1,
     );
-    return statModifier;
   }
 }
 

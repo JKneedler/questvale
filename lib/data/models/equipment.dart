@@ -53,6 +53,44 @@ enum EquipmentType {
     }
   }
 
+  // Weapon types (vault: Equipment Overview, "Weapon Types", B10): each
+  // class has a high-attack type (~×1.2 of the tier's attack range) and a
+  // lower-attack type (~×0.85) with a second base stat. 1 for non-weapons.
+  double get attackFactor {
+    switch (this) {
+      case EquipmentType.staff:
+      case EquipmentType.twoHandedSword:
+      case EquipmentType.bow:
+        return 1.2;
+      case EquipmentType.wandAndFocus:
+      case EquipmentType.swordAndShield:
+      case EquipmentType.daggers:
+        return 0.85;
+      default:
+        return 1;
+    }
+  }
+
+  // Wand & focus: +5% cooldown reduction at Tier I on the percentage curve
+  // (17.5% at Tier VI), counting toward the 50% cap.
+  double baseCooldownReduction(int tier) =>
+      this == EquipmentType.wandAndFocus ? _percentageCurve(0.05, tier) : 0;
+
+  // Daggers: +5% crit chance at Tier I on the percentage curve.
+  double baseCritChance(int tier) =>
+      this == EquipmentType.daggers ? _percentageCurve(0.05, tier) : 0;
+
+  // Sword & shield carries base Armor (rolled like an armor piece's).
+  bool get hasBaseArmor =>
+      this == EquipmentType.swordAndShield ||
+      (slot != EquipmentSlot.weapon &&
+          slot != EquipmentSlot.neck &&
+          slot != EquipmentSlot.ring);
+
+  // Vault: Tiers, percentage curve Base × (1 + (T − 1) × 0.5).
+  static double _percentageCurve(double base, int tier) =>
+      base * (1 + (tier - 1) * 0.5);
+
   EquipmentSlot get slot {
     switch (this) {
       case EquipmentType.swordAndShield:
@@ -171,15 +209,55 @@ enum EquipmentSlot {
   }
 }
 
-enum MageTier {
-  apprentice,
-  ashen,
-  azure,
-  verdant,
-  solar,
-  ember,
-  amethyst,
-  umbral;
+// Gear names by tier (vault: Tiers — Mage, Warrior and Rogue Equipment).
+// Six tiers; each track names one kind of item. Never saved: an item's
+// name comes from its type, class and tier.
+enum GearNameTrack {
+  mageStaff(['Oak', 'Willow', 'Birch', 'Redwood', 'Crystalvine', 'Worldroot']),
+  mageFocus(['Quartz', 'Jade', 'Garnet', 'Pearl', 'Moonstone', 'Voidstone']),
+  mageRobe(
+      ['Apprentice', 'Ashen', 'Verdant', 'Aether', 'Celestine', 'Voidweave']),
+  warriorMetal(['Bronze', 'Iron', 'Steel', 'Obsidian', 'Mythril', 'Voidsteel']),
+  rogueLeather([
+    'Tanned',
+    'Marshhide',
+    'Wolfhide',
+    'Sharkskin',
+    'Shadowweave',
+    'Voidhide'
+  ]),
+  rogueDaggers(
+      ['Flint', 'Bog Iron', 'Steel', 'Obsidian', 'Wraithsteel', 'Voidsteel']),
+  rogueBow(['Ash', 'Yew', 'Horn', 'Ironwood', 'Wraithbone', 'Voidwood']);
+
+  final List<String> names;
+  const GearNameTrack(this.names);
+
+  String nameAt(int tier) => names[(tier - 1).clamp(0, names.length - 1)];
+
+  // The track an item's name comes from. Armor, amulets and rings take the
+  // class's armor track ("one metal per tier for every Warrior item").
+  static GearNameTrack forItem(EquipmentType type, CharacterClass cls) {
+    switch (type) {
+      case EquipmentType.staff:
+        return GearNameTrack.mageStaff;
+      case EquipmentType.wandAndFocus:
+        return GearNameTrack.mageFocus;
+      case EquipmentType.daggers:
+        return GearNameTrack.rogueDaggers;
+      case EquipmentType.bow:
+        return GearNameTrack.rogueBow;
+      default:
+        switch (cls) {
+          case CharacterClass.mage:
+            return GearNameTrack.mageRobe;
+          case CharacterClass.warrior:
+            return GearNameTrack.warriorMetal;
+          case CharacterClass.rogue:
+            return GearNameTrack.rogueLeather;
+        }
+    }
+  }
 }
 
 class Equipment {
@@ -255,29 +333,37 @@ class Equipment {
     return 'images/equipment/${classItemName != '' ? '$classString-' : ''}$itemName-$tier.png';
   }
 
+  // "Oak Staff", "Quartz Focus", "Bronze Greatsword", "Tanned Cloak".
   String itemName(EquipmentType equipmentType, CharacterClass classType) {
-    if (classType == CharacterClass.mage) {
-      String base = '';
-      if (equipmentType == EquipmentType.wandAndFocus) {
-        base = 'Wand and Focus';
-      } else if (equipmentType == EquipmentType.staff) {
-        base = 'Staff';
-      } else if (equipmentType == EquipmentType.helmet ||
-          equipmentType == EquipmentType.chestplate ||
-          equipmentType == EquipmentType.gloves ||
-          equipmentType == EquipmentType.boots) {
-        base = equipmentType.className(classType);
-      } else if (equipmentType == EquipmentType.amulet) {
-        base = 'Amulet';
-      } else if (equipmentType == EquipmentType.ring) {
-        base = 'Ring';
-      }
-      final tierBaseName = MageTier.values[tier - 1].name;
-      final tierName = tierBaseName.substring(0, 1).toUpperCase() +
-          tierBaseName.substring(1);
-      return '$tierName $base';
-    } else {
-      return equipmentType.name.toLowerCase();
+    final material =
+        GearNameTrack.forItem(equipmentType, classType).nameAt(tier);
+    return '$material ${_baseName(equipmentType, classType)}';
+  }
+
+  static String _baseName(EquipmentType type, CharacterClass cls) {
+    switch (type) {
+      case EquipmentType.staff:
+        return 'Staff';
+      case EquipmentType.wandAndFocus:
+        return 'Focus';
+      case EquipmentType.swordAndShield:
+        return 'Sword';
+      case EquipmentType.twoHandedSword:
+        return 'Greatsword';
+      case EquipmentType.daggers:
+        return 'Daggers';
+      case EquipmentType.bow:
+        return 'Bow';
+      case EquipmentType.amulet:
+        return 'Amulet';
+      case EquipmentType.ring:
+        return 'Ring';
+      case EquipmentType.chestplate:
+        return cls == CharacterClass.warrior ? 'Plate' : type.className(cls);
+      case EquipmentType.helmet:
+      case EquipmentType.gloves:
+      case EquipmentType.boots:
+        return type.className(cls);
     }
   }
 

@@ -112,7 +112,16 @@ class QvEquipmentItem extends StatelessWidget {
                         _ItemChip(label: 'Attack ${e.attackPower}'),
                       if (e.armorValue > 0)
                         _ItemChip(label: 'Armor ${e.armorValue}'),
-                      if (showComparison)
+                      if (e.type.baseCooldownReduction(e.tier) > 0)
+                        _ItemChip(
+                            label:
+                                'Cooldown -${_percent(e.type.baseCooldownReduction(e.tier))}'),
+                      if (e.type.baseCritChance(e.tier) > 0)
+                        _ItemChip(
+                            label:
+                                'Crit +${_percent(e.type.baseCritChance(e.tier))}'),
+                      if (showComparison &&
+                          _ComparisonChip.applies(e, compareTo))
                         _ComparisonChip(item: e, worn: compareTo),
                       if (isEquipped &&
                           (showEquippedTag || changeEquippedColor))
@@ -124,7 +133,7 @@ class QvEquipmentItem extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
-                        modifier.valueString(),
+                        modifier.valueString(e.tier),
                         style: QvType.small.copyWith(color: muted, height: 1.2),
                       ),
                     ),
@@ -136,6 +145,13 @@ class QvEquipmentItem extends StatelessWidget {
       ),
     );
   }
+}
+
+String _percent(double value) {
+  final percent = value * 100;
+  return percent == percent.roundToDouble()
+      ? '${percent.round()}%'
+      : '${percent.toStringAsFixed(1)}%';
 }
 
 /// A short fact about an item, as a small raised pill (it sits inside the
@@ -186,6 +202,14 @@ class _ComparisonChip extends StatelessWidget {
   const _ComparisonChip({required this.item, required this.worn});
 
   static const _better = Color(0xFF4CAF50);
+
+  // Amulets and rings have no headline number, so against a worn one
+  // there's nothing to compare.
+  static bool applies(Equipment item, Equipment? worn) =>
+      worn == null ||
+      worn.id == item.id ||
+      item.attackPower > 0 ||
+      item.armorValue > 0;
 
   @override
   Widget build(BuildContext context) {

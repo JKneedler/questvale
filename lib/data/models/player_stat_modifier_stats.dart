@@ -10,12 +10,10 @@ class PlayerStatModifierStats {
   final double additionalCritChancePercentage;
   final double additionalCritDamagePercentage;
   final double lifeStealPercentage;
-  final double additionalStatusEffectChancePercentage;
   final double additionalStatusEffectDurationMultiplier;
   final double baseArmor;
-  final double additionalHealth;
+  final double maxHealthPercentage;
   final double cooldownReductionPercentage;
-  final double additionalResourceRegen;
   final double additionalFlaskPotencyPercentage;
   final double damageReflectionPercentage;
   final double blockChancePercentage;
@@ -25,6 +23,16 @@ class PlayerStatModifierStats {
   final double iceResistPercentage;
   final double poisonResistPercentage;
   final double additionalMotePotencyPercentage;
+  final double penetrationPercentage;
+  final double tenacityPercentage;
+  final double eliteBossDamageMultiplier;
+  final double burnDamageMultiplier;
+  final double shieldStrengthMultiplier;
+  final double counterDamageMultiplier;
+  final double lowHealthDamageMultiplier;
+  final double ambushDamageMultiplier;
+  final double venomPotencyMultiplier;
+  final double redirectDamageMultiplier;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -35,12 +43,10 @@ class PlayerStatModifierStats {
     required this.additionalCritChancePercentage,
     required this.additionalCritDamagePercentage,
     required this.lifeStealPercentage,
-    required this.additionalStatusEffectChancePercentage,
     required this.additionalStatusEffectDurationMultiplier,
     required this.baseArmor,
-    required this.additionalHealth,
+    required this.maxHealthPercentage,
     required this.cooldownReductionPercentage,
-    required this.additionalResourceRegen,
     required this.additionalFlaskPotencyPercentage,
     required this.damageReflectionPercentage,
     required this.blockChancePercentage,
@@ -50,6 +56,16 @@ class PlayerStatModifierStats {
     required this.iceResistPercentage,
     required this.poisonResistPercentage,
     required this.additionalMotePotencyPercentage,
+    required this.penetrationPercentage,
+    required this.tenacityPercentage,
+    required this.eliteBossDamageMultiplier,
+    required this.burnDamageMultiplier,
+    required this.shieldStrengthMultiplier,
+    required this.counterDamageMultiplier,
+    required this.lowHealthDamageMultiplier,
+    required this.ambushDamageMultiplier,
+    required this.venomPotencyMultiplier,
+    required this.redirectDamageMultiplier,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -57,12 +73,12 @@ class PlayerStatModifierStats {
   // which tier-value formula prices a given StatModifier's contribution:
   // equipment-sourced ones scale by the item's own tier
   // (equipmentTierValue), passive-sourced ones by the skill's level
-  // (skillTierValue, via the StatModifier's own `tier` field — see
+  // (skillTierValue, via PassiveStatModifier.level — see
   // BasePassiveSkill.statModifiers). passiveModifiers defaults to empty so
   // every existing non-passive call site is unaffected.
   static PlayerStatModifierStats fromStatModifiers(
     List<Equipment> equipments, {
-    List<StatModifier> passiveModifiers = const [],
+    List<PassiveStatModifier> passiveModifiers = const [],
   }) {
     double baseAttackPower = 0;
     double physicalDamageMultiplier = 0;
@@ -72,12 +88,10 @@ class PlayerStatModifierStats {
     double additionalCritChancePercentage = 0;
     double additionalCritDamagePercentage = 0;
     double lifeStealPercentage = 0;
-    double additionalStatusEffectChancePercentage = 0;
     double additionalStatusEffectDurationMultiplier = 0;
     double baseArmor = 0;
-    double additionalHealth = 0;
+    double maxHealthPercentage = 0;
     double cooldownReductionPercentage = 0;
-    double additionalResourceRegen = 0;
     double additionalFlaskPotencyPercentage = 0;
     double damageReflectionPercentage = 0;
     double blockChancePercentage = 0;
@@ -87,6 +101,16 @@ class PlayerStatModifierStats {
     double iceResistPercentage = 0;
     double poisonResistPercentage = 0;
     double additionalMotePotencyPercentage = 0;
+    double penetrationPercentage = 0;
+    double tenacityPercentage = 0;
+    double eliteBossDamageMultiplier = 0;
+    double burnDamageMultiplier = 0;
+    double shieldStrengthMultiplier = 0;
+    double counterDamageMultiplier = 0;
+    double lowHealthDamageMultiplier = 0;
+    double ambushDamageMultiplier = 0;
+    double venomPotencyMultiplier = 0;
+    double redirectDamageMultiplier = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs skillTierValue)
@@ -118,9 +142,6 @@ class PlayerStatModifierStats {
         case StatModifierType.lifeSteal:
           lifeStealPercentage += value;
           break;
-        case StatModifierType.statusEffectChance:
-          additionalStatusEffectChancePercentage += value;
-          break;
         case StatModifierType.statusEffectDuration:
           additionalStatusEffectDurationMultiplier += value;
           break;
@@ -128,13 +149,10 @@ class PlayerStatModifierStats {
           baseArmor += value;
           break;
         case StatModifierType.health:
-          additionalHealth += value;
+          maxHealthPercentage += value;
           break;
         case StatModifierType.cooldown:
           cooldownReductionPercentage += value;
-          break;
-        case StatModifierType.resourceRegen:
-          additionalResourceRegen += value;
           break;
         case StatModifierType.flaskPotency:
           additionalFlaskPotencyPercentage += value;
@@ -163,6 +181,42 @@ class PlayerStatModifierStats {
         case StatModifierType.motePotency:
           additionalMotePotencyPercentage += value;
           break;
+        case StatModifierType.elementalDamage:
+          // Fire & Ice Damage %: adds to both elements (vault: Equipment
+          // Modifiers, the Duelist's line).
+          fireDamageMultiplier += value;
+          iceDamageMultiplier += value;
+          break;
+        case StatModifierType.penetration:
+          penetrationPercentage += value;
+          break;
+        case StatModifierType.tenacity:
+          tenacityPercentage += value;
+          break;
+        case StatModifierType.eliteBossDamage:
+          eliteBossDamageMultiplier += value;
+          break;
+        case StatModifierType.burnDamage:
+          burnDamageMultiplier += value;
+          break;
+        case StatModifierType.shieldStrength:
+          shieldStrengthMultiplier += value;
+          break;
+        case StatModifierType.counterDamage:
+          counterDamageMultiplier += value;
+          break;
+        case StatModifierType.lowHealthDamage:
+          lowHealthDamageMultiplier += value;
+          break;
+        case StatModifierType.ambushDamage:
+          ambushDamageMultiplier += value;
+          break;
+        case StatModifierType.venomPotency:
+          venomPotencyMultiplier += value;
+          break;
+        case StatModifierType.redirectDamage:
+          redirectDamageMultiplier += value;
+          break;
       }
     }
 
@@ -171,14 +225,18 @@ class PlayerStatModifierStats {
       // these never reached combat before; only modifiers did.
       baseAttackPower += equipment.attackPower;
       baseArmor += equipment.armorValue;
+      // A weapon type's second base stat (wand & focus, daggers).
+      cooldownReductionPercentage +=
+          equipment.type.baseCooldownReduction(equipment.tier);
+      additionalCritChancePercentage +=
+          equipment.type.baseCritChance(equipment.tier);
       for (var statModifier in equipment.statModifiers) {
         accumulate(statModifier.type,
             statModifier.type.equipmentTierValue(equipment.tier));
       }
     }
-    for (var statModifier in passiveModifiers) {
-      accumulate(
-          statModifier.type, statModifier.type.skillTierValue(statModifier.tier));
+    for (var passive in passiveModifiers) {
+      accumulate(passive.type, passive.value);
     }
 
     return PlayerStatModifierStats(
@@ -190,14 +248,11 @@ class PlayerStatModifierStats {
       additionalCritChancePercentage: additionalCritChancePercentage,
       additionalCritDamagePercentage: additionalCritDamagePercentage,
       lifeStealPercentage: lifeStealPercentage,
-      additionalStatusEffectChancePercentage:
-          additionalStatusEffectChancePercentage,
       additionalStatusEffectDurationMultiplier:
           additionalStatusEffectDurationMultiplier,
       baseArmor: baseArmor,
-      additionalHealth: additionalHealth,
+      maxHealthPercentage: maxHealthPercentage,
       cooldownReductionPercentage: cooldownReductionPercentage,
-      additionalResourceRegen: additionalResourceRegen,
       additionalFlaskPotencyPercentage: additionalFlaskPotencyPercentage,
       damageReflectionPercentage: damageReflectionPercentage,
       blockChancePercentage: blockChancePercentage,
@@ -207,6 +262,16 @@ class PlayerStatModifierStats {
       iceResistPercentage: iceResistPercentage,
       poisonResistPercentage: poisonResistPercentage,
       additionalMotePotencyPercentage: additionalMotePotencyPercentage,
+      penetrationPercentage: penetrationPercentage,
+      tenacityPercentage: tenacityPercentage,
+      eliteBossDamageMultiplier: eliteBossDamageMultiplier,
+      burnDamageMultiplier: burnDamageMultiplier,
+      shieldStrengthMultiplier: shieldStrengthMultiplier,
+      counterDamageMultiplier: counterDamageMultiplier,
+      lowHealthDamageMultiplier: lowHealthDamageMultiplier,
+      ambushDamageMultiplier: ambushDamageMultiplier,
+      venomPotencyMultiplier: venomPotencyMultiplier,
+      redirectDamageMultiplier: redirectDamageMultiplier,
     );
   }
 }
