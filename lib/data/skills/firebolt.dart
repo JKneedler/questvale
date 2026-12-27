@@ -86,6 +86,7 @@ class Firebolt extends BaseActiveSkill {
       encounterId: context.encounterId,
       tickDamage: tickDamage,
       applicationDuration: burnDuration,
+      durationMultiplier: playerCombatStats.statusDurationMultiplier,
     );
   }
 }

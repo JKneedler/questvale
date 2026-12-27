@@ -139,7 +139,8 @@ class CombatService {
     characterRepository = CharacterRepository(db: db);
     enemyRepository = EnemyRepository(db: db);
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
-    statusEffectService = StatusEffectService(db: db);
+    statusEffectService =
+        StatusEffectService(db: db, enemyDataFor: enemyDataFor);
   }
 
   // The single orchestration point for a skill cast (see the vault's Skill
@@ -273,7 +274,9 @@ class CombatService {
   // the attacker's [damageReduction] (step 0, already pooled and capped),
   // the target's Armor (Physical) or resist % (elemental) less Penetration
   // and the skill's [armorPiercing], Freeze, and rounding with a minimum
-  // of 1. [enemyData] null means no defenses.
+  // of 1. [resistWeakness] / [armorSunder] are the target's Weakness for
+  // this hit's type (resist points, or the Armor fraction for Physical),
+  // taken off before Penetration. [enemyData] null means no defenses.
   //
   // Pure — no DB, no dice (the crit roll is passed in) — so it's unit
   // testable on its own (see combat_service_test.dart).
@@ -287,6 +290,8 @@ class CombatService {
     double damageReduction = 0,
     Iterable<double> extraDamageLines = const [],
     double armorPiercing = 0,
+    double resistWeakness = 0,
+    double armorSunder = 0,
   }) {
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     return DamageFormula.outgoingHit(
@@ -297,8 +302,11 @@ class CombatService {
       damageType: damageType,
       isCrit: isCrit,
       critMultiplier: playerCombatStats.critDamage,
-      targetArmor: (enemyData?.armor ?? 0).toDouble(),
-      targetResist: enemyData?.resistFor(damageType) ?? 0,
+      targetArmor: StatusEffectService.effectiveArmor(
+          (enemyData?.armor ?? 0).toDouble(), armorSunder),
+      targetResist: StatusEffectService.effectiveResist(
+          enemyData?.resistFor(damageType) ?? 0, resistWeakness,
+          isPlayer: false),
       zoneTier: zoneTier,
       targetFrozen: targetFrozen,
       damageReduction: damageReduction,
@@ -322,6 +330,7 @@ class CombatService {
     bool targetFrozen = false,
     double damageReduction = 0,
     Iterable<double> extraDamageLines = const [],
+    Map<DamageType, double> weaknesses = const {},
   }) =>
       [
         for (final part in parts)
@@ -331,7 +340,11 @@ class CombatService {
               isCrit: isCrit,
               targetFrozen: targetFrozen,
               damageReduction: damageReduction,
-              extraDamageLines: extraDamageLines),
+              extraDamageLines: extraDamageLines,
+              resistWeakness: weaknesses[
+                      playerCombatStats.damageTypeFor(part.damageType)] ??
+                  0,
+              armorSunder: weaknesses[DamageType.physical] ?? 0),
       ];
 
   // The clamp-against-current-HP/did-this-kill-it math, factored out as a
@@ -370,18 +383,23 @@ class CombatService {
   // [critChanceBonus] is a per-target bonus such as Exposed's; [isCrit]
   // forces the roll's outcome (a hybrid cast's shared roll, an ambush on
   // an Exposed target). [extraDamageLines] add into the +% damage pool;
-  // [armorPiercing] is the skill's own.
+  // [armorPiercing] is the skill's own. An Exposed target adds +25% to the
+  // crit chance, and an [isAmbush] hit on one always crits (B10).
   Future<DamageResult> applyDamage(
     DamageData damageData,
     PlayerCombatStats playerCombatStats,
     String enemyId, {
     double critChanceBonus = 0,
     bool? isCrit,
+    bool isAmbush = false,
     Iterable<double> extraDamageLines = const [],
     double armorPiercing = 0,
   }) async {
-    final crit = isCrit ?? rollCrit(playerCombatStats, bonus: critChanceBonus);
+    final crit = isCrit ??
+        await rollCritOn(enemyId, playerCombatStats,
+            bonus: critChanceBonus, isAmbush: isAmbush);
     final enemy = await enemyRepository.getEnemyById(enemyId);
+    final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     final damage = computeHitDamage(
       damageData,
       playerCombatStats,
@@ -392,6 +410,10 @@ class CombatService {
       damageReduction: await _casterDamageReduction(enemyId),
       extraDamageLines: extraDamageLines,
       armorPiercing: armorPiercing,
+      resistWeakness:
+          await statusEffectService.weaknessAmount(enemyId, damageType),
+      armorSunder: await statusEffectService.weaknessAmount(
+          enemyId, DamageType.physical),
     );
     return _landOnEnemy(damage, enemy, playerCombatStats,
         source: DamageSource.cast, isCrit: crit);
@@ -408,7 +430,8 @@ class CombatService {
     bool? isCrit,
     Iterable<double> extraDamageLines = const [],
   }) async {
-    final crit = isCrit ?? rollCrit(playerCombatStats, bonus: critChanceBonus);
+    final crit = isCrit ??
+        await rollCritOn(enemyId, playerCombatStats, bonus: critChanceBonus);
     final results = <DamageResult>[];
     for (final part in parts) {
       final result = await applyDamage(part, playerCombatStats, enemyId,
@@ -438,8 +461,16 @@ class CombatService {
     final damage = DamageFormula.landHit(
       raw,
       damageType,
-      targetArmor: ignoreArmor ? 0 : (enemyData?.armor ?? 0).toDouble(),
-      targetResist: enemyData?.resistFor(damageType) ?? 0,
+      targetArmor: ignoreArmor
+          ? 0
+          : StatusEffectService.effectiveArmor(
+              (enemyData?.armor ?? 0).toDouble(),
+              await statusEffectService.weaknessAmount(
+                  enemyId, DamageType.physical)),
+      targetResist: StatusEffectService.effectiveResist(
+          enemyData?.resistFor(damageType) ?? 0,
+          await statusEffectService.weaknessAmount(enemyId, damageType),
+          isPlayer: false),
       zoneTier: zoneTier,
       targetFrozen: await statusEffectService.isFrozen(enemyId),
       armorPenetration: playerCombatStats.penetration,
@@ -453,6 +484,20 @@ class CombatService {
   // 100%.
   bool rollCrit(PlayerCombatStats playerCombatStats, {double bonus = 0}) =>
       random.nextDouble() < playerCombatStats.critChanceWith(bonus: bonus);
+
+  // Rolls crit for a cast hit on [enemyId], counting Exposed: +25% chance,
+  // and an ambush on an Exposed target always crits (B10).
+  Future<bool> rollCritOn(String enemyId, PlayerCombatStats playerCombatStats,
+      {double bonus = 0, bool isAmbush = false}) async {
+    final exposed = await statusEffectService.isExposed(enemyId);
+    if (exposed && isAmbush) return true;
+    return rollCrit(playerCombatStats,
+        bonus: bonus + exposedCritBonus(exposed: exposed));
+  }
+
+  // Exposed's crit chance bonus. Pure.
+  static double exposedCritBonus({required bool exposed}) =>
+      exposed ? StatusEffectService.exposedCritChanceBonus : 0;
 
   // What shrinks the caster's own hits right now (step 0): effects on the
   // caster and on its target, pooled and capped at 75%.
@@ -518,8 +563,13 @@ class CombatService {
       damageReduction: damageReduction,
       damage: attack.damage,
       damageType: attack.damageType,
-      playerArmor: playerCombatStats.armor,
-      playerResist: playerCombatStats.resistFor(attack.damageType),
+      playerArmor: StatusEffectService.effectiveArmor(
+          playerCombatStats.armor,
+          await statusEffectService.weaknessAmount(
+              character.id, DamageType.physical)),
+      playerResist: playerCombatStats.resistFor(attack.damageType,
+          weakness: await statusEffectService.weaknessAmount(
+              character.id, attack.damageType)),
       zoneTier: zoneTier,
       blocked: random.nextDouble() < playerCombatStats.blockChance,
       reflection: playerCombatStats.damageReflection,

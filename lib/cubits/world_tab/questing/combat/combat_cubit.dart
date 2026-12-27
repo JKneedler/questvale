@@ -87,16 +87,24 @@ class CombatCubit extends Cubit<CombatState> {
     // enemyMove kinds exist so far (see ScheduledTimerKind's doc comment).
     // May just have changed enemy HP (Burn), which the `encounter` fetched
     // above predates — re-fetch after it runs.
-    final burnLifesteal = await statusEffectService.reconcile(
+    final statusResult = await statusEffectService.reconcile(
       encounter: encounter,
       enemyDataFor: combatService.enemyDataFor,
       zoneTier: questZone.tier,
       lifeSteal: playerCombatStats.lifeSteal,
       penetration: playerCombatStats.penetration,
+      characterId: character.id,
+      playerCombatStats: playerCombatStats,
     );
-    if (burnLifesteal > 0) {
-      await combatService.healCharacter(
-          reconciliation.character, burnLifesteal, playerCombatStats.maxHealth);
+    // Enemy DoTs on the player may just have changed HP, so heal and
+    // check for defeat against a fresh read.
+    var reconciledCharacter =
+        await characterRepository.getCharacterById(character.id);
+    if (statusResult.lifestealHeal > 0) {
+      reconciledCharacter = await combatService.healCharacter(
+          reconciledCharacter,
+          statusResult.lifestealHeal,
+          playerCombatStats.maxHealth);
     }
     encounter = await encounterRepository.getEncounterById(encounterId);
     await playerCubit.loadCharacter();
@@ -129,7 +137,7 @@ class CombatCubit extends Cubit<CombatState> {
         state.status != CombatStatus.defeated) {
       if (enemies.every((enemy) => enemy.currentHealth <= 0)) {
         newStatus = CombatStatus.complete;
-      } else if (reconciliation.character.currentHealth <= 0) {
+      } else if (reconciledCharacter.currentHealth <= 0) {
         // Includes a killing blow that landed while the app was closed or
         // the player was on another tab: it's found on the next reload.
         newStatus = CombatStatus.defeated;
@@ -146,9 +154,11 @@ class CombatCubit extends Cubit<CombatState> {
         attackTimers: reconciliation.attackTimersByEnemyId,
         nextAttackDamage: nextAttackDamage,
         skillCooldowns: skillCooldowns,
-        lastEnemyDamageTaken: reconciliation.totalDamageDealt > 0
-            ? reconciliation.totalDamageDealt
-            : null,
+        lastEnemyDamageTaken:
+            reconciliation.totalDamageDealt + statusResult.playerDamageTaken > 0
+                ? reconciliation.totalDamageDealt +
+                    statusResult.playerDamageTaken
+                : null,
       ));
     }
   }

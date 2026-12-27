@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:collection/collection.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/player_stat_modifier_stats.dart';
@@ -130,8 +132,17 @@ class PlayerCombatStats {
       BASE_CRIT_DAMAGE_MULTIPLIER +
       statModifierStats.additionalCritDamagePercentage;
   double get lifeSteal => statModifierStats.lifeStealPercentage;
-  get statusEffectDurationMultiplier =>
-      1 + statModifierStats.additionalStatusEffectDurationMultiplier;
+  // Statuses the player puts on enemies last this much longer (Status
+  // Duration gear, B10). Never self-buffs, markers or Shield.
+  double get statusDurationMultiplier =>
+      1 + max(0.0, statModifierStats.additionalStatusEffectDurationMultiplier);
+  // Enemy statuses on the player last this much shorter (Tenacity, B10),
+  // capped at 75% shorter so gear never makes the player immune.
+  static const tenacityCap = 0.75;
+  double get tenacityMultiplier =>
+      1 - statModifierStats.tenacityPercentage.clamp(0.0, tenacityCap);
+  // Venom Potency %: grows Poison's weakening of enemy attacks.
+  double get venomPotency => statModifierStats.venomPotencyMultiplier;
   double get armor => statModifierStats.baseArmor;
   // The single source of truth for max HP: the class base plus the class's
   // per-level gain for each level past 1 (vault: Level Base Values), raised
@@ -154,14 +165,16 @@ class PlayerCombatStats {
   double get goldGainMultiplier => 1 + statModifierStats.goldGainMultiplier;
   // Resist % per element, clamped to the player's range (−100%..75%;
   // players can't be immune). Physical uses Armor instead, so it's 0.
-  double resistFor(DamageType damageType) {
+  // [weakness] is a Weakness status on the player for that type, in
+  // points, taken off before clamping.
+  double resistFor(DamageType damageType, {double weakness = 0}) {
     final raw = <DamageType, double>{
           DamageType.fire: statModifierStats.fireResistPercentage,
           DamageType.ice: statModifierStats.iceResistPercentage,
           DamageType.poison: statModifierStats.poisonResistPercentage,
         }[damageType] ??
         0;
-    return DamageFormula.clampResist(raw, isPlayer: true);
+    return DamageFormula.clampResist(raw - max(0.0, weakness), isPlayer: true);
   }
 
   // A skill's declared damage type as the element it actually deals —

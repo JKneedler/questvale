@@ -145,14 +145,19 @@ class EnemyAttackSchedulingService {
   // Step 0 of an enemy attack on the player: every damage-reduction source
   // on the attacker and the player, pooled and capped at [cap] (the
   // player's cap: 75%, raised only by Artifacts).
+  // [venomPotency] is the player's Venom Potency %, growing the weakening
+  // of Poison they put on the attacker.
   Future<double> attackDamageReduction({
     required String attackerId,
     required String defenderId,
     required double cap,
+    double venomPotency = 0,
   }) async =>
       DamageFormula.pooledDamageReduction(
           await combatService.statusEffectService.damageReductionSources(
-              attackerId: attackerId, defenderId: defenderId),
+              attackerId: attackerId,
+              defenderId: defenderId,
+              venomPotency: venomPotency),
           cap: cap);
 
   // The number each enemy's nameplate shows for its next attack: the
@@ -179,7 +184,8 @@ class EnemyAttackSchedulingService {
           await attackDamageReduction(
               attackerId: enemy.id,
               defenderId: characterId,
-              cap: playerCombatStats.damageReductionCap));
+              cap: playerCombatStats.damageReductionCap,
+              venomPotency: playerCombatStats.venomPotency));
     }
     return figures;
   }
@@ -303,7 +309,8 @@ class EnemyAttackSchedulingService {
       final damageReduction = await attackDamageReduction(
           attackerId: enemy.id,
           defenderId: currentCharacter.id,
-          cap: playerCombatStats.damageReductionCap);
+          cap: playerCombatStats.damageReductionCap,
+          venomPotency: playerCombatStats.venomPotency);
       final damageResult = await combatService.applyEnemyAttackDamage(
           attack, currentCharacter, playerCombatStats,
           zoneTier: zoneTier, damageReduction: damageReduction);

@@ -1,10 +1,15 @@
 import 'dart:math';
 
+import 'package:collection/collection.dart';
+
+import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
+import 'package:questvale/data/models/player_combat_stats.dart';
+import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/status_effect_repository.dart';
@@ -22,6 +27,17 @@ class BurnMergeResult {
   final int stacks;
 
   const BurnMergeResult({required this.remainingMs, required this.stacks});
+}
+
+// What StatusEffectService.reconcile did: the lifesteal the player's own
+// DoT ticks earned (for the caller to heal), and the HP the player lost to
+// enemy DoTs ticking on them.
+class StatusReconcileResult {
+  final int lifestealHeal;
+  final int playerDamageTaken;
+
+  const StatusReconcileResult(
+      {this.lifestealHeal = 0, this.playerDamageTaken = 0});
 }
 
 // Result of resolving incoming damage against a shield — see
@@ -61,14 +77,27 @@ class StatusEffectService {
   // Slow's rate multiplier — vault: "flat 50%, regardless of source or
   // tier". Same reasoning as burnTickInterval above.
   static const slowRateMultiplier = 0.5;
+  // Poison and Burn share a tick cadence (vault: Status Effects, Poison).
+  static const poisonTickInterval = Duration(minutes: 30);
+  // Poison weakens its holder's attacks −2% per stack (draft), into the
+  // damage-reduction pool (B10).
+  static const poisonReductionPerStack = 0.02;
+  // Exposed: +25% crit chance on the player's cast hits (draft, B10).
+  static const exposedCritChanceBonus = 0.25;
 
   final Database db;
+  // The zone data for an enemy, so applying a DoT can check immunity
+  // (100% resist to its type blocks it). Null outside a quest: no
+  // defenses.
+  final EnemyData? Function(Enemy enemy)? enemyDataFor;
   late EnemyRepository enemyRepository;
+  late CharacterRepository characterRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
   late StatusEffectRepository statusEffectRepository;
 
-  StatusEffectService({required this.db}) {
+  StatusEffectService({required this.db, this.enemyDataFor}) {
     enemyRepository = EnemyRepository(db: db);
+    characterRepository = CharacterRepository(db: db);
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
     statusEffectRepository = StatusEffectRepository(db: db);
   }
@@ -123,14 +152,39 @@ class StatusEffectService {
     required int remainingMs,
     required DateTime now,
     required String id,
+  }) =>
+      buildDotTimer(
+        effectType: StatusEffectType.burn,
+        targetId: targetId,
+        encounterId: encounterId,
+        remainingMs: remainingMs,
+        now: now,
+        id: id,
+      );
+
+  // The tick interval of a ticking effect (both DoTs tick every 30 min).
+  static Duration tickIntervalFor(StatusEffectType effectType) =>
+      effectType == StatusEffectType.poison
+          ? poisonTickInterval
+          : burnTickInterval;
+
+  // The recurring tick timer for any stacking DoT (Burn, Poison). Pure.
+  static ScheduledTimer buildDotTimer({
+    required StatusEffectType effectType,
+    required String targetId,
+    required String encounterId,
+    required int remainingMs,
+    required DateTime now,
+    required String id,
   }) {
-    final msUntilNextTick = min(burnTickInterval.inMilliseconds, remainingMs);
+    final msUntilNextTick =
+        min(tickIntervalFor(effectType).inMilliseconds, remainingMs);
     return ScheduledTimer(
       id: id,
-      ownerId: timerOwnerId(targetId, StatusEffectType.burn),
+      ownerId: timerOwnerId(targetId, effectType),
       encounterId: encounterId,
       kind: ScheduledTimerKind.statusEffectTick,
-      payload: StatusEffectType.burn.name,
+      payload: effectType.name,
       remainingWorkMs: remainingMs,
       segmentStartedAt: now,
       currentRate: 1.0,
@@ -151,6 +205,58 @@ class StatusEffectService {
       remainingShield: shieldMagnitude - absorbed,
       remainingDamage: incomingDamage - absorbed,
     );
+  }
+
+  // How much Poison weakens its holder's attacks: −2% per stack, grown by
+  // the applier's Venom Potency % (B10). Goes into the damage-reduction
+  // pool, which caps the total. Pure.
+  static double poisonDamageReduction(int stacks, {double venomPotency = 0}) =>
+      max(0, stacks) * poisonReductionPerStack * (1 + max(0.0, venomPotency));
+
+  // A resist after Weakness: lowered by [weakness] points, then clamped to
+  // the holder's range (−100%..75% for players, ..100% for enemies). Pure.
+  static double effectiveResist(double baseResist, double weakness,
+          {required bool isPlayer}) =>
+      DamageFormula.clampResist(baseResist - max(0.0, weakness),
+          isPlayer: isPlayer);
+
+  // Armor after the Physical Weakness (Sunder): lowered by a %, floored at
+  // 0 (B10). Pure.
+  static double effectiveArmor(double armor, double sunder) =>
+      max(0, armor * (1 - sunder.clamp(0.0, 1.0)));
+
+  // Only immunity blocks a status (B10): a target at 100% resist to a
+  // DoT's type can't be given it. Below that the DoT always lands. Pure.
+  static bool blocksDot(double effectiveResist) => effectiveResist >= 1.0;
+
+  // Weakness: one per type, strongest wins (B10). An equal or stronger new
+  // application replaces the old one (amount and duration); a weaker one
+  // does nothing. Pure.
+  static bool weaknessReplaces(
+          {required double? existingAmount, required double newAmount}) =>
+      existingAmount == null || newAmount >= existingAmount;
+
+  // Exposed: one per target, the longest duration wins (B10). Pure.
+  static int exposedRemainingMs(
+          {required int existingRemainingMs, required int newDurationMs}) =>
+      max(existingRemainingMs, newDurationMs);
+
+  // A status's duration after Status Duration (on enemies) or Tenacity (on
+  // the player): [multiplier] from PlayerCombatStats.statusDurationMultiplier
+  // or .tenacityMultiplier. Shield is never touched. Pure.
+  static Duration scaledDuration(
+      Duration base, StatusEffectType effectType, double multiplier) {
+    if (!effectType.durationGearApplies) return base;
+    return Duration(
+        milliseconds: (base.inMilliseconds * max(0.0, multiplier)).round());
+  }
+
+  // The rate the strongest active rate modifier sets (B10: the single
+  // strongest applies, Freeze overrides Slow). Pure.
+  static double strongestRate({required bool frozen, required bool slowed}) {
+    if (frozen) return 0;
+    if (slowed) return slowRateMultiplier;
+    return 1.0;
   }
 
   // One-shot expiry timer for a non-ticking effect (Slow, Shield so far).
@@ -177,23 +283,89 @@ class StatusEffectService {
     );
   }
 
-  // Firebolt's reference case (see the ticket) — rolls a Burn application
-  // onto `targetId`, merging into whatever's already banked per the
-  // vault's weighted-merge rule. `tickDamage` is the caster's
-  // already-resolved flat per-stack-per-tick damage — a snapshot of the
-  // caster's attack power at cast time (see Firebolt.execute), not
-  // re-derived here or at tick time.
-  Future<void> applyBurn({
+  // Firebolt's reference case — rolls a Burn application onto `targetId`,
+  // merging into whatever's already banked per the vault's weighted-merge
+  // rule. `tickDamage` is the caster's already-resolved flat
+  // per-stack-per-tick damage (steps 1–3, snapshotted at cast time). Returns
+  // false when the target is immune to Fire (B10) and nothing landed.
+  Future<bool> applyBurn({
     required String targetId,
     required String encounterId,
     required int tickDamage,
     required Duration applicationDuration,
+    int stacks = 1,
+    int? stackCap,
+    double durationMultiplier = 1.0,
+    bool targetIsPlayer = false,
+    DateTime? now,
+  }) =>
+      applyDot(
+        effectType: StatusEffectType.burn,
+        targetId: targetId,
+        encounterId: encounterId,
+        tickDamage: tickDamage,
+        applicationDuration: applicationDuration,
+        stacks: stacks,
+        stackCap: stackCap,
+        durationMultiplier: durationMultiplier,
+        targetIsPlayer: targetIsPlayer,
+        now: now,
+      );
+
+  // Poison (B9/B10): built exactly like Burn — weighted merge, 30-minute
+  // ticks, cap 10 (15 with Pandemic, via [stackCap]) — and its holder's
+  // attacks are weakened −2% per stack (see damageReductionSources).
+  // Enemies can Poison the player too ([targetIsPlayer]); it's symmetric.
+  // Returns false when the target is immune to Poison.
+  Future<bool> applyPoison({
+    required String targetId,
+    required String encounterId,
+    required int tickDamage,
+    required Duration applicationDuration,
+    int stacks = 1,
+    int? stackCap,
+    double durationMultiplier = 1.0,
+    bool targetIsPlayer = false,
+    DateTime? now,
+  }) =>
+      applyDot(
+        effectType: StatusEffectType.poison,
+        targetId: targetId,
+        encounterId: encounterId,
+        tickDamage: tickDamage,
+        applicationDuration: applicationDuration,
+        stacks: stacks,
+        stackCap: stackCap,
+        durationMultiplier: durationMultiplier,
+        targetIsPlayer: targetIsPlayer,
+        now: now,
+      );
+
+  // Any stacking DoT: checks immunity (an enemy at 100% resist to the
+  // DoT's type, after Weakness, can't be given it — B10; players are never
+  // immune through resist), scales the duration ([durationMultiplier]:
+  // Status Duration on enemies, Tenacity on the player), then
+  // weighted-merges [stacks] into the existing instance.
+  Future<bool> applyDot({
+    required StatusEffectType effectType,
+    required String targetId,
+    required String encounterId,
+    required int tickDamage,
+    required Duration applicationDuration,
+    int stacks = 1,
+    int? stackCap,
+    double durationMultiplier = 1.0,
+    bool targetIsPlayer = false,
     DateTime? now,
   }) async {
+    assert(effectType.ticks, '$effectType is not a DoT');
+    if (!targetIsPlayer && await isImmuneToDot(targetId, effectType)) {
+      return false;
+    }
     final at = now ?? DateTime.now();
-    final existingInstance = await statusEffectRepository.getInstance(
-        targetId, StatusEffectType.burn);
-    final ownerId = timerOwnerId(targetId, StatusEffectType.burn);
+    final existingInstance =
+        await statusEffectRepository.getInstance(targetId, effectType);
+    final ownerId = timerOwnerId(targetId, effectType);
     final existingTimer = await scheduledTimerRepository.getTimerForOwner(
         ownerId, ScheduledTimerKind.statusEffectTick);
 
@@ -210,19 +382,22 @@ class StatusEffectService {
     final merged = mergeBurnApplication(
       oldRemainingMs: oldRemainingMs,
       oldStacks: existingInstance?.stacks ?? 0,
-      applicationDurationMs: applicationDuration.inMilliseconds,
-      newStacks: 1,
-      stackCap: StatusEffectType.burn.stackCap,
+      applicationDurationMs:
+          scaledDuration(applicationDuration, effectType, durationMultiplier)
+              .inMilliseconds,
+      newStacks: stacks,
+      stackCap: stackCap ?? effectType.stackCap,
     );
 
     await statusEffectRepository.upsertInstance(StatusEffectInstance(
       ownerId: targetId,
-      effectType: StatusEffectType.burn,
+      effectType: effectType,
       stacks: merged.stacks,
       magnitude: tickDamage.toDouble(),
     ));
 
-    final timer = buildBurnTimer(
+    final timer = buildDotTimer(
+      effectType: effectType,
       targetId: targetId,
       encounterId: encounterId,
       remainingMs: merged.remainingMs,
@@ -234,7 +409,127 @@ class StatusEffectService {
     } else {
       await scheduledTimerRepository.insertTimer(timer);
     }
+    return true;
   }
+
+  // Typed Weakness (B10): lowers [damageType]'s resist by [amount] points
+  // (Fire, Poison; floor −100%), or Armor by [amount] as a fraction
+  // (Physical — Sunder; floor 0). One per type, strongest wins: an equal
+  // or stronger application replaces the old one's amount and duration, a
+  // weaker one does nothing. Returns whether it landed. There's no Ice
+  // form; asking for one returns false.
+  Future<bool> applyWeakness({
+    required String targetId,
+    required String encounterId,
+    required DamageType damageType,
+    required double amount,
+    required Duration duration,
+    double durationMultiplier = 1.0,
+    DateTime? now,
+  }) async {
+    final effectType = StatusEffectType.weaknessFor(damageType);
+    if (effectType == null || amount <= 0) return false;
+    final existing =
+        await statusEffectRepository.getInstance(targetId, effectType);
+    if (!weaknessReplaces(
+        existingAmount: existing?.magnitude, newAmount: amount)) {
+      return false;
+    }
+    await statusEffectRepository.upsertInstance(StatusEffectInstance(
+      ownerId: targetId,
+      effectType: effectType,
+      stacks: 1,
+      magnitude: amount,
+    ));
+    await _armExpiry(targetId, effectType, encounterId,
+        scaledDuration(duration, effectType, durationMultiplier), now);
+    return true;
+  }
+
+  // Exposed (B10): the player's cast hits on the target get +25% crit
+  // chance, and an ambush on it always crits. One per target; reapplying
+  // keeps the longer of what's left and the new duration.
+  Future<void> applyExposed({
+    required String targetId,
+    required String encounterId,
+    required Duration duration,
+    double durationMultiplier = 1.0,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final effectType = StatusEffectType.exposed;
+    final existingTimer = await scheduledTimerRepository.getTimerForOwner(
+        timerOwnerId(targetId, effectType),
+        ScheduledTimerKind.statusEffectExpiry);
+    final remainingMs = exposedRemainingMs(
+      existingRemainingMs: existingTimer?.remainingAt(at).inMilliseconds ?? 0,
+      newDurationMs: scaledDuration(duration, effectType, durationMultiplier)
+          .inMilliseconds,
+    );
+    await statusEffectRepository.upsertInstance(StatusEffectInstance(
+      ownerId: targetId,
+      effectType: effectType,
+      stacks: 1,
+      magnitude: exposedCritChanceBonus,
+    ));
+    await _armExpiry(targetId, effectType, encounterId,
+        Duration(milliseconds: remainingMs), at);
+  }
+
+  // Arms (or re-arms, keeping the row id) the one-shot expiry timer for a
+  // non-ticking effect.
+  Future<void> _armExpiry(String targetId, StatusEffectType effectType,
+      String encounterId, Duration duration, DateTime? now) async {
+    final existingTimer = await scheduledTimerRepository.getTimerForOwner(
+        timerOwnerId(targetId, effectType),
+        ScheduledTimerKind.statusEffectExpiry);
+    final timer = buildExpiryTimer(
+      targetId: targetId,
+      effectType: effectType,
+      encounterId: encounterId,
+      durationMs: duration.inMilliseconds,
+      now: now ?? DateTime.now(),
+      id: existingTimer?.id ?? const Uuid().v4(),
+    );
+    if (existingTimer != null) {
+      await scheduledTimerRepository.updateTimer(timer);
+    } else {
+      await scheduledTimerRepository.insertTimer(timer);
+    }
+  }
+
+  // Whether an enemy can't be given [dotType]: its resist to the DoT's
+  // damage type, after Weakness, is 100%.
+  Future<bool> isImmuneToDot(String enemyId, StatusEffectType dotType) async {
+    final damageType = dotType.damageType;
+    if (damageType == null || enemyDataFor == null) return false;
+    final enemy = await enemyRepository.getEnemyById(enemyId);
+    final baseResist = enemyDataFor!(enemy)?.resistFor(damageType) ?? 0;
+    return blocksDot(effectiveResist(
+        baseResist, await weaknessAmount(enemyId, damageType),
+        isPlayer: false));
+  }
+
+  // The Weakness on [targetId] against [damageType]: resist points for
+  // Fire/Poison, the Armor fraction for Physical; 0 if none.
+  Future<double> weaknessAmount(String targetId, DamageType damageType) async {
+    final effectType = StatusEffectType.weaknessFor(damageType);
+    if (effectType == null) return 0;
+    return (await statusEffectRepository.getInstance(targetId, effectType))
+            ?.magnitude ??
+        0;
+  }
+
+  Future<bool> isExposed(String targetId) async =>
+      await statusEffectRepository.getInstance(
+          targetId, StatusEffectType.exposed) !=
+      null;
+
+  Future<int> poisonStacks(String targetId) async =>
+      (await statusEffectRepository.getInstance(
+              targetId, StatusEffectType.poison))
+          ?.stacks ??
+      0;
 
   // Frost Shard's reference case (see the ticket) — applies Slow to
   // `targetId`, halving the consumption rate of its `affectedTimerKind`
@@ -248,9 +543,12 @@ class StatusEffectService {
     required String encounterId,
     required ScheduledTimerKind affectedTimerKind,
     required Duration duration,
+    double durationMultiplier = 1.0,
     DateTime? now,
   }) async {
     final at = now ?? DateTime.now();
+    duration =
+        scaledDuration(duration, StatusEffectType.slow, durationMultiplier);
     final ownerId = timerOwnerId(targetId, StatusEffectType.slow);
     final existingTimer = await scheduledTimerRepository.getTimerForOwner(
         ownerId, ScheduledTimerKind.statusEffectExpiry);
@@ -276,8 +574,17 @@ class StatusEffectService {
       await scheduledTimerRepository.insertTimer(timer);
     }
 
-    await _setRate(targetId, affectedTimerKind, slowRateMultiplier, at);
+    await _setRate(
+        targetId, affectedTimerKind, await _strongestRateFor(targetId), at);
   }
+
+  // The rate the target's strongest active rate modifier sets right now.
+  Future<double> _strongestRateFor(String targetId) async => strongestRate(
+        frozen: await isFrozen(targetId),
+        slowed: await statusEffectRepository.getInstance(
+                targetId, StatusEffectType.slow) !=
+            null,
+      );
 
   // Frost Armor's (and Hoarfrost Burst's shield half's) reference case for
   // the Skill System Foundations ticket's subtask 4 — grants `targetId`
@@ -407,23 +714,32 @@ class StatusEffectService {
   // moves, applied here so a week-long absence doesn't return a stack of
   // catch-up Burn damage all at once.
   //
-  // Each Burn tick runs the outgoing hit's steps 4–6 when it lands (B6):
-  // the target's resist % at that moment, Freeze, then rounding.
-  // [enemyDataFor] supplies the target's defenses (none if null) and
-  // [zoneTier] the Armor constant, [penetration] the player's gear
-  // Penetration (read live at each tick, like the target's defenses).
-  // Returns the lifesteal the player's
-  // ticks earned ([lifeSteal] × the HP each tick removed, each rounded
-  // with no minimum) for the caller to heal, clamped to max HP.
-  Future<int> reconcile({
+  // Each DoT tick (Burn, Poison) runs the hit's steps 4–6 when it lands
+  // (B6): the target's resist % (after Weakness) or Armor (after Sunder)
+  // at that moment, Freeze, then rounding. Ticks aren't shrunk by the
+  // damage-reduction pool: their size was fixed at application.
+  //
+  // Enemy targets: [enemyDataFor] supplies defenses (falls back to the
+  // service's own; none if both are null), [zoneTier] the Armor constant,
+  // [penetration] the player's gear Penetration (read live), and
+  // [lifeSteal] heals off each tick (self-firing damage).
+  //
+  // The player as target ([characterId], an enemy's DoT): the tick goes
+  // through [playerCombatStats]'s Armor and resist (after Weakness on the
+  // player), then the shield, then HP. Without [playerCombatStats] the
+  // player has no defenses.
+  Future<StatusReconcileResult> reconcile({
     required Encounter encounter,
     EnemyData? Function(Enemy enemy)? enemyDataFor,
     int zoneTier = 1,
     double lifeSteal = 0,
     double penetration = 0,
+    String? characterId,
+    PlayerCombatStats? playerCombatStats,
     DateTime? now,
   }) async {
     var lifestealHeal = 0;
+    var playerDamageTaken = 0;
     final at = now ?? DateTime.now();
     var timers =
         (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
@@ -438,8 +754,16 @@ class StatusEffectService {
       timers = timers.where((t) => t.id != due.id).toList();
 
       if (due.kind == ScheduledTimerKind.statusEffectTick) {
+        final targetId = targetIdFromTimerOwnerId(due.ownerId);
+        if (characterId != null && targetId == characterId) {
+          playerDamageTaken += await _resolvePlayerTick(due, at,
+              characterId: characterId,
+              playerCombatStats: playerCombatStats,
+              zoneTier: zoneTier);
+          continue;
+        }
         final damageDone = await _resolveTick(due, at,
-            enemyDataFor: enemyDataFor,
+            enemyDataFor: enemyDataFor ?? this.enemyDataFor,
             zoneTier: zoneTier,
             penetration: penetration);
         lifestealHeal += DamageFormula.lifestealFor(damageDone, lifeSteal,
@@ -448,7 +772,8 @@ class StatusEffectService {
         await _resolveExpiry(due, at);
       }
     }
-    return lifestealHeal;
+    return StatusReconcileResult(
+        lifestealHeal: lifestealHeal, playerDamageTaken: playerDamageTaken);
   }
 
   // Every step-0 damage-reduction source for a hit from [attackerId] on
@@ -456,13 +781,20 @@ class StatusEffectService {
   // effects on the attacker that shrink its hits, and effects on the
   // defender that shrink hits it takes. The caller adds them into one
   // pool and caps it (DamageFormula.pooledDamageReduction). Each entry is
-  // a fraction (0.2 = 20% less). No status shrinks hits yet; Poison adds
-  // −2% per stack, and class self-buffs add theirs.
+  // a fraction (0.2 = 20% less). Today: Poison on the attacker, −2% per
+  // stack, grown by [venomPotency] (the Rogue's Venom Potency %, for
+  // Poison the player put on an enemy; 0 when an enemy Poisoned the
+  // player). Class self-buffs on the defender add theirs (C7/C10/C11).
   Future<List<double>> damageReductionSources({
     required String attackerId,
     required String defenderId,
-  }) async =>
-      const [];
+    double venomPotency = 0,
+  }) async {
+    final stacks = await poisonStacks(attackerId);
+    return [
+      if (stacks > 0) poisonDamageReduction(stacks, venomPotency: venomPotency),
+    ];
+  }
 
   // Whether [targetId] is Frozen right now (takes 25% less damage). Nothing
   // applies Freeze yet; the check is here so hits honour it once it does.
@@ -471,7 +803,55 @@ class StatusEffectService {
           targetId, StatusEffectType.freeze) !=
       null;
 
-  // Returns the HP the tick removed (0 if it didn't land).
+  // The effect a tick timer drives, or null for a stale/unknown payload.
+  static StatusEffectType? _dotFor(ScheduledTimer due) =>
+      StatusEffectType.values
+          .where((t) => t.ticks && t.name == due.payload)
+          .firstOrNull;
+
+  // Drops a tick timer whose effect is gone; true if it did.
+  Future<StatusEffectInstance?> _liveDotInstance(
+      ScheduledTimer due, StatusEffectType? effectType) async {
+    if (effectType == null) {
+      // An unrecognized payload means stale data from a removed effect
+      // type; drop it rather than looping on it forever.
+      await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
+      return null;
+    }
+    final instance = await statusEffectRepository.getInstance(
+        targetIdFromTimerOwnerId(due.ownerId), effectType);
+    if (instance == null) {
+      // Instance already gone (e.g. the enemy died and was cleaned up by
+      // some other path) — just drop the stale timer.
+      await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
+    }
+    return instance;
+  }
+
+  // Re-arms the tick timer for the next tick, or ends the DoT when its
+  // duration is used up or its holder died.
+  Future<void> _afterTick(ScheduledTimer due, StatusEffectType effectType,
+      DateTime at, bool holderDied) async {
+    final targetId = targetIdFromTimerOwnerId(due.ownerId);
+    final remainingAfterTick =
+        due.remainingWorkMs - tickIntervalFor(effectType).inMilliseconds;
+    if (holderDied || remainingAfterTick <= 0) {
+      await statusEffectRepository.deleteInstance(targetId, effectType);
+      await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
+      return;
+    }
+    await scheduledTimerRepository.updateTimer(buildDotTimer(
+      effectType: effectType,
+      targetId: targetId,
+      encounterId: due.encounterId,
+      remainingMs: remainingAfterTick,
+      now: at,
+      id: due.id,
+    ));
+  }
+
+  // A DoT tick on an enemy. Returns the HP the tick removed (0 if it
+  // didn't land).
   Future<int> _resolveTick(
     ScheduledTimer due,
     DateTime at, {
@@ -479,37 +859,27 @@ class StatusEffectService {
     int zoneTier = 1,
     double penetration = 0,
   }) async {
-    if (due.payload != StatusEffectType.burn.name) {
-      // No other tick-based effect exists yet — an unrecognized payload
-      // means stale data from a removed effect type; drop it rather than
-      // looping on it forever.
-      await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
-      return 0;
-    }
-
-    final targetId = targetIdFromTimerOwnerId(due.ownerId);
-    final instance = await statusEffectRepository.getInstance(
-        targetId, StatusEffectType.burn);
-    if (instance == null) {
-      // Instance already gone (e.g. the enemy died and was cleaned up by
-      // some other path) — just drop the stale timer.
-      await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
-      return 0;
-    }
+    final effectType = _dotFor(due);
+    final instance = await _liveDotInstance(due, effectType);
+    if (instance == null) return 0;
 
     // The tick that just fired always deals its damage first — "all
     // stacks deplete together when the duration runs out" (vault) means
     // the final tick still lands, it just isn't followed by another one.
     // The per-tick amount was fixed at application (steps 1–3, never a
     // crit); steps 4–6 run now, against the target's current defenses.
+    final targetId = instance.ownerId;
     final enemy = await enemyRepository.getEnemyById(targetId);
     final enemyData = enemyDataFor?.call(enemy);
-    final damageType = StatusEffectType.burn.damageType!;
+    final damageType = effectType!.damageType!;
     final tickDamage = DamageFormula.landHit(
       instance.magnitude * instance.stacks,
       damageType,
-      targetArmor: (enemyData?.armor ?? 0).toDouble(),
-      targetResist: enemyData?.resistFor(damageType) ?? 0,
+      targetArmor: effectiveArmor((enemyData?.armor ?? 0).toDouble(),
+          await weaknessAmount(targetId, DamageType.physical)),
+      targetResist: effectiveResist(enemyData?.resistFor(damageType) ?? 0,
+          await weaknessAmount(targetId, damageType),
+          isPlayer: false),
       zoneTier: zoneTier,
       targetFrozen: await isFrozen(targetId),
       armorPenetration: penetration,
@@ -517,25 +887,48 @@ class StatusEffectService {
     );
     final resolved = CombatService.resolveDamageAgainstEnemy(tickDamage, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
-
-    final remainingAfterTick =
-        due.remainingWorkMs - burnTickInterval.inMilliseconds;
-    if (resolved.result.didKill || remainingAfterTick <= 0) {
-      await statusEffectRepository.deleteInstance(
-          targetId, StatusEffectType.burn);
-      await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
-      return resolved.result.damageDone;
-    }
-
-    final rearmed = buildBurnTimer(
-      targetId: targetId,
-      encounterId: due.encounterId,
-      remainingMs: remainingAfterTick,
-      now: at,
-      id: due.id,
-    );
-    await scheduledTimerRepository.updateTimer(rearmed);
+    await _afterTick(due, effectType, at, resolved.result.didKill);
     return resolved.result.damageDone;
+  }
+
+  // An enemy's DoT ticking on the player (B10: enemies may Burn and
+  // Poison the player). Runs steps 4–6 against the player's defenses,
+  // then the shield, then HP. Returns the HP lost.
+  Future<int> _resolvePlayerTick(
+    ScheduledTimer due,
+    DateTime at, {
+    required String characterId,
+    PlayerCombatStats? playerCombatStats,
+    int zoneTier = 1,
+  }) async {
+    final effectType = _dotFor(due);
+    final instance = await _liveDotInstance(due, effectType);
+    if (instance == null) return 0;
+    final damageType = effectType!.damageType!;
+    final stats = playerCombatStats;
+    final tickDamage = DamageFormula.landHit(
+      instance.magnitude * instance.stacks,
+      damageType,
+      targetArmor: effectiveArmor(stats?.armor ?? 0,
+          await weaknessAmount(characterId, DamageType.physical)),
+      targetResist: stats == null
+          ? 0
+          : stats.resistFor(damageType,
+              weakness: await weaknessAmount(characterId, damageType)),
+      zoneTier: zoneTier,
+      targetFrozen: false,
+    );
+    final throughShield = await absorbDamage(characterId, tickDamage);
+    final Character character =
+        await characterRepository.getCharacterById(characterId);
+    final newHealth = max(0, character.currentHealth - throughShield);
+    final lost = character.currentHealth - newHealth;
+    if (lost > 0) {
+      await characterRepository
+          .updateCharacter(character.copyWith(currentHealth: newHealth));
+    }
+    await _afterTick(due, effectType, at, newHealth <= 0);
+    return lost;
   }
 
   Future<void> _resolveExpiry(ScheduledTimer due, DateTime at) async {
@@ -544,15 +937,15 @@ class StatusEffectService {
         (t) => t.name == due.payload,
         orElse: () => StatusEffectType.slow);
 
-    if (effectType == StatusEffectType.slow) {
-      // Revert to full speed — only one rate modifier exists this pass, so
-      // there's no "strongest remaining modifier" comparison to make yet
-      // (see the vault's Rate-Modifier Stacking section — that's a Freeze
-      // concern, and Freeze isn't built this pass).
-      await _setRate(targetId, ScheduledTimerKind.enemyMove, 1.0, at);
-    }
-
     await statusEffectRepository.deleteInstance(targetId, effectType);
     await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
+
+    if (effectType == StatusEffectType.slow ||
+        effectType == StatusEffectType.freeze) {
+      // Back to whatever the strongest remaining modifier sets (B10:
+      // Freeze overrides Slow), or full speed if none is left.
+      await _setRate(targetId, ScheduledTimerKind.enemyMove,
+          await _strongestRateFor(targetId), at);
+    }
   }
 }
