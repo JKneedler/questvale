@@ -471,6 +471,7 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.challengerMark:
       return challengerMarkColor;
     case CombatMarkerType.deadline:
+    case CombatMarkerType.rallied:
       return RAGE_COLOR;
     default:
       return null;

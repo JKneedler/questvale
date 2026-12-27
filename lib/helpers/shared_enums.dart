@@ -234,7 +234,14 @@ enum StatusEffectType {
   frenzy,
   // Aegis Rebound (Earthshaker's Mastery): the Shield regrows. Magnitude =
   // HP per whole hour, stacks = hours already paid (vault: 6h).
-  aegisRebound;
+  aegisRebound,
+  // Unbreakable (Tier 5 stance): retaliation strikes back for the whole
+  // raw hit, and the Shield regrows (magnitude = HP per hour, stacks =
+  // hours paid; 12h).
+  unbreakable,
+  // Rallying Banner (Call to Arms' Mastery): every enemy that hits you is
+  // left Open twice.
+  rallyingBanner;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -254,7 +261,9 @@ enum StatusEffectType {
       this == StatusEffectType.frenziedRampage ||
       this == StatusEffectType.battleTrance ||
       this == StatusEffectType.frenzy ||
-      this == StatusEffectType.aegisRebound;
+      this == StatusEffectType.aegisRebound ||
+      this == StatusEffectType.unbreakable ||
+      this == StatusEffectType.rallyingBanner;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -357,6 +366,8 @@ enum StatusEffectType {
         StatusEffectType.battleTrance: 'Battle Trance',
         StatusEffectType.frenzy: 'Frenzy',
         StatusEffectType.aegisRebound: 'Aegis Rebound',
+        StatusEffectType.unbreakable: 'Unbreakable',
+        StatusEffectType.rallyingBanner: 'Rallying Banner',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -387,5 +398,7 @@ enum StatusEffectType {
         StatusEffectType.battleTrance: null,
         StatusEffectType.frenzy: null,
         StatusEffectType.aegisRebound: null,
+        StatusEffectType.unbreakable: null,
+        StatusEffectType.rallyingBanner: null,
       }[this];
 }

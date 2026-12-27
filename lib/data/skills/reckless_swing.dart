@@ -51,7 +51,7 @@ class RecklessSwing extends BaseActiveSkill {
         encounterId: context.encounterId,
         magnitude: shield,
         duration: guardDuration,
-        maxMagnitude: playerCombatStats.maxHealth,
+        maxMagnitude: playerCombatStats.shieldCap,
       );
     }
   }

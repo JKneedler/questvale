@@ -54,6 +54,9 @@ class PlayerStatModifierStats {
   final double frenzyPerStack;
   final double coldFury;
   final double ironcladOpening;
+  final double shieldCapBonus;
+  final double undyingRage;
+  final double masterOfTheField;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -105,6 +108,9 @@ class PlayerStatModifierStats {
     this.frenzyPerStack = 0,
     this.coldFury = 0,
     this.ironcladOpening = 0,
+    this.shieldCapBonus = 0,
+    this.undyingRage = 0,
+    this.masterOfTheField = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -167,6 +173,9 @@ class PlayerStatModifierStats {
     double frenzyPerStack = 0;
     double coldFury = 0;
     double ironcladOpening = 0;
+    double shieldCapBonus = 0;
+    double undyingRage = 0;
+    double masterOfTheField = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -327,6 +336,15 @@ class PlayerStatModifierStats {
         case StatModifierType.ironcladOpening:
           ironcladOpening += value;
           break;
+        case StatModifierType.shieldCapBonus:
+          shieldCapBonus += value;
+          break;
+        case StatModifierType.undyingRage:
+          undyingRage += value;
+          break;
+        case StatModifierType.masterOfTheField:
+          masterOfTheField += value;
+          break;
       }
     }
 
@@ -400,6 +418,9 @@ class PlayerStatModifierStats {
       frenzyPerStack: frenzyPerStack,
       coldFury: coldFury,
       ironcladOpening: ironcladOpening,
+      shieldCapBonus: shieldCapBonus,
+      undyingRage: undyingRage,
+      masterOfTheField: masterOfTheField,
     );
   }
 }

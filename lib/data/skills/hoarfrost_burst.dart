@@ -50,7 +50,7 @@ class HoarfrostBurst extends BaseActiveSkill {
           (data.shieldEffect?.valueAtLevel(level) ?? 0) * motesConsumed,
           playerCombatStats),
       duration: FrostArmor.shieldDuration,
-      maxMagnitude: playerCombatStats.maxHealth,
+      maxMagnitude: playerCombatStats.shieldCap,
     );
 
     // Hoarfrost Aegis (Mastery): a 12h → 24h self-buff (token steps); any

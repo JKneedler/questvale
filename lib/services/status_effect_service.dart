@@ -591,6 +591,7 @@ class StatusEffectService {
   // lasts. Magnitude = HP per hour, stacks = hours already paid.
   static const shieldRegrowths = {
     StatusEffectType.aegisRebound: Duration(hours: 6),
+    StatusEffectType.unbreakable: Duration(hours: 12),
   };
   static const regrownShieldDuration = Duration(hours: 12);
 
@@ -1373,7 +1374,7 @@ class StatusEffectService {
     final at = now ?? Clock.now();
     if (characterId != null && playerCombatStats != null) {
       await regrowShields(characterId,
-          maxShield: playerCombatStats.maxHealth, now: at);
+          maxShield: playerCombatStats.shieldCap, now: at);
     }
     var timers =
         (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
@@ -1720,6 +1721,21 @@ class StatusEffectService {
       // Freeze overrides Slow), or full speed if none is left.
       await _setRate(targetId, ScheduledTimerKind.enemyMove,
           await _strongestRateFor(targetId), at);
+    } else if (effectType.isSelfBuff) {
+      return hooks.onSelfBuffEnded(this,
+          ownerId: targetId,
+          buff: effectType,
+          encounterId: due.encounterId, strike: (enemy, raw) async {
+        if (raw <= 0 || enemy.currentHealth <= 0) return 0;
+        final resolved = await _landSelfFiring(enemy, raw, DamageType.physical,
+            enemyDataFor: enemyDataFor ?? this.enemyDataFor,
+            zoneTier: zoneTier,
+            penetration: 1);
+        if (resolved.result.didKill) {
+          await hooks.onEnemyKilled(this, resolved.updatedEnemy);
+        }
+        return resolved.result.damageDone;
+      });
     }
     return 0;
   }

@@ -45,7 +45,16 @@ enum CombatMarkerType {
   // Warrior (Deadline, Hold the Line's Mastery): this attack was lined up
   // with the others; when it hits it gives +stacks % Rage. Cleared when the
   // enemy attacks.
-  deadline;
+  deadline,
+  // Warrior (Undying Rage, Tier 5 passive), on the player: Unyielding has
+  // saved the Warrior in this fight. Player markers clear with the fight.
+  undyingSpent,
+  // Warrior (Payback, Unbreakable's Mastery), on the player: stacks = the
+  // damage the stance's Shield absorbed so far.
+  payback,
+  // Warrior (Call to Arms, Tier 5): this pulled attack gives double Rage
+  // and leaves a double Opening. Cleared when the enemy attacks.
+  rallied;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -60,7 +69,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.lingeringCold ||
       this == CombatMarkerType.goaded ||
       this == CombatMarkerType.challengerMark ||
-      this == CombatMarkerType.deadline;
+      this == CombatMarkerType.deadline ||
+      this == CombatMarkerType.rallied;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -77,6 +87,7 @@ enum CombatMarkerType {
       case CombatMarkerType.deadline:
         return 100;
       case CombatMarkerType.absoluteZero:
+      case CombatMarkerType.payback:
         return 1 << 30;
       default:
         return 1;
@@ -96,6 +107,9 @@ enum CombatMarkerType {
         CombatMarkerType.relentless: 'Relentless',
         CombatMarkerType.challengerMark: 'Marked',
         CombatMarkerType.deadline: 'Deadline',
+        CombatMarkerType.undyingSpent: 'Undying',
+        CombatMarkerType.payback: 'Payback',
+        CombatMarkerType.rallied: 'Rallied',
       }[this]!;
 }
 

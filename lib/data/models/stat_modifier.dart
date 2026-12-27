@@ -63,7 +63,10 @@ enum StatModifierType {
   smolderingWrath, // Smoldering Wrath: retaliation +% at a full Rage bar
   frenzyPerStack, // Frenzy: +% damage per Frenzy stack
   coldFury, // Cold Fury: counter bonus +% at a full Rage bar
-  ironcladOpening; // Ironclad Opening: 1 = owned (Blocked/absorbed → 2 Openings)
+  ironcladOpening, // Ironclad Opening: 1 = owned (Blocked/absorbed → 2 Openings)
+  shieldCapBonus, // Living Fortress: Shield cap +% of max HP
+  undyingRage, // Undying Rage: 1 = Unyielding once per fight
+  masterOfTheField; // Master of the Field: 1 = Openings stack
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -249,6 +252,9 @@ enum StatModifierType {
       case frenzyPerStack:
       case coldFury:
       case ironcladOpening:
+      case shieldCapBonus:
+      case undyingRage:
+      case masterOfTheField:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -404,6 +410,12 @@ enum StatModifierType {
         return 'Counter Bonus at Full Rage';
       case StatModifierType.ironcladOpening:
         return 'Ironclad Opening';
+      case StatModifierType.shieldCapBonus:
+        return 'Shield Cap';
+      case StatModifierType.undyingRage:
+        return 'Undying Rage';
+      case StatModifierType.masterOfTheField:
+        return 'Master of the Field';
     }
   }
 

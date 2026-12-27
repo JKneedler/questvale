@@ -34,7 +34,9 @@ enum DevStatus {
   warCry,
   retaliate,
   // Frenzy (Tier 4 passive): stacks 1–5 at the Lv5 +5% each.
-  frenzy;
+  frenzy,
+  // Unbreakable (Tier 5 stance): strength = Shield HP regrown per hour.
+  unbreakable;
 
   String get label {
     switch (this) {
@@ -62,6 +64,8 @@ enum DevStatus {
         return 'Retaliate';
       case DevStatus.frenzy:
         return 'Frenzy';
+      case DevStatus.unbreakable:
+        return 'Unbreakable';
     }
   }
 
@@ -91,6 +95,8 @@ enum DevStatus {
         return StatusEffectType.retaliate;
       case DevStatus.frenzy:
         return StatusEffectType.frenzy;
+      case DevStatus.unbreakable:
+        return StatusEffectType.unbreakable;
     }
   }
 
@@ -126,6 +132,7 @@ enum DevStatus {
       case DevStatus.retaliate:
         return DevStrength.percent;
       case DevStatus.shield:
+      case DevStatus.unbreakable:
         return DevStrength.amount;
       default:
         return DevStrength.none;
@@ -145,6 +152,7 @@ enum DevStatus {
         return const Duration(hours: 8);
       case DevStatus.warCry:
       case DevStatus.retaliate:
+      case DevStatus.unbreakable:
         return const Duration(hours: 12);
       case DevStatus.frenzy:
         return const Duration(hours: 6);
@@ -324,6 +332,16 @@ class CombatEditorService {
           buff: status.effectType,
           duration: duration,
           magnitude: request.strength / 100,
+        );
+        break;
+      case DevStatus.unbreakable:
+        await statusEffectService.applySelfBuff(
+          targetId: targetId,
+          encounterId: encounterId,
+          buff: StatusEffectType.unbreakable,
+          duration: duration,
+          stacks: 0,
+          magnitude: request.strength.toDouble(),
         );
         break;
       case DevStatus.frenzy:

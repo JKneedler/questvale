@@ -1334,5 +1334,106 @@
     "effects": [
       { "kind": 3, "baseValue": 1, "valueScaler": 0, "statModifierType": 49 }
     ]
+  },
+  {
+    "id": "warrior-5-unbreakable",
+    "class": 0,
+    "tier": 5,
+    "name": "Unbreakable",
+    "description": "A 12h stance: retaliation strikes back for 100% of each hit, and your Shield regrows x% of max HP every hour.",
+    "iconPath": "images/skills/warrior_unbreakable.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 24,
+    "targetingType": 0,
+    "rage": { "cost": 60 },
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.05,
+        "valueScaler": 0.0125,
+        "statusEffectType": 4
+      }
+    ],
+    "masteryName": "Payback",
+    "masteryDescription": "When the stance ends, 25% of all the damage its Shield absorbed (50% with 3 tokens) hits every enemy, ignoring Armor."
+  },
+  {
+    "id": "warrior-5-deathblow",
+    "class": 0,
+    "tier": 5,
+    "name": "Deathblow",
+    "description": "Needs you below half health. Spend all Rage: deal x% damage per Rage, +10% per Frenzy stack consumed and +1% per 1% of your HP missing. Heals 100% of the damage.",
+    "iconPath": "images/skills/warrior_deathblow.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 5,
+    "cooldown": 24,
+    "targetingType": 1,
+    "gate": 3,
+    "rage": { "all": true, "min": 80 },
+    "effects": [
+      { "kind": 0, "baseValue": 0.06, "valueScaler": 0.01, "damageType": 0 }
+    ],
+    "masteryName": "Death's Door",
+    "masteryDescription": "Cast at or below 10% HP (25% with 3 tokens), Deathblow deals double damage."
+  },
+  {
+    "id": "warrior-5-call_to_arms",
+    "class": 0,
+    "tier": 5,
+    "name": "Call to Arms",
+    "description": "Pull every enemy's next attack to land together in about 5 minutes. Each hit gives double Rage and leaves a double Opening.",
+    "iconPath": "images/skills/warrior_call_to_arms.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 4,
+    "cooldown": 24,
+    "targetingType": 2,
+    "rage": { "cost": 30 },
+    "effects": [
+    ],
+    "masteryName": "Rallying Banner",
+    "masteryDescription": "For 12h after Call to Arms (24h with 3 tokens), every enemy that hits you is left Open twice."
+  },
+  {
+    "id": "warrior-5-living_fortress",
+    "class": 0,
+    "tier": 5,
+    "name": "Living Fortress",
+    "description": "Your Shield can hold up to 150% of max HP.",
+    "iconPath": "images/skills/warrior_living_fortress.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      { "kind": 3, "baseValue": 0.5, "valueScaler": 0, "statModifierType": 50 }
+    ]
+  },
+  {
+    "id": "warrior-5-undying_rage",
+    "class": 0,
+    "tier": 5,
+    "name": "Undying Rage",
+    "description": "Unyielding works once per fight instead of once per quest.",
+    "iconPath": "images/skills/warrior_undying_rage.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      { "kind": 3, "baseValue": 1, "valueScaler": 0, "statModifierType": 51 }
+    ]
+  },
+  {
+    "id": "warrior-5-master_of_the_field",
+    "class": 0,
+    "tier": 5,
+    "name": "Master of the Field",
+    "description": "Openings stack: an enemy that hits you while Open gains another, up to 2 (3 with Ironclad Opening).",
+    "iconPath": "images/skills/warrior_master_of_the_field.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      { "kind": 3, "baseValue": 1, "valueScaler": 0, "statModifierType": 52 }
+    ]
   }
 ]

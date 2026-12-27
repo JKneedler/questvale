@@ -9,6 +9,7 @@ import 'package:questvale/data/skills/brace.dart';
 import 'package:questvale/data/skills/challenge.dart';
 import 'package:questvale/data/skills/retaliate.dart';
 import 'package:questvale/data/skills/slash.dart';
+import 'package:questvale/data/skills/unbreakable.dart';
 import 'package:questvale/data/skills/war_cry.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
@@ -35,6 +36,10 @@ import 'package:questvale/services/status_effect_service.dart';
 // - Tier 4's held-Rage passives: Smoldering Wrath (retaliation), Cold Fury
 //   (the counter bonus), Frenzy (Rage past the cap becomes stacks) and
 //   Ironclad Opening (a Blocked or fully shielded hit leaves 2 Openings).
+// - Tier 5: Unbreakable's full retaliation and Payback, Call to Arms'
+//   Rallied hits (double Rage, double Opening) and Rallying Banner, Undying
+//   Rage (Unyielding once per fight) and Master of the Field (Openings
+//   stack instead of being replaced).
 class WarriorCombatHooks extends ClassCombatHooks {
   final Character character;
   final PlayerCombatStats playerCombatStats;
@@ -82,13 +87,35 @@ class WarriorCombatHooks extends ClassCombatHooks {
   // Every Rage bonus on a direct hit: Hot-Blooded, Brace when the hit
   // lands on its shield and Deadline's synced hits add together; Frenzied
   // Rampage then doubles the lot. Pure.
+  // Call to Arms' Rallied hits double it again.
   static double hitMultiplier(
           {double hotBlooded = 0,
           bool onBracedShield = false,
           double deadline = 0,
-          bool frenzied = false}) =>
+          bool frenzied = false,
+          bool rallied = false}) =>
       (1 + hotBlooded + (onBracedShield ? Brace.rageBonus : 0) + deadline) *
-      (frenzied ? 2 : 1);
+      (frenzied ? 2 : 1) *
+      (rallied ? 2 : 1);
+
+  Future<bool> _rallied(
+          StatusEffectService statuses, String? attackerId) async =>
+      attackerId != null &&
+      await statuses.hasMarker(attackerId, CombatMarkerType.rallied);
+
+  Future<bool> _hasBuff(StatusEffectService statuses, String id,
+          StatusEffectType buff) async =>
+      await statuses.statusEffectRepository.getInstance(id, buff) != null;
+
+  bool get _masterOfTheField =>
+      playerCombatStats.statModifierStats.masterOfTheField > 0;
+
+  // Master of the Field: an attack no longer clears its Opening.
+  @override
+  bool get clearsOpeningsOnAttack => !_masterOfTheField;
+
+  // The most Openings an enemy holds with Master of the Field. Pure.
+  static int openingCap({bool ironclad = false}) => ironclad ? 3 : 2;
 
   // Deadline's Rage bonus on [attackerId]'s hit (0 without the marker) and
   // whether Frenzied Rampage is on.
@@ -116,12 +143,14 @@ class WarriorCombatHooks extends ClassCombatHooks {
     final statuses = combat.statusEffectService;
     final id = event.character.id;
     final braced = await _braced(statuses, id);
+    final rallied = await _rallied(statuses, event.attacker.id);
     final rage = RageService.rageFromHit(event.rawDamage, _baseMaxHealth,
         multiplier: hitMultiplier(
             hotBlooded: _hotBlooded,
             onBracedShield: braced && event.shieldAbsorbed > 0,
             deadline: await _deadline(statuses, event.attacker.id),
-            frenzied: await _frenzied(statuses, id)));
+            frenzied: await _frenzied(statuses, id),
+            rallied: rallied));
     await gainRage(statuses,
         characterId: id,
         encounterId: event.encounterId,
@@ -130,10 +159,21 @@ class WarriorCombatHooks extends ClassCombatHooks {
     // The attacker is left Open until its next attack (reconcile cleared
     // any old Opening as this attack started); Ironclad Opening leaves two
     // when the hit did no harm.
+    // Call to Arms' Rallied hits and Rallying Banner double it; with
+    // Master of the Field the charges add up to its cap.
     if (openingsOn) {
-      await statuses.setMarker(event.attacker.id, CombatMarkerType.open,
-          stacks: openingsLeft(
-              ironclad: _ironclad, fullyStopped: event.fullyStopped));
+      final doubled = rallied ||
+          await _hasBuff(statuses, id, StatusEffectType.rallyingBanner);
+      final left =
+          openingsLeft(ironclad: _ironclad, fullyStopped: event.fullyStopped) *
+              (doubled ? 2 : 1);
+      if (_masterOfTheField) {
+        await statuses.addMarkerStacks(event.attacker.id, CombatMarkerType.open,
+            add: left, maxStacks: openingCap(ironclad: _ironclad));
+      } else {
+        await statuses.setMarker(event.attacker.id, CombatMarkerType.open,
+            stacks: left);
+      }
     }
     await _risingFury(statuses, id);
     await _challengersMark(statuses, event);
@@ -156,11 +196,26 @@ class WarriorCombatHooks extends ClassCombatHooks {
       await strike(event.attacker.id, event.shieldAbsorbed * spikedGuardShare);
     }
     // Retaliate: a share of the raw hit back at the attacker, and with
-    // Wrath a share of that at every other enemy.
+    // Wrath a share of that at every other enemy. Unbreakable's stance
+    // strikes back for the whole raw hit (the larger share wins).
     final retaliate = await statuses.statusEffectRepository
         .getInstance(id, StatusEffectType.retaliate);
+    final unbreakable = await statuses.statusEffectRepository
+        .getInstance(id, StatusEffectType.unbreakable);
+    final share = retaliationShare(
+        retaliate: retaliate?.magnitude ?? 0, unbreakable: unbreakable != null);
+    // Payback (Unbreakable's Mastery) banks what the Shield soaks.
+    if (unbreakable != null &&
+        event.shieldAbsorbed > 0 &&
+        _mastered(Unbreakable.skillId)) {
+      await statuses.addMarkerStacks(id, CombatMarkerType.payback,
+          add: event.shieldAbsorbed);
+    }
+    if (share > 0 && retaliate == null) {
+      await strike(event.attacker.id, event.rawDamage * share);
+    }
     if (retaliate != null) {
-      final raw = event.rawDamage * retaliate.magnitude;
+      final raw = event.rawDamage * share;
       await strike(event.attacker.id, raw);
       final wrath = (_owned(Retaliate.skillId) as Retaliate?)?.wrathShare ?? 0;
       if (wrath > 0) {
@@ -290,13 +345,31 @@ class WarriorCombatHooks extends ClassCombatHooks {
     );
   }
 
+  // The share of a raw hit retaliation sends back: Retaliate's, or all of
+  // it in Unbreakable's stance. Pure.
+  static double retaliationShare(
+          {double retaliate = 0, bool unbreakable = false}) =>
+      unbreakable && Unbreakable.retaliationShare > retaliate
+          ? Unbreakable.retaliationShare
+          : retaliate;
+
   // Unyielding: once per quest, a killing blow leaves the Warrior at 1 HP,
-  // healed by a share of max HP. The flag resets with the Rage bar.
+  // healed by a share of max HP. The flag resets with the Rage bar. With
+  // Undying Rage it's once per fight instead: an undyingSpent marker on the
+  // Warrior, cleared with the fight's other markers.
   @override
   Future<Character?> saveFromDeath(
       StatusEffectService statuses, Character downed) async {
     final heal = playerCombatStats.statModifierStats.unyieldingHeal;
     if (heal <= 0) return null;
+    if (playerCombatStats.statModifierStats.undyingRage > 0) {
+      if (await statuses.hasMarker(downed.id, CombatMarkerType.undyingSpent)) {
+        return null;
+      }
+      await statuses.setMarker(downed.id, CombatMarkerType.undyingSpent);
+      return statuses.characterRepository.updateCharacter(downed.copyWith(
+          currentHealth: unyieldingHealth(playerCombatStats.maxHealth, heal)));
+    }
     final rage = RageService(characterRepository: statuses.characterRepository);
     if ((await rage.rageOf(downed.id)).unyieldingUsed) return null;
     await rage.markUnyieldingUsed(downed.id);
@@ -417,6 +490,36 @@ class WarriorCombatHooks extends ClassCombatHooks {
         frenzyPerStack: _frenzyPerStack);
   }
 
+  // Payback (Unbreakable's Mastery): when the stance ends, a share of all
+  // the damage its Shield absorbed hits every living enemy. Self-firing:
+  // the +% pool, no crit, no Openings, ignores Armor.
+  @override
+  Future<int> onSelfBuffEnded(StatusEffectService statuses,
+      {required String ownerId,
+      required StatusEffectType buff,
+      required String encounterId,
+      required Future<int> Function(Enemy enemy, double raw) strike}) async {
+    if (buff != StatusEffectType.unbreakable) return 0;
+    final banked = await statuses.getMarker(ownerId, CombatMarkerType.payback);
+    await statuses.clearMarker(ownerId, CombatMarkerType.payback);
+    final share =
+        (_owned(Unbreakable.skillId) as Unbreakable?)?.paybackShare ?? 0;
+    if (banked == null || share <= 0) return 0;
+    final raw = banked.stacks *
+        share *
+        DamageFormula.damageBonusMultiplier(playerCombatStats.damageBonusLines(
+            DamageType.physical,
+            source: DamageSource.selfFiring,
+            extraLines: [await statuses.selfBuffDamageBonus(ownerId)]
+                .where((l) => l > 0)));
+    var total = 0;
+    for (final enemy in await statuses.enemyRepository
+        .getEnemiesByEncounterId(encounterId)) {
+      total += await strike(enemy, raw);
+    }
+    return total;
+  }
+
   // Assumes the hit lands on Brace's shield if it's up now.
   @override
   Future<int?> resourcePreviewForAttack(
@@ -431,6 +534,7 @@ class WarriorCombatHooks extends ClassCombatHooks {
             hotBlooded: _hotBlooded,
             onBracedShield: onBraced,
             deadline: await _deadline(statuses, attackerId),
-            frenzied: await _frenzied(statuses, characterId)));
+            frenzied: await _frenzied(statuses, characterId),
+            rallied: await _rallied(statuses, attackerId)));
   }
 }
