@@ -11,7 +11,9 @@
     "apCost": 1,
     "cooldown": 0,
     "targetingType": 1,
-    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }]
+    "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }],
+    "masteryName": "Attuned Bolt",
+    "masteryDescription": "Strikes with the element of your most recently banked mote instead of Physical, so it can set off reactions. Still generates no mote."
   },
   {
     "id": "mage-1-firebolt",
@@ -30,7 +32,9 @@
       { "kind": 2, "baseValue": 0.2, "statusEffectType": 0 }
     ],
     "moteInteraction": 1,
-    "moteElement": 0
+    "moteElement": 0,
+    "masteryName": "Fireburst",
+    "masteryDescription": "Also hits a second enemy for 50% of the damage. The second hit can Burn too."
   },
   {
     "id": "mage-1-frost_shard",
@@ -49,7 +53,9 @@
       { "kind": 2, "baseValue": 0.2, "statusEffectType": 1 }
     ],
     "moteInteraction": 1,
-    "moteElement": 1
+    "moteElement": 1,
+    "masteryName": "Splintering Shard",
+    "masteryDescription": "Hitting a Slowed enemy splinters the ice, Slowing another enemy."
   },
   {
     "id": "mage-1-ember_burst",
@@ -67,7 +73,9 @@
       { "kind": 0, "baseValue": 0.8, "valueScaler": 0.15, "damageType": 1 }
     ],
     "moteInteraction": 2,
-    "moteElement": 0
+    "moteElement": 0,
+    "masteryName": "Wildfire Burst",
+    "masteryDescription": "If it kills its target, half the overkill damage jumps to another enemy."
   },
   {
     "id": "mage-1-hoarfrost_burst",
@@ -86,7 +94,9 @@
       { "kind": 1, "baseValue": 0.1, "valueScaler": 0.02 }
     ],
     "moteInteraction": 2,
-    "moteElement": 1
+    "moteElement": 1,
+    "masteryName": "Hoarfrost Aegis",
+    "masteryDescription": "For 12h after casting, any enemy whose hit lands on your shield is Slowed."
   },
   {
     "id": "mage-1-frost_armor",
@@ -100,7 +110,9 @@
     "apCost": 2,
     "cooldown": 6,
     "targetingType": 0,
-    "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.0625 }]
+    "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.0625 }],
+    "masteryName": "Shatterguard",
+    "masteryDescription": "When your shield breaks, it shatters for Ice damage to every enemy, worth half of Frost Armor's shield."
   },
   {
     "id": "mage-1-kindling_spirit",
@@ -166,7 +178,9 @@
       { "kind": 0, "baseValue": 1.2, "valueScaler": 0.3, "damageType": 1 },
       { "kind": 0, "baseValue": 1.2, "valueScaler": 0.3, "damageType": 2 }
     ],
-    "moteInteraction": 3
+    "moteInteraction": 3,
+    "masteryName": "Seeking Spark",
+    "masteryDescription": "Each part finds an enemy it can react with: the Fire part a charged Slowed or Frozen enemy, the Ice part a charged Burning one."
   },
   {
     "id": "mage-2-flame_surge",
@@ -184,7 +198,9 @@
       { "kind": 0, "baseValue": 0.6, "valueScaler": 0.15, "damageType": 1 }
     ],
     "moteInteraction": 1,
-    "moteElement": 0
+    "moteElement": 0,
+    "masteryName": "Firestorm",
+    "masteryDescription": "An enemy that dies while Burning passes half its Burn stacks to another enemy, even when a tick kills it while you're away."
   },
   {
     "id": "mage-2-kindle",
@@ -207,7 +223,9 @@
       }
     ],
     "moteInteraction": 2,
-    "moteElement": 0
+    "moteElement": 0,
+    "masteryName": "Bonfire",
+    "masteryDescription": "Stacks past Burn's cap of 10 spill onto another enemy instead of being lost."
   },
   {
     "id": "mage-2-ice_spike",
@@ -226,7 +244,9 @@
       { "kind": 4, "baseValue": 3, "valueScaler": 0.5, "statusEffectType": 2 }
     ],
     "moteInteraction": 1,
-    "moteElement": 1
+    "moteElement": 1,
+    "masteryName": "Lingering Cold",
+    "masteryDescription": "An enemy you Freeze hits 50% softer with its first attack after the Freeze ends."
   },
   {
     "id": "mage-2-chilling_wave",
@@ -244,7 +264,9 @@
       { "kind": 0, "baseValue": 0.6, "valueScaler": 0.15, "damageType": 2 }
     ],
     "moteInteraction": 1,
-    "moteElement": 1
+    "moteElement": 1,
+    "masteryName": "Glacial Bulwark",
+    "masteryDescription": "Gain a shield worth 6% of your Max HP for each enemy hit."
   },
   {
     "id": "mage-2-thermal_shock",

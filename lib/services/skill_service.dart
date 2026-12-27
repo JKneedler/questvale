@@ -1,4 +1,5 @@
 import 'package:questvale/data/models/character.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/data/models/character_skill.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -21,6 +22,9 @@ import 'package:questvale/data/skills/ice_spike.dart';
 import 'package:questvale/data/skills/kindle.dart';
 import 'package:questvale/data/skills/kindling_spirit.dart';
 import 'package:questvale/data/skills/thermal_shock.dart';
+import 'package:questvale/data/models/player_combat_stats.dart';
+import 'package:questvale/services/class_combat_hooks.dart';
+import 'package:questvale/services/mage_combat_hooks.dart';
 import 'package:questvale/services/mastery_service.dart';
 
 // Both directions of a registry check between skills.json and a
@@ -207,5 +211,26 @@ class SkillService {
                   level: characterSkill.level)
               .statModifiers(),
     ];
+  }
+
+  // The class's event-driven rules for [character] (see ClassCombatHooks):
+  // the engines call them on hits taken and enemy deaths. Built from the
+  // owned active skills so Mastery effects can check isMastered.
+  ClassCombatHooks combatHooksFor(
+      Character character, PlayerCombatStats playerCombatStats) {
+    switch (character.characterClass) {
+      case CharacterClass.mage:
+        return MageCombatHooks(
+          character: character,
+          playerCombatStats: playerCombatStats,
+          ownedSkills: {
+            for (final skill in character.skills)
+              if (registeredActiveSkillIds.contains(skill.skillId))
+                skill.skillId: ownedSkill(skill),
+          },
+        );
+      default:
+        return ClassCombatHooks.none;
+    }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
@@ -48,11 +49,21 @@ class IceSpike extends BaseActiveSkill {
     final results = await basicEnemyDamage(
         combatService, playerCombatStats, targettedEnemies);
     if (results.isEmpty || results.first.didKill) return;
-    await combatService.statusEffectService.freezeIfSlowed(
+    final froze = await combatService.statusEffectService.freezeIfSlowed(
       targetId: targettedEnemies.first.id,
       encounterId: context.encounterId,
       duration: freezeDuration,
       durationMultiplier: playerCombatStats.statusDurationMultiplier,
     );
+    // Lingering Cold (Mastery): the enemy's first attack after this Freeze
+    // is weakened by 50% → 80% (token steps). Frozen enemies can't attack,
+    // so marking it now weakens exactly that attack.
+    if (froze && isMastered) {
+      await combatService.statusEffectService.setMarker(
+          targettedEnemies.first.id, CombatMarkerType.lingeringCold,
+          stacks: lingeringColdPercent);
+    }
   }
+
+  int get lingeringColdPercent => mastery.tokenStep(50, 80).round();
 }

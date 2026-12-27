@@ -15,23 +15,31 @@ class MageMotes extends Equatable {
   static const characterIdColumnName = 'characterId';
   static const fireMotesColumnName = 'fireMotes';
   static const iceMotesColumnName = 'iceMotes';
+  // MoteElement index of the most recently banked mote, or NULL (v26).
+  static const lastBankedColumnName = 'lastBanked';
 
   static const createTableSQL = '''
     CREATE TABLE $mageMotesTableName(
       $characterIdColumnName VARCHAR PRIMARY KEY,
       $fireMotesColumnName INTEGER NOT NULL DEFAULT 0,
-      $iceMotesColumnName INTEGER NOT NULL DEFAULT 0
+      $iceMotesColumnName INTEGER NOT NULL DEFAULT 0,
+      $lastBankedColumnName INTEGER
     );
   ''';
 
   final String characterId;
   final int fireMotes;
   final int iceMotes;
+  // The element of the most recently banked mote (Attuned Bolt reads it);
+  // null on an empty, fresh bank. Spending doesn't change it; a fizzled
+  // mote wasn't banked, so it doesn't either.
+  final MoteElement? lastBanked;
 
   const MageMotes({
     required this.characterId,
     this.fireMotes = 0,
     this.iceMotes = 0,
+    this.lastBanked,
   });
 
   int get totalMotes => fireMotes + iceMotes;
@@ -65,9 +73,9 @@ class MageMotes extends Equatable {
     if (totalMotes >= cap) return this;
     switch (element) {
       case MoteElement.fire:
-        return copyWith(fireMotes: fireMotes + 1);
+        return copyWith(fireMotes: fireMotes + 1, lastBanked: element);
       case MoteElement.ice:
-        return copyWith(iceMotes: iceMotes + 1);
+        return copyWith(iceMotes: iceMotes + 1, lastBanked: element);
     }
   }
 
@@ -107,26 +115,29 @@ class MageMotes extends Equatable {
       characterIdColumnName: characterId,
       fireMotesColumnName: fireMotes,
       iceMotesColumnName: iceMotes,
+      lastBankedColumnName: lastBanked?.index,
     };
   }
 
   MageMotes copyWith({
     int? fireMotes,
     int? iceMotes,
+    MoteElement? lastBanked,
   }) {
     return MageMotes(
       characterId: characterId,
       fireMotes: fireMotes ?? this.fireMotes,
       iceMotes: iceMotes ?? this.iceMotes,
+      lastBanked: lastBanked ?? this.lastBanked,
     );
   }
 
   @override
-  List<Object?> get props => [characterId, fireMotes, iceMotes];
+  List<Object?> get props => [characterId, fireMotes, iceMotes, lastBanked];
 
   @override
   String toString() =>
-      'MageMotes(characterId: $characterId, fireMotes: $fireMotes, iceMotes: $iceMotes)';
+      'MageMotes(characterId: $characterId, fireMotes: $fireMotes, iceMotes: $iceMotes, lastBanked: $lastBanked)';
 }
 
 class MoteConsumptionResult {

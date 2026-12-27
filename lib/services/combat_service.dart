@@ -15,6 +15,7 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/data/skills/blazing_spirit.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/class_resource_resolver.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/mastery_service.dart';
@@ -152,6 +153,8 @@ class CombatService {
   // and the reactions they set off.
   bool _reactionsOn = false;
   List<ReactionEvent> _reactions = [];
+  // The caster's class hooks for this cast (kills run onEnemyKilled).
+  ClassCombatHooks _hooks = ClassCombatHooks.none;
   late CharacterRepository characterRepository;
   late EnemyRepository enemyRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
@@ -178,6 +181,7 @@ class CombatService {
     required PlayerCombatStats playerCombatStats,
     required List<Enemy> targets,
     required String encounterId,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final skillData = skill.data;
     final apCost = skillData.apCost ?? 0;
@@ -241,12 +245,14 @@ class CombatService {
     _caster = updatedCharacter;
     _reactionsOn = ReactionRules.enabledFor(character);
     _reactions = [];
+    _hooks = hooks;
     // Area skills (and any list of targets) only hit enemies still alive.
     final living = targets.where((e) => e.currentHealth > 0).toList();
     await skill.execute(this, playerCombatStats, living, context);
     _casterId = null;
     _caster = null;
     _reactionsOn = false;
+    _hooks = ClassCombatHooks.none;
     final reactions = _reactions;
     _reactions = [];
     if (_pendingLifestealHeal > 0) {
@@ -717,6 +723,9 @@ class CombatService {
         resolved.result.damageDone, playerCombatStats.lifeSteal,
         source: source);
     _pendingLifestealHeal += heal;
+    if (resolved.result.didKill) {
+      await _hooks.onEnemyKilled(statusEffectService, resolved.updatedEnemy);
+    }
     return DamageResult(
       damageDone: resolved.result.damageDone,
       didKill: resolved.result.didKill,
@@ -769,8 +778,14 @@ class CombatService {
       blocked: random.nextDouble() < playerCombatStats.blockChance,
       reflection: playerCombatStats.damageReflection,
     );
+    final shieldBefore = (await statusEffectService.statusEffectRepository
+                .getInstance(character.id, StatusEffectType.shield))
+            ?.magnitude
+            .round() ??
+        0;
     final mitigatedDamage =
         await statusEffectService.absorbDamage(character.id, hit.toShield);
+    final shieldAbsorbed = hit.toShield - mitigatedDamage;
     final newHealth = (character.currentHealth - mitigatedDamage)
         .clamp(0, playerCombatStats.maxHealth)
         .toInt();
@@ -784,6 +799,8 @@ class CombatService {
       damageDealt: damageDealt,
       blocked: hit.blocked,
       reflectedDamage: hit.reflected,
+      shieldAbsorbed: shieldAbsorbed,
+      shieldBroke: shieldBefore > 0 && shieldAbsorbed >= shieldBefore,
     );
   }
 }
@@ -794,11 +811,17 @@ class EnemyAttackDamageResult {
   final bool blocked;
   // Damage Reflection owed to the attacker (ignores its armor and resist).
   final int reflectedDamage;
+  // How much of the hit the player's shield soaked, and whether that used
+  // the shield up (Hoarfrost Aegis, Shatterguard).
+  final int shieldAbsorbed;
+  final bool shieldBroke;
 
   EnemyAttackDamageResult({
     required this.character,
     required this.damageDealt,
     this.blocked = false,
     this.reflectedDamage = 0,
+    this.shieldAbsorbed = 0,
+    this.shieldBroke = false,
   });
 }

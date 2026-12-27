@@ -76,6 +76,8 @@ class CombatCubit extends Cubit<CombatState> {
       equipments: character.equippedEquipmentList,
       passiveModifiers: playerCubit.skillService.passiveModifiersFor(character),
     );
+    final hooks =
+        playerCubit.skillService.combatHooksFor(character, playerCombatStats);
     final reconciliation = await enemyAttackSchedulingService.reconcile(
       encounter: encounter,
       character: character,
@@ -83,6 +85,7 @@ class CombatCubit extends Cubit<CombatState> {
       enemyDataFor: (enemy) => questZone.enemies
           .firstWhereOrNull((data) => data.id == enemy.enemyDataId),
       zoneTier: questZone.tier,
+      hooks: hooks,
     );
     // Own reconcile pass for Burn ticks/Slow expiry — a separate call
     // rather than one unified dispatcher, since only these two non-
@@ -97,6 +100,7 @@ class CombatCubit extends Cubit<CombatState> {
       penetration: playerCombatStats.penetration,
       characterId: character.id,
       playerCombatStats: playerCombatStats,
+      hooks: hooks,
     );
     // Enemy DoTs on the player may just have changed HP, so heal and
     // check for defeat against a fresh read.
@@ -271,6 +275,10 @@ class CombatCubit extends Cubit<CombatState> {
         playerCombatStats: playerCombatStats,
         targets: targettedEnemies,
         encounterId: encounterId,
+        hooks: context
+            .read<PlayerCubit>()
+            .skillService
+            .combatHooksFor(character, playerCombatStats),
       );
       if (!result.wasCast) {
         print('Skill cast blocked: ${result.blockReason}');

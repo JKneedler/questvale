@@ -17,7 +17,12 @@ enum CombatMarkerType {
   // the enemy can't be Frozen again.
   thawed,
   // Rogue: ripens up to 8, burst by a Rogue hit.
-  dormantToxin;
+  dormantToxin,
+  // Mage (Ice Spike's Mastery, Lingering Cold; appended by C10): set when
+  // the Mastered Ice Spike Freezes an enemy, so its first attack after the
+  // Freeze ends is weakened. Stacks hold the weakening in percent (50–80);
+  // cleared when the enemy attacks.
+  lingeringCold;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -27,13 +32,17 @@ enum CombatMarkerType {
   // Cleared whenever the holder makes an attack, however that attack
   // turns out (B10: redirected, missed or forced attacks still count).
   bool get clearedByOwnAttack =>
-      this == CombatMarkerType.staggered || this == CombatMarkerType.thawed;
+      this == CombatMarkerType.staggered ||
+      this == CombatMarkerType.thawed ||
+      this == CombatMarkerType.lingeringCold;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
     switch (this) {
       case CombatMarkerType.dormantToxin:
         return 8;
+      case CombatMarkerType.lingeringCold:
+        return 100;
       default:
         return 1;
     }
@@ -45,6 +54,7 @@ enum CombatMarkerType {
         CombatMarkerType.staggered: 'Staggered',
         CombatMarkerType.thawed: 'Thawed',
         CombatMarkerType.dormantToxin: 'Dormant Toxin',
+        CombatMarkerType.lingeringCold: 'Lingering Cold',
       }[this]!;
 }
 

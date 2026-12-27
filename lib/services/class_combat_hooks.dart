@@ -1,0 +1,59 @@
+import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/services/combat_service.dart';
+import 'package:questvale/services/status_effect_service.dart';
+
+// An enemy's attack has just landed on the player (after Armor/resist,
+// block and the shield).
+class PlayerHitEvent {
+  final Enemy attacker;
+  final Character character;
+  final String encounterId;
+  final int damageTaken;
+  // How much the player's shield soaked, and whether that used it up.
+  final int shieldAbsorbed;
+  final bool shieldBroke;
+
+  const PlayerHitEvent({
+    required this.attacker,
+    required this.character,
+    required this.encounterId,
+    this.damageTaken = 0,
+    this.shieldAbsorbed = 0,
+    this.shieldBroke = false,
+  });
+}
+
+// What a class's reaction to being hit did that the caller must apply.
+class PlayerHitOutcome {
+  // Lifesteal earned by self-firing damage the reaction dealt.
+  final int lifestealHeal;
+  // Whether it changed enemies (damage, kills), so the caller re-reads them.
+  final bool enemiesChanged;
+
+  const PlayerHitOutcome({this.lifestealHeal = 0, this.enemiesChanged = false});
+
+  static const none = PlayerHitOutcome();
+}
+
+// Class rules that fire on combat events rather than on a cast: being hit
+// (Hoarfrost Aegis, Shatterguard; the Warrior's Rage, Openings and
+// retaliation), and an enemy dying from any source (Firestorm; later
+// Cataclysm). Each class supplies its own; the engines (castSkill, the
+// enemy-attack and status reconciles) call them. Built per character by
+// SkillService.combatHooksFor, which knows the owned skills and their
+// Masteries. The defaults do nothing.
+class ClassCombatHooks {
+  const ClassCombatHooks();
+
+  static const none = ClassCombatHooks();
+
+  // [dead] just died — from a cast hit, a DoT tick, reflection or other
+  // self-firing damage. Its statuses are still on it.
+  Future<void> onEnemyKilled(StatusEffectService statuses, Enemy dead) async {}
+
+  // An enemy's attack landed on the player.
+  Future<PlayerHitOutcome> onPlayerHit(
+          CombatService combat, PlayerHitEvent event) async =>
+      PlayerHitOutcome.none;
+}

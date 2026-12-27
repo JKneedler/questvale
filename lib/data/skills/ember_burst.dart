@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
 
 class EmberBurst extends BaseActiveSkill {
@@ -36,7 +39,31 @@ class EmberBurst extends BaseActiveSkill {
       SkillCastContext context) async {
     final multiplier = (data.damageEffect?.valueAtLevel(level) ?? 0) *
         context.moteResult.motesConsumed;
-    await basicEnemyDamage(combatService, playerCombatStats, targettedEnemies,
+    final results = await basicEnemyDamage(
+        combatService, playerCombatStats, targettedEnemies,
         damageMultiplierOverride: multiplier);
+    if (!isMastered || results.isEmpty || !results.first.didKill) return;
+
+    // Wildfire Burst (Mastery): a kill's overkill jumps to another enemy,
+    // 50% → 100% of it (token steps), as self-firing Fire damage that goes
+    // through the new target's resist.
+    final raw =
+        wildfireJump(results.first.overkill, mastery.tokenStep(0.5, 1.0));
+    if (raw <= 0) return;
+    final next = CombatService.pickOtherLiving(
+        await combatService.livingEnemies(context.encounterId),
+        {targettedEnemies.first.id},
+        Random());
+    if (next == null) return;
+    await combatService.applySelfFiringDamage(
+      raw: raw,
+      damageType: DamageType.fire,
+      playerCombatStats: playerCombatStats,
+      enemyId: next.id,
+    );
   }
+
+  // The damage that jumps: [overkill] × [share]. Pure.
+  static double wildfireJump(int overkill, double share) =>
+      overkill <= 0 ? 0 : overkill * share;
 }

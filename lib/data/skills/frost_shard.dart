@@ -46,9 +46,19 @@ class FrostShard extends BaseActiveSkill {
       PlayerCombatStats playerCombatStats,
       List<Enemy> targettedEnemies,
       SkillCastContext context) async {
+    // Splintering Shard (Mastery) reads the Slow the target had before
+    // this hit's own proc.
+    final wasSlowed = isMastered &&
+        targettedEnemies.isNotEmpty &&
+        await combatService.statusEffectService
+            .has(targettedEnemies.first.id, StatusEffectType.slow);
     final damageResults = await basicEnemyDamage(
         combatService, playerCombatStats, targettedEnemies);
     if (targettedEnemies.isEmpty || damageResults.isEmpty) return;
+    if (wasSlowed) {
+      await _splinter(
+          combatService, playerCombatStats, targettedEnemies.first.id, context);
+    }
     if (damageResults.first.didKill) return;
 
     final procChance = data.statusEffectChances
@@ -65,5 +75,30 @@ class FrostShard extends BaseActiveSkill {
       duration: slowDuration,
       durationMultiplier: playerCombatStats.statusDurationMultiplier,
     );
+  }
+
+  // Splintering Shard: hitting a Slowed target Slows 1 → 3 other enemies
+  // (token steps).
+  int get splinterCount => mastery.tokenStep(1, 3).round();
+
+  Future<void> _splinter(
+      CombatService combatService,
+      PlayerCombatStats playerCombatStats,
+      String hitId,
+      SkillCastContext context) async {
+    final exclude = {hitId};
+    final living = await combatService.livingEnemies(context.encounterId);
+    for (var i = 0; i < splinterCount; i++) {
+      final next = CombatService.pickOtherLiving(living, exclude, random);
+      if (next == null) return;
+      exclude.add(next.id);
+      await combatService.statusEffectService.applySlow(
+        targetId: next.id,
+        encounterId: context.encounterId,
+        affectedTimerKind: ScheduledTimerKind.enemyMove,
+        duration: slowDuration,
+        durationMultiplier: playerCombatStats.statusDurationMultiplier,
+      );
+    }
   }
 }

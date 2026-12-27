@@ -2,6 +2,7 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/data/skills/frost_armor.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/combat_service.dart';
 
 class HoarfrostBurst extends BaseActiveSkill {
@@ -51,5 +52,20 @@ class HoarfrostBurst extends BaseActiveSkill {
       duration: FrostArmor.shieldDuration,
       maxMagnitude: playerCombatStats.maxHealth,
     );
+
+    // Hoarfrost Aegis (Mastery): a 12h → 24h self-buff (token steps); any
+    // enemy whose hit lands on your shield meanwhile is Slowed
+    // (MageCombatHooks.onPlayerHit).
+    if (isMastered) {
+      await combatService.statusEffectService.applySelfBuff(
+        targetId: context.caster.id,
+        encounterId: context.encounterId,
+        buff: StatusEffectType.hoarfrostAegis,
+        duration: aegisDuration,
+      );
+    }
   }
+
+  Duration get aegisDuration =>
+      Duration(minutes: (mastery.tokenStep(12, 24) * 60).round());
 }
