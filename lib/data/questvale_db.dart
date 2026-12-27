@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:path/path.dart';
+import 'package:questvale/data/models/app_setting.dart';
 import 'package:questvale/data/models/character_material.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/character_skill.dart';
@@ -25,7 +26,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 27;
+  static const version = 28;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -59,6 +60,7 @@ class QuestvaleDB {
     await db.execute(CombatMarker.createTableSQL);
     await db.execute(CharacterMaterial.createTableSQL);
     await db.execute(EncounterRewardMaterial.createTableSQL);
+    await db.execute(AppSetting.createTableSQL);
   }
 
   static Future<void> upgradeTables(
@@ -271,6 +273,31 @@ class QuestvaleDB {
       // newest lastPlayedAt. The save from before becomes the first and
       // active character; nothing else is touched.
       await migrateMultipleCharacters(db);
+    }
+    if (oldVersion < 28) {
+      // Developer test kit (QUES-33): device settings, and the test
+      // character flag, clock offset and free casting on Characters. Every
+      // existing character stays a real one (isTest 0).
+      await migrateDevTestKit(db);
+    }
+  }
+
+  // Version 28 (QUES-33). Checks first, so running it twice is harmless.
+  static Future<void> migrateDevTestKit(DatabaseExecutor db) async {
+    await db.execute(AppSetting.createTableSQL
+        .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
+    const t = Character.characterTableName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    bool has(String name) => columns.any((c) => c['name'] == name);
+    for (final column in [
+      Character.isTestColumnName,
+      Character.clockOffsetMsColumnName,
+      Character.freeCastingColumnName,
+    ]) {
+      if (!has(column)) {
+        await db.execute(
+            'ALTER TABLE $t ADD COLUMN $column INTEGER NOT NULL DEFAULT 0');
+      }
     }
   }
 

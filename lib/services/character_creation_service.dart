@@ -36,12 +36,17 @@ class CharacterCreationService {
         equipmentRepository = EquipmentRepository(db: db);
 
   // The first rule a new character would break, or null if it can be made.
+  // [existingCount] counts characters of the same kind: real ones against
+  // the 5, or test ones against their own cap when [isTest].
   static CharacterCreationBlock? blockFor({
     required int existingCount,
     required String name,
     required CharacterClass characterClass,
+    bool isTest = false,
   }) {
-    if (existingCount >= maxCharacters) return CharacterCreationBlock.atCap;
+    if (existingCount >= (isTest ? maxTestCharacters : maxCharacters)) {
+      return CharacterCreationBlock.atCap;
+    }
     if (!characterClass.isPlayable || characterClass.starterSkillId == null) {
       return CharacterCreationBlock.classNotReady;
     }
@@ -59,12 +64,14 @@ class CharacterCreationService {
     required String name,
     required CharacterClass characterClass,
     String themeId = DEFAULT_THEME_ID,
+    bool isTest = false,
     DateTime? now,
   }) async {
     final block = blockFor(
-      existingCount: await characterRepository.countCharacters(),
+      existingCount: await characterRepository.countCharacters(test: isTest),
       name: name,
       characterClass: characterClass,
+      isTest: isTest,
     );
     if (block != null) throw CharacterCreationException(block);
 
@@ -112,6 +119,9 @@ class CharacterCreationService {
       {
         Character.createdAtColumnName: at.millisecondsSinceEpoch,
         Character.lastPlayedAtColumnName: at.millisecondsSinceEpoch,
+        // A test character is one from birth (vault: Account Page, "Test
+        // characters"); nothing sets this later.
+        if (isTest) Character.isTestColumnName: 1,
       },
       where: '${Character.idColumnName} = ?',
       whereArgs: [characterId],

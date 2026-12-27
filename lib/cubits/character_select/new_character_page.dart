@@ -11,9 +11,12 @@ import 'package:questvale/widgets/qv_message_toast.dart';
 
 /// The New character page (vault: Character Select): a name, a class
 /// (classes not built yet are dimmed "Not ready yet") and one Primary
-/// Create button pinned at the bottom.
+/// Create button pinned at the bottom. With [isTest] it makes a developer
+/// test character instead (vault: Account Page, "Test characters").
 class NewCharacterPage extends StatefulWidget {
-  const NewCharacterPage({super.key});
+  final bool isTest;
+
+  const NewCharacterPage({super.key, this.isTest = false});
 
   @override
   State<NewCharacterPage> createState() => _NewCharacterPageState();
@@ -33,6 +36,7 @@ class _NewCharacterPageState extends State<NewCharacterPage> {
             name: _name,
             characterClass: _class,
             themeId: context.read<ThemeCubit>().state.theme.id,
+            isTest: widget.isTest,
           );
       // The app's root has already switched to the new character; this
       // page is the only thing left on top of it.
@@ -44,10 +48,12 @@ class _NewCharacterPageState extends State<NewCharacterPage> {
     }
   }
 
-  static String _blockMessage(CharacterCreationBlock block) {
+  String _blockMessage(CharacterCreationBlock block) {
     switch (block) {
       case CharacterCreationBlock.atCap:
-        return '$maxCharacters characters is the most you can have';
+        return widget.isTest
+            ? '$maxTestCharacters test characters is the most you can have'
+            : '$maxCharacters characters is the most you can have';
       case CharacterCreationBlock.emptyName:
         return 'Give your character a name';
       case CharacterCreationBlock.nameTooLong:
@@ -76,9 +82,9 @@ class _NewCharacterPageState extends State<NewCharacterPage> {
       backgroundColor: colorScheme.surface,
       body: Column(
         children: [
-          const QvAppBar(
-            title: 'New character',
-            leading: SizedBox(
+          QvAppBar(
+            title: widget.isTest ? 'New test character' : 'New character',
+            leading: const SizedBox(
               width: 60,
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -98,7 +104,8 @@ class _NewCharacterPageState extends State<NewCharacterPage> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 24),
                     child: QvTextField(
-                      hint: 'e.g. Home, Work',
+                      hint:
+                          widget.isTest ? 'e.g. Test Mage' : 'e.g. Home, Work',
                       onChanged: (value) => setState(() => _name = value),
                       textInputAction: TextInputAction.done,
                     ),

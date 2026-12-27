@@ -19,7 +19,14 @@ class ActiveCharacterState extends Equatable {
     this.characters = const [],
   });
 
-  bool get atCap => characters.length >= maxCharacters;
+  // Test characters sit outside the 5, with their own cap (QUES-33).
+  int get realCount => characters.where((c) => !c.isTest).length;
+  int get testCount => characters.where((c) => c.isTest).length;
+  bool get atCap => realCount >= maxCharacters;
+  bool get atTestCap => testCount >= maxTestCharacters;
+
+  bool get activeIsTest =>
+      characters.any((c) => c.id == characterId && c.isTest);
 
   ActiveCharacterState copyWith({
     ActiveCharacterStatus? status,

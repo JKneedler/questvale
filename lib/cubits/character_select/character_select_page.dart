@@ -41,7 +41,7 @@ class CharacterSelectPage extends StatelessWidget {
                       const SizedBox(height: 10),
                     ],
                     NewCharacterCard(
-                      count: state.characters.length,
+                      count: state.realCount,
                       onTap: state.atCap
                           ? null
                           : () => Navigator.of(context).push(
@@ -111,12 +111,13 @@ class CharacterCard extends StatelessWidget {
                   '${character.characterClass.label} · Level ${character.level}',
                   style: QvType.small.copyWith(color: muted, height: 1.1),
                 ),
-                if (lastPlayed || character.inQuest) ...[
+                if (lastPlayed || character.inQuest || character.isTest) ...[
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
+                      if (character.isTest) const QvInfoChip(label: 'Test'),
                       if (lastPlayed) const QvInfoChip(label: 'Last played'),
                       if (character.inQuest)
                         const QvInfoChip(label: 'In a quest'),

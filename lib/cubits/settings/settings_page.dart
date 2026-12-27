@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
@@ -28,6 +29,8 @@ class SettingsPage extends StatelessWidget {
               playerCubit: context.read<PlayerCubit>(),
               themeCubit: context.read<ThemeCubit>(),
               navCubit: context.read<NavCubit>(),
+              isTestCharacter:
+                  context.read<ActiveCharacterCubit>().state.activeIsTest,
               character: characterDataState.character!),
           child: BlocBuilder<SettingsCubit, SettingsState>(
               builder: (context, settingsState) {

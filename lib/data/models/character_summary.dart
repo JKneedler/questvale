@@ -10,6 +10,8 @@ class CharacterSummary extends Equatable {
   final int level;
   final DateTime? lastPlayedAt;
   final bool inQuest;
+  // A developer test character (QUES-33).
+  final bool isTest;
 
   const CharacterSummary({
     required this.id,
@@ -18,9 +20,10 @@ class CharacterSummary extends Equatable {
     required this.level,
     this.lastPlayedAt,
     this.inQuest = false,
+    this.isTest = false,
   });
 
   @override
   List<Object?> get props =>
-      [id, name, characterClass, level, lastPlayedAt, inQuest];
+      [id, name, characterClass, level, lastPlayedAt, inQuest, isTest];
 }

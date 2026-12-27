@@ -39,6 +39,12 @@ class Character extends Equatable {
   // it. The newest lastPlayedAt is the active character.
   static const createdAtColumnName = 'createdAt';
   static const lastPlayedAtColumnName = 'lastPlayedAt';
+  // Developer test kit (QUES-33). Kept out of the model and toMap on
+  // purpose: they're read and written only through DevRepository, so no
+  // ordinary character update can change them.
+  static const isTestColumnName = 'isTest';
+  static const clockOffsetMsColumnName = 'clockOffsetMs';
+  static const freeCastingColumnName = 'freeCasting';
 
   static const createTableSQL = '''
 		CREATE TABLE ${Character.characterTableName}(
@@ -69,7 +75,10 @@ class Character extends Equatable {
       ${Character.combatStatusCardExpandedColumnName} BOOLEAN NOT NULL DEFAULT 1,
       ${Character.skillPointsColumnName} INTEGER NOT NULL DEFAULT 0,
       ${Character.createdAtColumnName} INTEGER,
-      ${Character.lastPlayedAtColumnName} INTEGER
+      ${Character.lastPlayedAtColumnName} INTEGER,
+      ${Character.isTestColumnName} INTEGER NOT NULL DEFAULT 0,
+      ${Character.clockOffsetMsColumnName} INTEGER NOT NULL DEFAULT 0,
+      ${Character.freeCastingColumnName} INTEGER NOT NULL DEFAULT 0
 		);
 	''';
 

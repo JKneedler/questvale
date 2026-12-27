@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
+import 'package:questvale/cubits/character_select/new_character_page.dart';
+import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
+import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/cubits/todo_tab/todo_form/todo_form_sheet.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/game_icons.dart';
@@ -26,6 +30,9 @@ class AccountView extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<SettingsCubit>();
     final activeTheme = context.watch<ThemeCubit>().state.theme;
+    final developerMode = context.watch<DeveloperModeCubit>().state;
+    final activeState = context.watch<ActiveCharacterCubit>().state;
+    final isTest = activeState.activeIsTest;
 
     void confirm({
       required String title,
@@ -74,6 +81,7 @@ class AccountView extends StatelessWidget {
                   children: [
                     _Row(
                       label: 'Name',
+                      chip: isTest ? 'Test' : null,
                       value: character.name,
                       chevron: true,
                       onTap: () => _showSheet(
@@ -133,168 +141,232 @@ class AccountView extends StatelessWidget {
                   label: 'Statistics',
                   children: [_StatsRows(character: character)],
                 ),
-                _Section(
-                  label: 'Developer',
-                  children: [
-                    _Row(
-                      label: 'Generate 10 loot',
-                      onTap: run(cubit.generateLoot,
-                          (_, __) => 'Added 10 items to your inventory'),
-                    ),
-                    _Row(
-                      label: 'Add 500 gold',
-                      value: '${character.gold} gold',
-                      onTap: run(() => cubit.addGold(500),
-                          (_, after) => 'Now ${after.gold} gold'),
-                    ),
-                    _Row(
-                      label: 'Add 20 Copper Shards',
-                      onTap: () async {
-                        final name = await cubit.addUpgradeMaterials(20);
-                        if (!context.mounted) return;
-                        showMessageToast(
+                // Developer mode (vault: Account Page, "Developer Test
+                // Kit"). On a real character only the way to a test
+                // character shows; the tools change test characters only.
+                if (developerMode && isTest) ...[
+                  _Section(
+                    label: 'Dev · Character',
+                    children: [
+                      _Row(
+                        label: 'Add 500 gold',
+                        value: '${character.gold} gold',
+                        onTap: run(() => cubit.addGold(500),
+                            (_, after) => 'Now ${after.gold} gold'),
+                      ),
+                      _Row(
+                        label: 'Add 20 Copper Shards',
+                        onTap: () async {
+                          final name = await cubit.addUpgradeMaterials(20);
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              name == null
+                                  ? 'No upgrade material'
+                                  : 'Added 20 $name');
+                        },
+                      ),
+                      _Row(
+                        label: 'Add 10 AP',
+                        value: '${character.actionPoints} AP',
+                        onTap: run(() => cubit.addAp(10),
+                            (_, after) => 'Now ${after.actionPoints} AP'),
+                      ),
+                      _Row(
+                        label: 'Reset AP and daily AP to 0',
+                        onTap: run(cubit.resetAp, (_, __) => 'AP reset to 0'),
+                      ),
+                      _Row(
+                        label: 'Level up',
+                        value: 'LVL ${character.level}',
+                        onTap: run(
+                          cubit.levelUp,
+                          (before, after) => after.level > before.level
+                              ? 'Now level ${after.level}'
+                              : 'Level unchanged',
+                        ),
+                      ),
+                      _Row(
+                        label: 'Unlock next skill',
+                        value: '${character.skillPoints} pts',
+                        onTap: run(
+                          cubit.unlockNextSkill,
+                          (before, after) =>
+                              after.skills.length > before.skills.length
+                                  ? 'Skill unlocked'
+                                  : 'Nothing to unlock',
+                        ),
+                      ),
+                      _Row(
+                        label: 'Upgrade first owned skill',
+                        onTap: run(
+                          cubit.upgradeFirstSkill,
+                          (before, after) =>
+                              after.skillPoints < before.skillPoints
+                                  ? 'Skill upgraded'
+                                  : 'Nothing to upgrade',
+                        ),
+                      ),
+                      _Row(
+                        label: 'Add 50 Mastery AP to every skill',
+                        onTap: run(
+                          cubit.addMasteryApToAllSkills,
+                          (before, after) => after.skills.isEmpty
+                              ? 'No skills owned'
+                              : 'Mastery AP added',
+                        ),
+                      ),
+                    ],
+                  ),
+                  _Section(
+                    label: 'Dev · Gear',
+                    children: [
+                      _Row(
+                        label: 'Generate 10 loot',
+                        onTap: run(cubit.generateLoot,
+                            (_, __) => 'Added 10 items to your inventory'),
+                      ),
+                      _Row(
+                        label: 'Delete all equipment',
+                        destructive: true,
+                        onTap: () => confirm(
+                          title: 'Delete all equipment?',
+                          description: 'Unequips and deletes every piece of '
+                              'gear you own, worn or not. This can\'t be '
+                              'undone.',
+                          confirmLabel: 'Delete',
+                          onConfirm: cubit.deleteAllEquipment,
+                        ),
+                      ),
+                    ],
+                  ),
+                  _Section(
+                    label: 'Dev · Quest',
+                    children: [
+                      _Row(
+                        label: 'Defeat all enemies in this fight',
+                        onTap: () async {
+                          final defeated = await cubit.defeatAllEnemies();
+                          if (!context.mounted) return;
+                          showMessageToast(
                             context,
-                            name == null
-                                ? 'No upgrade material'
-                                : 'Added 20 $name');
-                      },
-                    ),
-                    _Row(
-                      label: 'Add 10 AP',
-                      value: '${character.actionPoints} AP',
-                      onTap: run(() => cubit.addAp(10),
-                          (_, after) => 'Now ${after.actionPoints} AP'),
-                    ),
-                    _Row(
-                      label: 'Reset AP and daily AP to 0',
-                      onTap: run(cubit.resetAp, (_, __) => 'AP reset to 0'),
-                    ),
-                    _Row(
-                      label: 'Level up',
-                      value: 'LVL ${character.level}',
-                      onTap: run(
-                        cubit.levelUp,
-                        (before, after) => after.level > before.level
-                            ? 'Now level ${after.level}'
-                            : 'Level unchanged',
+                            defeated == 0
+                                ? 'No fight in progress'
+                                : 'Defeated $defeated '
+                                    '${defeated == 1 ? 'enemy' : 'enemies'}',
+                          );
+                        },
                       ),
-                    ),
-                    _Row(
-                      label: 'Unlock next skill',
-                      value: '${character.skillPoints} pts',
-                      onTap: run(
-                        cubit.unlockNextSkill,
-                        (before, after) =>
-                            after.skills.length > before.skills.length
-                                ? 'Skill unlocked'
-                                : 'Nothing to unlock',
+                      _Row(
+                        label: 'Reset all skill cooldowns',
+                        destructive: true,
+                        onTap: () => confirm(
+                          title: 'Reset skill cooldowns?',
+                          description: 'Clears every skill\'s cooldown so '
+                              'they\'re all ready to cast again immediately. '
+                              'This can\'t be undone.',
+                          confirmLabel: 'Reset',
+                          onConfirm: cubit.resetAllSkillCooldowns,
+                        ),
                       ),
-                    ),
-                    _Row(
-                      label: 'Upgrade first owned skill',
-                      onTap: run(
-                        cubit.upgradeFirstSkill,
-                        (before, after) =>
-                            after.skillPoints < before.skillPoints
-                                ? 'Skill upgraded'
-                                : 'Nothing to upgrade',
+                      _Row(
+                        label: 'Cancel the current quest',
+                        destructive: true,
+                        onTap: () => confirm(
+                          title: 'Cancel the current quest?',
+                          description: 'Ends your active quest and deletes any '
+                              'progress in it. This can\'t be undone.',
+                          confirmLabel: 'Cancel Quest',
+                          onConfirm: cubit.cancelQuest,
+                        ),
                       ),
-                    ),
-                    _Row(
-                      label: 'Add 50 Mastery AP to every skill',
-                      onTap: run(
-                        cubit.addMasteryApToAllSkills,
-                        (before, after) => after.skills.isEmpty
-                            ? 'No skills owned'
-                            : 'Mastery AP added',
+                    ],
+                  ),
+                  _Section(
+                    label: 'Dev · Danger',
+                    children: [
+                      _Row(
+                        label: 'Delete all tasks and habits',
+                        destructive: true,
+                        onTap: () => confirm(
+                          title: 'Delete all tasks?',
+                          description: 'Deletes every task and habit, along '
+                              'with their reminders and tag assignments. Your '
+                              'tags themselves are kept. This can\'t be undone.',
+                          confirmLabel: 'Delete',
+                          onConfirm: cubit.deleteAllTodos,
+                        ),
                       ),
-                    ),
-                    _Row(
-                      label: 'Defeat all enemies in this fight',
-                      onTap: () async {
-                        final defeated = await cubit.defeatAllEnemies();
-                        if (!context.mounted) return;
-                        showMessageToast(
-                          context,
-                          defeated == 0
-                              ? 'No fight in progress'
-                              : 'Defeated $defeated '
-                                  '${defeated == 1 ? 'enemy' : 'enemies'}',
-                        );
-                      },
-                    ),
-                    _Row(
-                      label: 'Reset all skill cooldowns',
-                      destructive: true,
-                      onTap: () => confirm(
-                        title: 'Reset skill cooldowns?',
-                        description: 'Clears every skill\'s cooldown so '
-                            'they\'re all ready to cast again immediately. '
-                            'This can\'t be undone.',
-                        confirmLabel: 'Reset',
-                        onConfirm: cubit.resetAllSkillCooldowns,
+                      _Row(
+                        label: 'Delete all tags',
+                        destructive: true,
+                        onTap: () => confirm(
+                          title: 'Delete all tags?',
+                          description: 'Removes every tag you\'ve created and '
+                              'untags all tasks. This can\'t be undone.',
+                          confirmLabel: 'Delete',
+                          onConfirm: cubit.deleteAllTags,
+                        ),
                       ),
-                    ),
-                    _Row(
-                      label: 'Cancel the current quest',
-                      destructive: true,
-                      onTap: () => confirm(
-                        title: 'Cancel the current quest?',
-                        description: 'Ends your active quest and deletes any '
-                            'progress in it. This can\'t be undone.',
-                        confirmLabel: 'Cancel Quest',
-                        onConfirm: cubit.cancelQuest,
+                      _Row(
+                        label: 'Reset character',
+                        destructive: true,
+                        onTap: () => confirm(
+                          title: 'Reset character?',
+                          description: 'Resets level progress, gold, exp, AP, '
+                              'equipment, and skills back to a fresh start. '
+                              'Your tasks and name are kept. This can\'t be '
+                              'undone.',
+                          confirmLabel: 'Reset',
+                          onConfirm: cubit.resetCharacter,
+                        ),
                       ),
-                    ),
-                    _Row(
-                      label: 'Delete all tasks and habits',
-                      destructive: true,
-                      onTap: () => confirm(
-                        title: 'Delete all tasks?',
-                        description: 'Deletes every task and habit, along '
-                            'with their reminders and tag assignments. Your '
-                            'tags themselves are kept. This can\'t be undone.',
-                        confirmLabel: 'Delete',
-                        onConfirm: cubit.deleteAllTodos,
+                    ],
+                  ),
+                ],
+                if (developerMode)
+                  _Section(
+                    label: 'Developer',
+                    children: [
+                      _Row(
+                        label: 'New test character',
+                        value: '${activeState.testCount} / $maxTestCharacters',
+                        chevron: true,
+                        onTap: () {
+                          if (activeState.atTestCap) {
+                            showMessageToast(
+                                context,
+                                '$maxTestCharacters test characters is the '
+                                'most you can have');
+                            return;
+                          }
+                          Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute(
+                              builder: (_) => BlocProvider.value(
+                                value: context.read<ActiveCharacterCubit>(),
+                                child: const NewCharacterPage(isTest: true),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                    _Row(
-                      label: 'Delete all tags',
-                      destructive: true,
-                      onTap: () => confirm(
-                        title: 'Delete all tags?',
-                        description: 'Removes every tag you\'ve created and '
-                            'untags all tasks. This can\'t be undone.',
-                        confirmLabel: 'Delete',
-                        onConfirm: cubit.deleteAllTags,
+                      if (!isTest)
+                        _Row(
+                          label: 'Switch to a test character',
+                          chevron: true,
+                          onTap: () =>
+                              context.read<ActiveCharacterCubit>().showSelect(),
+                        ),
+                      _Row(
+                        label: 'Turn off developer mode',
+                        onTap: () =>
+                            context.read<DeveloperModeCubit>().turnOff(),
                       ),
-                    ),
-                    _Row(
-                      label: 'Delete all equipment',
-                      destructive: true,
-                      onTap: () => confirm(
-                        title: 'Delete all equipment?',
-                        description: 'Unequips and deletes every piece of '
-                            'gear you own, worn or not. This can\'t be '
-                            'undone.',
-                        confirmLabel: 'Delete',
-                        onConfirm: cubit.deleteAllEquipment,
-                      ),
-                    ),
-                    _Row(
-                      label: 'Reset character',
-                      destructive: true,
-                      onTap: () => confirm(
-                        title: 'Reset character?',
-                        description: 'Resets level progress, gold, exp, AP, '
-                            'equipment, and skills back to a fresh start. '
-                            'Your tasks and name are kept. This can\'t be '
-                            'undone.',
-                        confirmLabel: 'Reset',
-                        onConfirm: cubit.resetCharacter,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
+                const _Section(
+                  label: 'About',
+                  children: [_VersionRow()],
                 ),
               ],
             ),
@@ -375,6 +447,8 @@ class _Row extends StatefulWidget {
   final String label;
   final String? value;
   final Color? swatch;
+  // A small chip before the value (e.g. "Test" on a test character).
+  final String? chip;
   final bool chevron;
   final bool destructive;
   final VoidCallback? onTap;
@@ -383,6 +457,7 @@ class _Row extends StatefulWidget {
     required this.label,
     this.value,
     this.swatch,
+    this.chip,
     this.chevron = false,
     this.destructive = false,
     this.onTap,
@@ -424,6 +499,10 @@ class _RowState extends State<_Row> {
                     ),
                   ),
                 ),
+                if (widget.chip != null) ...[
+                  QvInfoChip(label: widget.chip!),
+                  const SizedBox(width: 8),
+                ],
                 if (widget.swatch != null) ...[
                   Container(width: 10, height: 10, color: widget.swatch),
                   const SizedBox(width: 8),
@@ -440,6 +519,44 @@ class _RowState extends State<_Row> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// About → Version, read from the build. Tapping it
+/// [DeveloperModeCubit.tapsToEnable] times turns developer mode on (vault:
+/// Account Page, "Developer mode").
+class _VersionRow extends StatefulWidget {
+  const _VersionRow();
+
+  @override
+  State<_VersionRow> createState() => _VersionRowState();
+}
+
+class _VersionRowState extends State<_VersionRow> {
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) {
+        setState(() => _version = '${info.version} (${info.buildNumber})');
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Row(
+      label: 'Version',
+      value: _version ?? '',
+      onTap: () async {
+        final turnedOn = await context.read<DeveloperModeCubit>().tapVersion();
+        if (turnedOn && context.mounted) {
+          showMessageToast(context, 'Developer mode on');
+        }
+      },
     );
   }
 }
