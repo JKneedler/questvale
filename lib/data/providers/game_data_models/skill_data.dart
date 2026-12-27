@@ -291,6 +291,21 @@ class SkillData {
       .where((e) => e.kind == SkillEffectKind.statusEffectChance)
       .toList();
 
+  // The element a cast counts as for Cadence: a single-element skill's
+  // damage type, else the mote element it touches. Hybrids and skills with
+  // neither (Arcane Bolt, Frost Armor) return null and leave Cadence alone.
+  MoteElement? get castElement {
+    if (isHybrid) return null;
+    switch (damageEffect?.damageType) {
+      case SkillDamageType.fire:
+        return MoteElement.fire;
+      case SkillDamageType.ice:
+        return MoteElement.ice;
+      default:
+        return moteElement;
+    }
+  }
+
   // The statusMagnitude component for [type], if this skill has one.
   SkillEffectComponent? statusMagnitude(StatusEffectType type) =>
       effects.firstWhereOrNull((e) =>

@@ -5,6 +5,14 @@ import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/arcane_bolt.dart';
+import 'package:questvale/data/skills/burning_veins.dart';
+import 'package:questvale/data/skills/cadence.dart';
+import 'package:questvale/data/skills/combust.dart';
+import 'package:questvale/data/skills/deep_cold.dart';
+import 'package:questvale/data/skills/frostfire_brand.dart';
+import 'package:questvale/data/skills/permafrost.dart';
+import 'package:questvale/data/skills/scorch.dart';
+import 'package:questvale/data/skills/shatter.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/data/skills/base_passive_skill.dart';
 import 'package:questvale/data/skills/blazing_spirit.dart';
@@ -70,6 +78,11 @@ class SkillService {
     'mage-2-kindle',
     'mage-2-ice_spike',
     'mage-2-chilling_wave',
+    'mage-3-scorch',
+    'mage-3-combust',
+    'mage-3-shatter',
+    'mage-3-permafrost',
+    'mage-3-frostfire_brand',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -79,6 +92,9 @@ class SkillService {
     'mage-1-elemental_affinity',
     'mage-2-blazing_spirit',
     'mage-2-crystal_skin',
+    'mage-3-cadence',
+    'mage-3-burning_veins',
+    'mage-3-deep_cold',
   };
 
   SkillService({required this.gameData}) {
@@ -169,6 +185,16 @@ class SkillService {
         return IceSpike(data: skillData, level: level);
       case 'mage-2-chilling_wave':
         return ChillingWave(data: skillData, level: level);
+      case 'mage-3-scorch':
+        return Scorch(data: skillData, level: level);
+      case 'mage-3-combust':
+        return Combust(data: skillData, level: level);
+      case 'mage-3-shatter':
+        return Shatter(data: skillData, level: level);
+      case 'mage-3-permafrost':
+        return Permafrost(data: skillData, level: level);
+      case 'mage-3-frostfire_brand':
+        return FrostfireBrand(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -192,6 +218,12 @@ class SkillService {
         return BlazingSpirit(data: skillData, level: level);
       case 'mage-2-crystal_skin':
         return CrystalSkin(data: skillData, level: level);
+      case 'mage-3-cadence':
+        return Cadence(data: skillData, level: level);
+      case 'mage-3-burning_veins':
+        return BurningVeins(data: skillData, level: level);
+      case 'mage-3-deep_cold':
+        return DeepCold(data: skillData, level: level);
       default:
         throw Exception('Passive skill not found: $id');
     }

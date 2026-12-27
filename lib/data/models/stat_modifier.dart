@@ -45,7 +45,8 @@ enum StatModifierType {
   // Passive-only lines (C10): skills feed them, gear never rolls them (no
   // pool lists them). Appended, so no saved index moves.
   burningEnemyFireDamage, // Blazing Spirit: +% Fire damage per Burning enemy
-  controlledDamageReduction; // Crystal Skin: less damage taken while any enemy is Slowed or Frozen
+  controlledDamageReduction, // Crystal Skin: less damage taken while any enemy is Slowed or Frozen
+  cadenceDamagePerStack; // Cadence: +% damage per alternation stack (max 3)
 
   // What a class can roll in a slot: the vault's "Per-class pools" table
   // (Equipment Modifiers, B10). A modifier only rolls for a class that can
@@ -214,6 +215,7 @@ enum StatModifierType {
         return .1;
       case burningEnemyFireDamage:
       case controlledDamageReduction:
+      case cadenceDamagePerStack:
         return 0; // passive-only, never on gear
       case lowHealthDamage:
         return .05;
@@ -334,6 +336,8 @@ enum StatModifierType {
         return 'Fire Damage per Burning Enemy';
       case StatModifierType.controlledDamageReduction:
         return 'Damage Reduction while an Enemy is Slowed';
+      case StatModifierType.cadenceDamagePerStack:
+        return 'Damage per Cadence Stack';
     }
   }
 

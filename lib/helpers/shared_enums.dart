@@ -162,11 +162,16 @@ enum StatusEffectType {
   // Self-buffs (vault: Status Effects, four kinds — self-buffs are defined
   // per skill). Appended by C10. Hoarfrost Burst's Mastery: an enemy whose
   // hit lands on your shield is Slowed.
-  hoarfrostAegis;
+  hoarfrostAegis,
+  // Cadence (Tier 3 passive): stacks = the alternation streak (0–3),
+  // magnitude = the MoteElement index of the last elemental cast.
+  cadence;
 
   // A temporary state a skill puts on its caster ("your next X does Y").
   // Status Duration and Tenacity never touch these.
-  bool get isSelfBuff => this == StatusEffectType.hoarfrostAegis;
+  bool get isSelfBuff =>
+      this == StatusEffectType.hoarfrostAegis ||
+      this == StatusEffectType.cadence;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -254,6 +259,7 @@ enum StatusEffectType {
         StatusEffectType.weaknessPhysical: 'Sunder',
         StatusEffectType.exposed: 'Exposed',
         StatusEffectType.hoarfrostAegis: 'Hoarfrost Aegis',
+        StatusEffectType.cadence: 'Cadence',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -271,5 +277,6 @@ enum StatusEffectType {
         StatusEffectType.weaknessPhysical: const Color(0xffD4A373),
         StatusEffectType.exposed: null,
         StatusEffectType.hoarfrostAegis: const Color(0xff3DA9FF),
+        StatusEffectType.cadence: null,
       }[this];
 }

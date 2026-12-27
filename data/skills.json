@@ -313,5 +313,184 @@
         "statModifierType": 32
       }
     ]
+  },
+  {
+    "id": "mage-3-scorch",
+    "class": 2,
+    "tier": 3,
+    "name": "Scorch",
+    "description": "Sears one enemy for x% Fire Damage and leaves it Weak to Fire, lowering its Fire resist by y% for 8h. Generates 1 Fire mote.",
+    "iconPath": "images/skills/firebolt.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 3,
+    "targetingType": 1,
+    "effects": [
+      {
+        "kind": 0,
+        "baseValue": 1.3,
+        "valueScaler": 0.325,
+        "damageType": 1
+      },
+      {
+        "kind": 4,
+        "baseValue": 0.2,
+        "valueScaler": 0.05,
+        "statusEffectType": 3
+      }
+    ],
+    "moteInteraction": 1,
+    "moteElement": 0,
+    "masteryName": "Scorching Ray",
+    "masteryDescription": "Also hits every other Burning enemy, leaving them all Weak to Fire."
+  },
+  {
+    "id": "mage-3-combust",
+    "class": 2,
+    "tier": 3,
+    "name": "Combust",
+    "description": "Needs 2 Fire motes and spends them all to detonate one enemy's Burn: everything it had left lands at once, +x% per mote spent, and the Burn ends.",
+    "iconPath": "images/skills/elemental_surge.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 6,
+    "targetingType": 1,
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.2,
+        "valueScaler": 0.05,
+        "statusEffectType": 0
+      }
+    ],
+    "moteInteraction": 2,
+    "moteElement": 0,
+    "moteRequires": { "fire": 2 },
+    "masteryName": "Afterburn",
+    "masteryDescription": "The detonation leaves a quarter of the Burn stacks behind instead of ending the Burn."
+  },
+  {
+    "id": "mage-3-shatter",
+    "class": 2,
+    "tier": 3,
+    "name": "Shatter",
+    "description": "Strikes one enemy for x% Ice Damage. If it's Frozen, the Freeze breaks for +y% damage. Generates 1 Ice mote.",
+    "iconPath": "images/skills/ice_spike.png",
+    "buttonColor": 2,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 4,
+    "targetingType": 1,
+    "effects": [
+      {
+        "kind": 0,
+        "baseValue": 1.0,
+        "valueScaler": 0.25,
+        "damageType": 2
+      },
+      {
+        "kind": 4,
+        "baseValue": 1.5,
+        "valueScaler": 0.375,
+        "statusEffectType": 2
+      }
+    ],
+    "moteInteraction": 1,
+    "moteElement": 1,
+    "masteryName": "Glacial Patience",
+    "masteryDescription": "+10% damage for every hour the target has been Frozen, up to 8 hours."
+  },
+  {
+    "id": "mage-3-permafrost",
+    "class": 2,
+    "tier": 3,
+    "name": "Permafrost",
+    "description": "Needs 2 Ice motes and spends them all to extend one enemy's Freeze, or its Slow if it isn't Frozen, by Nh per mote. A Freeze still can't last past 12h.",
+    "iconPath": "images/skills/frostfire_infusion.png",
+    "buttonColor": 2,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 4,
+    "targetingType": 1,
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 1.5,
+        "valueScaler": 0.25,
+        "statusEffectType": 2
+      }
+    ],
+    "moteInteraction": 2,
+    "moteElement": 1,
+    "moteRequires": { "ice": 2 },
+    "masteryName": "Endless Winter",
+    "masteryDescription": "Extends the Freeze or Slow on every enemy that has one, not just the target."
+  },
+  {
+    "id": "mage-3-frostfire_brand",
+    "class": 2,
+    "tier": 3,
+    "name": "Frostfire Brand",
+    "description": "Brands one enemy for x% Fire and x% Ice damage, reacting with what's already on it, then sets it Burning and Slowed, both charged. Generates no mote.",
+    "iconPath": "images/skills/frostfire_nova.png",
+    "buttonColor": 3,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 5,
+    "targetingType": 1,
+    "effects": [
+      { "kind": 0, "baseValue": 0.5, "valueScaler": 0.125, "damageType": 1 },
+      { "kind": 0, "baseValue": 0.5, "valueScaler": 0.125, "damageType": 2 }
+    ],
+    "masteryName": "Twin Brand",
+    "masteryDescription": "The branded Burn and Slow each hold two reaction charges instead of one."
+  },
+  {
+    "id": "mage-3-cadence",
+    "class": 2,
+    "tier": 3,
+    "name": "Cadence",
+    "description": "Each cast of the other element from your last gives +x% damage, stacking up to 3 times. Casting the same element twice resets it.",
+    "iconPath": "images/skills/elemental_ascencion.png",
+    "buttonColor": 3,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.04,
+        "valueScaler": 0.01,
+        "statModifierType": 33
+      }
+    ]
+  },
+  {
+    "id": "mage-3-burning_veins",
+    "class": 2,
+    "tier": 3,
+    "name": "Burning Veins",
+    "description": "Burn deals x% more damage.",
+    "iconPath": "images/skills/elemental_surge.png",
+    "buttonColor": 1,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 24
+      }
+    ]
+  },
+  {
+    "id": "mage-3-deep_cold",
+    "class": 2,
+    "tier": 3,
+    "name": "Deep Cold",
+    "description": "Your Ice hits ignore Freeze's damage reduction, so a Frozen enemy takes full Ice damage.",
+    "iconPath": "images/skills/frostfire_nova.png",
+    "buttonColor": 2,
+    "type": 1
   }
 ]
