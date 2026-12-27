@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/floating_numbers.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/game_icons.dart';
@@ -36,6 +37,38 @@ class Battlefield extends StatefulWidget {
 
 class _BattlefieldState extends State<Battlefield> {
   Timer? _ticker;
+  // Where floating numbers rise from: the scene, the player's sprite and
+  // each enemy's sprite (by Enemy.id).
+  final _sceneKey = GlobalKey();
+  final _playerKey = GlobalKey();
+  final Map<String, GlobalKey> _enemyKeys = {};
+  final _numbersKey = GlobalKey<FloatingNumbersLayerState>();
+
+  GlobalKey _enemyKey(String id) => _enemyKeys.putIfAbsent(id, GlobalKey.new);
+
+  // The top centre of [anchor]'s sprite in the scene's coordinates.
+  Offset? _anchorFor(String anchor) {
+    final key = anchor == playerAnchor ? _playerKey : _enemyKeys[anchor];
+    final box = key?.currentContext?.findRenderObject() as RenderBox?;
+    final scene = _sceneKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || scene == null || !box.attached) return null;
+    return scene.globalToLocal(
+        box.localToGlobal(Offset(box.size.width / 2, box.size.height * 0.2)));
+  }
+
+  // Plays what just happened as floating numbers, only while the fight is
+  // on screen (a backgrounded tab leaves them unseen for the recap).
+  void _playLive(BuildContext context, CombatState state) {
+    if (!TickerMode.valuesOf(context).enabled) return;
+    final characterId = context.read<PlayerCubit>().state.character?.id;
+    if (characterId == null) return;
+    final numbers = [
+      for (final event in state.liveEvents)
+        floatingNumberFor(event, characterId)
+    ].whereType<FloatingNumber>().toList();
+    _numbersKey.currentState?.play(numbers);
+    context.read<CombatCubit>().markEventsSeen(state.liveEvents);
+  }
 
   @override
   void initState() {
@@ -46,8 +79,10 @@ class _BattlefieldState extends State<Battlefield> {
       if (!mounted) return;
       final cubit = context.read<CombatCubit>();
       final now = Clock.now();
+      final statusDue = cubit.state.nextStatusDue;
       final due = cubit.state.attackTimers.values
-          .any((t) => !t.nextTriggerAt.isAfter(now));
+              .any((t) => !t.nextTriggerAt.isAfter(now)) ||
+          (statusDue != null && !statusDue.isAfter(now));
       if (due) {
         cubit.reload();
       } else {
@@ -81,122 +116,143 @@ class _BattlefieldState extends State<Battlefield> {
     final zone = context.read<QuestEncounterCubit>().questZone;
     final dismissable = combatState.status == CombatStatus.confirmingFlee;
 
-    return Stack(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Center(
-                child: GestureDetector(
-                  // Only when nothing else is being chosen.
-                  onTap: () {
-                    // Master of Tricks: aiming a trick, tap yourself.
-                    if (combatState.canAimAtSelf) {
-                      context.read<CombatCubit>().targetSelf();
-                    } else if (combatState.status == CombatStatus.idle) {
-                      showPlayerSheet(context);
-                    }
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const QuestPlayerSprite(),
-                      if (combatState.canAimAtSelf) ...[
-                        const SizedBox(height: 4),
-                        _AimAtSelfChip(
-                            aimed: combatState.target == SkillTarget.self),
+    return BlocListener<CombatCubit, CombatState>(
+      listenWhen: (prev, next) =>
+          next.liveEvents.isNotEmpty &&
+          !identical(next.liveEvents, prev.liveEvents),
+      listener: _playLive,
+      child: Stack(
+        key: _sceneKey,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Center(
+                  child: GestureDetector(
+                    // Only when nothing else is being chosen.
+                    onTap: () {
+                      // Master of Tricks: aiming a trick, tap yourself.
+                      if (combatState.canAimAtSelf) {
+                        context.read<CombatCubit>().targetSelf();
+                      } else if (combatState.status == CombatStatus.idle) {
+                        showPlayerSheet(context);
+                      }
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        KeyedSubtree(
+                            key: _playerKey, child: const QuestPlayerSprite()),
+                        if (combatState.canAimAtSelf) ...[
+                          const SizedBox(height: 4),
+                          _AimAtSelfChip(
+                              aimed: combatState.target == SkillTarget.self),
+                        ],
+                        if (combatState.playerStatuses.isNotEmpty ||
+                            combatState.playerMarkers.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          _PlayerBuffs(
+                            statuses: combatState.playerStatuses,
+                            ends: combatState.playerStatusEnds,
+                            markers: combatState.playerMarkers,
+                          ),
+                        ],
                       ],
-                      if (combatState.playerStatuses.isNotEmpty ||
-                          combatState.playerMarkers.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        _PlayerBuffs(
-                          statuses: combatState.playerStatuses,
-                          ends: combatState.playerStatusEnds,
-                          markers: combatState.playerMarkers,
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),
-                child: LayoutBuilder(builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints:
-                          BoxConstraints(minHeight: constraints.maxHeight),
-                      child: Column(
-                        // Grouped around the middle, level with the
-                        // player, rather than spread over the full height.
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          for (int i = 0; i < combatState.enemies.length; i++)
-                            Padding(
-                              // The middle enemy steps forward a little.
-                              padding: EdgeInsets.only(
-                                  top: i == 0 ? 0 : 12,
-                                  right:
-                                      combatState.enemies.length == 3 && i == 1
-                                          ? 28
-                                          : 0),
-                              child: _Enemy(
-                                enemy: combatState.enemies[i],
-                                enemyData: zone.enemies.firstWhere((d) =>
-                                    d.id == combatState.enemies[i].enemyDataId),
-                                attackTimer: combatState
-                                    .attackTimerFor(combatState.enemies[i]),
-                                nextAttackDamage: combatState.nextAttackDamage[
-                                    combatState.enemies[i].id],
-                                resourcePreview: combatState.nextAttackResource[
-                                    combatState.enemies[i].id],
-                                statuses: combatState.enemyStatuses[
-                                        combatState.enemies[i].id] ??
-                                    const [],
-                                markers: combatState.enemyMarkers[
-                                        combatState.enemies[i].id] ??
-                                    const [],
-                                shockSerial: combatState
-                                    .shockSerials[combatState.enemies[i].id],
-                                onTap: () => _onEnemyTap(
-                                    context, combatState, i, zone.enemies),
-                                isTargeted: combatState.status ==
-                                        CombatStatus.targetingSkill &&
-                                    (combatState.target.getEnemyIndex() == i ||
-                                        (combatState.target ==
-                                                SkillTarget.all &&
-                                            combatState
-                                                    .enemies[i].currentHealth >
-                                                0)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),
+                  child: LayoutBuilder(builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minHeight: constraints.maxHeight),
+                        child: Column(
+                          // Grouped around the middle, level with the
+                          // player, rather than spread over the full height.
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (int i = 0; i < combatState.enemies.length; i++)
+                              Padding(
+                                // The middle enemy steps forward a little.
+                                padding: EdgeInsets.only(
+                                    top: i == 0 ? 0 : 12,
+                                    right: combatState.enemies.length == 3 &&
+                                            i == 1
+                                        ? 28
+                                        : 0),
+                                child: _Enemy(
+                                  spriteKey:
+                                      _enemyKey(combatState.enemies[i].id),
+                                  enemy: combatState.enemies[i],
+                                  enemyData: zone.enemies.firstWhere((d) =>
+                                      d.id ==
+                                      combatState.enemies[i].enemyDataId),
+                                  attackTimer: combatState
+                                      .attackTimerFor(combatState.enemies[i]),
+                                  nextAttackDamage:
+                                      combatState.nextAttackDamage[
+                                          combatState.enemies[i].id],
+                                  resourcePreview:
+                                      combatState.nextAttackResource[
+                                          combatState.enemies[i].id],
+                                  statuses: combatState.enemyStatuses[
+                                          combatState.enemies[i].id] ??
+                                      const [],
+                                  markers: combatState.enemyMarkers[
+                                          combatState.enemies[i].id] ??
+                                      const [],
+                                  shockSerial: combatState
+                                      .shockSerials[combatState.enemies[i].id],
+                                  onTap: () => _onEnemyTap(
+                                      context, combatState, i, zone.enemies),
+                                  isTargeted: combatState.status ==
+                                          CombatStatus.targetingSkill &&
+                                      (combatState.target.getEnemyIndex() ==
+                                              i ||
+                                          (combatState.target ==
+                                                  SkillTarget.all &&
+                                              combatState.enemies[i]
+                                                      .currentHealth >
+                                                  0)),
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                }),
+                    );
+                  }),
+                ),
+              ),
+            ],
+          ),
+          // While the panel shows a detail view, any tap on the battlefield
+          // dismisses it.
+          if (dismissable)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.read<CombatCubit>().setIdle(),
               ),
             ),
-          ],
-        ),
-        // While the panel shows a detail view, any tap on the battlefield
-        // dismisses it.
-        if (dismissable)
+          // Floating numbers sit above everything in the scene.
           Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => context.read<CombatCubit>().setIdle(),
-            ),
+            child:
+                FloatingNumbersLayer(key: _numbersKey, anchorFor: _anchorFor),
           ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _Enemy extends StatelessWidget {
+  // On the sprite, so floating numbers can find it.
+  final Key? spriteKey;
   final Enemy enemy;
   final EnemyData enemyData;
   final ScheduledTimer? attackTimer;
@@ -209,6 +265,7 @@ class _Enemy extends StatelessWidget {
   final int? shockSerial;
 
   const _Enemy({
+    this.spriteKey,
     required this.enemy,
     required this.enemyData,
     required this.attackTimer,
@@ -266,6 +323,7 @@ class _Enemy extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   children: [
                     Opacity(
+                      key: spriteKey,
                       opacity: defeated ? 0.3 : 1,
                       child: Transform(
                         alignment: Alignment.center,

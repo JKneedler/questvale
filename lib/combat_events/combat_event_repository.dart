@@ -42,6 +42,15 @@ class CombatEventRepository {
         whereArgs: [characterId, if (upToId != null) upToId]);
   }
 
+  // Marks the events with these row ids as seen (played live).
+  Future<void> markSeenIds(List<int> ids) async {
+    if (ids.isEmpty) return;
+    await db.update(CombatEvent.tableName, {CombatEvent.seenColumn: 1},
+        where:
+            '${CombatEvent.idColumn} IN (${List.filled(ids.length, '?').join(',')})',
+        whereArgs: ids);
+  }
+
   // Ends a fight's events (won: as the rewards open; lost or fled: when
   // the quest summary closes).
   Future<void> deleteFor(String characterId) async {

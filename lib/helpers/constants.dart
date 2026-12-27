@@ -21,6 +21,11 @@ const challengerMarkColor = Color(0xffFF8A65);
 const SHADOW_COLOR = Color(0xff5CE1A6);
 const FIRE_MOTE_COLOR = Color(0xffFF6B3D);
 const ICE_MOTE_COLOR = Color(0xff3DA9FF);
+// A shield's absorb and its segment on a health bar (vault: Combat
+// Feedback): a pale steel.
+const shieldColor = Color(0xffC9D8E8);
+// Heals and lifesteal as floating numbers.
+const healColor = Color(0xff6EE07F);
 const EXP_COLOR = Color(0xffFFD966);
 
 const GOLD_COLOR = Color(0xffFFD966);
