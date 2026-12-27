@@ -206,10 +206,10 @@ class CombatService {
     // Developer free casting skips only the AP; Mastery still counts the
     // skill's real cost below (vault: Account Page, "Character setup and
     // free casting"). Always off on a real character.
-    final apCharged =
-        (await DevRepository(db: db).getFlags(character.id)).freeCasting
-            ? 0
-            : apCost;
+    // No cooldowns (vault: same section) skips the cooldown check and
+    // never arms the timer.
+    final devFlags = await DevRepository(db: db).getFlags(character.id);
+    final apCharged = devFlags.freeCasting ? 0 : apCost;
     if (character.actionPoints < apCharged) {
       return SkillCastResult.insufficientAp;
     }
@@ -218,7 +218,7 @@ class CombatService {
     final now = Clock.now();
     final existingCooldown = await scheduledTimerRepository.getTimerForOwner(
         ownerId, ScheduledTimerKind.skillCooldown);
-    if (!isSkillReady(existingCooldown, now)) {
+    if (!devFlags.noCooldowns && !isSkillReady(existingCooldown, now)) {
       return SkillCastResult.onCooldown;
     }
 
@@ -240,7 +240,7 @@ class CombatService {
     final resourceResult = await resolver.resolve(skillData, character);
 
     ScheduledTimer? cooldownTimer;
-    if ((skillData.cooldown ?? 0) > 0) {
+    if (!devFlags.noCooldowns && (skillData.cooldown ?? 0) > 0) {
       final timer = buildCooldownTimer(
         character: character,
         skillData: skillData,

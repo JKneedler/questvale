@@ -244,6 +244,18 @@ class SettingsCubit extends Cubit<SettingsState> {
     await playerCubit.loadCharacter();
   }
 
+  // Turning No cooldowns on also clears the cooldowns already running, so
+  // every skill is ready straight away.
+  Future<void> setNoCooldowns(bool on) async {
+    if (!isTestCharacter) return;
+    await DevRepository(db: db).setNoCooldowns(state.character.id, on);
+    if (on) {
+      await resetAllSkillCooldowns();
+    } else {
+      await playerCubit.loadCharacter();
+    }
+  }
+
   // Developer: +50 Mastery AP on every owned skill (passives too; they
   // never show it), to test Mastery without weeks of casting.
   Future<void> addMasteryApToAllSkills() async {

@@ -231,6 +231,27 @@ void main() {
       expect(move!.isDueAt(Clock.now()), isTrue);
     });
 
+    test('reset cooldowns clears only this character\'s', () async {
+      final now = Clock.now();
+      ScheduledTimer cooldown(String owner) => ScheduledTimer(
+            id: owner,
+            ownerId: '$owner:mage-1-frost_armor',
+            encounterId: 'enc',
+            kind: ScheduledTimerKind.skillCooldown,
+            payload: '',
+            remainingWorkMs: 60000,
+            segmentStartedAt: now,
+            currentRate: 1,
+            nextTriggerAt: now.add(const Duration(minutes: 1)),
+          );
+      await timers.insertTimer(cooldown(labId));
+      await timers.insertTimer(cooldown(homeId));
+      expect(await editor.resetCooldowns(homeId), isFalse);
+      expect(await editor.resetCooldowns(labId), isTrue);
+      expect(await timers.getSkillCooldownsForCharacter(labId), isEmpty);
+      expect(await timers.getSkillCooldownsForCharacter(homeId), hasLength(1));
+    });
+
     test('motes are saved within the cap', () async {
       final motes = await editor.setMotes(labId, fire: 2, ice: 2, cap: 3);
       expect([motes!.fireMotes, motes.iceMotes], [1, 2]);

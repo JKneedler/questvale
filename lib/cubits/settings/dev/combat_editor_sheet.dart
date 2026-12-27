@@ -194,6 +194,22 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
                 )),
           ]),
         ],
+        const DevLabel('Skills'),
+        QvButton(
+          width: double.infinity,
+          height: 48,
+          buttonColor: ButtonColor.surfaceContainer,
+          darkened: _busy,
+          onTap: _busy
+              ? null
+              : () =>
+                  _edit(() => _ok(widget.service.resetCooldowns(_characterId))),
+          child: Center(
+            child: Text('Reset cooldowns',
+                style: QvType.body
+                    .copyWith(color: Theme.of(context).colorScheme.onSurface)),
+          ),
+        ),
         ..._statusSection(
           targetId: _characterId,
           player: player,

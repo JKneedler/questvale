@@ -7,11 +7,13 @@ import 'package:sqflite/sqflite.dart';
 class TestCharacterFlags {
   final bool isTest;
   final bool freeCasting;
+  final bool noCooldowns;
   final Duration clockOffset;
 
   const TestCharacterFlags({
     this.isTest = false,
     this.freeCasting = false,
+    this.noCooldowns = false,
     this.clockOffset = Duration.zero,
   });
 
@@ -62,6 +64,7 @@ class DevRepository {
         columns: [
           Character.isTestColumnName,
           Character.freeCastingColumnName,
+          Character.noCooldownsColumnName,
           Character.clockOffsetMsColumnName,
         ],
         where: '${Character.idColumnName} = ?',
@@ -76,6 +79,7 @@ class DevRepository {
     return TestCharacterFlags(
       isTest: true,
       freeCasting: (row[Character.freeCastingColumnName] as int? ?? 0) == 1,
+      noCooldowns: (row[Character.noCooldownsColumnName] as int? ?? 0) == 1,
       clockOffset: Duration(
           milliseconds: row[Character.clockOffsetMsColumnName] as int? ?? 0),
     );
@@ -84,6 +88,10 @@ class DevRepository {
   Future<void> setFreeCasting(String characterId, bool on) =>
       _updateTestCharacter(
           characterId, {Character.freeCastingColumnName: on ? 1 : 0});
+
+  Future<void> setNoCooldowns(String characterId, bool on) =>
+      _updateTestCharacter(
+          characterId, {Character.noCooldownsColumnName: on ? 1 : 0});
 
   Future<void> setClockOffset(String characterId, Duration offset) =>
       _updateTestCharacter(characterId,

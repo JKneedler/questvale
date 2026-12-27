@@ -50,6 +50,8 @@ class PlayerState extends Equatable {
   // Developer test kit: skills cost no AP (vault: Account Page, "Character
   // setup and free casting"). Only ever true on a test character.
   final bool freeCasting;
+  // Developer test kit: casts start no cooldown. Test characters only.
+  final bool noCooldowns;
 
   const PlayerState({
     required this.character,
@@ -57,6 +59,7 @@ class PlayerState extends Equatable {
     required this.playerCombatStats,
     this.mageMotes,
     this.freeCasting = false,
+    this.noCooldowns = false,
   });
 
   // What casting [apCost] actually takes.
@@ -68,6 +71,7 @@ class PlayerState extends Equatable {
     PlayerCombatStats? playerCombatStats,
     MageMotes? mageMotes,
     bool? freeCasting,
+    bool? noCooldowns,
   }) {
     return PlayerState(
       character: character ?? this.character,
@@ -75,6 +79,7 @@ class PlayerState extends Equatable {
       playerCombatStats: playerCombatStats ?? this.playerCombatStats,
       mageMotes: mageMotes ?? this.mageMotes,
       freeCasting: freeCasting ?? this.freeCasting,
+      noCooldowns: noCooldowns ?? this.noCooldowns,
     );
   }
 
@@ -85,5 +90,6 @@ class PlayerState extends Equatable {
         playerCombatStats,
         mageMotes,
         freeCasting,
+        noCooldowns,
       ];
 }

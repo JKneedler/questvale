@@ -5,6 +5,7 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
+import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -154,13 +155,15 @@ class CombatEditorService {
   final EnemyRepository enemyRepository;
   final StatusEffectService statusEffectService;
   final EnemyAttackSchedulingService enemyAttackSchedulingService;
+  final ScheduledTimerRepository scheduledTimerRepository;
 
   CombatEditorService({required Database db})
       : devRepository = DevRepository(db: db),
         characterRepository = CharacterRepository(db: db),
         enemyRepository = EnemyRepository(db: db),
         statusEffectService = StatusEffectService(db: db),
-        enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db);
+        enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db),
+        scheduledTimerRepository = ScheduledTimerRepository(db: db);
 
   static const notTest = 'Only a test character can be edited.';
 
@@ -312,6 +315,14 @@ class CombatEditorService {
     for (final instance in instances) {
       await statusEffectService.removeEffect(targetId, instance.effectType);
     }
+    return true;
+  }
+
+  // Every skill ready again (this character's cooldowns only).
+  Future<bool> resetCooldowns(String characterId) async {
+    if (!await _isTest(characterId)) return false;
+    await scheduledTimerRepository
+        .deleteSkillCooldownsForCharacter(characterId);
     return true;
   }
 
