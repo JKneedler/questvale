@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 
 import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
@@ -12,7 +13,9 @@ import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/damage_formula.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/notification_service.dart';
+import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -32,6 +35,25 @@ class ReconciliationResult {
       this.totalDamageDealt = 0});
 }
 
+// How an enemy's attack turned out (vault: Status Effects, Instant
+// Effects). Whatever the outcome, it still counts as that enemy's attack:
+// Staggered and Thawed end and its timer resets.
+enum EnemyAttackOutcome {
+  // The attack lands on the player as usual.
+  hit,
+  // Evasion (Smoke and Mirrors): it happens but deals nothing — no
+  // reflection, no retaliation, no Rage.
+  missed,
+  // Turned onto another enemy or the attacker itself (Mirror, Backfire…);
+  // the decider has already landed it (CombatService.applyRedirectedAttack).
+  redirected,
+}
+
+// Lets a class decide an attack's outcome just before it lands (the
+// Rogue's tricks). Returns hit when nothing intervenes.
+typedef EnemyAttackDecider = Future<EnemyAttackOutcome> Function(
+    Enemy attacker, EnemyAttackData attack);
+
 // Builds and replays ScheduledTimers (kind: enemyMove) for enemy attacks —
 // the concrete engine described in the vault's "Time-Based Scheduling
 // Engine" note, scoped to enemy attacks only. Pure scheduling/segment math
@@ -43,12 +65,18 @@ class EnemyAttackSchedulingService {
   // enemy name included since it's already on hand. Not user-configurable
   // yet; a settings UI for lead time is explicitly out of scope.
   static const attackWarningLeadTime = Duration(minutes: 15);
+  // Pull forward (Provoke, Challenge, Call to Arms): the next attack moves
+  // to no sooner than ~5 minutes from now (B10).
+  static const pullForwardFloor = Duration(minutes: 5);
 
   final Database db;
+  // Optional class hook deciding each attack's outcome (see
+  // EnemyAttackDecider). Null: every attack hits.
+  final EnemyAttackDecider? decideAttack;
   late final ScheduledTimerRepository scheduledTimerRepository;
   late final CombatService combatService;
 
-  EnemyAttackSchedulingService({required this.db}) {
+  EnemyAttackSchedulingService({required this.db, this.decideAttack}) {
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
     combatService = CombatService(db: db);
   }
@@ -129,6 +157,69 @@ class EnemyAttackSchedulingService {
       nextTriggerAt: at.add(wallClockForRemainder),
     );
   }
+
+  // Pull forward: the attack moves to [floor] from [now] — sooner, never
+  // later. Null when there's nothing to do: the attack is already due by
+  // then, or the timer is halted (a Frozen enemy can't be pulled). Keeps
+  // the timer's rate, so a Slowed enemy's pulled attack still lands
+  // [floor] from now on the wall clock. Pure.
+  static ScheduledTimer? pulledForward(ScheduledTimer timer, DateTime now,
+      {Duration floor = pullForwardFloor}) {
+    if (timer.currentRate <= 0) return null;
+    final target = now.add(floor);
+    if (!timer.nextTriggerAt.isAfter(target)) return null;
+    return timer.copyWith(
+      remainingWorkMs: (floor.inMilliseconds * timer.currentRate).round(),
+      segmentStartedAt: now,
+      nextTriggerAt: target,
+    );
+  }
+
+  // Push back: adds [delay] to the time the attack still needs, at the
+  // timer's current rate (a Slowed enemy's push lasts longer on the wall
+  // clock; a Frozen one banks it for after the Freeze). Pure.
+  static ScheduledTimer pushedBack(
+      ScheduledTimer timer, DateTime now, Duration delay) {
+    final closed =
+        recomputeSegment(timer: timer, newRate: timer.currentRate, at: now);
+    return recomputeSegment(
+      timer: closed.copyWith(
+          remainingWorkMs: closed.remainingWorkMs + delay.inMilliseconds),
+      newRate: timer.currentRate,
+      at: now,
+    );
+  }
+
+  // The damage an attack would do to the player if it landed now, with no
+  // block: step 0, then Armor or resist (after Weakness). Pure.
+  static int predictedIncomingDamage({
+    required EnemyAttackData attack,
+    required double damageReduction,
+    required double playerArmor,
+    required double playerResist,
+    required int zoneTier,
+  }) =>
+      DamageFormula.incomingHit(
+        damage: attack.damage,
+        damageType: attack.damageType,
+        playerArmor: playerArmor,
+        playerResist: playerResist,
+        zoneTier: zoneTier,
+        blocked: false,
+        reflection: 0,
+        damageReduction: damageReduction,
+      ).afterMitigation;
+
+  // Attack warnings (B10): only when the next hit could kill the player
+  // (it would take HP plus shield to 0), or it's a boss Ultimate. Normal
+  // hits are silent. Pure.
+  static bool shouldWarn({
+    required int predictedDamage,
+    required int currentHealth,
+    required int shield,
+    required bool isUltimate,
+  }) =>
+      isUltimate || predictedDamage >= currentHealth + shield;
 
   // Finds the single soonest overdue timer (nextTriggerAt <= now) across
   // `timers`, or null if nothing is due. The core of the chronological
@@ -220,13 +311,133 @@ class EnemyAttackSchedulingService {
       persisted = timer;
       await scheduledTimerRepository.insertTimer(persisted);
     }
-    await NotificationService().scheduleEnemyAttackWarning(
-      persisted,
-      leadTime: attackWarningLeadTime,
-      title: 'Enemy Attack Incoming',
-      body: '${enemyData.name} is about to attack!',
-    );
     return persisted;
+  }
+
+  // Pull [enemyId]'s next attack forward (see pulledForward). Returns
+  // whether anything moved.
+  Future<bool> pullForward(String enemyId, {DateTime? now}) async {
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        enemyId, ScheduledTimerKind.enemyMove);
+    if (timer == null) return false;
+    final pulled = pulledForward(timer, now ?? DateTime.now());
+    if (pulled == null) return false;
+    await scheduledTimerRepository.updateTimer(pulled);
+    return true;
+  }
+
+  // Push [enemyId]'s next attack back by [delay]: once per attack (B10) —
+  // it leaves the enemy Staggered until it attacks, and a Staggered enemy
+  // can't be pushed again. Returns whether it landed.
+  Future<bool> pushBack(String enemyId, Duration delay, {DateTime? now}) async {
+    final statuses = combatService.statusEffectService;
+    if (await statuses.hasMarker(enemyId, CombatMarkerType.staggered)) {
+      return false;
+    }
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        enemyId, ScheduledTimerKind.enemyMove);
+    if (timer == null) return false;
+    await scheduledTimerRepository
+        .updateTimer(pushedBack(timer, now ?? DateTime.now(), delay));
+    await statuses.setMarker(enemyId, CombatMarkerType.staggered);
+    return true;
+  }
+
+  // Forces [enemyId] to attack now (Spring): its timer comes due, and the
+  // next reconcile resolves the attack like any other. A Frozen enemy
+  // can't be forced. Returns whether it worked.
+  Future<bool> forceAttackNow(String enemyId, {DateTime? now}) async {
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        enemyId, ScheduledTimerKind.enemyMove);
+    if (timer == null || timer.currentRate <= 0) return false;
+    final at = now ?? DateTime.now();
+    await scheduledTimerRepository.updateTimer(timer.copyWith(
+        remainingWorkMs: 0, segmentStartedAt: at, nextTriggerAt: at));
+    return true;
+  }
+
+  // Everything that follows an enemy's attack, however it turned out
+  // (B10: a redirected, missed or forced attack still counts): Staggered
+  // and Thawed end, and the next attack is armed from [from]. Returns the
+  // new timer.
+  Future<ScheduledTimer> completeAttack({
+    required Enemy enemy,
+    required EnemyData enemyData,
+    required Encounter encounter,
+    DateTime? from,
+    Random? random,
+  }) async {
+    await combatService.statusEffectService.onEnemyAttacked(enemy.id);
+    return scheduleNextMove(
+      enemy: enemy,
+      enemyData: enemyData,
+      encounter: encounter,
+      from: from,
+      random: random,
+    );
+  }
+
+  // Re-checks every living enemy's attack warning against the player as
+  // they are now (B10: warn only for a hit that could kill, or an
+  // Ultimate). Schedules the warning [attackWarningLeadTime] before the
+  // attack, or cancels it. Halted (Frozen) timers get none.
+  Future<void> refreshAttackWarnings({
+    required Map<String, ScheduledTimer> attackTimersByEnemyId,
+    required List<Enemy> enemies,
+    required Character character,
+    required PlayerCombatStats playerCombatStats,
+    required EnemyData? Function(Enemy enemy) enemyDataFor,
+    int zoneTier = 1,
+  }) async {
+    final statuses = combatService.statusEffectService;
+    final shield = (await statuses.statusEffectRepository
+                .getInstance(character.id, StatusEffectType.shield))
+            ?.magnitude
+            .round() ??
+        0;
+    for (final enemy in enemies) {
+      final timer = attackTimersByEnemyId[enemy.id];
+      if (timer == null) continue;
+      final enemyData = enemyDataFor(enemy);
+      final attack =
+          enemyData?.attacks.firstWhereOrNull((a) => a.name == timer.payload);
+      if (enemy.currentHealth <= 0 || attack == null || timer.isPaused) {
+        await NotificationService().cancelEnemyAttackWarning(timer.id);
+        continue;
+      }
+      final predicted = predictedIncomingDamage(
+        attack: attack,
+        damageReduction: await attackDamageReduction(
+            attackerId: enemy.id,
+            defenderId: character.id,
+            cap: playerCombatStats.damageReductionCap,
+            venomPotency: playerCombatStats.venomPotency),
+        playerArmor: StatusEffectService.effectiveArmor(playerCombatStats.armor,
+            await statuses.weaknessAmount(character.id, DamageType.physical)),
+        playerResist: playerCombatStats.resistFor(attack.damageType,
+            weakness:
+                await statuses.weaknessAmount(character.id, attack.damageType)),
+        zoneTier: zoneTier,
+      );
+      if (shouldWarn(
+          predictedDamage: predicted,
+          currentHealth: character.currentHealth,
+          shield: shield,
+          isUltimate: attack.isUltimate)) {
+        await NotificationService().scheduleEnemyAttackWarning(
+          timer,
+          leadTime: attackWarningLeadTime,
+          title: attack.isUltimate
+              ? '${enemyData!.name} is readying ${attack.name}'
+              : 'Deadly attack incoming',
+          body: attack.isUltimate
+              ? 'Its Ultimate lands soon.'
+              : "${enemyData!.name}'s next hit could knock you out.",
+        );
+      } else {
+        await NotificationService().cancelEnemyAttackWarning(timer.id);
+      }
+    }
   }
 
   // The replay engine: processes each living enemy's overdue ScheduledTimer
@@ -306,6 +517,32 @@ class EnemyAttackSchedulingService {
         orElse: () => enemyData.attacks.first,
       );
 
+      final outcome =
+          await decideAttack?.call(enemy, attack) ?? EnemyAttackOutcome.hit;
+      if (outcome != EnemyAttackOutcome.hit) {
+        // Missed or redirected: nothing reaches the player, but it still
+        // counts as this enemy's attack. A redirect may have killed the
+        // attacker itself (Backfire).
+        final after =
+            await combatService.enemyRepository.getEnemyById(enemy.id);
+        enemiesById[enemy.id] = after;
+        if (after.currentHealth <= 0) {
+          await NotificationService().cancelEnemyAttackWarning(due.id);
+          await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
+          continue;
+        }
+        timers = [
+          ...timers,
+          await completeAttack(
+              enemy: after,
+              enemyData: enemyData,
+              encounter: encounter,
+              from: now,
+              random: random),
+        ];
+        continue;
+      }
+
       final damageReduction = await attackDamageReduction(
           attackerId: enemy.id,
           defenderId: currentCharacter.id,
@@ -316,8 +553,6 @@ class EnemyAttackSchedulingService {
           zoneTier: zoneTier, damageReduction: damageReduction);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
-      // The enemy has attacked: Staggered and Thawed end (B10).
-      await combatService.statusEffectService.onEnemyAttacked(enemy.id);
 
       // Damage Reflection (B6): the attacker takes its share straight off
       // HP, ignoring its armor and resist. It's self-firing damage, so it
@@ -344,8 +579,9 @@ class EnemyAttackSchedulingService {
 
       // Chain from `now`, not the missed deadline — see the reconcile()
       // doc-comment. This is what caps the enemy to one resolved attack per
-      // reconcile() call regardless of how overdue it was.
-      final nextTimer = await scheduleNextMove(
+      // reconcile() call regardless of how overdue it was. completeAttack
+      // also ends Staggered and Thawed (B10).
+      final nextTimer = await completeAttack(
         enemy: enemy,
         enemyData: enemyData,
         encounter: encounter,
@@ -355,9 +591,19 @@ class EnemyAttackSchedulingService {
       timers = [...timers, nextTimer];
     }
 
+    final timersByEnemyId = {for (final t in timers) t.ownerId: t};
+    await refreshAttackWarnings(
+      attackTimersByEnemyId: timersByEnemyId,
+      enemies: enemiesById.values.toList(),
+      character: currentCharacter,
+      playerCombatStats: playerCombatStats,
+      enemyDataFor: enemyDataFor,
+      zoneTier: zoneTier,
+    );
+
     return ReconciliationResult(
       character: currentCharacter,
-      attackTimersByEnemyId: {for (final t in timers) t.ownerId: t},
+      attackTimersByEnemyId: timersByEnemyId,
       totalDamageDealt: totalDamageDealt,
     );
   }
