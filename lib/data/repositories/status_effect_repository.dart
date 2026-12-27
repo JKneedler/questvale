@@ -69,6 +69,7 @@ class StatusEffectRepository {
       stacks: map[StatusEffectInstance.stacksColumnName] as int,
       magnitude:
           (map[StatusEffectInstance.magnitudeColumnName] as num).toDouble(),
+      charges: (map[StatusEffectInstance.chargesColumnName] as int?) ?? 0,
     );
   }
 }

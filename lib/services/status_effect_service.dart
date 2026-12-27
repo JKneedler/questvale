@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 
 import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
@@ -10,6 +11,7 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/data/repositories/combat_marker_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/status_effect_repository.dart';
@@ -84,6 +86,9 @@ class StatusEffectService {
   static const poisonReductionPerStack = 0.02;
   // Exposed: +25% crit chance on the player's cast hits (draft, B10).
   static const exposedCritChanceBonus = 0.25;
+  // A single Freeze lasts at most 12h in total from when it was first
+  // applied, however often it's extended (B10).
+  static const freezeTotalCap = Duration(hours: 12);
 
   final Database db;
   // The zone data for an enemy, so applying a DoT can check immunity
@@ -94,9 +99,11 @@ class StatusEffectService {
   late CharacterRepository characterRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
   late StatusEffectRepository statusEffectRepository;
+  late CombatMarkerRepository combatMarkerRepository;
 
   StatusEffectService({required this.db, this.enemyDataFor}) {
     enemyRepository = EnemyRepository(db: db);
+    combatMarkerRepository = CombatMarkerRepository(db: db);
     characterRepository = CharacterRepository(db: db);
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
     statusEffectRepository = StatusEffectRepository(db: db);
@@ -251,6 +258,34 @@ class StatusEffectService {
         milliseconds: (base.inMilliseconds * max(0.0, multiplier)).round());
   }
 
+  // Reapplying a chargeable status recharges it (B10): it holds the
+  // application's charges (1; Twin Brand 2), never fewer than it had.
+  // Statuses that don't carry charges stay at 0. Pure.
+  static int rechargedCharges(StatusEffectType effectType,
+      {required int existing, required int applied}) {
+    if (!effectType.chargeable) return 0;
+    return max(existing, max(0, applied));
+  }
+
+  // A Freeze's time left after adding [addMs] (a new application or an
+  // extension), bounded so the Freeze never lasts past 12h from when it
+  // was first applied. Pure.
+  static int freezeRemainingMs({
+    required DateTime firstAppliedAt,
+    required DateTime now,
+    required int currentRemainingMs,
+    required int addMs,
+  }) {
+    final capLeft =
+        firstAppliedAt.add(freezeTotalCap).difference(now).inMilliseconds;
+    return max(0, min(currentRemainingMs + max(0, addMs), capLeft));
+  }
+
+  // A marker's stacks after adding [add], capped at [maxStacks]. Pure.
+  static int addedMarkerStacks(
+          {required int existing, required int add, required int maxStacks}) =>
+      min(maxStacks, max(0, existing) + max(0, add));
+
   // The rate the strongest active rate modifier sets (B10: the single
   // strongest applies, Freeze overrides Slow). Pure.
   static double strongestRate({required bool frozen, required bool slowed}) {
@@ -297,10 +332,12 @@ class StatusEffectService {
     int? stackCap,
     double durationMultiplier = 1.0,
     bool targetIsPlayer = false,
+    int charges = 1,
     DateTime? now,
   }) =>
       applyDot(
         effectType: StatusEffectType.burn,
+        charges: charges,
         targetId: targetId,
         encounterId: encounterId,
         tickDamage: tickDamage,
@@ -345,7 +382,8 @@ class StatusEffectService {
   // DoT's type, after Weakness, can't be given it — B10; players are never
   // immune through resist), scales the duration ([durationMultiplier]:
   // Status Duration on enemies, Tenacity on the player), then
-  // weighted-merges [stacks] into the existing instance.
+  // weighted-merges [stacks] into the existing instance. A chargeable DoT
+  // (Burn) is recharged to [charges].
   Future<bool> applyDot({
     required StatusEffectType effectType,
     required String targetId,
@@ -356,6 +394,7 @@ class StatusEffectService {
     int? stackCap,
     double durationMultiplier = 1.0,
     bool targetIsPlayer = false,
+    int charges = 1,
     DateTime? now,
   }) async {
     assert(effectType.ticks, '$effectType is not a DoT');
@@ -394,6 +433,8 @@ class StatusEffectService {
       effectType: effectType,
       stacks: merged.stacks,
       magnitude: tickDamage.toDouble(),
+      charges: rechargedCharges(effectType,
+          existing: existingInstance?.charges ?? 0, applied: charges),
     ));
 
     final timer = buildDotTimer(
@@ -544,6 +585,7 @@ class StatusEffectService {
     required ScheduledTimerKind affectedTimerKind,
     required Duration duration,
     double durationMultiplier = 1.0,
+    int charges = 1,
     DateTime? now,
   }) async {
     final at = now ?? DateTime.now();
@@ -552,12 +594,16 @@ class StatusEffectService {
     final ownerId = timerOwnerId(targetId, StatusEffectType.slow);
     final existingTimer = await scheduledTimerRepository.getTimerForOwner(
         ownerId, ScheduledTimerKind.statusEffectExpiry);
+    final existingInstance = await statusEffectRepository.getInstance(
+        targetId, StatusEffectType.slow);
 
     await statusEffectRepository.upsertInstance(StatusEffectInstance(
       ownerId: targetId,
       effectType: StatusEffectType.slow,
       stacks: 1,
       magnitude: slowRateMultiplier,
+      charges: rechargedCharges(StatusEffectType.slow,
+          existing: existingInstance?.charges ?? 0, applied: charges),
     ));
 
     final timer = buildExpiryTimer(
@@ -585,6 +631,200 @@ class StatusEffectService {
                 targetId, StatusEffectType.slow) !=
             null,
       );
+
+  // Freeze (enemy-only): halts the enemy's attack timer and makes it take
+  // 25% less damage. Lockdown limits (B10): a Thawed enemy can't be Frozen
+  // again until it attacks, and a single Freeze lasts at most 12h from
+  // its first application, extensions included. Applying to an enemy
+  // that's already Frozen extends it (and recharges it). Status Duration
+  // applies via [durationMultiplier], still inside the 12h cap. Returns
+  // false when it couldn't land (Thawed, or nothing left under the cap).
+  Future<bool> applyFreeze({
+    required String targetId,
+    required String encounterId,
+    required Duration duration,
+    double durationMultiplier = 1.0,
+    int charges = 1,
+    DateTime? now,
+  }) async {
+    if (await hasMarker(targetId, CombatMarkerType.thawed)) return false;
+    return _addFreezeTime(
+      targetId: targetId,
+      encounterId: encounterId,
+      add:
+          scaledDuration(duration, StatusEffectType.freeze, durationMultiplier),
+      charges: charges,
+      now: now,
+    );
+  }
+
+  // Extends a Freeze that's already up (Permafrost, Endless Winter)
+  // without recharging it; past the 12h cap the extra is lost. Does
+  // nothing to an enemy that isn't Frozen.
+  Future<bool> extendFreeze({
+    required String targetId,
+    required Duration extra,
+    DateTime? now,
+  }) async {
+    final instance = await statusEffectRepository.getInstance(
+        targetId, StatusEffectType.freeze);
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        timerOwnerId(targetId, StatusEffectType.freeze),
+        ScheduledTimerKind.statusEffectExpiry);
+    if (instance == null || timer == null) return false;
+    return _addFreezeTime(
+      targetId: targetId,
+      encounterId: timer.encounterId,
+      add: extra,
+      charges: 0,
+      now: now,
+    );
+  }
+
+  Future<bool> _addFreezeTime({
+    required String targetId,
+    required String encounterId,
+    required Duration add,
+    required int charges,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final existing = await statusEffectRepository.getInstance(
+        targetId, StatusEffectType.freeze);
+    final existingTimer = await scheduledTimerRepository.getTimerForOwner(
+        timerOwnerId(targetId, StatusEffectType.freeze),
+        ScheduledTimerKind.statusEffectExpiry);
+    // The instance's magnitude holds when this Freeze was first applied
+    // (ms since epoch), which the 12h cap counts from.
+    final firstAppliedAt = existing == null
+        ? at
+        : DateTime.fromMillisecondsSinceEpoch(existing.magnitude.round());
+    final remainingMs = freezeRemainingMs(
+      firstAppliedAt: firstAppliedAt,
+      now: at,
+      currentRemainingMs: existingTimer?.remainingAt(at).inMilliseconds ?? 0,
+      addMs: add.inMilliseconds,
+    );
+    if (remainingMs <= 0) return false;
+    await statusEffectRepository.upsertInstance(StatusEffectInstance(
+      ownerId: targetId,
+      effectType: StatusEffectType.freeze,
+      stacks: 1,
+      magnitude: firstAppliedAt.millisecondsSinceEpoch.toDouble(),
+      charges: rechargedCharges(StatusEffectType.freeze,
+          existing: existing?.charges ?? 0, applied: charges),
+    ));
+    await _armExpiry(targetId, StatusEffectType.freeze, encounterId,
+        Duration(milliseconds: remainingMs), at);
+    await _setRate(targetId, ScheduledTimerKind.enemyMove, 0, at);
+    return true;
+  }
+
+  // Ends a Freeze early (Shatter). Like a Freeze running out, it leaves
+  // the enemy Thawed and puts its timer back to the strongest remaining
+  // rate.
+  Future<void> endFreeze(String targetId, {DateTime? now}) async {
+    if (!await isFrozen(targetId)) return;
+    await statusEffectRepository.deleteInstance(
+        targetId, StatusEffectType.freeze);
+    await scheduledTimerRepository
+        .deleteTimersByOwnerId(timerOwnerId(targetId, StatusEffectType.freeze));
+    await _afterFreezeEnds(targetId, now ?? DateTime.now());
+  }
+
+  Future<void> _afterFreezeEnds(String targetId, DateTime at) async {
+    await setMarker(targetId, CombatMarkerType.thawed);
+    await _setRate(targetId, ScheduledTimerKind.enemyMove,
+        await _strongestRateFor(targetId), at);
+  }
+
+  // Spends one charge of a charged status (a reaction using it). Returns
+  // false if it isn't there or is already spent. The status keeps
+  // working either way.
+  Future<bool> spendCharge(String targetId, StatusEffectType effectType) async {
+    final instance =
+        await statusEffectRepository.getInstance(targetId, effectType);
+    if (instance == null || !instance.isCharged) return false;
+    await statusEffectRepository
+        .upsertInstance(instance.copyWith(charges: instance.charges - 1));
+    return true;
+  }
+
+  Future<bool> isCharged(String targetId, StatusEffectType effectType) async =>
+      (await statusEffectRepository.getInstance(targetId, effectType))
+          ?.isCharged ??
+      false;
+
+  // ---- Markers (no clock; set by one event, cleared by another) ----
+
+  // Sets [markerType] on [ownerId] at exactly [stacks] (capped at its
+  // max).
+  Future<void> setMarker(String ownerId, CombatMarkerType markerType,
+      {int stacks = 1}) async {
+    await combatMarkerRepository.upsertMarker(CombatMarker(
+        ownerId: ownerId,
+        markerType: markerType,
+        stacks: min(max(1, stacks), markerType.maxStacks)));
+  }
+
+  // Adds [add] stacks (Open stacking at Warrior Tier 5, Dormant Toxin
+  // ripening), capped at [maxStacks] (the marker's own max by default).
+  Future<CombatMarker> addMarkerStacks(
+      String ownerId, CombatMarkerType markerType,
+      {int add = 1, int? maxStacks}) async {
+    final existing =
+        await combatMarkerRepository.getMarker(ownerId, markerType);
+    final marker = CombatMarker(
+      ownerId: ownerId,
+      markerType: markerType,
+      stacks: addedMarkerStacks(
+          existing: existing?.stacks ?? 0,
+          add: add,
+          maxStacks: maxStacks ?? markerType.maxStacks),
+    );
+    await combatMarkerRepository.upsertMarker(marker);
+    return marker;
+  }
+
+  Future<CombatMarker?> getMarker(
+          String ownerId, CombatMarkerType markerType) =>
+      combatMarkerRepository.getMarker(ownerId, markerType);
+
+  Future<bool> hasMarker(String ownerId, CombatMarkerType markerType) async =>
+      await combatMarkerRepository.getMarker(ownerId, markerType) != null;
+
+  Future<List<CombatMarker>> markersFor(String ownerId) =>
+      combatMarkerRepository.getMarkersForOwner(ownerId);
+
+  // Spends one stack of a marker (a cast hit spending an Opening, an
+  // attack springing a trick); the marker goes when its last stack does.
+  // Returns false if it wasn't there.
+  Future<bool> spendMarker(String ownerId, CombatMarkerType markerType) async {
+    final marker = await combatMarkerRepository.getMarker(ownerId, markerType);
+    if (marker == null) return false;
+    if (marker.stacks <= 1) {
+      await combatMarkerRepository.deleteMarker(ownerId, markerType);
+    } else {
+      await combatMarkerRepository
+          .upsertMarker(marker.copyWith(stacks: marker.stacks - 1));
+    }
+    return true;
+  }
+
+  // Removes a marker outright (bursting a Dormant Toxin).
+  Future<void> clearMarker(String ownerId, CombatMarkerType markerType) =>
+      combatMarkerRepository.deleteMarker(ownerId, markerType);
+
+  // [enemyId] just made an attack — however it turned out (B10: a
+  // redirected, missed or forced attack still counts). Clears Staggered
+  // and Thawed.
+  Future<void> onEnemyAttacked(String enemyId) async {
+    for (final type in CombatMarkerType.values) {
+      if (type.clearedByOwnAttack) {
+        await combatMarkerRepository.deleteMarker(enemyId, type);
+      }
+    }
+  }
 
   // Frost Armor's (and Hoarfrost Burst's shield half's) reference case for
   // the Skill System Foundations ticket's subtask 4 — grants `targetId`
@@ -657,6 +897,7 @@ class StatusEffectService {
       Encounter encounter, String characterId) async {
     for (final ownerId in effectOwnerIdsFor(encounter, characterId)) {
       await statusEffectRepository.deleteAllInstancesForOwner(ownerId);
+      await combatMarkerRepository.deleteAllMarkersForOwner(ownerId);
     }
   }
 
@@ -796,8 +1037,8 @@ class StatusEffectService {
     ];
   }
 
-  // Whether [targetId] is Frozen right now (takes 25% less damage). Nothing
-  // applies Freeze yet; the check is here so hits honour it once it does.
+  // Whether [targetId] is Frozen right now (takes 25% less damage, attack
+  // timer halted).
   Future<bool> isFrozen(String targetId) async =>
       await statusEffectRepository.getInstance(
           targetId, StatusEffectType.freeze) !=
@@ -940,8 +1181,10 @@ class StatusEffectService {
     await statusEffectRepository.deleteInstance(targetId, effectType);
     await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
 
-    if (effectType == StatusEffectType.slow ||
-        effectType == StatusEffectType.freeze) {
+    if (effectType == StatusEffectType.freeze) {
+      // A Freeze running out leaves the enemy Thawed (B10).
+      await _afterFreezeEnds(targetId, at);
+    } else if (effectType == StatusEffectType.slow) {
       // Back to whatever the strongest remaining modifier sets (B10:
       // Freeze overrides Slow), or full speed if none is left.
       await _setRate(targetId, ScheduledTimerKind.enemyMove,

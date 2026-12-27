@@ -14,6 +14,7 @@ import 'package:questvale/data/models/equipment_encounter_reward.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
+import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/todo_tag.dart';
@@ -100,6 +101,7 @@ class QuestvaleDB {
       await db.execute(Enemy.createTableSQL);
       await db.execute(ScheduledTimer.createTableSQL);
       await db.execute(StatusEffectInstance.createTableSQL);
+      await db.execute(CombatMarker.createTableSQL);
       await db.execute(CharacterMaterial.createTableSQL);
       await db.execute(EncounterRewardMaterial.createTableSQL);
     }, onUpgrade: (db, oldVersion, newVersion) async {
@@ -287,7 +289,30 @@ class QuestvaleDB {
         // a database twice.
         await migrateEquipmentCleanup(db);
       }
-    }, version: 22);
+      if (oldVersion < 23) {
+        // Shared combat core (C12): charged/spent statuses and markers.
+        await migrateCombatChargesAndMarkers(db);
+      }
+    }, version: 23);
+  }
+
+  // Version 23 (C12): a charges column on status instances (charged /
+  // spent, vault: Status Effects) and the markers table. Both steps check
+  // first, so running it twice is harmless. Existing statuses read as
+  // spent (0 charges); they recharge on their next application.
+  static Future<void> migrateCombatChargesAndMarkers(
+      DatabaseExecutor db) async {
+    final columns = await db.rawQuery(
+        'PRAGMA table_info(${StatusEffectInstance.statusEffectInstanceTableName})');
+    final hasCharges = columns.any(
+        (column) => column['name'] == StatusEffectInstance.chargesColumnName);
+    if (!hasCharges) {
+      await db.execute(
+          'ALTER TABLE ${StatusEffectInstance.statusEffectInstanceTableName} '
+          'ADD COLUMN ${StatusEffectInstance.chargesColumnName} '
+          'INTEGER NOT NULL DEFAULT 0');
+    }
+    await db.execute(CombatMarker.createTableSQL);
   }
 
   // Version 19 (Quest Logic Pass, A5): AP Efficiency is removed from the

@@ -316,6 +316,8 @@ class EnemyAttackSchedulingService {
           zoneTier: zoneTier, damageReduction: damageReduction);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
+      // The enemy has attacked: Staggered and Thawed end (B10).
+      await combatService.statusEffectService.onEnemyAttacked(enemy.id);
 
       // Damage Reflection (B6): the attacker takes its share straight off
       // HP, ignoring its armor and resist. It's self-firing damage, so it

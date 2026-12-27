@@ -16,6 +16,7 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 
 /// The battlefield: the player on the left, enemies down the
 /// right, each with a nameplate that shows its health and its next attack
@@ -286,8 +287,16 @@ class _Nameplate extends StatelessWidget {
           ? timer.nextTriggerAt.difference(now)
           : Duration.zero;
     }
-    final soon = remaining != null && remaining.inMinutes < 10;
+    // A Frozen enemy's timer is halted (rate 0): show "Frozen", not a
+    // ten-year countdown.
+    final frozen = timer?.isPaused ?? false;
+    final soon = !frozen && remaining != null && remaining.inMinutes < 10;
     final typeColor = attack?.damageType.color ?? muted;
+    final timeColor = frozen
+        ? StatusEffectType.freeze.color!
+        : soon
+            ? HEALTH_COLOR
+            : muted;
 
     return QvPixelBox(
       style: style.withRadius(4),
@@ -352,12 +361,13 @@ class _Nameplate extends StatelessWidget {
                     style: QvType.small
                         .copyWith(color: colorScheme.onSurface, height: 1)),
                 const Spacer(),
-                QvIcon(GameIcons.timer,
-                    size: 12, color: soon ? HEALTH_COLOR : muted),
+                QvIcon(GameIcons.timer, size: 12, color: timeColor),
                 const SizedBox(width: 4),
-                Text(DataFormatters.formatCountdown(remaining!),
-                    style: QvType.small.copyWith(
-                        color: soon ? HEALTH_COLOR : muted, height: 1)),
+                Text(
+                    frozen
+                        ? 'Frozen'
+                        : DataFormatters.formatCountdown(remaining!),
+                    style: QvType.small.copyWith(color: timeColor, height: 1)),
               ],
             ),
           ],

@@ -294,6 +294,10 @@ class QvInfoChip extends StatelessWidget {
   final QvIconData? icon;
   final bool dim;
   final bool raised;
+  // Charged (vault: Status Effects, charged / spent): the chip lights up —
+  // raised and filled in its own [color] — so a status or marker that can
+  // still be used reads differently from a spent one.
+  final bool glow;
 
   const QvInfoChip({
     super.key,
@@ -302,28 +306,49 @@ class QvInfoChip extends StatelessWidget {
     this.icon,
     this.dim = false,
     this.raised = false,
+    this.glow = false,
   });
+
+  // A main / light / dark set built from one colour, for a glowing chip.
+  static QvPixelColors glowColors(Color color) => QvPixelColors(
+        main: color,
+        light: Color.lerp(color, Colors.white, 0.45)!,
+        dark: Color.lerp(color, Colors.black, 0.4)!,
+      );
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final theme = context.watch<ThemeCubit>().state.theme;
     const style = QvPixelStyle.standard;
-    final textColor = colorScheme.onSurface.withValues(alpha: dim ? 0.45 : 1);
+    final glowColor = glow ? (color ?? colorScheme.primary) : null;
+    final lifted = raised || glowColor != null;
+    final textColor = glowColor != null
+        ? const Color(0xff1B1B1E)
+        : colorScheme.onSurface.withValues(alpha: dim ? 0.45 : 1);
     return QvPixelBox(
       style: style.withRadius(5),
-      colors: raised ? theme.surfaceContainerColors : theme.wellColors,
-      kind: raised ? QvPixelBoxKind.raised : QvPixelBoxKind.inset,
+      colors: glowColor != null
+          ? glowColors(glowColor)
+          : raised
+              ? theme.surfaceContainerColors
+              : theme.wellColors,
+      kind: lifted ? QvPixelBoxKind.raised : QvPixelBoxKind.inset,
       compact: true,
-      padding: EdgeInsets.fromLTRB(8, 5, 9, raised ? 7 : 5),
+      padding: EdgeInsets.fromLTRB(8, 5, 9, lifted ? 7 : 5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            QvIcon(icon!, size: 12, color: color ?? textColor),
+            QvIcon(icon!,
+                size: 12,
+                color: glowColor != null ? textColor : color ?? textColor),
             const SizedBox(width: 4),
           ] else if (color != null) ...[
-            Container(width: 6, height: 6, color: color),
+            Container(
+                width: 6,
+                height: 6,
+                color: glowColor != null ? textColor : color),
             const SizedBox(width: 5),
           ],
           Text(label, style: QvType.small.copyWith(color: textColor)),

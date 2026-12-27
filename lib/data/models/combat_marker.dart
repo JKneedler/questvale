@@ -1,0 +1,97 @@
+import 'package:equatable/equatable.dart';
+
+// Markers (vault: Status Effects, Four Kinds of Combat Effect, B10): no
+// clock, at most one of each per holder, set by one event and cleared by
+// another. Status rules (Status Duration gear, Tenacity, cleanses) never
+// touch them.
+enum CombatMarkerType {
+  // Warrior: set by an enemy's attack, spent by a cast hit (stacks to
+  // 2–3 at Warrior Tier 5).
+  open,
+  // Rogue: set by a trick skill, sprung by the enemy's attack.
+  rigged,
+  // Set by a push-back; cleared when the enemy attacks. While Staggered
+  // the enemy can't be pushed back again.
+  staggered,
+  // Set when a Freeze ends; cleared when the enemy attacks. While Thawed
+  // the enemy can't be Frozen again.
+  thawed,
+  // Rogue: ripens up to 8, burst by a Rogue hit.
+  dormantToxin;
+
+  // Markers a class can spend: they work on the charged idea (present =
+  // charged; spending removes one stack).
+  bool get isChargeLike =>
+      this == CombatMarkerType.open || this == CombatMarkerType.rigged;
+
+  // Cleared whenever the holder makes an attack, however that attack
+  // turns out (B10: redirected, missed or forced attacks still count).
+  bool get clearedByOwnAttack =>
+      this == CombatMarkerType.staggered || this == CombatMarkerType.thawed;
+
+  // The most stacks a marker holds by default.
+  int get maxStacks {
+    switch (this) {
+      case CombatMarkerType.dormantToxin:
+        return 8;
+      default:
+        return 1;
+    }
+  }
+
+  String get label => const {
+        CombatMarkerType.open: 'Open',
+        CombatMarkerType.rigged: 'Rigged',
+        CombatMarkerType.staggered: 'Staggered',
+        CombatMarkerType.thawed: 'Thawed',
+        CombatMarkerType.dormantToxin: 'Dormant Toxin',
+      }[this]!;
+}
+
+// One marker on one holder (an enemy, or the player: the Rogue can rig
+// themselves). Keyed by (ownerId, markerType), like a status instance.
+class CombatMarker extends Equatable {
+  static const tableName = 'CombatMarkers';
+
+  static const ownerIdColumnName = 'ownerId';
+  static const markerTypeColumnName = 'markerType';
+  static const stacksColumnName = 'stacks';
+
+  static const createTableSQL = '''
+    CREATE TABLE IF NOT EXISTS $tableName (
+      $ownerIdColumnName VARCHAR NOT NULL,
+      $markerTypeColumnName INTEGER NOT NULL,
+      $stacksColumnName INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY ($ownerIdColumnName, $markerTypeColumnName)
+    );
+  ''';
+
+  final String ownerId;
+  final CombatMarkerType markerType;
+  // How many: Open's stacks at Warrior Tier 5, Dormant Toxin's ripeness.
+  final int stacks;
+
+  const CombatMarker({
+    required this.ownerId,
+    required this.markerType,
+    this.stacks = 1,
+  });
+
+  Map<String, Object?> toMap() => {
+        ownerIdColumnName: ownerId,
+        markerTypeColumnName: markerType.index,
+        stacksColumnName: stacks,
+      };
+
+  factory CombatMarker.fromMap(Map<String, Object?> map) => CombatMarker(
+        ownerId: map[ownerIdColumnName] as String,
+        markerType: CombatMarkerType.values[map[markerTypeColumnName] as int],
+        stacks: map[stacksColumnName] as int,
+      );
+
+  CombatMarker copyWith({int? stacks}) => CombatMarker(
+      ownerId: ownerId, markerType: markerType, stacks: stacks ?? this.stacks);
+
+  @override
+  List<Object?> get props => [ownerId, markerType, stacks];
+}
