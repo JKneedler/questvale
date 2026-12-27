@@ -364,9 +364,9 @@ class CombatCubit extends Cubit<CombatState> {
       // AP check/spend, cooldown check/arm, and class-resource resolution
       // (Mote generation/consumption for Mage) all happen inside castSkill
       // now — see CombatService.castSkill's doc comment. A blocked cast
-      // (insufficient AP or still on cooldown) does nothing and isn't
-      // reloaded; real UI feedback for why is its own later pass (see the
-      // Skill System Foundations ticket) — for now it's just a no-op.
+      // does nothing and isn't reloaded. The skill buttons already refuse
+      // a cast that can't be paid for and say why (combatSkillBlockReason);
+      // what's left here is a gate the chosen target fails.
       final result = await combatService.castSkill(
         skill: previousState.targetingSkill!,
         character: character,
