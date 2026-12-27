@@ -8,7 +8,6 @@ import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_state.da
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
-import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
@@ -331,7 +330,6 @@ class _ZoneDetail extends StatelessWidget {
           ),
         );
 
-    final expected = QuestService.expectedRun(zone);
     final completionMaterial =
         zone.completionMaterialId == null || zone.completionMaxMaterials <= 0
             ? null
@@ -410,14 +408,17 @@ class _ZoneDetail extends StatelessWidget {
                         children: [
                           chip(floors),
                           chip(encounters),
-                          // What a completed run pays on average, from the
-                          // same numbers the rewards are rolled from.
-                          if (expected.gold > 0)
-                            chip('~${expected.gold.round()} gold',
+                          // The completion bonus only, paid for a full
+                          // clear; enemy rewards come on top and aren't
+                          // counted here.
+                          if (zone.completionMaxGold > 0)
+                            chip(
+                                '${_range(zone.completionMinGold, zone.completionMaxGold)} '
+                                'gold on clear',
                                 icon: GameIcons.goldCoin,
                                 iconColor: goldIconColor(context)),
-                          if (expected.xp > 0)
-                            chip('~${expected.xp.round()} exp',
+                          if (zone.completionExp > 0)
+                            chip('${zone.completionExp} exp on clear',
                                 icon: GameIcons.star,
                                 iconColor: goldIconColor(context)),
                           // The tier's upgrade material, paid only for a
