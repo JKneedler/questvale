@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/services/dev_preset_service.dart';
@@ -39,6 +40,8 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
         ? TestCharacterFlags.real
         : await devRepository.getFlags(active.id);
     Clock.setOffset(flags.clockOffset);
+    if (CombatEvents.characterId != active?.id) CombatEvents.clear();
+    CombatEvents.characterId = active?.id;
     NotificationService().muted = flags.isTest;
     if (isClosed) return;
     emit(ActiveCharacterState(
@@ -102,6 +105,8 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
     }
     final characters = await characterRepository.getCharacterSummaries();
     Clock.setOffset(Duration.zero);
+    CombatEvents.clear();
+    CombatEvents.characterId = null;
     NotificationService().muted = false;
     if (isClosed) return;
     emit(ActiveCharacterState(

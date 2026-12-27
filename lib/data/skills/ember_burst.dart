@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_event.dart';
 import 'dart:math';
 
 import 'package:questvale/data/models/enemy.dart';
@@ -56,6 +57,7 @@ class EmberBurst extends BaseActiveSkill {
         Random());
     if (next == null) return;
     await combatService.applySelfFiringDamage(
+      cause: CombatEventCause.burst,
       raw: raw,
       damageType: DamageType.fire,
       playerCombatStats: playerCombatStats,

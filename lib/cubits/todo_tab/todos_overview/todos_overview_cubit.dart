@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -120,6 +121,8 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       );
       reconciledCharacter = reconciliation.character;
       attackTimers = reconciliation.attackTimersByEnemyId;
+      // What resolved while away is kept for the fight's recap.
+      await CombatEvents.flush(enemyAttackSchedulingService.db);
       damageTaken = reconciliation.totalDamageDealt > 0
           ? reconciliation.totalDamageDealt
           : null;

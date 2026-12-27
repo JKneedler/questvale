@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:math';
 
 import 'package:questvale/data/models/enemy.dart';
@@ -41,6 +43,13 @@ class Bloodletting extends BaseActiveSkill {
     if (lost > 0) {
       await repo.updateCharacter(
           caster.copyWith(currentHealth: caster.currentHealth - lost));
+      CombatEvents.damage(
+          cause: CombatEventCause.selfDamage,
+          actorId: caster.id,
+          targetId: caster.id,
+          skillId: data.id,
+          amount: lost,
+          damageType: DamageType.physical);
       final rage = RageService.rageFromHit(
           lost, RageService.baseMaxHealthFor(caster),
           multiplier: 1 + playerCombatStats.statModifierStats.rageGain);

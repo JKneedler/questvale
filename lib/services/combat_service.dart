@@ -30,6 +30,8 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 
 class DamageData {
   final double damageMultiplier;
@@ -185,6 +187,9 @@ class CombatService {
   final Random random;
   // Lifesteal banked by applyDamage during one cast, healed by castSkill.
   int _pendingLifestealHeal = 0;
+  // The part of _pendingLifestealHeal that came from skills' own heals
+  // (for the combat event's cause).
+  int _pendingSkillHeal = 0;
   // The character casting right now (set by castSkill), so a hit can find
   // what shrinks the caster's own hits (step 0, e.g. enemy Poison on the
   // player).
@@ -385,6 +390,7 @@ class CombatService {
     );
 
     _pendingLifestealHeal = 0;
+    _pendingSkillHeal = 0;
     _casterId = character.id;
     _caster = updatedCharacter;
     _reactionsOn = ReactionRules.enabledFor(character);
@@ -442,9 +448,14 @@ class CombatService {
     if (_pendingLifestealHeal > 0) {
       final current = await characterRepository.getCharacterById(character.id);
       await healCharacter(
-          current, _pendingLifestealHeal, playerCombatStats.maxHealth);
+          current, _pendingLifestealHeal, playerCombatStats.maxHealth,
+          cause: _pendingSkillHeal * 2 >= _pendingLifestealHeal
+              ? CombatEventCause.skillHeal
+              : CombatEventCause.lifesteal,
+          skillId: skillData.id);
     }
     _pendingLifestealHeal = 0;
+    _pendingSkillHeal = 0;
 
     // Mastery progress is AP spent casting the skill, for every class.
     final mastered =
@@ -815,7 +826,10 @@ class CombatService {
           enemyId, DamageType.physical),
     );
     var result = await _landOnEnemy(damage, enemy, playerCombatStats,
-        source: DamageSource.cast, isCrit: crit, countered: counter != 1.0);
+        source: DamageSource.cast,
+        isCrit: crit,
+        countered: counter != 1.0,
+        damageType: damageType);
     // Executes (Death Mark, Executioner): an ambush hit that leaves its
     // target low kills it.
     if (!result.didKill && (castSkill?.isAmbush ?? false) && !_ascending) {
@@ -856,6 +870,14 @@ class CombatService {
     final rest = enemy.currentHealth;
     final dead = enemy.copyWith(currentHealth: 0);
     await enemyRepository.updateEnemy(dead);
+    CombatEvents.damage(
+        cause: CombatEventCause.cast,
+        actorId: _casterId,
+        targetId: enemyId,
+        skillId: _castSkill?.id,
+        amount: rest,
+        killed: true,
+        executed: true);
     await _hooks.onEnemyKilled(statusEffectService, dead);
     return DamageResult(
       damageDone: result.damageDone + rest,
@@ -1039,6 +1061,13 @@ class CombatService {
       bankedElement: element,
       fizzled: banked.moteFizzled,
     ));
+    CombatEvents.record(CombatEventKind.reaction,
+        actorId: caster.id,
+        targetId: enemyId,
+        skillId: _castSkill?.id,
+        amount: element.index,
+        detail: spend.index,
+        flags: banked.moteFizzled ? CombatEventFlag.fizzled : 0);
 
     // Thermal Overload (Tier 4 passive): the reaction also deals a modest
     // share of attack power, in the hit's element, as self-firing damage
@@ -1056,6 +1085,7 @@ class CombatService {
           damageType: hitType,
           playerCombatStats: _castStats!,
           enemyId: enemyId,
+          cause: CombatEventCause.reaction,
         );
       }
     }
@@ -1071,7 +1101,10 @@ class CombatService {
   // A skill's own heal (Reckless Swing's "heal 25% of the damage dealt"),
   // healed with the cast's lifesteal once the cast ends, capped at max HP.
   void bankHeal(int amount) {
-    if (amount > 0) _pendingLifestealHeal += amount;
+    if (amount > 0) {
+      _pendingLifestealHeal += amount;
+      _pendingSkillHeal += amount;
+    }
   }
 
   void bankSelfFiringLifesteal(
@@ -1137,6 +1170,8 @@ class CombatService {
     required PlayerCombatStats playerCombatStats,
     required String enemyId,
     bool ignoreArmor = false,
+    CombatEventCause cause = CombatEventCause.selfFiring,
+    int? eventDetail,
   }) async {
     final enemy = await enemyRepository.getEnemyById(enemyId);
     final enemyData = enemyDataFor(enemy);
@@ -1159,7 +1194,10 @@ class CombatService {
       resistPenetration: playerCombatStats.penetration,
     );
     return _landOnEnemy(damage, enemy, playerCombatStats,
-        source: DamageSource.selfFiring);
+        source: DamageSource.selfFiring,
+        damageType: damageType,
+        cause: cause,
+        eventDetail: eventDetail);
   }
 
   // Rolls crit for a cast hit: the player's chance plus [bonus], capped at
@@ -1213,7 +1251,10 @@ class CombatService {
       share: share,
     );
     return _landOnEnemy(damage, target, playerCombatStats,
-        source: DamageSource.redirected);
+        source: DamageSource.redirected,
+        damageType: attack.damageType,
+        cause: CombatEventCause.redirect,
+        actorId: attackerId);
   }
 
   // What shrinks the caster's own hits right now (step 0): effects on the
@@ -1232,11 +1273,32 @@ class CombatService {
     required DamageSource source,
     bool isCrit = false,
     bool countered = false,
+    DamageType? damageType,
+    CombatEventCause? cause,
+    String? actorId,
+    int? eventDetail,
   }) async {
     final afterShield =
         await statusEffectService.absorbDamage(enemy.id, damage);
     final resolved = resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    CombatEvents.damage(
+        cause: cause ??
+            (source == DamageSource.cast
+                ? CombatEventCause.cast
+                : source == DamageSource.redirected
+                    ? CombatEventCause.redirect
+                    : CombatEventCause.selfFiring),
+        actorId: actorId ?? _casterId ?? CombatEvents.characterId,
+        targetId: enemy.id,
+        skillId: _castSkill?.id,
+        amount: resolved.result.damageDone,
+        absorbed: damage - afterShield,
+        damageType: damageType,
+        crit: isCrit,
+        killed: resolved.result.didKill,
+        countered: countered,
+        detail: eventDetail);
     final heal = DamageFormula.lifestealFor(resolved.result.damageDone,
         _castLifeSteal ?? playerCombatStats.lifeSteal,
         source: source);
@@ -1257,7 +1319,9 @@ class CombatService {
   // Heals [character] by [amount] (lifesteal), never past max HP and never
   // from 0 HP. Returns the saved character.
   Future<Character> healCharacter(
-      Character character, int amount, int maxHealth) async {
+      Character character, int amount, int maxHealth,
+      {CombatEventCause cause = CombatEventCause.lifesteal,
+      String? skillId}) async {
     final heal = DamageFormula.lifestealHeal(
       damageDone: amount,
       lifeSteal: 1,
@@ -1265,6 +1329,8 @@ class CombatService {
       maxHealth: maxHealth,
     );
     if (heal <= 0) return character;
+    CombatEvents.record(CombatEventKind.heal,
+        cause: cause, targetId: character.id, skillId: skillId, amount: heal);
     return characterRepository.updateCharacter(
         character.copyWith(currentHealth: character.currentHealth + heal));
   }
@@ -1281,7 +1347,9 @@ class CombatService {
   // .damageReductionSources), capped by the player's own cap.
   Future<EnemyAttackDamageResult> applyEnemyAttackDamage(EnemyAttackData attack,
       Character character, PlayerCombatStats playerCombatStats,
-      {int zoneTier = 1, double damageReduction = 0}) async {
+      {int zoneTier = 1,
+      double damageReduction = 0,
+      String? attackerId}) async {
     final hit = DamageFormula.incomingHit(
       damageReduction: damageReduction,
       damage: attack.damage,
@@ -1313,6 +1381,16 @@ class CombatService {
     final damageDealt = character.currentHealth - newHealth;
     final updated = character.copyWith(currentHealth: newHealth);
     final persisted = await characterRepository.updateCharacter(updated);
+    CombatEvents.damage(
+        cause: CombatEventCause.enemyAttack,
+        actorId: attackerId,
+        targetId: character.id,
+        amount: damageDealt,
+        absorbed: shieldAbsorbed,
+        damageType: attack.damageType,
+        blocked: hit.blocked,
+        killed: newHealth <= 0,
+        shieldBroke: shieldBefore > 0 && shieldAbsorbed >= shieldBefore);
     return EnemyAttackDamageResult(
       character: persisted,
       damageDealt: damageDealt,

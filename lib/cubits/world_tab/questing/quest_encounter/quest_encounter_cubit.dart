@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event_repository.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
@@ -153,6 +155,9 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     }
     await encounterRepository
         .updateEncounter(encounter.copyWith(completedAt: Clock.now()));
+    // A won fight's events end as its rewards open (vault: Combat
+    // Feedback, "Combat Events").
+    await _endCombatEvents(quest.characterId);
     loadQuest();
   }
 
@@ -192,6 +197,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   Future<void> nextEncounter() async {
     final quest = state.quest;
     await _cleanEncounter();
+    await _endCombatEvents(quest.characterId);
     if (QuestService.isOnLastEncounter(quest)) {
       await skillCooldownService.clearAll(quest.characterId);
       await _resetClassResource(quest.characterId);
@@ -305,8 +311,16 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     }
   }
 
+  // Deletes the fight's combat events (and any not saved yet).
+  Future<void> _endCombatEvents(String characterId) async {
+    CombatEvents.clear();
+    await CombatEventRepository(db: questRepository.db).deleteFor(characterId);
+  }
+
   Future<void> finishQuest() async {
     final quest = state.quest;
+    // A lost or fled fight's events last until the summary closes.
+    await _endCombatEvents(quest.characterId);
     await _healToFull(quest.characterId);
     await skillCooldownService.clearAll(quest.characterId);
     await _resetClassResource(quest.characterId);

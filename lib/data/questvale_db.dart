@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_event.dart';
 import 'dart:math';
 
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -28,7 +29,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 33;
+  static const version = 34;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -65,6 +66,7 @@ class QuestvaleDB {
     await db.execute(CharacterMaterial.createTableSQL);
     await db.execute(EncounterRewardMaterial.createTableSQL);
     await db.execute(AppSetting.createTableSQL);
+    await db.execute(CombatEvent.createTableSQL);
   }
 
   static Future<void> upgradeTables(
@@ -305,7 +307,15 @@ class QuestvaleDB {
       // point at (Dormant Toxin, Turncoat).
       await migrateMarkerTimes(db);
     }
+    if (oldVersion < 34) {
+      // Combat feedback (QUES-35): one fight's combat events.
+      await migrateCombatEvents(db);
+    }
   }
+
+  // Version 34 (QUES-35). IF NOT EXISTS, so running it twice is harmless.
+  static Future<void> migrateCombatEvents(DatabaseExecutor db) =>
+      db.execute(CombatEvent.createTableSQL);
 
   // Version 33 (C11). Adds CombatMarkers.setAt and refId, skipping any
   // column already there, so running it twice is harmless.

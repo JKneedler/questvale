@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
@@ -1001,7 +1003,8 @@ class StatusEffectService {
       if (raw > 0 && enemy.currentHealth > 0) {
         final result = await _landSelfFiring(enemy, raw, DamageType.ice,
             enemyDataFor: enemyDataFor ?? this.enemyDataFor,
-            penetration: penetration);
+            penetration: penetration,
+            cause: CombatEventCause.shatter);
         done = result.result.damageDone;
         if (result.result.didKill) {
           await hooks.onEnemyKilled(this, result.updatedEnemy);
@@ -1041,6 +1044,7 @@ class StatusEffectService {
     EnemyData? Function(Enemy enemy)? enemyDataFor,
     int zoneTier = 1,
     double penetration = 0,
+    CombatEventCause cause = CombatEventCause.selfFiring,
   }) async {
     final enemyData = enemyDataFor?.call(enemy);
     final damage = DamageFormula.landHit(
@@ -1060,6 +1064,14 @@ class StatusEffectService {
     final resolved =
         CombatService.resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    CombatEvents.damage(
+        cause: cause,
+        actorId: CombatEvents.characterId,
+        targetId: enemy.id,
+        amount: resolved.result.damageDone,
+        absorbed: damage - afterShield,
+        damageType: damageType,
+        killed: resolved.result.didKill);
     return resolved;
   }
 
@@ -1068,7 +1080,7 @@ class StatusEffectService {
   // enemy data. Returns the resolution (didKill for the kill rules).
   Future<DamageResolution> landPoisonBurst(Enemy enemy, double raw) =>
       _landSelfFiring(enemy, raw, DamageType.poison,
-          enemyDataFor: enemyDataFor);
+          enemyDataFor: enemyDataFor, cause: CombatEventCause.burst);
 
   // "Chill it, then lock it" (vault: Mage skill tree): Freezes [targetId]
   // only if it's already Slowed — Ice Spike's rule. Thawed and the 12h cap
@@ -1423,6 +1435,9 @@ class StatusEffectService {
       final due = EnemyAttackSchedulingService.nextDueTimer(timers, at);
       if (due == null) break;
       timers = timers.where((t) => t.id != due.id).toList();
+      // Events from this timer are stamped with when it was due.
+      CombatEvents.eventTime =
+          due.nextTriggerAt.isAfter(at) ? at : due.nextTriggerAt;
 
       if (due.kind == ScheduledTimerKind.statusEffectTick) {
         final targetId = targetIdFromTimerOwnerId(due.ownerId);
@@ -1461,6 +1476,7 @@ class StatusEffectService {
             source: DamageSource.selfFiring);
       }
     }
+    CombatEvents.eventTime = null;
     return StatusReconcileResult(
         lifestealHeal: lifestealHeal, playerDamageTaken: playerDamageTaken);
   }
@@ -1685,7 +1701,8 @@ class StatusEffectService {
           enemy, field.magnitude * (controlled ? 1 + bonus : 1), damageType,
           enemyDataFor: enemyDataFor,
           zoneTier: zoneTier,
-          penetration: penetration);
+          penetration: penetration,
+          cause: CombatEventCause.field);
       total += resolved.result.damageDone;
       if (resolved.result.didKill) {
         await hooks.onEnemyKilled(this, resolved.updatedEnemy);
@@ -1738,6 +1755,14 @@ class StatusEffectService {
     );
     final resolved = CombatService.resolveDamageAgainstEnemy(tickDamage, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    CombatEvents.damage(
+        cause: CombatEventCause.tick,
+        actorId: CombatEvents.characterId,
+        targetId: targetId,
+        amount: resolved.result.damageDone,
+        damageType: damageType,
+        killed: resolved.result.didKill,
+        detail: effectType.index);
     // A tick kill runs the class's kill rules (Firestorm) while the dead
     // enemy still holds its statuses.
     if (resolved.result.didKill) {
@@ -1784,6 +1809,14 @@ class StatusEffectService {
         await characterRepository.getCharacterById(characterId);
     var newHealth = max(0, character.currentHealth - throughShield);
     final lost = character.currentHealth - newHealth;
+    CombatEvents.damage(
+        cause: CombatEventCause.tick,
+        targetId: characterId,
+        amount: lost,
+        absorbed: tickDamage - throughShield,
+        damageType: damageType,
+        killed: newHealth <= 0,
+        detail: effectType.index);
     if (lost > 0) {
       final hurt = await characterRepository
           .updateCharacter(character.copyWith(currentHealth: newHealth));
@@ -1836,7 +1869,8 @@ class StatusEffectService {
         final resolved = await _landSelfFiring(enemy, raw, DamageType.physical,
             enemyDataFor: enemyDataFor ?? this.enemyDataFor,
             zoneTier: zoneTier,
-            penetration: 1);
+            penetration: 1,
+            cause: CombatEventCause.retaliation);
         if (resolved.result.didKill) {
           await hooks.onEnemyKilled(this, resolved.updatedEnemy);
         }

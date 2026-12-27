@@ -1,3 +1,4 @@
+import 'package:questvale/combat_events/combat_event.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
@@ -45,6 +46,7 @@ class Combust extends BaseActiveSkill {
         keepShare: isMastered ? mastery.tokenStep(0.25, 0.5) : 0);
     if (burst == null || burst.rawDamage <= 0) return;
     await combatService.applySelfFiringDamage(
+      cause: CombatEventCause.burst,
       raw: detonation(
           burst.rawDamage, context.moteResult.motesConsumed, bonusPerMote),
       damageType: DamageType.fire,

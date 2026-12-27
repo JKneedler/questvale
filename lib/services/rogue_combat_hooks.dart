@@ -1,3 +1,5 @@
+import 'package:questvale/combat_events/combat_event.dart';
+import 'package:questvale/combat_events/combat_events.dart';
 import 'package:collection/collection.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/combat_marker.dart';
@@ -171,6 +173,8 @@ class RogueCombatHooks extends ClassCombatHooks {
       {double strength = 1, int extra = 0, String? riggedOn}) async {
     final statuses = combat.statusEffectService;
     final holder = riggedOn ?? enemyId;
+    CombatEvents.record(CombatEventKind.trickSprung,
+        actorId: enemyId, targetId: holder, detail: trick.code);
     await statuses.clearMarker(holder, CombatMarkerType.rigged);
     await markSprung(statuses, enemyId);
     final enemy = await combat.enemyRepository.getEnemyById(enemyId);
@@ -190,6 +194,8 @@ class RogueCombatHooks extends ClassCombatHooks {
               damageType: DamageType.physical,
               playerCombatStats: playerCombatStats,
               enemyId: enemyId,
+              cause: CombatEventCause.trick,
+              eventDetail: trick.code,
             );
             heal += result.lifestealHeal;
             changed = true;
@@ -502,10 +508,17 @@ class RogueCombatHooks extends ClassCombatHooks {
       final target = CombatService.pickRedirectTarget(
           attacker, living, combat.random,
           backfire: trick == RogueTrick.backfire);
+      CombatEvents.record(
+          target == null
+              ? CombatEventKind.fizzled
+              : CombatEventKind.trickSprung,
+          actorId: attacker.id,
+          targetId: attacker.id,
+          detail: trick!.code);
       if (target != null) {
         await markSprung(statuses, attacker.id);
         await redirect(target, share: share);
-        final rearmed = await _rearm(statuses, attacker.id, trick!);
+        final rearmed = await _rearm(statuses, attacker.id, trick);
         if (!rearmed) await _gainShadow(statuses, trickRefill);
         final mirror = _owned(Mirror.skillId);
         final hit = await combat.enemyRepository.getEnemyById(target.id);
@@ -544,10 +557,17 @@ class RogueCombatHooks extends ClassCombatHooks {
       final target = CombatService.pickRedirectTarget(
           attacker, await living(), combat.random,
           backfire: selfTrick == RogueTrick.backfire);
+      CombatEvents.record(
+          target == null
+              ? CombatEventKind.fizzled
+              : CombatEventKind.trickSprung,
+          actorId: attacker.id,
+          targetId: character.id,
+          detail: selfTrick!.code);
       if (target != null) {
         await markSprung(statuses, attacker.id);
         await redirect(target);
-        if (!await _rearm(statuses, character.id, selfTrick!)) {
+        if (!await _rearm(statuses, character.id, selfTrick)) {
           await _gainShadow(statuses, trickRefill);
         }
         return EnemyAttackOutcome.redirected;
