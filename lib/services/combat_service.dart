@@ -170,10 +170,12 @@ class CombatService {
       return SkillCastResult.onCooldown;
     }
 
+    // Hard require-gates (≥2 Fire, 1 + 1, …) refuse the cast before any
+    // AP is spent.
     if (character.characterClass == CharacterClass.mage &&
-        skillData.moteInteraction == MoteInteractionType.consume) {
+        !skillData.moteRequirement.isNone) {
       final motes = await characterRepository.getMageMotes(character.id);
-      if (!MoteService.hasMotesFor(skillData, motes)) {
+      if (!MoteService.meetsMoteRequirement(skillData, motes)) {
         return SkillCastResult.noMotes;
       }
     }
@@ -183,7 +185,7 @@ class CombatService {
 
     final resolver = ClassResourceResolver.forCharacterClass(
         character.characterClass, characterRepository);
-    final resourceResult = await resolver.resolve(skillData, character.id);
+    final resourceResult = await resolver.resolve(skillData, character);
 
     ScheduledTimer? cooldownTimer;
     if ((skillData.cooldown ?? 0) > 0) {

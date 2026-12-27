@@ -69,10 +69,42 @@ enum SkillDamageType {
 // Frost Armor is Ice-flavored but touches no motes at all, hence `none` as
 // a real, common value rather than moteElement simply being left null on
 // non-Mage skills only.
+// Saved in skills.json by index; new kinds go at the end.
 enum MoteInteractionType {
   none,
+  // +1 mote of moteElement per cast, however many enemies it hits.
   generate,
+  // Spends every banked mote of moteElement (Ember Burst, Kindle, Combust…).
   consume,
+  // Spends one Fire and one Ice (Frostfire Spark, Frostfire Ascendance).
+  consumeOneOfEach,
+  // Spends every banked mote of both elements (Convergence).
+  consumeAllBoth,
+}
+
+// A hard require-gate (vault: Mage skill tree): the cast is refused unless
+// the bank holds at least this many of each element. Combust needs 2 Fire,
+// Pyroclasm 3, Frostfire Spark 1 + 1, Convergence 2 + 2.
+class MoteRequirement {
+  final int fire;
+  final int ice;
+
+  const MoteRequirement({this.fire = 0, this.ice = 0});
+
+  static const none = MoteRequirement();
+
+  bool get isNone => fire <= 0 && ice <= 0;
+
+  int of(MoteElement element) => element == MoteElement.fire ? fire : ice;
+
+  factory MoteRequirement.fromJson(Map<String, dynamic> json) =>
+      MoteRequirement(
+        fire: json['fire'] as int? ?? 0,
+        ice: json['ice'] as int? ?? 0,
+      );
+
+  @override
+  String toString() => 'MoteRequirement(fire: $fire, ice: $ice)';
 }
 
 // What a single numeric knob on a skill actually does — see the Skill
@@ -177,6 +209,9 @@ class SkillData {
   // that don't touch the bank (Arcane Bolt, Frost Armor, the passives).
   final MoteInteractionType moteInteraction;
   final MoteElement? moteElement;
+  // From skills.json "moteRequires" ({"fire": 2}); see moteRequirement for
+  // the gate actually enforced.
+  final MoteRequirement declaredMoteRequirement;
 
   const SkillData({
     required this.id,
@@ -193,7 +228,42 @@ class SkillData {
     this.effects = const [],
     this.moteInteraction = MoteInteractionType.none,
     this.moteElement,
+    this.declaredMoteRequirement = MoteRequirement.none,
   });
+
+  // The gate a cast must pass. A declared one wins; otherwise a spender
+  // needs something to spend (decided 2026-12-23: a consume-all skill
+  // needs one mote of its element, one-of-each needs one of each), so it
+  // never costs AP for nothing.
+  MoteRequirement get moteRequirement {
+    if (!declaredMoteRequirement.isNone) return declaredMoteRequirement;
+    switch (moteInteraction) {
+      case MoteInteractionType.none:
+      case MoteInteractionType.generate:
+        return MoteRequirement.none;
+      case MoteInteractionType.consume:
+        if (moteElement == null) return MoteRequirement.none;
+        return moteElement == MoteElement.fire
+            ? const MoteRequirement(fire: 1)
+            : const MoteRequirement(ice: 1);
+      case MoteInteractionType.consumeOneOfEach:
+        return const MoteRequirement(fire: 1, ice: 1);
+      case MoteInteractionType.consumeAllBoth:
+        return const MoteRequirement(fire: 1, ice: 1);
+    }
+  }
+
+  // Every damage component, in order (a hybrid has a Fire and an Ice one).
+  List<SkillEffectComponent> get damageEffects =>
+      effects.where((e) => e.kind == SkillEffectKind.damage).toList();
+
+  // A Frostfire skill: its hit deals Fire and Ice parts (vault: Mage skill
+  // tree). Hybrids generate no mote of their own.
+  bool get isHybrid {
+    final types = damageEffects.map((e) => e.damageType).toSet();
+    return types.contains(SkillDamageType.fire) &&
+        types.contains(SkillDamageType.ice);
+  }
 
   // The one damage component a skill has this pass — every Tier 1 skill
   // that deals damage has exactly one. A skill with more than one (a
@@ -246,6 +316,10 @@ class SkillData {
       moteElement: json['moteElement'] != null
           ? MoteElement.values[json['moteElement'] as int]
           : null,
+      declaredMoteRequirement: json['moteRequires'] != null
+          ? MoteRequirement.fromJson(
+              json['moteRequires'] as Map<String, dynamic>)
+          : MoteRequirement.none,
     );
   }
 }

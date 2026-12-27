@@ -14,7 +14,6 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
-import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/leveling_service.dart';
@@ -573,7 +572,9 @@ class _Vitals extends StatelessWidget {
                 child: Row(
                   spacing: 4,
                   children: [
-                    for (int i = 0; i < MOTE_CAP; i++)
+                    for (int i = 0;
+                        i < MageMotes.capForLevel(character.level);
+                        i++)
                       Expanded(
                         child: QvBar(
                           currentValue:

@@ -16,6 +16,8 @@ import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/quest_service.dart';
+import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/mote_service.dart';
 import 'package:questvale/services/skill_cooldown_service.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -182,6 +184,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     await _cleanEncounter();
     if (QuestService.isOnLastEncounter(quest)) {
       await skillCooldownService.clearAll(quest.characterId);
+      await _resetClassResource(quest.characterId);
       await _payCompletionBonus(quest);
       await questRepository.updateQuest(quest.copyWith(
           completedAt: DateTime.now(), endReason: QuestEndReason.completed));
@@ -235,6 +238,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     // is finished OR failed — fleeing counts as failing, same as finishQuest.
     await _healToFull(quest.characterId);
     await skillCooldownService.clearAll(quest.characterId);
+    await _resetClassResource(quest.characterId);
     // The fight is over: no more enemy attacks, warnings or status effects
     // (a lingering Shield would otherwise carry into the next quest). The
     // encounter row itself stays until finishQuest, like any finished quest.
@@ -271,10 +275,21 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         character.copyWith(currentHealth: playerCombatStats.maxHealth));
   }
 
+  // Class resources last the quest and reset when it ends, however it ends
+  // (vault: Skills Overview, Class Resources): the Mage's bank empties.
+  Future<void> _resetClassResource(String characterId) async {
+    final character = await characterRepository.getCharacterById(characterId);
+    if (character.characterClass == CharacterClass.mage) {
+      await MoteService(characterRepository: characterRepository)
+          .emptyBank(characterId);
+    }
+  }
+
   Future<void> finishQuest() async {
     final quest = state.quest;
     await _healToFull(quest.characterId);
     await skillCooldownService.clearAll(quest.characterId);
+    await _resetClassResource(quest.characterId);
     await questRepository.deleteQuest(quest);
     final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
     await encounterRepository.deleteEncounterRewardsByQuestId(quest.id);

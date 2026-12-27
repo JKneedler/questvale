@@ -36,6 +36,19 @@ class MageMotes extends Equatable {
 
   int get totalMotes => fireMotes + iceMotes;
 
+  // The bank's cap grows with the skill tiers unlocked (vault: Mage skill
+  // tree, decided 2026-12-25): 3 at Tier 1, then +1 at each tier's level
+  // (20, 40, 60, 80), so 7 from level 80. Artifacts (+1) come later.
+  static int capForLevel(int level) =>
+      MOTE_CAP_BASE + (level.clamp(1, 80) ~/ 20);
+
+  // The most a bank can ever show, for laying out the pips.
+  static const maxCap = MOTE_CAP_BASE + 4;
+
+  // Whether the bank meets a hard require-gate.
+  bool meets(int fireNeeded, int iceNeeded) =>
+      fireMotes >= fireNeeded && iceMotes >= iceNeeded;
+
   int countOf(MoteElement element) {
     switch (element) {
       case MoteElement.fire:
@@ -46,10 +59,10 @@ class MageMotes extends Equatable {
   }
 
   // Generates 1 mote of [element], deterministic per the design (no RNG).
-  // Past the shared cap this is a silent no-op — the mote fizzles rather
-  // than erroring or auto-consuming something to make room.
-  MageMotes generate(MoteElement element) {
-    if (totalMotes >= MOTE_CAP) return this;
+  // At [cap] (see capForLevel) this is a silent no-op — the mote fizzles
+  // rather than erroring or auto-consuming something to make room.
+  MageMotes generate(MoteElement element, {required int cap}) {
+    if (totalMotes >= cap) return this;
     switch (element) {
       case MoteElement.fire:
         return copyWith(fireMotes: fireMotes + 1);
@@ -72,6 +85,20 @@ class MageMotes extends Equatable {
       case MoteElement.ice:
         return MoteConsumptionResult(
             motes: copyWith(iceMotes: 0), consumed: consumed);
+    }
+  }
+
+  // Spends [count] motes of [element] (at most what's banked).
+  MoteConsumptionResult consume(MoteElement element, int count) {
+    final consumed = count.clamp(0, countOf(element)).toInt();
+    switch (element) {
+      case MoteElement.fire:
+        return MoteConsumptionResult(
+            motes: copyWith(fireMotes: fireMotes - consumed),
+            consumed: consumed);
+      case MoteElement.ice:
+        return MoteConsumptionResult(
+            motes: copyWith(iceMotes: iceMotes - consumed), consumed: consumed);
     }
   }
 

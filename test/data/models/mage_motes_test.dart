@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/data/models/mage_motes.dart';
-import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 
 void main() {
@@ -9,41 +8,78 @@ void main() {
   group('generate', () {
     test('adds 1 mote of the given element', () {
       const motes = MageMotes(characterId: characterId);
-      final result = motes.generate(MoteElement.fire);
+      final result = motes.generate(MoteElement.fire, cap: 3);
       expect(result.fireMotes, 1);
       expect(result.iceMotes, 0);
     });
 
     test('fire and ice generation track independently', () {
       const motes = MageMotes(characterId: characterId);
-      final result =
-          motes.generate(MoteElement.fire).generate(MoteElement.ice);
+      final result = motes
+          .generate(MoteElement.fire, cap: 3)
+          .generate(MoteElement.ice, cap: 3);
       expect(result.fireMotes, 1);
       expect(result.iceMotes, 1);
     });
 
     test('is a silent no-op once the shared cap is reached', () {
       var motes = const MageMotes(characterId: characterId);
-      for (int i = 0; i < MOTE_CAP; i++) {
-        motes = motes.generate(MoteElement.fire);
+      for (int i = 0; i < 3; i++) {
+        motes = motes.generate(MoteElement.fire, cap: 3);
       }
-      expect(motes.totalMotes, MOTE_CAP);
+      expect(motes.totalMotes, 3);
 
-      final overflowed = motes.generate(MoteElement.ice);
+      final overflowed = motes.generate(MoteElement.ice, cap: 3);
       // The generated mote fizzles: no error, no auto-consumption of
       // existing motes to make room, state simply unchanged.
       expect(overflowed, motes);
-      expect(overflowed.totalMotes, MOTE_CAP);
+      expect(overflowed.totalMotes, 3);
     });
 
     test('cap is shared across elements, not per-element', () {
       var motes = const MageMotes(characterId: characterId);
-      motes = motes.generate(MoteElement.fire).generate(MoteElement.fire);
+      motes = motes
+          .generate(MoteElement.fire, cap: 3)
+          .generate(MoteElement.fire, cap: 3);
       // 2 fire + would-be 2 ice exceeds the shared cap of 3.
-      motes = motes.generate(MoteElement.ice).generate(MoteElement.ice);
-      expect(motes.totalMotes, MOTE_CAP);
+      motes = motes
+          .generate(MoteElement.ice, cap: 3)
+          .generate(MoteElement.ice, cap: 3);
+      expect(motes.totalMotes, 3);
       expect(motes.fireMotes, 2);
       expect(motes.iceMotes, 1);
+    });
+  });
+
+  group('cap grows with the tiers unlocked (3/4/5/6/7 at 1/20/40/60/80)', () {
+    test('steps at each tier level', () {
+      expect(MageMotes.capForLevel(1), 3);
+      expect(MageMotes.capForLevel(19), 3);
+      expect(MageMotes.capForLevel(20), 4);
+      expect(MageMotes.capForLevel(39), 4);
+      expect(MageMotes.capForLevel(40), 5);
+      expect(MageMotes.capForLevel(60), 6);
+      expect(MageMotes.capForLevel(80), 7);
+      expect(MageMotes.capForLevel(120), 7);
+      expect(MageMotes.maxCap, 7);
+    });
+
+    test('a bigger cap banks more before fizzling', () {
+      var motes = const MageMotes(characterId: characterId);
+      for (int i = 0; i < 10; i++) {
+        motes = motes.generate(MoteElement.fire, cap: 7);
+      }
+      expect(motes.totalMotes, 7);
+    });
+  });
+
+  group('consume', () {
+    test('spends up to what is banked', () {
+      const motes = MageMotes(characterId: characterId, fireMotes: 2);
+      expect(motes.consume(MoteElement.fire, 1).motes.fireMotes, 1);
+      final all = motes.consume(MoteElement.fire, 5);
+      expect(all.consumed, 2);
+      expect(all.motes.fireMotes, 0);
     });
   });
 
