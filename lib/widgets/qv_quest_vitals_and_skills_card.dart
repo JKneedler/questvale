@@ -26,6 +26,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_skill_button.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/helpers/skill_block_reason.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 
@@ -563,6 +564,13 @@ class _SkillContentState extends State<_SkillContent> {
           QvType.small.copyWith(color: muted, height: 1.2),
           strong,
         ),
+        // The skill's Mastery (vault: Skills Overview → Mastery): its
+        // effect once Mastered, else how far along it is.
+        if (skill.data.masteryName != null ||
+            skill.data.masteryDescription != null) ...[
+          const SizedBox(height: 8),
+          _CombatMasteryLine(skill: skill),
+        ],
         const SizedBox(height: 10),
         Row(
           spacing: 10,
@@ -807,4 +815,60 @@ String? combatSkillBlockReason({
         currentHealth: currentHealth,
         maxHealth: playerState.playerCombatStats?.maxHealth ?? 1),
   );
+}
+
+/// The cast panel's Mastery line: "Mastered: Name" and its effect, or the
+/// AP still to cast toward it.
+class _CombatMasteryLine extends StatelessWidget {
+  final BaseActiveSkill skill;
+
+  const _CombatMasteryLine({required this.skill});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final mastery = skill.mastery;
+    final name = skill.data.masteryName;
+    final effect = skill.data.masteryDescription;
+    final String status;
+    if (mastery.isMastered) {
+      status = name != null ? 'Mastered: $name' : 'Mastered';
+    } else if (mastery.progress >= 1) {
+      status = 'Mastery: reach LVL ${SkillMastery.requiredLevel}';
+    } else {
+      status = 'Mastery: ${mastery.apSpent} / ${SkillMastery.thresholdAp} AP';
+    }
+    final tokens = mastery.activeTokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            QvIcon(GameIcons.star,
+                size: 12,
+                color: mastery.isMastered ? goldIconColor(context) : muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(tokens > 0 ? '$status  ·  $tokens tokens' : status,
+                  style: QvType.small.copyWith(
+                      color: mastery.isMastered ? colorScheme.onSurface : muted,
+                      height: 1.1)),
+            ),
+          ],
+        ),
+        if (effect != null) ...[
+          const SizedBox(height: 3),
+          Text(
+            mastery.isMastered ? effect : '${name ?? 'Mastery'}: $effect',
+            style: QvType.small.copyWith(
+                color: mastery.isMastered
+                    ? colorScheme.onSurface
+                    : muted.withValues(alpha: 0.45),
+                height: 1.15),
+          ),
+        ],
+      ],
+    );
+  }
 }
