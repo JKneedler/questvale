@@ -520,7 +520,11 @@ class _SkillContentState extends State<_SkillContent> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Expanded(
-                        child: Text(skill.data.name,
+                        // A Mastered skill goes by its Mastery's name.
+                        child: Text(
+                            skill.isMastered
+                                ? skill.data.masteryName ?? skill.data.name
+                                : skill.data.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: QvType.title.copyWith(
@@ -559,18 +563,15 @@ class _SkillContentState extends State<_SkillContent> {
           ],
         ),
         const SizedBox(height: 8),
+        // A Mastered skill's Mastery reads as part of the skill: a star,
+        // then its effect at this skill's tokens (vault: Combat Feedback).
         _highlightedDescription(
           skill.combatDescription(stats),
           QvType.small.copyWith(color: muted, height: 1.2),
           strong,
+          mastery: _masteryText(skill),
+          star: goldIconColor(context),
         ),
-        // The skill's Mastery (vault: Skills Overview → Mastery): its
-        // effect once Mastered, else how far along it is.
-        if (skill.data.masteryName != null ||
-            skill.data.masteryDescription != null) ...[
-          const SizedBox(height: 8),
-          _CombatMasteryLine(skill: skill),
-        ],
         const SizedBox(height: 10),
         Row(
           spacing: 10,
@@ -669,14 +670,23 @@ String _cooldownText(double? cooldownHours) {
 
 // A skill's combatDescription with the numbers a cast will actually deal or
 // grant picked out in [strong].
+// A Mastered skill's Mastery text for combat, its numbers filled in for its
+// tokens; null when it isn't Mastered or has no Mastery.
+String? _masteryText(BaseActiveSkill skill) {
+  if (!skill.isMastered) return null;
+  final template = skill.data.masteryText ?? skill.data.masteryDescription;
+  return template == null ? null : masteryCombatText(template, skill.mastery);
+}
+
 Widget _highlightedDescription(
-    String text, TextStyle baseStyle, TextStyle strong) {
+    String text, TextStyle baseStyle, TextStyle strong,
+    {String? mastery, Color? star}) {
   final matches = _combatNumberPattern.allMatches(text).toList();
-  if (matches.isEmpty) {
+  if (matches.isEmpty && mastery == null) {
     return Text(text, style: baseStyle);
   }
 
-  final spans = <TextSpan>[];
+  final spans = <InlineSpan>[];
   var cursor = 0;
   for (final match in matches) {
     if (match.start > cursor) {
@@ -688,6 +698,17 @@ Widget _highlightedDescription(
   }
   if (cursor < text.length) {
     spans.add(TextSpan(text: text.substring(cursor)));
+  }
+  if (mastery != null) {
+    spans.add(const TextSpan(text: ' '));
+    spans.add(WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: QvIcon(GameIcons.star, size: 12, color: star ?? strong.color!),
+      ),
+    ));
+    spans.add(TextSpan(text: mastery, style: strong));
   }
   // Text.rich, not a bare RichText, so the theme's font still applies.
   return Text.rich(TextSpan(style: baseStyle, children: spans));
@@ -815,60 +836,4 @@ String? combatSkillBlockReason({
         currentHealth: currentHealth,
         maxHealth: playerState.playerCombatStats?.maxHealth ?? 1),
   );
-}
-
-/// The cast panel's Mastery line: "Mastered: Name" and its effect, or the
-/// AP still to cast toward it.
-class _CombatMasteryLine extends StatelessWidget {
-  final BaseActiveSkill skill;
-
-  const _CombatMasteryLine({required this.skill});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
-    final mastery = skill.mastery;
-    final name = skill.data.masteryName;
-    final effect = skill.data.masteryDescription;
-    final String status;
-    if (mastery.isMastered) {
-      status = name != null ? 'Mastered: $name' : 'Mastered';
-    } else if (mastery.progress >= 1) {
-      status = 'Mastery: reach LVL ${SkillMastery.requiredLevel}';
-    } else {
-      status = 'Mastery: ${mastery.apSpent} / ${SkillMastery.thresholdAp} AP';
-    }
-    final tokens = mastery.activeTokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            QvIcon(GameIcons.star,
-                size: 12,
-                color: mastery.isMastered ? goldIconColor(context) : muted),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(tokens > 0 ? '$status  ·  $tokens tokens' : status,
-                  style: QvType.small.copyWith(
-                      color: mastery.isMastered ? colorScheme.onSurface : muted,
-                      height: 1.1)),
-            ),
-          ],
-        ),
-        if (effect != null) ...[
-          const SizedBox(height: 3),
-          Text(
-            mastery.isMastered ? effect : '${name ?? 'Mastery'}: $effect',
-            style: QvType.small.copyWith(
-                color: mastery.isMastered
-                    ? colorScheme.onSurface
-                    : muted.withValues(alpha: 0.45),
-                height: 1.15),
-          ),
-        ],
-      ],
-    );
-  }
 }
