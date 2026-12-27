@@ -1,3 +1,5 @@
+import 'package:questvale/data/models/status_effect_instance.dart';
+import 'package:questvale/services/reaction_service.dart';
 import 'package:equatable/equatable.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
@@ -64,6 +66,18 @@ class CombatState extends Equatable {
   // BlocListener uses this to fire a one-shot damage-taken toast.
   final int? lastEnemyDamageTaken;
 
+  // Each enemy's statuses, keyed by Enemy.id — the nameplate shows them,
+  // charged ones bright (reactions can use them) and spent ones dimmed.
+  final Map<String, List<StatusEffectInstance>> enemyStatuses;
+
+  // Thermal Shock: the serial of the last reaction on each enemy, keyed by
+  // Enemy.id. A new serial replays the "Shock!" pop over that enemy.
+  final Map<String, int> shockSerials;
+
+  // The reactions the most recent cast set off (one-shot, like
+  // lastEnemyDamageTaken): a listener turns them into the mote line.
+  final List<ReactionEvent> lastReactions;
+
   const CombatState({
     required this.enemies,
     this.status = CombatStatus.idle,
@@ -73,6 +87,9 @@ class CombatState extends Equatable {
     this.nextAttackDamage = const {},
     this.skillCooldowns = const {},
     this.lastEnemyDamageTaken,
+    this.enemyStatuses = const {},
+    this.shockSerials = const {},
+    this.lastReactions = const [],
   });
 
   ScheduledTimer? attackTimerFor(Enemy enemy) => attackTimers[enemy.id];
@@ -94,6 +111,9 @@ class CombatState extends Equatable {
     Map<String, int>? nextAttackDamage,
     Map<String, ScheduledTimer>? skillCooldowns,
     int? lastEnemyDamageTaken,
+    Map<String, List<StatusEffectInstance>>? enemyStatuses,
+    Map<String, int>? shockSerials,
+    List<ReactionEvent>? lastReactions,
   }) {
     return CombatState(
         enemies: enemies ?? this.enemies,
@@ -103,7 +123,10 @@ class CombatState extends Equatable {
         attackTimers: attackTimers ?? this.attackTimers,
         nextAttackDamage: nextAttackDamage ?? this.nextAttackDamage,
         skillCooldowns: skillCooldowns ?? this.skillCooldowns,
-        lastEnemyDamageTaken: lastEnemyDamageTaken);
+        lastEnemyDamageTaken: lastEnemyDamageTaken,
+        enemyStatuses: enemyStatuses ?? this.enemyStatuses,
+        shockSerials: shockSerials ?? this.shockSerials,
+        lastReactions: lastReactions ?? const []);
   }
 
   @override
@@ -116,5 +139,8 @@ class CombatState extends Equatable {
         nextAttackDamage,
         skillCooldowns,
         lastEnemyDamageTaken,
+        enemyStatuses,
+        shockSerials,
+        lastReactions,
       ];
 }

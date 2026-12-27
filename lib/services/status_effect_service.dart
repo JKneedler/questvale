@@ -738,6 +738,73 @@ class StatusEffectService {
         await _strongestRateFor(targetId), at);
   }
 
+  // "Chill it, then lock it" (vault: Mage skill tree): Freezes [targetId]
+  // only if it's already Slowed — Ice Spike's rule. Thawed and the 12h cap
+  // still apply (applyFreeze). Returns whether it Froze.
+  Future<bool> freezeIfSlowed({
+    required String targetId,
+    required String encounterId,
+    required Duration duration,
+    double durationMultiplier = 1.0,
+    int charges = 1,
+    DateTime? now,
+  }) async {
+    final slowed = await statusEffectRepository.getInstance(
+            targetId, StatusEffectType.slow) !=
+        null;
+    if (!slowed) return false;
+    return applyFreeze(
+      targetId: targetId,
+      encounterId: encounterId,
+      duration: duration,
+      durationMultiplier: durationMultiplier,
+      charges: charges,
+      now: now,
+    );
+  }
+
+  // How long [targetId]'s current Freeze has held, from its first
+  // application (Glacial Patience, Absolute Zero's thaw shatter). Null
+  // when it isn't Frozen.
+  Future<Duration?> frozenFor(String targetId, {DateTime? now}) async {
+    final instance = await statusEffectRepository.getInstance(
+        targetId, StatusEffectType.freeze);
+    if (instance == null) return null;
+    return frozenDuration(instance, now ?? DateTime.now());
+  }
+
+  // Pure: a Freeze instance stores its first-applied time in magnitude.
+  static Duration frozenDuration(StatusEffectInstance freeze, DateTime now) {
+    final first = DateTime.fromMillisecondsSinceEpoch(freeze.magnitude.round());
+    final held = now.difference(first);
+    return held.isNegative ? Duration.zero : held;
+  }
+
+  // Shatter (vault: Mage skill tree, a skill, never a general rule): if
+  // [targetId] is Frozen, ends the Freeze (leaving it Thawed) and returns
+  // how long it was Frozen, for the burst to scale from. Null when it
+  // wasn't Frozen, so nothing shatters.
+  Future<Duration?> shatterFreeze(String targetId, {DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final held = await frozenFor(targetId, now: at);
+    if (held == null) return null;
+    await endFreeze(targetId, now: at);
+    return held;
+  }
+
+  // The enemies among [enemyIds] that hold [effectType] (Scorching Ray's
+  // "every Burning enemy", Collapse's splash, Endless Winter).
+  Future<List<String>> idsWith(
+      Iterable<String> enemyIds, StatusEffectType effectType) async {
+    final result = <String>[];
+    for (final id in enemyIds) {
+      if (await statusEffectRepository.getInstance(id, effectType) != null) {
+        result.add(id);
+      }
+    }
+    return result;
+  }
+
   // Spends one charge of a charged status (a reaction using it). Returns
   // false if it isn't there or is already spent. The status keeps
   // working either way.

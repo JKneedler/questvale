@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/services/reaction_service.dart';
+import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/nav_state.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/battlefield.dart';
@@ -35,6 +37,15 @@ class CombatView extends StatelessWidget {
                 next.status == CombatStatus.defeated,
             listener: (context, combatState) =>
                 context.read<QuestEncounterCubit>().onPlayerDefeated(),
+          ),
+          // Thermal Shock: say what the reactions banked (the pop itself is
+          // on the enemy's nameplate).
+          BlocListener<CombatCubit, CombatState>(
+            listenWhen: (prev, next) =>
+                next.lastReactions.isNotEmpty &&
+                !identical(next.lastReactions, prev.lastReactions),
+            listener: (context, combatState) => showMessageToast(
+                context, reactionSummary(combatState.lastReactions)),
           ),
           BlocListener<CombatCubit, CombatState>(
             listenWhen: (prev, next) =>

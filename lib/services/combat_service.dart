@@ -18,6 +18,7 @@ import 'package:questvale/services/class_resource_resolver.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/services/mote_service.dart';
+import 'package:questvale/services/reaction_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -36,12 +37,16 @@ class DamageResult {
   // Lifesteal this hit earned (0 for redirected attacks). Inside a cast
   // it's also banked and healed by castSkill; outside one the caller heals.
   final int lifestealHeal;
+  // On a kill, the damage past the HP the target had left (Wildfire
+  // Burst's jump, Cataclysm's explosion). 0 otherwise.
+  final int overkill;
 
   DamageResult(
       {required this.damageDone,
       required this.didKill,
       this.isCrit = false,
-      this.lifestealHeal = 0});
+      this.lifestealHeal = 0,
+      this.overkill = 0});
 }
 
 // Bundles resolveDamageAgainstEnemy's two outputs — the DamageResult a
@@ -66,13 +71,19 @@ class SkillCastResult {
   final SkillCastBlockReason? blockReason;
   // This cast's AP made the skill Mastered (vault: Skills Overview).
   final bool becameMastered;
+  // Thermal Shock reactions this cast set off, in order.
+  final List<ReactionEvent> reactions;
 
-  const SkillCastResult._(
-      {required this.wasCast, this.blockReason, this.becameMastered = false});
+  const SkillCastResult._({required this.wasCast, this.blockReason})
+      : becameMastered = false,
+        reactions = const [];
+
+  const SkillCastResult.cast(
+      {this.becameMastered = false, this.reactions = const []})
+      : wasCast = true,
+        blockReason = null;
 
   static const success = SkillCastResult._(wasCast: true);
-  static const successAndMastered =
-      SkillCastResult._(wasCast: true, becameMastered: true);
   static const insufficientAp = SkillCastResult._(
       wasCast: false, blockReason: SkillCastBlockReason.insufficientAp);
   static const onCooldown = SkillCastResult._(
@@ -135,6 +146,11 @@ class CombatService {
   // what shrinks the caster's own hits (step 0, e.g. enemy Poison on the
   // player).
   String? _casterId;
+  Character? _caster;
+  // Whether this cast's hits can react (the caster owns Thermal Shock),
+  // and the reactions they set off.
+  bool _reactionsOn = false;
+  List<ReactionEvent> _reactions = [];
   late CharacterRepository characterRepository;
   late EnemyRepository enemyRepository;
   late ScheduledTimerRepository scheduledTimerRepository;
@@ -221,8 +237,17 @@ class CombatService {
 
     _pendingLifestealHeal = 0;
     _casterId = character.id;
-    await skill.execute(this, playerCombatStats, targets, context);
+    _caster = updatedCharacter;
+    _reactionsOn = ReactionRules.enabledFor(character);
+    _reactions = [];
+    // Area skills (and any list of targets) only hit enemies still alive.
+    final living = targets.where((e) => e.currentHealth > 0).toList();
+    await skill.execute(this, playerCombatStats, living, context);
     _casterId = null;
+    _caster = null;
+    _reactionsOn = false;
+    final reactions = _reactions;
+    _reactions = [];
     if (_pendingLifestealHeal > 0) {
       final current = await characterRepository.getCharacterById(character.id);
       await healCharacter(
@@ -238,9 +263,7 @@ class CombatService {
                 skillId: skillData.id,
                 apSpent: apCost);
 
-    return mastered
-        ? SkillCastResult.successAndMastered
-        : SkillCastResult.success;
+    return SkillCastResult.cast(becameMastered: mastered, reactions: reactions);
   }
 
   // A composite owner id so one character's several skills each get their
@@ -432,6 +455,33 @@ class CombatService {
     );
   }
 
+  // Targeting helpers for skills that reach past their target (Fireburst's
+  // second enemy, Wildfire Burst's jump, Bonfire's spill, Collapse's
+  // splash). Pure apart from [random].
+
+  // A random living enemy other than [excludeIds]; null when there's none.
+  static Enemy? pickOtherLiving(
+      List<Enemy> enemies, Set<String> excludeIds, Random random) {
+    final others = enemies
+        .where((e) => e.currentHealth > 0 && !excludeIds.contains(e.id))
+        .toList();
+    if (others.isEmpty) return null;
+    return others[random.nextInt(others.length)];
+  }
+
+  // Every enemy in [encounterId] still alive, freshly read (HP moves
+  // during a cast).
+  Future<List<Enemy>> livingEnemies(String encounterId) async =>
+      (await enemyRepository.getEnemiesByEncounterId(encounterId))
+          .where((e) => e.currentHealth > 0)
+          .toList();
+
+  // On a kill, the damage past the HP the target had left; 0 otherwise.
+  // Pure.
+  static int overkillOf(int damage, DamageResult landed) => landed.didKill
+      ? (damage - landed.damageDone).clamp(0, damage).toInt()
+      : 0;
+
   EnemyData? enemyDataFor(Enemy enemy) =>
       questZone?.enemies.firstWhereOrNull((d) => d.id == enemy.enemyDataId);
 
@@ -477,8 +527,38 @@ class CombatService {
       armorSunder: await statusEffectService.weaknessAmount(
           enemyId, DamageType.physical),
     );
-    return _landOnEnemy(damage, enemy, playerCombatStats,
+    final result = await _landOnEnemy(damage, enemy, playerCombatStats,
         source: DamageSource.cast, isCrit: crit);
+    if (_reactionsOn && damage > 0) await _react(enemyId, damageType);
+    return result;
+  }
+
+  // Thermal Shock (see ReactionRules): a cast hit of Fire or Ice on a
+  // target holding a charged opposite status spends the charge and banks
+  // a mote of the other element.
+  Future<void> _react(String enemyId, DamageType hitType) async {
+    final caster = _caster;
+    if (caster == null) return;
+    final spend = ReactionRules.statusToSpend(
+      hitType,
+      burnCharged:
+          await statusEffectService.isCharged(enemyId, StatusEffectType.burn),
+      slowCharged:
+          await statusEffectService.isCharged(enemyId, StatusEffectType.slow),
+      freezeCharged:
+          await statusEffectService.isCharged(enemyId, StatusEffectType.freeze),
+    );
+    if (spend == null) return;
+    if (!await statusEffectService.spendCharge(enemyId, spend)) return;
+    final element = ReactionRules.bankedElement(hitType);
+    final banked = await MoteService(characterRepository: characterRepository)
+        .bank(element, caster);
+    _reactions.add(ReactionEvent(
+      enemyId: enemyId,
+      spentStatus: spend,
+      bankedElement: element,
+      fizzled: banked.moteFizzled,
+    ));
   }
 
   // A hybrid cast on one enemy: one crit roll for the whole cast, then
@@ -623,6 +703,7 @@ class CombatService {
       didKill: resolved.result.didKill,
       isCrit: isCrit,
       lifestealHeal: heal,
+      overkill: overkillOf(afterShield, resolved.result),
     );
   }
 
