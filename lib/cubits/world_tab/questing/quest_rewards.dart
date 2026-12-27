@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:questvale/combat_events/away_recap.dart';
+import 'package:questvale/combat_events/combat_event_repository.dart';
+import 'package:questvale/data/models/enemy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/game_icons.dart';
@@ -403,6 +407,36 @@ class QuestSummaryPanel extends StatefulWidget {
 
 class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
   bool _leaving = false;
+  // What killed the player ("Killed by Bog Rat · Fire 34"), from the lost
+  // fight's events, which last until this summary closes (vault: Combat
+  // Feedback, "While You Were Away").
+  String? _causeOfDeath;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.quest.endReason == QuestEndReason.defeated) _loadCause();
+  }
+
+  Future<void> _loadCause() async {
+    final characterId = widget.quest.characterId;
+    final events = await CombatEventRepository(db: context.read<Database>())
+        .eventsFor(characterId);
+    if (!mounted) return;
+    final questCubit = context.read<QuestEncounterCubit>();
+    final enemies = questCubit.state.encounter?.enemies ?? const <Enemy>[];
+    String nameOf(String id) {
+      final enemy = enemies.firstWhereOrNull((e) => e.id == id);
+      return questCubit.questZone.enemies
+              .firstWhereOrNull((data) => data.id == enemy?.enemyDataId)
+              ?.name ??
+          'an enemy';
+    }
+
+    final cause =
+        causeOfDeath(events, characterId: characterId, nameOf: nameOf);
+    if (cause != null) setState(() => _causeOfDeath = cause);
+  }
 
   String get _duration {
     final quest = widget.quest;
@@ -464,6 +498,12 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
                 textAlign: TextAlign.center,
                 style: QvType.display
                     .copyWith(color: colorScheme.onSurface, height: 1)),
+            if (_causeOfDeath != null) ...[
+              const SizedBox(height: 8),
+              Text(_causeOfDeath!,
+                  textAlign: TextAlign.center,
+                  style: QvType.body.copyWith(color: muted, height: 1.1)),
+            ],
             const SizedBox(height: 14),
             Wrap(
               alignment: WrapAlignment.center,
