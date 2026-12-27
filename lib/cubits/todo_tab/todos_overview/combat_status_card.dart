@@ -26,9 +26,8 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 // attack countdowns, and skill cooldowns all read real data from
 // TodosOverviewCubit/PlayerCubit. Leveling itself is real now (see
 // LevelingService) — completing an encounter can roll currentExp into a
-// level-up and grant Skill Points — but the curve it rolls against is still
-// the same placeholder `level * 100` the exp-needed denominator below
-// always used; real curve design is separate balance work.
+// level-up and grant Skill Points. The exp bar's denominator below reads
+// LevelingService.expForLevel, the same curve levelling rolls against.
 class CombatStatusCard extends StatefulWidget {
   const CombatStatusCard({super.key});
 

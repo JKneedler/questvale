@@ -3,9 +3,42 @@ import 'package:questvale/services/leveling_service.dart';
 
 void main() {
   group('LevelingService.expForLevel', () {
-    test('is the placeholder level * 100 curve', () {
-      expect(LevelingService.expForLevel(1), 100);
-      expect(LevelingService.expForLevel(10), 1000);
+    test('matches the vault\'s anchor values', () {
+      const anchors = {
+        1: 100,
+        2: 200,
+        3: 300,
+        4: 520,
+        9: 670,
+        10: 860,
+        20: 1500,
+        40: 3600,
+        60: 7420,
+        80: 14180,
+        100: 25820,
+        119: 36920,
+      };
+      anchors.forEach((level, exp) {
+        expect(LevelingService.expForLevel(level), exp, reason: 'level $level');
+      });
+    });
+
+    test('is always a positive multiple of 10 and never falls', () {
+      var previous = 0;
+      for (var level = 1; level < LevelingService.maxLevel; level++) {
+        final exp = LevelingService.expForLevel(level);
+        expect(exp % 10, 0);
+        expect(exp, greaterThanOrEqualTo(previous));
+        previous = exp;
+      }
+    });
+
+    test('zone for a level is floor(L / 10) + 1, capped at 12', () {
+      expect(LevelingService.zoneForLevel(1), 1);
+      expect(LevelingService.zoneForLevel(9), 1);
+      expect(LevelingService.zoneForLevel(10), 2);
+      expect(LevelingService.zoneForLevel(119), 12);
+      expect(LevelingService.zoneForLevel(120), 12);
     });
   });
 
@@ -22,10 +55,11 @@ void main() {
       expect(result.leveledUp, isFalse);
     });
 
-    test('a gain landing exactly on the threshold levels up with 0 leftover', () {
+    test('a gain landing exactly on the threshold levels up with 0 leftover',
+        () {
       final result = LevelingService.applyExp(
         level: 5,
-        currentExp: 400,
+        currentExp: 450,
         expGained: 100,
       );
       expect(result.level, 6);
@@ -33,13 +67,14 @@ void main() {
       expect(result.skillPointsGained, 1);
     });
 
-    test('a gain crossing the threshold levels up and carries the remainder', () {
+    test('a gain crossing the threshold levels up and carries the remainder',
+        () {
       final result = LevelingService.applyExp(
         level: 5,
-        currentExp: 480,
+        currentExp: 530,
         expGained: 50,
       );
-      // 480 + 50 = 530, threshold for level 5 is 500 -> level 6 with 30 left
+      // 530 + 50 = 580, threshold for level 5 is 550 -> level 6 with 30 left
       expect(result.level, 6);
       expect(result.currentExp, 30);
       expect(result.skillPointsGained, 1);
@@ -76,6 +111,28 @@ void main() {
         expGained: 100,
       );
       expect(result.skillPointsGained, 1);
+    });
+
+    test('stops at the level cap and clamps exp there', () {
+      final result = LevelingService.applyExp(
+        level: 119,
+        currentExp: 0,
+        expGained: 1000000,
+      );
+      expect(result.level, LevelingService.maxLevel);
+      expect(result.skillPointsGained, 1);
+      expect(result.currentExp,
+          LevelingService.expForLevel(LevelingService.maxLevel));
+    });
+
+    test('gains at the cap add no levels', () {
+      final result = LevelingService.applyExp(
+        level: LevelingService.maxLevel,
+        currentExp: 0,
+        expGained: 1000000,
+      );
+      expect(result.level, LevelingService.maxLevel);
+      expect(result.skillPointsGained, 0);
     });
   });
 }

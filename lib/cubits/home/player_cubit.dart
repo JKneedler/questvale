@@ -24,7 +24,7 @@ class PlayerCubit extends Cubit<PlayerState> {
   }
 
   Future<void> loadCharacter() async {
-    final character = await characterRepository.getSingleCharacter();
+    var character = await characterRepository.getSingleCharacter();
     final playerSkills = PlayerSkills(
       investedActiveSkills: [],
       activeSkillSlot1: character.activeSkillSlot1 != null
@@ -59,6 +59,12 @@ class PlayerCubit extends Cubit<PlayerState> {
       equipments: equipments,
       passiveModifiers: skillService.passiveModifiersFor(character),
     );
+    // Health can sit above max after max drops (a Health item unequipped,
+    // or a change to the max-health formula); bring it back down to max.
+    if (character.currentHealth > playerCombatStats.maxHealth) {
+      character = await characterRepository.updateCharacter(
+          character.copyWith(currentHealth: playerCombatStats.maxHealth));
+    }
     final MageMotes? mageMotes = character.characterClass == CharacterClass.mage
         ? await characterRepository.getMageMotes(character.id)
         : null;
