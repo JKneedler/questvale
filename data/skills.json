@@ -13,7 +13,8 @@
     "targetingType": 1,
     "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }],
     "masteryName": "Attuned Bolt",
-    "masteryDescription": "Strikes with the element of your most recently banked mote instead of Physical, so it can set off reactions. Still generates no mote."
+    "masteryDescription": "Strikes with the element of your most recently banked mote instead of Physical, so it can set off reactions. Still generates no mote.",
+    "masteryText": "Strikes with the element of your most recently banked mote instead of Physical, so it can set off reactions[[, at +{0>50}% damage]]. Still generates no mote."
   },
   {
     "id": "mage-1-firebolt",
@@ -34,7 +35,8 @@
     "moteInteraction": 1,
     "moteElement": 0,
     "masteryName": "Fireburst",
-    "masteryDescription": "Also hits a second enemy for 50% of the damage. The second hit can Burn too."
+    "masteryDescription": "Also hits a second enemy for 50% of the damage. The second hit can Burn too.",
+    "masteryText": "Also hits a second enemy for {50>100}% of the damage. The second hit can Burn too."
   },
   {
     "id": "mage-1-frost_shard",
@@ -55,7 +57,8 @@
     "moteInteraction": 1,
     "moteElement": 1,
     "masteryName": "Splintering Shard",
-    "masteryDescription": "Hitting a Slowed enemy splinters the ice, Slowing another enemy."
+    "masteryDescription": "Hitting a Slowed enemy splinters the ice, Slowing another enemy.",
+    "masteryText": "Hitting a Slowed enemy splinters the ice, Slowing {1>3} other {enemy|enemies}."
   },
   {
     "id": "mage-1-ember_burst",
@@ -75,7 +78,8 @@
     "moteInteraction": 2,
     "moteElement": 0,
     "masteryName": "Wildfire Burst",
-    "masteryDescription": "If it kills its target, half the overkill damage jumps to another enemy."
+    "masteryDescription": "If it kills its target, half the overkill damage jumps to another enemy.",
+    "masteryText": "If it kills its target, {50>100}% of the overkill damage jumps to another enemy."
   },
   {
     "id": "mage-1-hoarfrost_burst",
@@ -96,7 +100,8 @@
     "moteInteraction": 2,
     "moteElement": 1,
     "masteryName": "Hoarfrost Aegis",
-    "masteryDescription": "For 12h after casting, any enemy whose hit lands on your shield is Slowed."
+    "masteryDescription": "For 12h after casting, any enemy whose hit lands on your shield is Slowed.",
+    "masteryText": "For {12>24:h} after casting, any enemy whose hit lands on your shield is Slowed."
   },
   {
     "id": "mage-1-frost_armor",
@@ -112,7 +117,8 @@
     "targetingType": 0,
     "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.0625 }],
     "masteryName": "Shatterguard",
-    "masteryDescription": "When your shield breaks, it shatters for Ice damage to every enemy, worth half of Frost Armor's shield."
+    "masteryDescription": "When your shield breaks, it shatters for Ice damage to every enemy, worth half of Frost Armor's shield.",
+    "masteryText": "When your shield breaks, it shatters for Ice damage to every enemy, worth {50>100}% of Frost Armor's shield."
   },
   {
     "id": "mage-1-kindling_spirit",
@@ -180,7 +186,8 @@
     ],
     "moteInteraction": 3,
     "masteryName": "Seeking Spark",
-    "masteryDescription": "Each part finds an enemy it can react with: the Fire part a charged Slowed or Frozen enemy, the Ice part a charged Burning one."
+    "masteryDescription": "Each part finds an enemy it can react with: the Fire part a charged Slowed or Frozen enemy, the Ice part a charged Burning one.",
+    "masteryText": "Each part finds an enemy it can react with: the Fire part a charged Slowed or Frozen enemy, the Ice part a charged Burning one.[[ Both parts deal +{0>50}% damage.]]"
   },
   {
     "id": "mage-2-flame_surge",
@@ -200,7 +207,8 @@
     "moteInteraction": 1,
     "moteElement": 0,
     "masteryName": "Firestorm",
-    "masteryDescription": "An enemy that dies while Burning passes half its Burn stacks to another enemy, even when a tick kills it while you're away."
+    "masteryDescription": "An enemy that dies while Burning passes half its Burn stacks to another enemy, even when a tick kills it while you're away.",
+    "masteryText": "An enemy that dies while Burning passes {50>100}% of its Burn stacks to another enemy, even when a tick kills it while you're away."
   },
   {
     "id": "mage-2-kindle",
@@ -225,7 +233,8 @@
     "moteInteraction": 2,
     "moteElement": 0,
     "masteryName": "Bonfire",
-    "masteryDescription": "Stacks past Burn's cap of 10 spill onto another enemy instead of being lost."
+    "masteryDescription": "Stacks past Burn's cap of 10 spill onto another enemy instead of being lost.",
+    "masteryText": "Stacks past Burn's cap of 10 spill onto {1>3} other {enemy|enemies} instead of being lost."
   },
   {
     "id": "mage-2-ice_spike",
@@ -246,7 +255,8 @@
     "moteInteraction": 1,
     "moteElement": 1,
     "masteryName": "Lingering Cold",
-    "masteryDescription": "An enemy you Freeze hits 50% softer with its first attack after the Freeze ends."
+    "masteryDescription": "An enemy you Freeze hits 50% softer with its first attack after the Freeze ends.",
+    "masteryText": "An enemy you Freeze hits {50>80}% softer with its first attack after the Freeze ends."
   },
   {
     "id": "mage-2-chilling_wave",
@@ -266,7 +276,8 @@
     "moteInteraction": 1,
     "moteElement": 1,
     "masteryName": "Glacial Bulwark",
-    "masteryDescription": "Gain a shield worth 6% of your Max HP for each enemy hit."
+    "masteryDescription": "Gain a shield worth 6% of your Max HP for each enemy hit.",
+    "masteryText": "Gain a shield worth {6>10}% of your Max HP for each enemy hit."
   },
   {
     "id": "mage-2-thermal_shock",
@@ -343,7 +354,8 @@
     "moteInteraction": 1,
     "moteElement": 0,
     "masteryName": "Scorching Ray",
-    "masteryDescription": "Also hits every other Burning enemy, leaving them all Weak to Fire."
+    "masteryDescription": "Also hits every other Burning enemy, leaving them all Weak to Fire.",
+    "masteryText": "Also hits every other Burning enemy, leaving them all Weak to Fire[[ (+{0>50}% stronger Weakness)]]."
   },
   {
     "id": "mage-3-combust",
@@ -369,7 +381,8 @@
     "moteElement": 0,
     "moteRequires": { "fire": 2 },
     "masteryName": "Afterburn",
-    "masteryDescription": "The detonation leaves a quarter of the Burn stacks behind instead of ending the Burn."
+    "masteryDescription": "The detonation leaves a quarter of the Burn stacks behind instead of ending the Burn.",
+    "masteryText": "The detonation leaves {25>50}% of the Burn stacks behind instead of ending the Burn."
   },
   {
     "id": "mage-3-shatter",
@@ -400,7 +413,8 @@
     "moteInteraction": 1,
     "moteElement": 1,
     "masteryName": "Glacial Patience",
-    "masteryDescription": "+10% damage for every hour the target has been Frozen, up to 8 hours."
+    "masteryDescription": "+10% damage for every hour the target has been Frozen, up to 8 hours.",
+    "masteryText": "+10% damage for every hour the target has been Frozen, up to {8>12} hours."
   },
   {
     "id": "mage-3-permafrost",
@@ -426,7 +440,8 @@
     "moteElement": 1,
     "moteRequires": { "ice": 2 },
     "masteryName": "Endless Winter",
-    "masteryDescription": "Extends the Freeze or Slow on every enemy that has one, not just the target."
+    "masteryDescription": "Extends the Freeze or Slow on every enemy that has one, not just the target.",
+    "masteryText": "Extends the Freeze or Slow on every enemy that has one, not just the target[[, by +{0>50}% more time]]."
   },
   {
     "id": "mage-3-frostfire_brand",
@@ -445,7 +460,8 @@
       { "kind": 0, "baseValue": 0.5, "valueScaler": 0.125, "damageType": 2 }
     ],
     "masteryName": "Twin Brand",
-    "masteryDescription": "The branded Burn and Slow each hold two reaction charges instead of one."
+    "masteryDescription": "The branded Burn and Slow each hold two reaction charges instead of one.",
+    "masteryText": "The branded Burn and Slow each hold two reaction charges instead of one[[ and last {0>50}% longer]]."
   },
   {
     "id": "mage-3-cadence",
@@ -511,7 +527,8 @@
     "moteInteraction": 1,
     "moteElement": 0,
     "masteryName": "Conflagration",
-    "masteryDescription": "Each enemy it Burns gains extra Burn stacks equal to the number of enemies Burning, up to 3."
+    "masteryDescription": "Each enemy it Burns gains extra Burn stacks equal to the number of enemies Burning, up to 3.",
+    "masteryText": "Each enemy it Burns gains extra Burn stacks equal to the number of enemies Burning, up to {3>5}."
   },
   {
     "id": "mage-4-blizzard",
@@ -542,7 +559,8 @@
     "moteInteraction": 1,
     "moteElement": 1,
     "masteryName": "Whiteout",
-    "masteryDescription": "The storm lingers, hitting every enemy again every 3h for 12h. Its repeat hits never crit or react."
+    "masteryDescription": "The storm lingers, hitting every enemy again every 3h for 12h. Its repeat hits never crit or react.",
+    "masteryText": "The storm lingers, hitting every enemy again every 3h, {4>6} times. Its repeat hits never crit or react."
   },
   {
     "id": "mage-4-convergence",
@@ -563,7 +581,8 @@
     "moteInteraction": 4,
     "moteRequires": { "fire": 2, "ice": 2 },
     "masteryName": "Collapse",
-    "masteryDescription": "Its damage splashes to every other Burning or Slowed enemy at 30%. Splash hits can react."
+    "masteryDescription": "Its damage splashes to every other Burning or Slowed enemy at 30%. Splash hits can react.",
+    "masteryText": "Its damage splashes to every other Burning or Slowed enemy at {30>60}%. Splash hits can react."
   },
   {
     "id": "mage-4-hearthfire",
@@ -643,7 +662,8 @@
     "moteElement": 0,
     "moteRequires": { "fire": 3 },
     "masteryName": "Cataclysm",
-    "masteryDescription": "An enemy Pyroclasm kills explodes, dealing a quarter of what killed it to every other enemy. Explosions can chain."
+    "masteryDescription": "An enemy Pyroclasm kills explodes, dealing a quarter of what killed it to every other enemy. Explosions can chain.",
+    "masteryText": "An enemy Pyroclasm kills explodes, dealing {25>50}% of what killed it to every other enemy. Explosions can chain."
   },
   {
     "id": "mage-5-absolute_zero",
@@ -675,7 +695,8 @@
     "moteElement": 1,
     "moteRequires": { "ice": 3 },
     "masteryName": "Sundering Cold",
-    "masteryDescription": "Casting Shatter on an enemy Frozen by Absolute Zero shatters all of them at once."
+    "masteryDescription": "Casting Shatter on an enemy Frozen by Absolute Zero shatters all of them at once.",
+    "masteryText": "Casting Shatter on an enemy Frozen by Absolute Zero shatters all of them at once[[, at +{0>50}% damage]]."
   },
   {
     "id": "mage-5-frostfire_ascendance",
@@ -699,7 +720,8 @@
     ],
     "moteInteraction": 3,
     "masteryName": "Undying Ascendance",
-    "masteryDescription": "Each reaction while Ascendant extends it by 30 minutes, up to 6 extra hours."
+    "masteryDescription": "Each reaction while Ascendant extends it by 30 minutes, up to 6 extra hours.",
+    "masteryText": "Each reaction while Ascendant extends it by 30 minutes, up to {6>9} extra hours."
   },
   {
     "id": "mage-5-eternal_flame",
@@ -756,7 +778,8 @@
     "targetingType": 1,
     "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }],
     "masteryName": "Counter Slash",
-    "masteryDescription": "Slash can spend Openings: on an Open target it gets half the counter bonus (all of it with 3 tokens)."
+    "masteryDescription": "Slash can spend Openings: on an Open target it gets half the counter bonus (all of it with 3 tokens).",
+    "masteryText": "Slash can spend Openings: on an Open target it gets {50>100}% of the counter bonus."
   },
   {
     "id": "warrior-1-provoke",
@@ -773,7 +796,8 @@
     "effects": [
     ],
     "masteryName": "Goad",
-    "masteryDescription": "The pulled attack deals 25% less damage (50% with 3 tokens) but still gives full Rage."
+    "masteryDescription": "The pulled attack deals 25% less damage (50% with 3 tokens) but still gives full Rage.",
+    "masteryText": "The pulled attack deals {25>50}% less damage but still gives full Rage."
   },
   {
     "id": "warrior-1-heavy_blow",
@@ -791,7 +815,8 @@
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
     ],
     "masteryName": "Relentless",
-    "masteryDescription": "If Heavy Blow kills its target, its cooldown resets. Tokens make the next Heavy Blow after a reset deal up to 50% more."
+    "masteryDescription": "If Heavy Blow kills its target, its cooldown resets. Tokens make the next Heavy Blow after a reset deal up to 50% more.",
+    "masteryText": "If Heavy Blow kills its target, its cooldown resets.[[ The next Heavy Blow after a reset deals {0>50}% more.]]"
   },
   {
     "id": "warrior-1-brace",
@@ -807,7 +832,8 @@
     "targetingType": 0,
     "effects": [{ "kind": 1, "baseValue": 0.15, "valueScaler": 0.05 }],
     "masteryName": "Spiked Guard",
-    "masteryDescription": "Hits on Brace's shield strike back for 30% of the damage it absorbed (60% with 3 tokens). Ignores Armor, never crits."
+    "masteryDescription": "Hits on Brace's shield strike back for 30% of the damage it absorbed (60% with 3 tokens). Ignores Armor, never crits.",
+    "masteryText": "Hits on Brace's shield strike back for {30>60}% of the damage it absorbed. Ignores Armor, never crits."
   },
   {
     "id": "warrior-1-reckless_swing",
@@ -826,7 +852,8 @@
       { "kind": 0, "baseValue": 2.0, "valueScaler": 0.375, "damageType": 0 }
     ],
     "masteryName": "Blood Guard",
-    "masteryDescription": "Healing past max HP becomes a Shield: half of the overflow (all of it with 3 tokens), up to max HP."
+    "masteryDescription": "Healing past max HP becomes a Shield: half of the overflow (all of it with 3 tokens), up to max HP.",
+    "masteryText": "Healing past max HP becomes a Shield worth {50>100}% of the overflow, up to max HP."
   },
   {
     "id": "warrior-1-war_cry",
@@ -850,7 +877,8 @@
       }
     ],
     "masteryName": "Rising Fury",
-    "masteryDescription": "While War Cry lasts, each enemy attack on you adds +3% damage to it, up to +15% (+30% with 3 tokens)."
+    "masteryDescription": "While War Cry lasts, each enemy attack on you adds +3% damage to it, up to +15% (+30% with 3 tokens).",
+    "masteryText": "While War Cry lasts, each enemy attack on you adds +3% damage to it, up to +{15>30}%."
   },
   {
     "id": "warrior-1-hot_blooded",
@@ -929,7 +957,8 @@
       { "kind": 0, "baseValue": 1.6, "valueScaler": 0.3, "damageType": 0 }
     ],
     "masteryName": "Exploit",
-    "masteryDescription": "If Punish kills an Open target, its Opening jumps to another enemy (up to 3 with 3 tokens)."
+    "masteryDescription": "If Punish kills an Open target, its Opening jumps to another enemy (up to 3 with 3 tokens).",
+    "masteryText": "If Punish kills an Open target, its Opening jumps to {1>3} other {enemy|enemies}."
   },
   {
     "id": "warrior-2-challenge",
@@ -944,7 +973,8 @@
     "cooldown": 6,
     "targetingType": 2,
     "masteryName": "Challenger's Mark",
-    "masteryDescription": "The enemy with the biggest pulled attack is Marked. When its hit lands, you gain +10% damage for 12h (+20% with 3 tokens)."
+    "masteryDescription": "The enemy with the biggest pulled attack is Marked. When its hit lands, you gain +10% damage for 12h (+20% with 3 tokens).",
+    "masteryText": "The enemy with the biggest pulled attack is Marked. When its hit lands, you gain +{10>20}% damage for 12h."
   },
   {
     "id": "warrior-2-cleave",
@@ -963,7 +993,8 @@
       { "kind": 0, "baseValue": 1.2, "valueScaler": 0.2, "damageType": 0 }
     ],
     "masteryName": "Sweeping Punish",
-    "masteryDescription": "Cleave Staggers every Open target it hits: its next attack is pushed back 2h (4h with 3 tokens)."
+    "masteryDescription": "Cleave Staggers every Open target it hits: its next attack is pushed back 2h (4h with 3 tokens).",
+    "masteryText": "Cleave Staggers every Open target it hits: its next attack is pushed back {2>4:h}."
   },
   {
     "id": "warrior-2-retaliate",
@@ -987,7 +1018,8 @@
       }
     ],
     "masteryName": "Wrath",
-    "masteryDescription": "Retaliation also strikes every other enemy for 25% of its damage (50% with 3 tokens)."
+    "masteryDescription": "Retaliation also strikes every other enemy for 25% of its damage (50% with 3 tokens).",
+    "masteryText": "Retaliation also strikes every other enemy for {25>50}% of its damage."
   },
   {
     "id": "warrior-2-bloodletting",
@@ -1002,7 +1034,8 @@
     "cooldown": 4,
     "targetingType": 0,
     "masteryName": "Sanguine Rush",
-    "masteryDescription": "For 3h after Bloodletting, your lifesteal is doubled (6h with 3 tokens)."
+    "masteryDescription": "For 3h after Bloodletting, your lifesteal is doubled (6h with 3 tokens).",
+    "masteryText": "For {3>6:h} after Bloodletting, your lifesteal is doubled."
   },
   {
     "id": "warrior-2-bloodlust",
@@ -1069,7 +1102,8 @@
       }
     ],
     "masteryName": "Executioner",
-    "masteryDescription": "+1% damage for every 1% of HP the target is missing, up to +50% (+100% with 3 tokens)."
+    "masteryDescription": "+1% damage for every 1% of HP the target is missing, up to +50% (+100% with 3 tokens).",
+    "masteryText": "+1% damage for every 1% of HP the target is missing, up to +{50>100}%."
   },
   {
     "id": "warrior-3-shield_slam",
@@ -1094,7 +1128,8 @@
       }
     ],
     "masteryName": "Unbroken Wall",
-    "masteryDescription": "25% of Shield Slam's damage refills your Shield (50% with 3 tokens), up to max HP."
+    "masteryDescription": "25% of Shield Slam's damage refills your Shield (50% with 3 tokens), up to max HP.",
+    "masteryText": "{25>50}% of Shield Slam's damage refills your Shield, up to max HP."
   },
   {
     "id": "warrior-3-rampage",
@@ -1114,7 +1149,8 @@
       { "kind": 0, "baseValue": 0.03, "valueScaler": 0.005, "damageType": 0 }
     ],
     "masteryName": "Frenzied Rampage",
-    "masteryDescription": "For 6h after Rampage, hits on you give double Rage (12h with 3 tokens)."
+    "masteryDescription": "For 6h after Rampage, hits on you give double Rage (12h with 3 tokens).",
+    "masteryText": "For {6>12:h} after Rampage, hits on you give double Rage."
   },
   {
     "id": "warrior-3-second_wind",
@@ -1131,7 +1167,8 @@
     "rage": { "cost": 40 },
     "effects": [{ "kind": 5, "baseValue": 0.2, "valueScaler": 0.05 }],
     "masteryName": "Battle Trance",
-    "masteryDescription": "Also clears Burn, Poison and Slow from you, and none can land on you for 2h (6h with 3 tokens)."
+    "masteryDescription": "Also clears Burn, Poison and Slow from you, and none can land on you for 2h (6h with 3 tokens).",
+    "masteryText": "Also clears Burn, Poison and Slow from you, and none can land on you for {2>6:h}."
   },
   {
     "id": "warrior-3-hold_the_line",
@@ -1147,7 +1184,8 @@
     "targetingType": 2,
     "rage": { "cost": 30 },
     "masteryName": "Deadline",
-    "masteryDescription": "The pushed attacks are lined up to land together, at the latest of them. Their hits give +25% Rage (+50% with 3 tokens)."
+    "masteryDescription": "The pushed attacks are lined up to land together, at the latest of them. Their hits give +25% Rage (+50% with 3 tokens).",
+    "masteryText": "The pushed attacks are lined up to land together, at the latest of them. Their hits give +{25>50}% Rage."
   },
   {
     "id": "warrior-3-momentum",
@@ -1227,7 +1265,8 @@
       { "kind": 0, "baseValue": 1.0, "valueScaler": 0.25, "damageType": 0 }
     ],
     "masteryName": "Aegis Rebound",
-    "masteryDescription": "The Shield Earthshaker consumes regrows over 6h: 50% of it (100% with 3 tokens), up to max HP."
+    "masteryDescription": "The Shield Earthshaker consumes regrows over 6h: 50% of it (100% with 3 tokens), up to max HP.",
+    "masteryText": "The Shield Earthshaker consumes regrows over 6h: {50>100}% of it, up to max HP."
   },
   {
     "id": "warrior-4-bloodstorm",
@@ -1246,7 +1285,8 @@
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.25, "damageType": 0 }
     ],
     "masteryName": "Feeding Frenzy",
-    "masteryDescription": "Each enemy Bloodstorm kills adds a Frenzy stack (2 with 3 tokens), even below the Rage cap."
+    "masteryDescription": "Each enemy Bloodstorm kills adds a Frenzy stack (2 with 3 tokens), even below the Rage cap.",
+    "masteryText": "Each enemy Bloodstorm kills adds {1>2} Frenzy {stack|stacks}, even below the Rage cap."
   },
   {
     "id": "warrior-4-onslaught",
@@ -1266,7 +1306,8 @@
       { "kind": 0, "baseValue": 1.2, "valueScaler": 0.2, "damageType": 0 }
     ],
     "masteryName": "Pincer",
-    "masteryDescription": "Onslaught also hits every enemy that isn't Open, for 50% of its first strike (100% with 3 tokens)."
+    "masteryDescription": "Onslaught also hits every enemy that isn't Open, for 50% of its first strike (100% with 3 tokens).",
+    "masteryText": "Onslaught also hits every enemy that isn't Open, for {50>100}% of its first strike."
   },
   {
     "id": "warrior-4-smoldering_wrath",
@@ -1357,7 +1398,8 @@
       }
     ],
     "masteryName": "Payback",
-    "masteryDescription": "When the stance ends, 25% of all the damage its Shield absorbed (50% with 3 tokens) hits every enemy, ignoring Armor."
+    "masteryDescription": "When the stance ends, 25% of all the damage its Shield absorbed (50% with 3 tokens) hits every enemy, ignoring Armor.",
+    "masteryText": "When the stance ends, {25>50}% of all the damage its Shield absorbed hits every enemy, ignoring Armor."
   },
   {
     "id": "warrior-5-deathblow",
@@ -1377,7 +1419,8 @@
       { "kind": 0, "baseValue": 0.06, "valueScaler": 0.01, "damageType": 0 }
     ],
     "masteryName": "Death's Door",
-    "masteryDescription": "Cast at or below 10% HP (25% with 3 tokens), Deathblow deals double damage."
+    "masteryDescription": "Cast at or below 10% HP (25% with 3 tokens), Deathblow deals double damage.",
+    "masteryText": "Cast at or below {10>25}% HP, Deathblow deals double damage."
   },
   {
     "id": "warrior-5-call_to_arms",
@@ -1395,7 +1438,8 @@
     "effects": [
     ],
     "masteryName": "Rallying Banner",
-    "masteryDescription": "For 12h after Call to Arms (24h with 3 tokens), every enemy that hits you is left Open twice."
+    "masteryDescription": "For 12h after Call to Arms (24h with 3 tokens), every enemy that hits you is left Open twice.",
+    "masteryText": "For {12>24:h} after Call to Arms, every enemy that hits you is left Open twice."
   },
   {
     "id": "warrior-5-living_fortress",
@@ -1451,7 +1495,8 @@
     "category": 4,
     "effects": [{ "kind": 0, "baseValue": 1.0, "damageType": 0 }],
     "masteryName": "Lingering Strike",
-    "masteryDescription": "Against a target that's already Poisoned, also adds 1 Poison stack (never starts a Poison). Tokens: +0% → +30% damage against Poisoned targets."
+    "masteryDescription": "Against a target that's already Poisoned, also adds 1 Poison stack (never starts a Poison). Tokens: +0% → +30% damage against Poisoned targets.",
+    "masteryText": "Against a target that's already Poisoned, also adds 1 Poison stack (never starts a Poison)[[ and deals +{0>30}% damage]]."
   },
   {
     "id": "rogue-1-precise_strike",
@@ -1470,7 +1515,8 @@
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
     ],
     "masteryName": "Flurry",
-    "masteryDescription": "On a crit, it strikes again at 50% of its damage. Tokens: the second strike grows to 100%."
+    "masteryDescription": "On a crit, it strikes again at 50% of its damage. Tokens: the second strike grows to 100%.",
+    "masteryText": "On a crit, it strikes again at {50>100}% of its damage."
   },
   {
     "id": "rogue-1-ambush",
@@ -1490,7 +1536,8 @@
       { "kind": 0, "baseValue": 2.0, "valueScaler": 0.5, "damageType": 0 }
     ],
     "masteryName": "Vanishing Strike",
-    "masteryDescription": "If Ambush kills, 30% of the Shadow it spent comes back. Tokens: up to 60%."
+    "masteryDescription": "If Ambush kills, 30% of the Shadow it spent comes back. Tokens: up to 60%.",
+    "masteryText": "If Ambush kills, {30>60}% of the Shadow it spent comes back."
   },
   {
     "id": "rogue-1-envenom",
@@ -1510,7 +1557,8 @@
       { "kind": 4, "baseValue": 2, "valueScaler": 0.5, "statusEffectType": 5 }
     ],
     "masteryName": "Contagion",
-    "masteryDescription": "Envenom's Poison also lands on a second enemy at 50% of the stacks. Tokens: up to 100%."
+    "masteryDescription": "Envenom's Poison also lands on a second enemy at 50% of the stacks. Tokens: up to 100%.",
+    "masteryText": "Envenom's Poison also lands on a second enemy at {50>100}% of the stacks."
   },
   {
     "id": "rogue-1-tripwire",
@@ -1529,7 +1577,8 @@
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
     ],
     "masteryName": "Caltrops",
-    "masteryDescription": "The sprung wire also Poisons the enemy with 3 stacks. Tokens: up to 6."
+    "masteryDescription": "The sprung wire also Poisons the enemy with 3 stacks. Tokens: up to 6.",
+    "masteryText": "The sprung wire also Poisons the enemy with {3>6} stacks."
   },
   {
     "id": "rogue-1-shadowstep",
@@ -1547,7 +1596,8 @@
     "effects": [
     ],
     "masteryName": "Fade",
-    "masteryDescription": "When Shadowstep softens a hit, you gain 20 Shadow. Tokens: up to 40."
+    "masteryDescription": "When Shadowstep softens a hit, you gain 20 Shadow. Tokens: up to 40.",
+    "masteryText": "When Shadowstep softens a hit, you gain {20>40} Shadow."
   },
   {
     "id": "rogue-1-keen_eye",
@@ -1615,7 +1665,8 @@
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
     ],
     "masteryName": "Panic",
-    "masteryDescription": "If Assassinate kills, every other enemy is Exposed for 4h. Tokens: up to 8h."
+    "masteryDescription": "If Assassinate kills, every other enemy is Exposed for 4h. Tokens: up to 8h.",
+    "masteryText": "If Assassinate kills, every other enemy is Exposed for {4>8:h}."
   },
   {
     "id": "rogue-2-vanish",
@@ -1639,7 +1690,8 @@
       }
     ],
     "masteryName": "Smoke and Mirrors",
-    "masteryDescription": "Vanish makes the next attack on you miss entirely, and the attacker is Exposed for 2h. Tokens: up to 6h."
+    "masteryDescription": "Vanish makes the next attack on you miss entirely, and the attacker is Exposed for 2h. Tokens: up to 6h.",
+    "masteryText": "Vanish makes the next attack on you miss entirely, and the attacker is Exposed for {2>6:h}."
   },
   {
     "id": "rogue-2-dormant_toxin",
@@ -1664,7 +1716,8 @@
       }
     ],
     "masteryName": "Ripe Venom",
-    "masteryDescription": "A dose that ripened 4h or more also applies 20% Poison Weakness for 8h when it bursts. Tokens: up to 40%."
+    "masteryDescription": "A dose that ripened 4h or more also applies 20% Poison Weakness for 8h when it bursts. Tokens: up to 40%.",
+    "masteryText": "A dose that ripened 4h or more also applies {20>40}% Poison Weakness for 8h when it bursts."
   },
   {
     "id": "rogue-2-toxic_cloud",
@@ -1684,7 +1737,8 @@
       { "kind": 4, "baseValue": 2, "statusEffectType": 5 }
     ],
     "masteryName": "Miasma",
-    "masteryDescription": "The cloud lingers for 12h: each enemy attack made inside it adds 1 Poison stack to the attacker. Tokens: up to 3."
+    "masteryDescription": "The cloud lingers for 12h: each enemy attack made inside it adds 1 Poison stack to the attacker. Tokens: up to 3.",
+    "masteryText": "The cloud lingers for 12h: each enemy attack made inside it adds {1>3} Poison {stack|stacks} to the attacker."
   },
   {
     "id": "rogue-2-mirror",
@@ -1702,7 +1756,8 @@
     "effects": [
     ],
     "masteryName": "Turncoat",
-    "masteryDescription": "The enemy that was hit turns: its next attack also goes at the Mirrored enemy, at 50% of its size. Tokens: up to 100%."
+    "masteryDescription": "The enemy that was hit turns: its next attack also goes at the Mirrored enemy, at 50% of its size. Tokens: up to 100%.",
+    "masteryText": "The enemy that was hit turns: its next attack also goes at the Mirrored enemy, at {50>100}% of its size."
   },
   {
     "id": "rogue-2-snare",
@@ -1720,7 +1775,8 @@
     "effects": [
     ],
     "masteryName": "Deadfall",
-    "masteryDescription": "If the Snared enemy is below 30% health when it springs, your next ambush on it costs only the 40 minimum and keeps the rest of the bar. Tokens: below 50%."
+    "masteryDescription": "If the Snared enemy is below 30% health when it springs, your next ambush on it costs only the 40 minimum and keeps the rest of the bar. Tokens: below 50%.",
+    "masteryText": "If the Snared enemy is below {30>50}% health when it springs, your next ambush on it costs only the 40 minimum and keeps the rest of the bar."
   },
   {
     "id": "rogue-2-opportunist",
@@ -1773,7 +1829,8 @@
       { "kind": 0, "baseValue": 1.5, "valueScaler": 0.375, "damageType": 0 }
     ],
     "masteryName": "Shadow Pierce",
-    "masteryDescription": "If Eviscerate kills, the overkill passes to a random other enemy at 50% and ignores its Armor entirely. Tokens: up to 100%."
+    "masteryDescription": "If Eviscerate kills, the overkill passes to a random other enemy at 50% and ignores its Armor entirely. Tokens: up to 100%.",
+    "masteryText": "If Eviscerate kills, the overkill passes to a random other enemy at {50>100}% and ignores its Armor entirely."
   },
   {
     "id": "rogue-3-fester",
@@ -1793,7 +1850,8 @@
       { "kind": 0, "baseValue": 0.4, "valueScaler": 0.1, "damageType": 3 }
     ],
     "masteryName": "Wither",
-    "masteryDescription": "A Festering enemy also loses 2% Armor per Poison stack for that time. Tokens: up to 4%."
+    "masteryDescription": "A Festering enemy also loses 2% Armor per Poison stack for that time. Tokens: up to 4%.",
+    "masteryText": "A Festering enemy also loses {2>4}% Armor per Poison stack for that time."
   },
   {
     "id": "rogue-3-corrode",
@@ -1828,7 +1886,8 @@
       }
     ],
     "masteryName": "Eat Through",
-    "masteryDescription": "Corrode's Poison Weakness spreads to every Poisoned enemy. Tokens: up to +20% Weakness."
+    "masteryDescription": "Corrode's Poison Weakness spreads to every Poisoned enemy. Tokens: up to +20% Weakness.",
+    "masteryText": "Corrode's Poison Weakness spreads to every Poisoned enemy[[, +{0>20}% stronger]]."
   },
   {
     "id": "rogue-3-backfire",
@@ -1846,7 +1905,8 @@
     "effects": [
     ],
     "masteryName": "Double Cross",
-    "masteryDescription": "After hitting itself, the enemy is left rigged with a free Tripwire. Tokens: Tripwire damage up to +50%."
+    "masteryDescription": "After hitting itself, the enemy is left rigged with a free Tripwire. Tokens: Tripwire damage up to +50%.",
+    "masteryText": "After hitting itself, the enemy is left rigged with a free Tripwire[[ that deals +{0>50}% damage]]."
   },
   {
     "id": "rogue-3-spring",
@@ -1866,7 +1926,8 @@
     "effects": [
     ],
     "masteryName": "Hair Trigger",
-    "masteryDescription": "Springs every Rigged enemy's trick at once. Tokens: effect strength up to 100%."
+    "masteryDescription": "Springs every Rigged enemy's trick at once. Tokens: effect strength up to 100%.",
+    "masteryText": "Springs every Rigged enemy's trick at once[[, at up to full strength]]."
   },
   {
     "id": "rogue-3-unseen",
@@ -1938,7 +1999,8 @@
       { "kind": 0, "baseValue": 1.0, "valueScaler": 0.25, "damageType": 0 }
     ],
     "masteryName": "Red Harvest",
-    "masteryDescription": "Exposed enemies are hit as if by Eviscerate, ignoring 50% of their Armor. Tokens: up to 100%."
+    "masteryDescription": "Exposed enemies are hit as if by Eviscerate, ignoring 50% of their Armor. Tokens: up to 100%.",
+    "masteryText": "Exposed enemies are hit as if by Eviscerate, ignoring {50>100}% of their Armor."
   },
   {
     "id": "rogue-4-venom_storm",
@@ -1958,7 +2020,8 @@
       { "kind": 4, "baseValue": 3, "valueScaler": 0.5, "statusEffectType": 5 }
     ],
     "masteryName": "Neurotoxin",
-    "masteryDescription": "Enemies at max Poison after the storm have their next attack weakened by an extra 50%. Tokens: up to 80%."
+    "masteryDescription": "Enemies at max Poison after the storm have their next attack weakened by an extra 50%. Tokens: up to 80%.",
+    "masteryText": "Enemies at max Poison after the storm have their next attack weakened by an extra {50>80}%."
   },
   {
     "id": "rogue-4-smoke_bomb",
@@ -1976,7 +2039,8 @@
     "effects": [
     ],
     "masteryName": "Vanishing Act",
-    "masteryDescription": "For 2h after the bomb, none of your hits pause the Shadow refill. Tokens: up to 4h."
+    "masteryDescription": "For 2h after the bomb, none of your hits pause the Shadow refill. Tokens: up to 4h.",
+    "masteryText": "For {2>4:h} after the bomb, none of your hits pause the Shadow refill."
   },
   {
     "id": "rogue-4-deep_shadows",
@@ -2043,7 +2107,8 @@
       { "kind": 0, "baseValue": 5.0, "valueScaler": 0.75, "damageType": 0 }
     ],
     "masteryName": "Marked for Death",
-    "masteryDescription": "If Death Mark kills, the mark jumps to another enemy: your next ambush on it within 12h hits as a Death Mark, without a full bar. Tokens: up to 24h."
+    "masteryDescription": "If Death Mark kills, the mark jumps to another enemy: your next ambush on it within 12h hits as a Death Mark, without a full bar. Tokens: up to 24h.",
+    "masteryText": "If Death Mark kills, the mark jumps to another enemy: your next ambush on it within {12>24}h hits as a Death Mark, without a full bar."
   },
   {
     "id": "rogue-5-plague",
@@ -2062,7 +2127,8 @@
     "effects": [
     ],
     "masteryName": "Black Death",
-    "masteryDescription": "While Plague lasts, an enemy that dies Poisoned bursts, dealing 50% of its remaining Poison damage to every other enemy. Tokens: up to 100%."
+    "masteryDescription": "While Plague lasts, an enemy that dies Poisoned bursts, dealing 50% of its remaining Poison damage to every other enemy. Tokens: up to 100%.",
+    "masteryText": "While Plague lasts, an enemy that dies Poisoned bursts, dealing {50>100}% of its remaining Poison damage to every other enemy."
   },
   {
     "id": "rogue-5-puppet_master",
@@ -2080,7 +2146,8 @@
     "effects": [
     ],
     "masteryName": "Strings Attached",
-    "masteryDescription": "Each turned attack Exposes the enemy it hits for 2h. Tokens: up to 6h."
+    "masteryDescription": "Each turned attack Exposes the enemy it hits for 2h. Tokens: up to 6h.",
+    "masteryText": "Each turned attack Exposes the enemy it hits for {2>6:h}."
   },
   {
     "id": "rogue-5-executioner",

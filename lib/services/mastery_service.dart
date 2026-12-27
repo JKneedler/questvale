@@ -57,6 +57,32 @@ class SkillMastery {
   bool get canTakeToken => isMastered && tokens < maxTokens;
 }
 
+// A Mastery's combat text with its numbers filled in for [mastery]'s
+// tokens (vault: Combat Feedback): "{50>100}" is tokenStep(50, 100)
+// rounded; "{2>6:h}" the same as a duration ("3h 20m"); "{enemy|enemies}"
+// picks singular or plural by the number just before it; "[[…]]" shows
+// only with tokens. Pure.
+String masteryCombatText(String template, SkillMastery mastery) {
+  var text = template.replaceAllMapped(RegExp(r'\[\[(.*?)\]\]'),
+      (m) => mastery.activeTokens > 0 ? m.group(1)! : '');
+  int? last;
+  text = text.replaceAllMapped(
+      RegExp(r'\{(-?[\d.]+)>(-?[\d.]+)(:h)?\}|\{([^{}|]+)\|([^{}|]+)\}'), (m) {
+    if (m.group(1) == null) return last == 1 ? m.group(4)! : m.group(5)!;
+    final value =
+        mastery.tokenStep(double.parse(m.group(1)!), double.parse(m.group(2)!));
+    if (m.group(3) != null) {
+      final minutes = (value * 60).round();
+      last = minutes ~/ 60;
+      final h = minutes ~/ 60, rest = minutes % 60;
+      return rest == 0 ? '${h}h' : '${h}h ${rest}m';
+    }
+    last = value.round();
+    return '$last';
+  });
+  return text;
+}
+
 // Records Mastery progress. Called by CombatService.castSkill after every
 // successful cast of any class's active skill.
 class MasteryService {

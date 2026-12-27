@@ -379,6 +379,9 @@ class SkillData {
   // name and what it adds, shown on the skill tree. Null until written.
   final String? masteryName;
   final String? masteryDescription;
+  // The Mastery as it reads in combat, part of the skill's description,
+  // with its token-scaled numbers as {base>max} (see masteryCombatText).
+  final String? masteryText;
   // Warrior skills: what the cast takes from the Rage bar.
   final RageCost rageCost;
   // A hard condition checked at cast time (Tier 3 Warrior skills).
@@ -409,6 +412,7 @@ class SkillData {
     this.declaredMoteRequirement = MoteRequirement.none,
     this.masteryName,
     this.masteryDescription,
+    this.masteryText,
     this.rageCost = RageCost.none,
     this.gate = SkillGate.none,
     this.category = SkillCategory.ordinary,
@@ -538,6 +542,7 @@ class SkillData {
           : MoteRequirement.none,
       masteryName: json['masteryName'] as String?,
       masteryDescription: json['masteryDescription'] as String?,
+      masteryText: json['masteryText'] as String?,
       rageCost: json['rage'] != null
           ? RageCost.fromJson(json['rage'] as Map<String, dynamic>)
           : RageCost.none,
