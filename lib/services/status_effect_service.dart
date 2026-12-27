@@ -22,6 +22,7 @@ import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
+import 'package:questvale/helpers/clock.dart';
 
 // Result of merging a new Burn application into whatever's already banked
 // — see mergeBurnApplication's doc comment for the formula.
@@ -418,7 +419,7 @@ class StatusEffectService {
     if (!targetIsPlayer && await isImmuneToDot(targetId, effectType)) {
       return false;
     }
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final existingInstance =
         await statusEffectRepository.getInstance(targetId, effectType);
     final ownerId = timerOwnerId(targetId, effectType);
@@ -514,7 +515,7 @@ class StatusEffectService {
     double durationMultiplier = 1.0,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final effectType = StatusEffectType.exposed;
     final existingTimer = await scheduledTimerRepository.getTimerForOwner(
         timerOwnerId(targetId, effectType),
@@ -562,7 +563,7 @@ class StatusEffectService {
   Future<bool> extendSelfBuff(
       String targetId, StatusEffectType buff, Duration extra,
       {double? magnitude, DateTime? now}) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final instance = await statusEffectRepository.getInstance(targetId, buff);
     final timer = await scheduledTimerRepository.getTimerForOwner(
         timerOwnerId(targetId, buff), ScheduledTimerKind.statusEffectExpiry);
@@ -588,7 +589,7 @@ class StatusEffectService {
   // when the Burn was applied; the caller lands it), or null with no Burn.
   Future<BurnDetonation?> detonateBurn(String targetId,
       {double keepShare = 0, DateTime? now}) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final burn = await statusEffectRepository.getInstance(
         targetId, StatusEffectType.burn);
     if (burn == null || burn.stacks <= 0) return null;
@@ -634,7 +635,7 @@ class StatusEffectService {
     required Duration extra,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final timer = await scheduledTimerRepository.getTimerForOwner(
         timerOwnerId(targetId, StatusEffectType.slow),
         ScheduledTimerKind.statusEffectExpiry);
@@ -662,7 +663,7 @@ class StatusEffectService {
       effectType: effectType,
       encounterId: encounterId,
       durationMs: duration.inMilliseconds,
-      now: now ?? DateTime.now(),
+      now: now ?? Clock.now(),
       id: existingTimer?.id ?? const Uuid().v4(),
     );
     if (existingTimer != null) {
@@ -721,7 +722,7 @@ class StatusEffectService {
     int charges = 1,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     duration =
         scaledDuration(duration, StatusEffectType.slow, durationMultiplier);
     final ownerId = timerOwnerId(targetId, StatusEffectType.slow);
@@ -821,7 +822,7 @@ class StatusEffectService {
     required int charges,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final existing = await statusEffectRepository.getInstance(
         targetId, StatusEffectType.freeze);
     final existingTimer = await scheduledTimerRepository.getTimerForOwner(
@@ -862,7 +863,7 @@ class StatusEffectService {
       {DateTime? now,
       ClassCombatHooks hooks = ClassCombatHooks.none,
       double penetration = 0}) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final held = await frozenFor(targetId, now: at);
     if (held == null) return 0;
     await statusEffectRepository.deleteInstance(
@@ -993,7 +994,7 @@ class StatusEffectService {
     final instance = await statusEffectRepository.getInstance(
         targetId, StatusEffectType.freeze);
     if (instance == null) return null;
-    return frozenDuration(instance, now ?? DateTime.now());
+    return frozenDuration(instance, now ?? Clock.now());
   }
 
   // Pure: a Freeze instance stores its first-applied time in magnitude.
@@ -1011,7 +1012,7 @@ class StatusEffectService {
       {DateTime? now,
       ClassCombatHooks hooks = ClassCombatHooks.none,
       double penetration = 0}) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final held = await frozenFor(targetId, now: at);
     if (held == null) return null;
     await endFreeze(targetId, now: at, hooks: hooks, penetration: penetration);
@@ -1144,7 +1145,7 @@ class StatusEffectService {
     DateTime? now,
   }) async {
     if (magnitude <= 0) return;
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     final existingInstance = await statusEffectRepository.getInstance(
         targetId, StatusEffectType.shield);
     final ownerId = timerOwnerId(targetId, StatusEffectType.shield);
@@ -1275,7 +1276,7 @@ class StatusEffectService {
   }) async {
     var lifestealHeal = 0;
     var playerDamageTaken = 0;
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     var timers =
         (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
             .where((t) =>
@@ -1421,7 +1422,7 @@ class StatusEffectService {
   }) async {
     assert(field.isField, '$field is not a field');
     if (hits <= 0 || rawPerHit <= 0) return;
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     await statusEffectRepository.upsertInstance(StatusEffectInstance(
       ownerId: casterId,
       effectType: field,

@@ -5,6 +5,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/character_select/new_character_page.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
+import 'package:questvale/cubits/settings/dev/time_skip_sheet.dart';
+import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/cubits/todo_tab/todo_form/todo_form_sheet.dart';
 import 'package:questvale/helpers/constants.dart';
@@ -243,6 +246,7 @@ class AccountView extends StatelessWidget {
                   _Section(
                     label: 'Dev · Quest',
                     children: [
+                      _TimeSkipRow(characterId: character.id),
                       _Row(
                         label: 'Defeat all enemies in this fight',
                         onTap: () async {
@@ -518,6 +522,29 @@ class _RowState extends State<_Row> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Developer → Time skip, showing how far ahead the test character's
+/// clock is. Rebuilds on every skip, since the clock isn't in any state.
+class _TimeSkipRow extends StatelessWidget {
+  final String characterId;
+
+  const _TimeSkipRow({required this.characterId});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Duration>(
+      stream: Clock.skips,
+      builder: (context, _) => _Row(
+        label: 'Time skip',
+        value: Clock.offset == Duration.zero
+            ? null
+            : '+${DataFormatters.formatSpan(Clock.offset)}',
+        chevron: true,
+        onTap: () => showTimeSkipSheet(context, characterId),
       ),
     );
   }

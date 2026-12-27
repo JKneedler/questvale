@@ -1,5 +1,6 @@
 import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class HabitCompletionResult {
   // Whether this call represents a genuine new completion (as opposed to
@@ -98,7 +99,7 @@ class HabitService {
       return todo;
     }
 
-    final currentTime = now ?? DateTime.now();
+    final currentTime = now ?? Clock.now();
     var periodStart = todo.currentPeriodStart!;
     var periodEnd = _nextOccurrence(periodStart, todo);
     var streak = todo.currentStreak;
@@ -137,7 +138,7 @@ class HabitService {
         todo.currentPeriodStart == null) {
       return null;
     }
-    final currentTime = now ?? DateTime.now();
+    final currentTime = now ?? Clock.now();
     final offset = reminder.reminderType?.offset ?? Duration.zero;
     // The due moment this reminder was set against; only its time of day
     // carries over to later periods.
@@ -160,7 +161,8 @@ class HabitService {
       case HabitTimeframe.daily:
         return periodStart.add(Duration(days: interval));
       case HabitTimeframe.weekly:
-        return _nextWeeklyOccurrence(periodStart, todo.repeatWeekdays, interval);
+        return _nextWeeklyOccurrence(
+            periodStart, todo.repeatWeekdays, interval);
       case HabitTimeframe.monthly:
         return todo.monthlyRepeatMode == MonthlyRepeatMode.dayOfWeek
             ? _nextMonthlyDayOfWeekOccurrence(periodStart, interval)
@@ -212,8 +214,7 @@ class HabitService {
   // occurrence of that weekday in the target month if the Nth doesn't
   // exist (e.g. a stored "5th" often doesn't exist — and if the "5th"
   // doesn't exist, the 4th naturally IS the last one).
-  DateTime _nextMonthlyDayOfWeekOccurrence(
-      DateTime periodStart, int interval) {
+  DateTime _nextMonthlyDayOfWeekOccurrence(DateTime periodStart, int interval) {
     final weekday = periodStart.weekday;
     final ordinal = ((periodStart.day - 1) ~/ 7) + 1;
 

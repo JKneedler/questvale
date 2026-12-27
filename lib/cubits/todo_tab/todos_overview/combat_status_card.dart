@@ -19,6 +19,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/clock.dart';
 
 // Scaffold for the character/combat status block pinned above the todo
 // list. XP (level/currentExp), health/AP/mana, in-combat enemy state, enemy
@@ -53,7 +54,7 @@ class _CombatStatusCardState extends State<CombatStatusCard> {
       (_) {
         if (!mounted) return;
         final cubit = context.read<TodosOverviewCubit>();
-        final now = DateTime.now();
+        final now = Clock.now();
         final hasExpiredAttackTimer =
             cubit.state.activeEncounter?.enemies.any((enemy) {
                   final timer = cubit.state.attackTimerFor(enemy);
@@ -255,7 +256,7 @@ class _SkillCooldownSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final timer = cooldownTimer;
-    final now = DateTime.now();
+    final now = Clock.now();
     // Paused cooldowns (between fights) show their frozen time left.
     final remaining =
         timer != null && !timer.isDueAt(now) ? timer.remainingAt(now) : null;
@@ -351,7 +352,7 @@ class _EnemyCard extends StatelessWidget {
     final data = enemyData;
     final isDead = enemy.currentHealth <= 0;
     final timer = attackTimer;
-    final now = DateTime.now();
+    final now = Clock.now();
     final countdown = timer == null
         ? null
         : (timer.nextTriggerAt.isAfter(now)

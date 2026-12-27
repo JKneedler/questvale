@@ -19,6 +19,7 @@ import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
+import 'package:questvale/helpers/clock.dart';
 
 // The result of reconciling an encounter's overdue enemy-attack timers: the
 // character after every overdue attack has been applied, each living
@@ -320,7 +321,7 @@ class EnemyAttackSchedulingService {
       enemy: enemy,
       encounterId: encounter.id,
       move: move,
-      now: from ?? DateTime.now(),
+      now: from ?? Clock.now(),
       id: Uuid().v4(),
     );
     final existing = await scheduledTimerRepository.getTimerForOwner(
@@ -342,7 +343,7 @@ class EnemyAttackSchedulingService {
     final timer = await scheduledTimerRepository.getTimerForOwner(
         enemyId, ScheduledTimerKind.enemyMove);
     if (timer == null) return false;
-    final pulled = pulledForward(timer, now ?? DateTime.now());
+    final pulled = pulledForward(timer, now ?? Clock.now());
     if (pulled == null) return false;
     await scheduledTimerRepository.updateTimer(pulled);
     return true;
@@ -360,7 +361,7 @@ class EnemyAttackSchedulingService {
         enemyId, ScheduledTimerKind.enemyMove);
     if (timer == null) return false;
     await scheduledTimerRepository
-        .updateTimer(pushedBack(timer, now ?? DateTime.now(), delay));
+        .updateTimer(pushedBack(timer, now ?? Clock.now(), delay));
     await statuses.setMarker(enemyId, CombatMarkerType.staggered);
     return true;
   }
@@ -372,7 +373,7 @@ class EnemyAttackSchedulingService {
     final timer = await scheduledTimerRepository.getTimerForOwner(
         enemyId, ScheduledTimerKind.enemyMove);
     if (timer == null || timer.currentRate <= 0) return false;
-    final at = now ?? DateTime.now();
+    final at = now ?? Clock.now();
     await scheduledTimerRepository.updateTimer(timer.copyWith(
         remainingWorkMs: 0, segmentStartedAt: at, nextTriggerAt: at));
     return true;
@@ -500,7 +501,7 @@ class EnemyAttackSchedulingService {
             .toList();
     var currentCharacter = character;
     var totalDamageDealt = 0;
-    final now = DateTime.now();
+    final now = Clock.now();
 
     // Self-heals any living enemy with no timer at all — e.g. an encounter
     // already in progress when this feature shipped, so spawn-time

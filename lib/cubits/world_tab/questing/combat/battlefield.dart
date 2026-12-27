@@ -19,6 +19,7 @@ import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/helpers/clock.dart';
 
 /// The battlefield: the player on the left, enemies down the
 /// right, each with a nameplate that shows its health and its next attack
@@ -41,7 +42,7 @@ class _BattlefieldState extends State<Battlefield> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final cubit = context.read<CombatCubit>();
-      final now = DateTime.now();
+      final now = Clock.now();
       final due = cubit.state.attackTimers.values
           .any((t) => !t.nextTriggerAt.isAfter(now));
       if (due) {
@@ -307,7 +308,7 @@ class _Nameplate extends StatelessWidget {
         : enemyData.attacks.firstWhereOrNull((a) => a.name == timer.payload);
     Duration? remaining;
     if (timer != null) {
-      final now = DateTime.now();
+      final now = Clock.now();
       remaining = timer.nextTriggerAt.isAfter(now)
           ? timer.nextTriggerAt.difference(now)
           : Duration.zero;

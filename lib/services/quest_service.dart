@@ -15,6 +15,7 @@ import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/reward_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class QuestService {
   final Database db;
@@ -91,7 +92,7 @@ class QuestService {
       numEncountersCurFloor: _rollEncountersPerFloor(questZone),
       curFloor: 1,
       curEncounterNum: 1,
-      createdAt: DateTime.now(),
+      createdAt: Clock.now(),
     );
   }
 
@@ -157,7 +158,7 @@ class QuestService {
         id: encounterId,
         encounterType: encounterType,
         questId: quest.id,
-        createdAt: DateTime.now(),
+        createdAt: Clock.now(),
         chestRarity: rollChestRarity(),
       );
     }
@@ -180,7 +181,7 @@ class QuestService {
       encounterType: encounterType,
       questId: quest.id,
       enemies: enemies,
-      createdAt: DateTime.now(),
+      createdAt: Clock.now(),
     );
   }
 

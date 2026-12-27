@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/character_select/active_character_state.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/data/repositories/dev_repository.dart';
+import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/character_creation_service.dart';
 import 'package:questvale/services/notification_service.dart';
@@ -12,10 +14,12 @@ import 'package:sqflite/sqflite.dart';
 class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
   final CharacterRepository characterRepository;
   final CharacterCreationService creationService;
+  final DevRepository devRepository;
 
   ActiveCharacterCubit({required Database db})
       : characterRepository = CharacterRepository(db: db),
         creationService = CharacterCreationService(db: db),
+        devRepository = DevRepository(db: db),
         super(const ActiveCharacterState()) {
     load();
   }
@@ -26,6 +30,13 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
     final characters = await characterRepository.getCharacterSummaries();
     NotificationService().characterLabel =
         characters.length > 1 ? active?.name : null;
+    // A test character runs on its own skipped clock and stays silent;
+    // a real character always runs on the real clock (QUES-33).
+    final flags = active == null
+        ? TestCharacterFlags.real
+        : await devRepository.getFlags(active.id);
+    Clock.setOffset(flags.clockOffset);
+    NotificationService().muted = flags.isTest;
     if (isClosed) return;
     emit(ActiveCharacterState(
       status: active == null
@@ -80,6 +91,8 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
       await notifications.cancelEnemyAttackWarning(id);
     }
     final characters = await characterRepository.getCharacterSummaries();
+    Clock.setOffset(Duration.zero);
+    NotificationService().muted = false;
     if (isClosed) return;
     emit(ActiveCharacterState(
       status: ActiveCharacterStatus.selecting,

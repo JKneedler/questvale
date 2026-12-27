@@ -2,6 +2,7 @@ import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/balance_data.dart';
+import 'package:questvale/helpers/clock.dart';
 
 // AP-per-difficulty and the daily earning cap are deliberately configurable
 // (data/balance.json) — the vault's Tasks & Habits design doc leaves the
@@ -40,7 +41,7 @@ class ApRewardService {
   }
 
   bool _isToday(DateTime date) {
-    final now = DateTime.now();
+    final now = Clock.now();
     return date.year == now.year &&
         date.month == now.month &&
         date.day == now.day;

@@ -51,7 +51,7 @@ class NotificationService {
     required String title,
     String? body,
   }) async {
-    if (reminder.dateTime.isBefore(DateTime.now())) return;
+    if (muted || reminder.dateTime.isBefore(DateTime.now())) return;
 
     await _plugin.zonedSchedule(
       _notificationId(reminder.id),
@@ -94,6 +94,7 @@ class NotificationService {
     required String title,
     String? body,
   }) async {
+    if (muted) return;
     final fireAt = timer.nextTriggerAt.subtract(leadTime);
     if (fireAt.isBefore(DateTime.now())) return;
 
@@ -125,6 +126,11 @@ class NotificationService {
   // character is active, so it names the right one even after a switch
   // (vault: Character Select, "Characters you aren't playing").
   String? characterLabel;
+
+  // True while a developer test character is active: it schedules no
+  // notifications, since its clock may be skipped ahead of the real one
+  // (vault: Account Page, "Developer Test Kit"). Cancelling still works.
+  bool muted = false;
 
   String _titled(String title) =>
       characterLabel == null ? title : '$characterLabel: $title';

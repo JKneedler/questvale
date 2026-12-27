@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
@@ -17,6 +19,8 @@ import 'package:questvale/services/ap_reward_service.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/habit_service.dart';
 import 'package:questvale/services/notification_service.dart';
+import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/helpers/reconcile_queue.dart';
 
 class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   final TodoRepository todoRepository;
@@ -40,10 +44,23 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       : super(const TodosOverviewState()) {
     habitService = HabitService();
     apRewardService = ApRewardService(gameData: gameData);
+    _skipSubscription = Clock.skips.listen((_) => loadCharacter());
     loadCharacter();
   }
 
-  Future<void> loadCharacter() async {
+  StreamSubscription<Duration>? _skipSubscription;
+
+  @override
+  Future<void> close() {
+    _skipSubscription?.cancel();
+    return super.close();
+  }
+
+  // Reconciles the quest's enemies, so it queues behind any other pass.
+  Future<void> loadCharacter() => ReconcileQueue.run(_loadCharacter);
+
+  Future<void> _loadCharacter() async {
+    if (isClosed) return;
     final character = (await characterRepository.getActiveCharacter())!;
     var stats = await characterRepository.getCharacterStats(character.id);
     final mageMotes = character.characterClass == CharacterClass.mage
@@ -162,7 +179,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   // reminder id replaces any notification still pending for it.
   Future<Todo> _rescheduleHabitReminders(Todo todo) async {
     if (!todo.isHabit || todo.reminders.isEmpty) return todo;
-    final now = DateTime.now();
+    final now = Clock.now();
     var changed = false;
     final reminders = <TodoReminder>[];
     for (final reminder in todo.reminders) {
@@ -212,7 +229,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     await todoRepository.updateTodo(
       todo.copyWith(
           isCompleted: isCompleting,
-          completedAt: isCompleting ? DateTime.now() : null,
+          completedAt: isCompleting ? Clock.now() : null,
           clearCompletedAt: !isCompleting,
           completionAwarded: completionAwarded,
           completionCounted: completionCounted),
@@ -292,7 +309,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         apRewardService.applyHoldingCap(character.actionPoints, afterDailyCap);
     if (grant.amount <= 0) return grant;
 
-    final today = DateTime.now();
+    final today = Clock.now();
     await characterRepository.updateCharacter(character.copyWith(
       actionPoints: character.actionPoints + grant.amount,
       dailyApEarned: dailyEarned + grant.amount,

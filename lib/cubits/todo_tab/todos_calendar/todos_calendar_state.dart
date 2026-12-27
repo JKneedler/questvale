@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class TodosCalendarState extends Equatable {
   final DateTime selectedDate;
@@ -10,7 +11,7 @@ class TodosCalendarState extends Equatable {
             displayedMonth ?? _firstOfMonth(selectedDate ?? _today());
 
   static DateTime _today() {
-    final now = DateTime.now();
+    final now = Clock.now();
     return DateTime(now.year, now.month, now.day);
   }
 

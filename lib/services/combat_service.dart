@@ -25,6 +25,7 @@ import 'package:questvale/services/reaction_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class DamageData {
   final double damageMultiplier;
@@ -206,7 +207,7 @@ class CombatService {
     }
 
     final ownerId = cooldownOwnerId(character.id, skillData.id);
-    final now = DateTime.now();
+    final now = Clock.now();
     final existingCooldown = await scheduledTimerRepository.getTimerForOwner(
         ownerId, ScheduledTimerKind.skillCooldown);
     if (!isSkillReady(existingCooldown, now)) {
