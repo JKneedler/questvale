@@ -18,6 +18,7 @@ import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:questvale/helpers/clock.dart';
 
 /// The enemy sheet from a fight: the same sheet as everywhere else, plus
 /// how this particular enemy is doing right now.
@@ -121,7 +122,7 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
         ? null
         : widget.enemyData.attacks
             .firstWhereOrNull((a) => a.name == timer.payload);
-    final left = timer?.nextTriggerAt.difference(DateTime.now());
+    final left = timer?.nextTriggerAt.difference(Clock.now());
     final remaining = left == null || left.isNegative ? Duration.zero : left;
     // A Frozen enemy's timer is halted (rate 0): no countdown to show.
     final frozen = timer?.isPaused ?? false;

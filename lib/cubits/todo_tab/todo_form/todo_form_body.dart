@@ -9,6 +9,7 @@ import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/clock.dart';
 
 /// The mutable todo fields the shared form body renders — everything below
 /// the title/description text fields. Both AddTodoState and EditTodoState
@@ -217,7 +218,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
       }
     });
     WidgetsBinding.instance.addObserver(this);
-    final base = widget.fields.dueDate ?? DateTime.now();
+    final base = widget.fields.dueDate ?? Clock.now();
     _displayedMonth = DateTime(base.year, base.month);
   }
 
@@ -765,7 +766,7 @@ class _TodoFormBodyState extends State<TodoFormBody>
   Widget _buildMonthlyRepeatModeRow(BuildContext context, TodoFormFields fields,
       TodoFormCallbacks callbacks) {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final reference = fields.dueDate ?? DateTime.now();
+    final reference = fields.dueDate ?? Clock.now();
     final ordinalInMonth = ((reference.day - 1) ~/ 7) + 1;
     final description = fields.monthlyRepeatMode == MonthlyRepeatMode.dayOfMonth
         ? 'Repeats on the ${DataFormatters.ordinal(reference.day)}'

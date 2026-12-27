@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/helpers/reconcile_queue.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -51,7 +55,16 @@ class CombatCubit extends Cubit<CombatState> {
   }
 
   Future<void> init() async {
+    _skipSubscription = Clock.skips.listen((_) => reload());
     reload();
+  }
+
+  StreamSubscription<Duration>? _skipSubscription;
+
+  @override
+  Future<void> close() {
+    _skipSubscription?.cancel();
+    return super.close();
   }
 
   // Reloading also reconciles any overdue enemy attack timers (same engine
@@ -61,7 +74,10 @@ class CombatCubit extends Cubit<CombatState> {
   // tree ever resolves it. playerCubit.loadCharacter() keeps the HP/mana
   // bars at the bottom of this page in sync with any damage reconciliation
   // just applied.
-  Future<void> reload() async {
+  Future<void> reload() => ReconcileQueue.run(_reload);
+
+  Future<void> _reload() async {
+    if (isClosed) return;
     var encounter = await encounterRepository.getEncounterById(encounterId);
     final character = (await characterRepository.getActiveCharacter())!;
     // Built locally from `character` (just fetched above) rather than read

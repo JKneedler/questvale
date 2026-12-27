@@ -22,6 +22,7 @@ import 'package:questvale/services/skill_cooldown_service.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   late QuestRepository questRepository;
@@ -142,7 +143,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
           character, encounter, quest, questZone));
     }
     await encounterRepository
-        .updateEncounter(encounter.copyWith(completedAt: DateTime.now()));
+        .updateEncounter(encounter.copyWith(completedAt: Clock.now()));
     loadQuest();
   }
 
@@ -187,7 +188,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
       await _resetClassResource(quest.characterId);
       await _payCompletionBonus(quest);
       await questRepository.updateQuest(quest.copyWith(
-          completedAt: DateTime.now(), endReason: QuestEndReason.completed));
+          completedAt: Clock.now(), endReason: QuestEndReason.completed));
     } else {
       // A new floor starts at its first room with its own room count.
       await questRepository.updateQuest(questService.advance(quest, questZone));
@@ -249,7 +250,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
       await _clearEncounterTimers(encounter.id);
     }
     await questRepository.updateQuest(
-        quest.copyWith(completedAt: DateTime.now(), endReason: reason));
+        quest.copyWith(completedAt: Clock.now(), endReason: reason));
     await loadQuest();
     _endingEarly = false;
   }

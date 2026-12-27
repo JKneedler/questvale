@@ -11,6 +11,7 @@ import 'package:questvale/data/repositories/todo_repository.dart';
 import 'package:questvale/services/habit_service.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:uuid/uuid.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class EditTodoCubit extends Cubit<EditTodoState> {
   final TodoRepository todoRepository;
@@ -93,7 +94,7 @@ class EditTodoCubit extends Cubit<EditTodoState> {
   // being turned on for the first time, since the without-time and
   // with-time ReminderType sets are disjoint.
   void dueDateTimeSelected(TimeOfDay time) {
-    final date = state.dueDate ?? DateTime.now();
+    final date = state.dueDate ?? Clock.now();
     emit(state.copyWith(
       dueDate: date.copyWith(hour: time.hour, minute: time.minute),
       hasTime: true,
@@ -164,7 +165,7 @@ class EditTodoCubit extends Cubit<EditTodoState> {
     Set<int> weekdays = state.repeatWeekdays;
     if (value == HabitTimeframe.weekly) {
       if (weekdays.isEmpty) {
-        weekdays = {(state.dueDate ?? DateTime.now()).weekday};
+        weekdays = {(state.dueDate ?? Clock.now()).weekday};
       }
     } else {
       weekdays = const {};
@@ -268,7 +269,7 @@ class EditTodoCubit extends Cubit<EditTodoState> {
               state.monthlyRepeatMode == MonthlyRepeatMode.dayOfWeek &&
               state.dueDate != null)
           ? state.dueDate!
-          : DateTime.now();
+          : Clock.now();
       currentPeriodStart = HabitService.anchorPeriodStart(
         timeframe: state.timeframe!,
         repeatWeekdays: state.repeatWeekdays,
@@ -341,7 +342,7 @@ class EditTodoCubit extends Cubit<EditTodoState> {
     final reminders = state.reminders;
     List<TodoReminder> todoReminders = [];
     for (ReminderType reminder in reminders) {
-      DateTime reminderDateTime = state.dueDate ?? DateTime.now();
+      DateTime reminderDateTime = state.dueDate ?? Clock.now();
       switch (reminder) {
         case ReminderType.atTimeWithoutTime:
           reminderDateTime = reminderDateTime;

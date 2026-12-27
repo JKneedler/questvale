@@ -1,5 +1,6 @@
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:questvale/helpers/clock.dart';
 
 // Owns the lifetime of skillCooldown ScheduledTimers (vault:
 // Quests/Action Points.md). Cooldowns carry over from fight to fight within
@@ -21,12 +22,12 @@ class SkillCooldownService {
   // A fight has ended (or isn't happening): freeze every running cooldown
   // with the time it has left. Finished ones are dropped.
   Future<void> pauseAll(String characterId, {DateTime? now}) =>
-      _updateAll(characterId, now ?? DateTime.now(), pause: true);
+      _updateAll(characterId, now ?? Clock.now(), pause: true);
 
   // A fight is under way: let every paused cooldown count down again from
   // where it stopped. Idempotent, so it's safe on every combat reload.
   Future<void> resumeAll(String characterId, {DateTime? now}) =>
-      _updateAll(characterId, now ?? DateTime.now(), pause: false);
+      _updateAll(characterId, now ?? Clock.now(), pause: false);
 
   // The quest has ended: every skill is ready for the next one.
   Future<void> clearAll(String characterId) =>

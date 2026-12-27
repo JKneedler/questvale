@@ -12,6 +12,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
+import 'package:questvale/helpers/clock.dart';
 
 // The Mage's event-driven Masteries (vault: Mage skill tree, Tier 1 and
 // Tier 2 Masteries):
@@ -67,7 +68,7 @@ class MageCombatHooks extends ClassCombatHooks {
     final timer = await statuses.scheduledTimerRepository.getTimerForOwner(
         StatusEffectService.timerOwnerId(dead.id, StatusEffectType.burn),
         ScheduledTimerKind.statusEffectTick);
-    final now = DateTime.now();
+    final now = Clock.now();
     final remaining = timer?.remainingAt(now) ?? BaseActiveSkill.burnDuration;
     if (remaining <= Duration.zero) return;
     final living = (await statuses.enemyRepository

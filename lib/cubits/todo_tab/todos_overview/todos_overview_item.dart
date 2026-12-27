@@ -10,6 +10,7 @@ import 'package:questvale/widgets/qv_ap_toast.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 import '../../../data/models/todo.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class TodosOverviewItem extends StatefulWidget {
   final Todo todo;
@@ -29,7 +30,7 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
     final todo = widget.todo;
     final toggled = todo.isCompleted
         ? todo.copyWith(isCompleted: false, clearCompletedAt: true)
-        : todo.copyWith(isCompleted: true, completedAt: DateTime.now());
+        : todo.copyWith(isCompleted: true, completedAt: Clock.now());
     return state.copyWith(todos: [toggled]).visibleTodos.isEmpty;
   }
 
@@ -38,7 +39,7 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
     ColorScheme colorScheme = Theme.of(context).colorScheme;
     final todoCubit = context.read<TodosOverviewCubit>();
     final isPastDue = widget.todo.dueDate != null &&
-        widget.todo.dueDate!.isBefore(DateTime.now());
+        widget.todo.dueDate!.isBefore(Clock.now());
     final dimmed = colorScheme.onSurface.withValues(alpha: 0.5);
     final chips = <Widget>[
       if (widget.todo.isHabit)

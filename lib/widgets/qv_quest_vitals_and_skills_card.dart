@@ -21,6 +21,7 @@ import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_skill_button.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/helpers/clock.dart';
 
 // The panel at the bottom of the whole quest flow, joined to the nav bar:
 // health, class resource and AP, plus the skills while a fight is live. It
@@ -386,7 +387,7 @@ class _SkillContentState extends State<_SkillContent> {
     final skill = widget.skill;
     final cost = skill.data.apCost ?? 0;
     final left =
-        widget.combatState.skillCooldownFor(skill)?.remainingAt(DateTime.now());
+        widget.combatState.skillCooldownFor(skill)?.remainingAt(Clock.now());
     final onCooldown = left != null && left > Duration.zero;
     final String? blocked = onCooldown
         ? 'Ready in ${DataFormatters.formatCountdown(left)}'
@@ -690,7 +691,7 @@ class _CombatSkillButtonState extends State<CombatSkillButton> {
   @override
   Widget build(BuildContext context) {
     final timer = widget.cooldownTimer;
-    final now = DateTime.now();
+    final now = Clock.now();
     // Paused cooldowns (between fights) show their frozen time left.
     final remaining =
         timer != null && !timer.isDueAt(now) ? timer.remainingAt(now) : null;

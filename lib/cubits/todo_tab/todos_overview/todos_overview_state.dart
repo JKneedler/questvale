@@ -11,6 +11,7 @@ import 'package:questvale/data/models/tag.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/services/habit_service.dart';
+import 'package:questvale/helpers/clock.dart';
 
 enum TodoFilter {
   none,
@@ -167,7 +168,7 @@ class TodosOverviewState extends Equatable {
   // (2am) after it was ticked, then drops off. Habits and undated items are
   // always current, and an open Task that's overdue stays in view until
   // it's done.
-  List<Todo> get visibleTodos => visibleTodosAt(DateTime.now());
+  List<Todo> get visibleTodos => visibleTodosAt(Clock.now());
 
   List<Todo> visibleTodosAt(DateTime now) {
     final startOfToday = DateTime(now.year, now.month, now.day);

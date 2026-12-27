@@ -1,4 +1,5 @@
 import 'package:questvale/data/models/todo.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class DataFormatters {
   static const _months = [
@@ -17,7 +18,7 @@ class DataFormatters {
   ];
 
   static String formatDateTime(DateTime dateTime, bool hasTime) {
-    final now = DateTime.now();
+    final now = Clock.now();
     final month = _months[dateTime.month - 1];
     final day = dateTime.day;
 
@@ -94,6 +95,20 @@ class DataFormatters {
     final minutes = totalSeconds ~/ Duration.secondsPerMinute;
     final seconds = totalSeconds % Duration.secondsPerMinute;
     return '${pad(minutes)}:${pad(seconds)}';
+  }
+
+  // A span as words, largest units first: "10 min", "1 h", "1 d 3 h",
+  // "2 h 5 min". Seconds are dropped. Used by the developer time skip.
+  static String formatSpan(Duration span) {
+    final days = span.inDays;
+    final hours = span.inHours % 24;
+    final minutes = span.inMinutes % 60;
+    final parts = [
+      if (days > 0) '$days d',
+      if (hours > 0) '$hours h',
+      if (minutes > 0 && days == 0) '$minutes min',
+    ];
+    return parts.isEmpty ? '0 min' : parts.join(' ');
   }
 
   static String formatRepeatInterval(int interval, HabitTimeframe timeframe) {

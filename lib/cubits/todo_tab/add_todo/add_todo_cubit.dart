@@ -10,6 +10,7 @@ import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/services/habit_service.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:uuid/uuid.dart';
+import 'package:questvale/helpers/clock.dart';
 
 class AddTodoCubit extends Cubit<AddTodoState> {
   final TodoRepository todoRepository;
@@ -68,8 +69,8 @@ class AddTodoCubit extends Cubit<AddTodoState> {
   // midnight.
   void dueDateDaySelected(DateTime date) {
     final merged = state.hasTime && state.dueDate != null
-        ? state.dueDate!.copyWith(
-            year: date.year, month: date.month, day: date.day)
+        ? state.dueDate!
+            .copyWith(year: date.year, month: date.month, day: date.day)
         : date;
     emit(state.copyWith(dueDate: merged));
   }
@@ -78,7 +79,7 @@ class AddTodoCubit extends Cubit<AddTodoState> {
   // being turned on for the first time, since the without-time and
   // with-time ReminderType sets are disjoint.
   void dueDateTimeSelected(TimeOfDay time) {
-    final date = state.dueDate ?? DateTime.now();
+    final date = state.dueDate ?? Clock.now();
     emit(state.copyWith(
       dueDate: date.copyWith(hour: time.hour, minute: time.minute),
       hasTime: true,
@@ -172,7 +173,7 @@ class AddTodoCubit extends Cubit<AddTodoState> {
     Set<int> weekdays = state.repeatWeekdays;
     if (value == HabitTimeframe.weekly) {
       if (weekdays.isEmpty) {
-        weekdays = {(state.dueDate ?? DateTime.now()).weekday};
+        weekdays = {(state.dueDate ?? Clock.now()).weekday};
       }
     } else {
       weekdays = const {};
@@ -241,7 +242,7 @@ class AddTodoCubit extends Cubit<AddTodoState> {
               state.monthlyRepeatMode == MonthlyRepeatMode.dayOfWeek &&
               state.dueDate != null)
           ? state.dueDate!
-          : DateTime.now();
+          : Clock.now();
 
       final todo = Todo(
         id: state.id,
@@ -304,10 +305,10 @@ class AddTodoCubit extends Cubit<AddTodoState> {
     final reminders = state.reminders;
     List<TodoReminder> todoReminders = [];
     for (ReminderType reminder in reminders) {
-      DateTime reminderDateTime = state.dueDate ?? DateTime.now();
+      DateTime reminderDateTime = state.dueDate ?? Clock.now();
       switch (reminder) {
         case ReminderType.atTimeWithoutTime:
-          reminderDateTime = DateTime.now();
+          reminderDateTime = Clock.now();
           break;
         case ReminderType.oneDayBeforeWithoutTime:
           reminderDateTime = reminderDateTime.subtract(Duration(days: 1));
