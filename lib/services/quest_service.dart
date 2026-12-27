@@ -150,9 +150,18 @@ class QuestService {
     return _weighted({for (final e in enemies) e: e.spawnRate});
   }
 
-  Future<Encounter> generateEncounter(Quest quest, QuestZone questZone) async {
+  // [fixedEnemyIds] (Training Grounds) sets exactly which enemies fill the
+  // fight, in order, instead of rolling them; the fight is never a chest.
+  Future<Encounter> generateEncounter(Quest quest, QuestZone questZone,
+      {List<String>? fixedEnemyIds}) async {
     final String encounterId = Uuid().v4();
-    final encounterType = rollEncounterType(quest);
+    final fixed = [
+      for (final id in fixedEnemyIds ?? const <String>[])
+        ...questZone.enemies.where((e) => e.id == id),
+    ];
+    final encounterType = fixed.isNotEmpty
+        ? EncounterType.genericCombat
+        : rollEncounterType(quest);
     if (encounterType.isChestEncounter()) {
       return Encounter(
         id: encounterId,
@@ -162,11 +171,12 @@ class QuestService {
         chestRarity: rollChestRarity(),
       );
     }
-    final count = rollEnemyCount();
+    final count = fixed.isNotEmpty ? fixed.length : rollEnemyCount();
     final enemies = [
       for (var position = 0; position < count; position++)
         () {
-          final data = pickEnemy(questZone.enemies);
+          final data =
+              fixed.isNotEmpty ? fixed[position] : pickEnemy(questZone.enemies);
           return Enemy(
             id: Uuid().v4(),
             encounterId: encounterId,

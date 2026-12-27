@@ -15,6 +15,14 @@ import 'package:questvale/helpers/shared_enums.dart';
 class GameData {
   late final List<MaterialData> materials;
   late final List<QuestZone> questZones;
+  // Developer zones (Training Grounds), kept out of questZones so the
+  // Forge's Q, reward budgets and zone checks never see them.
+  List<QuestZone> devZones = const [];
+
+  // A zone by id, developer zones included (a quest may be in one).
+  QuestZone? zoneById(String id) =>
+      questZones.firstWhereOrNull((z) => z.id == id) ??
+      devZones.firstWhereOrNull((z) => z.id == id);
   late final List<SkillData> skills;
   late final BalanceData balance;
 
@@ -25,6 +33,7 @@ class GameData {
     // Materials first: enemy drop tables point at them by id.
     gameData.materials = await gameData.loadMaterials();
     gameData.questZones = await gameData.loadQuestZones();
+    gameData.devZones = await gameData.loadQuestZones('data/dev_zones.json');
     gameData.skills = await gameData.loadSkills();
     gameData.balance = await gameData.loadBalanceData();
     return gameData;
@@ -63,8 +72,9 @@ class GameData {
   MaterialData? upgradeMaterialForTier(int tier) =>
       materials.firstWhereOrNull((m) => m.upgradeTier == tier);
 
-  Future<List<QuestZone>> loadQuestZones() async {
-    final questZonesStr = await rootBundle.loadString('data/quest_zones.json');
+  Future<List<QuestZone>> loadQuestZones(
+      [String path = 'data/quest_zones.json']) async {
+    final questZonesStr = await rootBundle.loadString(path);
     final questZonesJson = jsonDecode(questZonesStr) as List<dynamic>;
     return questZonesJson.map((json) => questZoneFromJson(json)).toList();
   }
@@ -86,6 +96,7 @@ class GameData {
       enemies: (json['enemies'] as List<dynamic>)
           .map((enemy) => enemyFromJson(enemy))
           .toList(),
+      isDev: (json['dev'] as bool?) ?? false,
     );
     // The completion bonus pays the zone's own tier's upgrade material.
     final maxCount = (json['completionMaxUpgradeMaterials'] as int?) ?? 0;

@@ -259,6 +259,18 @@ class AccountView extends StatelessWidget {
                     children: [
                       _TimeSkipRow(characterId: character.id),
                       _Row(
+                        label: 'Reset dummies',
+                        onTap: () async {
+                          final reset = await cubit.resetDummies();
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              reset == 0
+                                  ? 'No Training Grounds fight in progress'
+                                  : 'Reset $reset ${reset == 1 ? 'dummy' : 'dummies'}');
+                        },
+                      ),
+                      _Row(
                         label: 'Defeat all enemies in this fight',
                         onTap: () async {
                           final defeated = await cubit.defeatAllEnemies();

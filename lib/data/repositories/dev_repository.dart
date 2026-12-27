@@ -32,6 +32,17 @@ class DevRepository {
   Future<void> setDeveloperMode(bool on) =>
       _setSetting(AppSetting.developerModeKey, on ? '1' : '0');
 
+  // The last Training Grounds setup (vault: Account Page, "Training
+  // Grounds"): one dummy id per slot. Empty if never set.
+  Future<List<String>> getTrainingSetup() async {
+    final value = await _getSetting(AppSetting.trainingSetupKey);
+    if (value == null || value.isEmpty) return const [];
+    return value.split(',');
+  }
+
+  Future<void> setTrainingSetup(List<String> enemyDataIds) =>
+      _setSetting(AppSetting.trainingSetupKey, enemyDataIds.join(','));
+
   Future<String?> _getSetting(String key) async {
     final rows = await db.query(AppSetting.tableName,
         where: '${AppSetting.keyColumnName} = ?', whereArgs: [key], limit: 1);

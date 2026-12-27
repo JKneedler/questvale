@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/cubits/character_select/active_character_cubit.dart';
+import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
+import 'package:questvale/cubits/world_tab/town/quest_board/training_setup.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
@@ -54,7 +57,13 @@ class _QuestBoardState extends State<QuestBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final zones = context.read<GameData>().questZones;
+    final gameData = context.read<GameData>();
+    final showDev = context.watch<DeveloperModeCubit>().state &&
+        context.watch<ActiveCharacterCubit>().state.activeIsTest;
+    final zones = [
+      ...gameData.questZones,
+      if (showDev) ...gameData.devZones,
+    ];
     final level = context.watch<PlayerCubit>().state.character?.level ?? 1;
     final zone = _zone;
     return AnimatedSwitcher(
@@ -457,7 +466,9 @@ class _ZoneDetail extends StatelessWidget {
                         style:
                             QvType.body.copyWith(color: colorScheme.onSurface)),
                   ),
-                if (zone.enemies.isNotEmpty) ...[
+                if (zone.isDev)
+                  TrainingSetup(zone: zone)
+                else if (zone.enemies.isNotEmpty) ...[
                   sectionLabel('Enemies and what they drop'),
                   for (final enemy in zone.enemies)
                     Padding(

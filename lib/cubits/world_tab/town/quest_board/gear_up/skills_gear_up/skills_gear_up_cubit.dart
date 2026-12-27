@@ -29,7 +29,8 @@ class SkillsGearUpCubit extends Cubit<SkillsGearUpState> {
     required Character character,
   }) : super(SkillsGearUpState(character: character)) {
     characterRepository = CharacterRepository(db: db);
-    skillProgressionService = SkillProgressionService(db: db, gameData: gameData);
+    skillProgressionService =
+        SkillProgressionService(db: db, gameData: gameData);
     skillService = SkillService(gameData: gameData);
   }
 
@@ -42,7 +43,8 @@ class SkillsGearUpCubit extends Cubit<SkillsGearUpState> {
     final result = await skillProgressionService.unlockSkill(
         character: state.character, skillId: skillId);
     if (!result.wasUnlocked) return;
-    final updated = await characterRepository.getCharacterById(state.character.id);
+    final updated =
+        await characterRepository.getCharacterById(state.character.id);
     if (!isClosed) emit(state.copyWith(character: updated));
     await playerCubit.loadCharacter();
   }
@@ -51,7 +53,8 @@ class SkillsGearUpCubit extends Cubit<SkillsGearUpState> {
     final result = await skillProgressionService.upgradeSkill(
         character: state.character, skillId: skillId);
     if (!result.wasUpgraded) return;
-    final updated = await characterRepository.getCharacterById(state.character.id);
+    final updated =
+        await characterRepository.getCharacterById(state.character.id);
     if (!isClosed) emit(state.copyWith(character: updated));
     await playerCubit.loadCharacter();
   }
@@ -65,7 +68,8 @@ class SkillsGearUpCubit extends Cubit<SkillsGearUpState> {
   Future<void> assignSkillToSlot(int slotNumber, CharacterSkill skill) async {
     final updatedCharacter =
         state.character.copyWithActiveSkillSlot(slotNumber, skill);
-    final persisted = await characterRepository.updateCharacter(updatedCharacter);
+    final persisted =
+        await characterRepository.updateCharacter(updatedCharacter);
     if (!isClosed) emit(state.copyWith(character: persisted));
     await playerCubit.loadCharacter();
   }
@@ -74,7 +78,8 @@ class SkillsGearUpCubit extends Cubit<SkillsGearUpState> {
   Future<void> clearLoadoutSlot(int slotNumber) async {
     final updatedCharacter =
         state.character.copyWithClearedActiveSkillSlot(slotNumber);
-    final persisted = await characterRepository.updateCharacter(updatedCharacter);
+    final persisted =
+        await characterRepository.updateCharacter(updatedCharacter);
     if (!isClosed) emit(state.copyWith(character: persisted));
     await playerCubit.loadCharacter();
   }

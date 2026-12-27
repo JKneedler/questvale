@@ -7,6 +7,8 @@ class AppSetting {
   static const valueColumnName = 'value';
 
   static const developerModeKey = 'developerMode';
+  // The Training Grounds dummy setup: enemy data ids, comma separated.
+  static const trainingSetupKey = 'trainingSetup';
 
   static const createTableSQL = '''
     CREATE TABLE $tableName(

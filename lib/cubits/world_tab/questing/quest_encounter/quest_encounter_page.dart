@@ -25,8 +25,7 @@ class QuestEncounterPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gameData = context.read<GameData>();
-    final questZones = gameData.questZones;
-    final questZone = questZones.firstWhere((zone) => zone.id == quest.zoneId);
+    final questZone = gameData.zoneById(quest.zoneId)!;
     return BlocProvider<QuestEncounterCubit>(
       create: (context) => QuestEncounterCubit(
         quest: quest,

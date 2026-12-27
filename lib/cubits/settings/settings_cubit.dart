@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
@@ -320,6 +322,29 @@ class SettingsCubit extends Cubit<SettingsState> {
   // many that was (0 when there's no fight). The live CombatCubit is then
   // nudged to reload, so the win goes through the same path as a real one:
   // it sees everyone down, completes the encounter and pays the reward.
+  // Training Grounds: every living dummy back to full health. Returns how
+  // many, or 0 when there's no Training Grounds fight in progress.
+  Future<int> resetDummies() async {
+    if (!isTestCharacter) return 0;
+    final quest = await questRepository.getQuest(state.character.id);
+    if (quest == null || quest.completedAt != null) return 0;
+    final zone = gameData.zoneById(quest.zoneId);
+    if (zone == null || !zone.isDev) return 0;
+    final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
+    if (encounter == null || encounter.completedAt != null) return 0;
+    var reset = 0;
+    for (final enemy in encounter.enemies) {
+      final data =
+          zone.enemies.firstWhereOrNull((e) => e.id == enemy.enemyDataId);
+      if (data == null || enemy.currentHealth <= 0) continue;
+      await encounterRepository.enemyRepository
+          .updateEnemy(enemy.copyWith(currentHealth: data.health));
+      reset++;
+    }
+    if (reset > 0) navCubit.requestCombatRefresh();
+    return reset;
+  }
+
   Future<int> defeatAllEnemies() async {
     if (!isTestCharacter) return 0;
     final quests =
