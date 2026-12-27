@@ -77,16 +77,17 @@ class ClassCombatHooks {
 
   // What an enemy attack of [rawDamage] would give the player's class
   // resource, for the nameplate preview ("+N Rage"). Null when the class
-  // has nothing to show.
-  Future<int?> resourcePreviewForAttack(StatusEffectService statuses,
-          String characterId, int rawDamage) async =>
+  // has nothing to show. [attackerId] is the enemy making it, when known.
+  Future<int?> resourcePreviewForAttack(
+          StatusEffectService statuses, String characterId, int rawDamage,
+          {String? attackerId}) async =>
       null;
 
-  // A cast hit of [skillData] is about to land on [enemyId]: a separate
+  // A cast hit of [skillData] is about to land on [enemy]: a separate
   // multiplier on the hit (1 = none), outside the +% pool. The Warrior
   // spends an Opening here for the counter bonus. Called once per target,
   // so an area hit spends every Opening it touches.
-  Future<double> castHitMultiplier(StatusEffectService statuses, String enemyId,
+  Future<double> castHitMultiplier(StatusEffectService statuses, Enemy enemy,
           SkillData skillData) async =>
       1;
 

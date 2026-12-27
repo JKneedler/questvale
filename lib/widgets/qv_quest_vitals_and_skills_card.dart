@@ -244,14 +244,19 @@ class _NormalContent extends StatelessWidget {
                           .read<CombatCubit>()
                           .onSkillButtonTap(context, skill),
                       skill: skill,
-                      darkened:
-                          (combatState.status == CombatStatus.targetingSkill &&
-                                  combatState.targetingSkill?.id != skill.id) ||
-                              costOf(skill) > character.actionPoints ||
-                              !MoteService.meetsMoteRequirement(
-                                  skill.data, motes) ||
-                              !RageService.canCast(
-                                  skill.data, playerState.warriorRage),
+                      darkened: (combatState.status ==
+                                  CombatStatus.targetingSkill &&
+                              combatState.targetingSkill?.id != skill.id) ||
+                          costOf(skill) > character.actionPoints ||
+                          !MoteService.meetsMoteRequirement(
+                              skill.data, motes) ||
+                          !RageService.canCast(
+                              skill.data, playerState.warriorRage) ||
+                          !combatState.gateMet(skill.data.gate,
+                              currentHealth: character.currentHealth,
+                              maxHealth:
+                                  playerState.playerCombatStats?.maxHealth ??
+                                      1),
                       cooldownTimer: combatState.skillCooldownFor(skill),
                     ),
                     const SizedBox(height: 4),
@@ -418,7 +423,16 @@ class _SkillContentState extends State<_SkillContent> {
                 ? 'Needs a ${skill.data.moteElement == MoteElement.ice ? 'Ice' : 'Fire'} mote'
                 : !RageService.canCast(skill.data, rage)
                     ? 'Needs ${skill.data.rageCost.minimum} Rage, you have ${rage?.rage ?? 0}'
-                    : null;
+                    : !widget.combatState.gateMet(skill.data.gate,
+                            currentHealth: context
+                                    .watch<PlayerCubit>()
+                                    .state
+                                    .character
+                                    ?.currentHealth ??
+                                0,
+                            maxHealth: stats.maxHealth)
+                        ? skill.data.gate.needs
+                        : null;
     final wellColors =
         theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
 

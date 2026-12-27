@@ -470,6 +470,8 @@ Color? markerSwatchColor(CombatMarkerType type) {
       return goadedMarkerColor;
     case CombatMarkerType.challengerMark:
       return challengerMarkColor;
+    case CombatMarkerType.deadline:
+      return RAGE_COLOR;
     default:
       return null;
   }
@@ -574,6 +576,10 @@ class _PlayerBuffs extends StatelessWidget {
         return 'Retaliate ${(effect.magnitude * 100).round()}%';
       case StatusEffectType.challengersMark:
         return 'Mark +${(effect.magnitude * 100).round()}%';
+      case StatusEffectType.momentum:
+        return 'Momentum +${(effect.magnitude * 100).round()}%';
+      case StatusEffectType.frenziedRampage:
+        return 'Frenzied';
       default:
         return effect.effectType.label;
     }

@@ -419,6 +419,7 @@ class StatusEffectService {
     if (!targetIsPlayer && await isImmuneToDot(targetId, effectType)) {
       return false;
     }
+    if (await inBattleTrance(targetId)) return false;
     final at = now ?? Clock.now();
     final existingInstance =
         await statusEffectRepository.getInstance(targetId, effectType);
@@ -558,6 +559,13 @@ class StatusEffectService {
     await _armExpiry(targetId, buff, encounterId, duration, now);
   }
 
+  // Battle Trance (the Warrior's Second Wind Mastery): no new DoTs or Slow
+  // land on [targetId] while it lasts.
+  Future<bool> inBattleTrance(String targetId) async =>
+      await statusEffectRepository.getInstance(
+          targetId, StatusEffectType.battleTrance) !=
+      null;
+
   // The +% damage [ownerId]'s own self-buffs add to every hit's pool (War
   // Cry with its Rising Fury stacks, Challenger's Mark; later Frenzy and
   // Momentum). One line, read once per cast.
@@ -574,6 +582,7 @@ class StatusEffectService {
   static const damageSelfBuffs = [
     StatusEffectType.warCry,
     StatusEffectType.challengersMark,
+    StatusEffectType.momentum,
   ];
 
   // Pushes [buff]'s end on [targetId] back by [extra] (Undying
@@ -740,6 +749,7 @@ class StatusEffectService {
     int charges = 1,
     DateTime? now,
   }) async {
+    if (await inBattleTrance(targetId)) return;
     final at = now ?? Clock.now();
     duration =
         scaledDuration(duration, StatusEffectType.slow, durationMultiplier);

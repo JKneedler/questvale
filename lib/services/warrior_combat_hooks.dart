@@ -1,5 +1,6 @@
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/combat_marker.dart';
+import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
@@ -75,11 +76,31 @@ class WarriorCombatHooks extends ClassCombatHooks {
   double get spikedGuardShare =>
       _owned(Brace.skillId)?.mastery.tokenStep(0.3, 0.6) ?? 0;
 
-  // Every Rage bonus on a direct hit, added together: Hot-Blooded, and
-  // Brace when the hit lands on its shield. Pure.
+  // Every Rage bonus on a direct hit: Hot-Blooded, Brace when the hit
+  // lands on its shield and Deadline's synced hits add together; Frenzied
+  // Rampage then doubles the lot. Pure.
   static double hitMultiplier(
-          {double hotBlooded = 0, bool onBracedShield = false}) =>
-      1 + hotBlooded + (onBracedShield ? Brace.rageBonus : 0);
+          {double hotBlooded = 0,
+          bool onBracedShield = false,
+          double deadline = 0,
+          bool frenzied = false}) =>
+      (1 + hotBlooded + (onBracedShield ? Brace.rageBonus : 0) + deadline) *
+      (frenzied ? 2 : 1);
+
+  // Deadline's Rage bonus on [attackerId]'s hit (0 without the marker) and
+  // whether Frenzied Rampage is on.
+  Future<double> _deadline(
+      StatusEffectService statuses, String? attackerId) async {
+    if (attackerId == null) return 0;
+    final marker =
+        await statuses.getMarker(attackerId, CombatMarkerType.deadline);
+    return (marker?.stacks ?? 0) / 100;
+  }
+
+  Future<bool> _frenzied(StatusEffectService statuses, String id) async =>
+      await statuses.statusEffectRepository
+          .getInstance(id, StatusEffectType.frenziedRampage) !=
+      null;
 
   Future<bool> _braced(StatusEffectService statuses, String id) async =>
       await statuses.statusEffectRepository
@@ -95,7 +116,9 @@ class WarriorCombatHooks extends ClassCombatHooks {
     final rage = RageService.rageFromHit(event.rawDamage, _baseMaxHealth,
         multiplier: hitMultiplier(
             hotBlooded: _hotBlooded,
-            onBracedShield: braced && event.shieldAbsorbed > 0));
+            onBracedShield: braced && event.shieldAbsorbed > 0,
+            deadline: await _deadline(statuses, event.attacker.id),
+            frenzied: await _frenzied(statuses, id)));
     if (rage > 0) {
       await RageService(characterRepository: combat.characterRepository)
           .gain(id, rage);
@@ -200,14 +223,39 @@ class WarriorCombatHooks extends ClassCombatHooks {
 
   @override
   Future<double> castHitMultiplier(
-      StatusEffectService statuses, String enemyId, SkillData skillData) async {
+      StatusEffectService statuses, Enemy enemy, SkillData skillData) async {
     final counterSlash = _mastered(Slash.skillId);
     if (!openingsOn || !spendsOpenings(skillData, counterSlash: counterSlash)) {
       return 1;
     }
-    if (!await statuses.spendMarker(enemyId, CombatMarkerType.open)) return 1;
+    if (!await statuses.spendMarker(enemy.id, CombatMarkerType.open)) return 1;
+    await _momentum(statuses, enemy.encounterId);
     final share = skillData.id == Slash.skillId ? counterSlashShare : 1.0;
     return 1 + counterBonus * share;
+  }
+
+  static const momentumMaxStacks = 5;
+  static const momentumDuration = Duration(hours: 12);
+
+  // Momentum (Tier 3 passive): each Opening spent adds a stack of +x%
+  // damage, up to 5; a new stack refreshes the 12h. It joins the pool from
+  // the next cast on.
+  Future<void> _momentum(
+      StatusEffectService statuses, String encounterId) async {
+    final perStack = playerCombatStats.statModifierStats.momentumPerStack;
+    if (perStack <= 0) return;
+    final buff = await statuses.statusEffectRepository
+        .getInstance(character.id, StatusEffectType.momentum);
+    final stacks =
+        ((buff?.stacks ?? 0) + 1).clamp(1, momentumMaxStacks).toInt();
+    await statuses.applySelfBuff(
+      targetId: character.id,
+      encounterId: encounterId,
+      buff: StatusEffectType.momentum,
+      duration: momentumDuration,
+      stacks: stacks,
+      magnitude: perStack * stacks,
+    );
   }
 
   // Retaliation and the Warrior's other strike-backs (Retaliate, Spiked
@@ -221,10 +269,19 @@ class WarriorCombatHooks extends ClassCombatHooks {
       {required String targetId,
       required double raw,
       required int currentHealth}) async {
+    final statuses = combat.statusEffectService;
+    final stats = playerCombatStats.statModifierStats;
+    final shielded = ((await statuses.statusEffectRepository
+                    .getInstance(character.id, StatusEffectType.shield))
+                ?.magnitude ??
+            0) >
+        0;
     final lines = <double>[
-      await combat.statusEffectService.selfBuffDamageBonus(character.id),
-      ...CombatService.healthLines(currentHealth, playerCombatStats.maxHealth,
-          playerCombatStats.statModifierStats),
+      await statuses.selfBuffDamageBonus(character.id),
+      ...CombatService.healthLines(
+          currentHealth, playerCombatStats.maxHealth, stats),
+      // Fortress: retaliation hits harder while the Warrior holds a Shield.
+      if (shielded) stats.fortressRetaliation,
     ].where((l) => l > 0);
     final pooled = raw *
         DamageFormula.damageBonusMultiplier(playerCombatStats.damageBonusLines(
@@ -238,12 +295,17 @@ class WarriorCombatHooks extends ClassCombatHooks {
       enemyId: targetId,
       ignoreArmor: true,
     );
-    final rush = await combat.lifestealMultiplierFor(character.id);
-    if (rush == 1) return result;
+    // Lifesteal as the Warrior has it now (Bloodthirst, Sanguine Rush).
+    final heal = DamageFormula.lifestealFor(
+        result.damageDone,
+        await combat.lifeStealFor(
+            character.id, currentHealth, playerCombatStats),
+        source: DamageSource.selfFiring);
+    if (heal == result.lifestealHeal) return result;
     return DamageResult(
         damageDone: result.damageDone,
         didKill: result.didKill,
-        lifestealHeal: (result.lifestealHeal * rush).round(),
+        lifestealHeal: heal,
         overkill: result.overkill);
   }
 
@@ -261,13 +323,17 @@ class WarriorCombatHooks extends ClassCombatHooks {
   // Assumes the hit lands on Brace's shield if it's up now.
   @override
   Future<int?> resourcePreviewForAttack(
-      StatusEffectService statuses, String characterId, int rawDamage) async {
+      StatusEffectService statuses, String characterId, int rawDamage,
+      {String? attackerId}) async {
     final shield = await statuses.statusEffectRepository
         .getInstance(characterId, StatusEffectType.shield);
     final onBraced =
         (shield?.magnitude ?? 0) > 0 && await _braced(statuses, characterId);
     return RageService.rageFromHit(rawDamage, _baseMaxHealth,
-        multiplier:
-            hitMultiplier(hotBlooded: _hotBlooded, onBracedShield: onBraced));
+        multiplier: hitMultiplier(
+            hotBlooded: _hotBlooded,
+            onBracedShield: onBraced,
+            deadline: await _deadline(statuses, attackerId),
+            frenzied: await _frenzied(statuses, characterId)));
   }
 }

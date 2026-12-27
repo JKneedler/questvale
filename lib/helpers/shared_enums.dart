@@ -221,7 +221,14 @@ enum StatusEffectType {
   challengersMark,
   // Sanguine Rush (Bloodletting's Mastery): lifesteal is doubled while it
   // lasts (3h → 6h).
-  sanguineRush;
+  sanguineRush,
+  // Momentum (Tier 3 passive): stacks = Openings spent (max 5), magnitude
+  // = their +% damage, for 12h from the latest.
+  momentum,
+  // Frenzied Rampage (Rampage's Mastery): hits on you give double Rage.
+  frenziedRampage,
+  // Battle Trance (Second Wind's Mastery): immune to new DoTs.
+  battleTrance;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -236,7 +243,10 @@ enum StatusEffectType {
       this == StatusEffectType.braced ||
       this == StatusEffectType.retaliate ||
       this == StatusEffectType.challengersMark ||
-      this == StatusEffectType.sanguineRush;
+      this == StatusEffectType.sanguineRush ||
+      this == StatusEffectType.momentum ||
+      this == StatusEffectType.frenziedRampage ||
+      this == StatusEffectType.battleTrance;
 
   // Whether this effect ticks on its own recurring ScheduledTimer
   // (statusEffectTick — deals periodic damage) vs. just sitting inert until
@@ -334,6 +344,9 @@ enum StatusEffectType {
         StatusEffectType.retaliate: 'Retaliate',
         StatusEffectType.challengersMark: "Challenger's Mark",
         StatusEffectType.sanguineRush: 'Sanguine Rush',
+        StatusEffectType.momentum: 'Momentum',
+        StatusEffectType.frenziedRampage: 'Frenzied Rampage',
+        StatusEffectType.battleTrance: 'Battle Trance',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -359,5 +372,8 @@ enum StatusEffectType {
         StatusEffectType.retaliate: null,
         StatusEffectType.challengersMark: null,
         StatusEffectType.sanguineRush: null,
+        StatusEffectType.momentum: null,
+        StatusEffectType.frenziedRampage: null,
+        StatusEffectType.battleTrance: null,
       }[this];
 }

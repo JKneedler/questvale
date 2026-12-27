@@ -1039,5 +1039,174 @@
         "statModifierType": 41
       }
     ]
+  },
+  {
+    "id": "warrior-3-sundering_strike",
+    "class": 0,
+    "tier": 3,
+    "name": "Sundering Strike",
+    "description": "Needs an Open target. Deal x% Physical damage and Sunder it: Armor −y% for 12h.",
+    "iconPath": "images/skills/warrior_sundering_strike.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 4,
+    "targetingType": 1,
+    "gate": 1,
+    "rage": { "cost": 40 },
+    "effects": [
+      {
+        "kind": 0,
+        "baseValue": 2.5,
+        "valueScaler": 0.375,
+        "damageType": 0
+      },
+      {
+        "kind": 4,
+        "baseValue": 0.3,
+        "valueScaler": 0.05,
+        "statusEffectType": 7
+      }
+    ],
+    "masteryName": "Executioner",
+    "masteryDescription": "+1% damage for every 1% of HP the target is missing, up to +50% (+100% with 3 tokens)."
+  },
+  {
+    "id": "warrior-3-shield_slam",
+    "class": 0,
+    "tier": 3,
+    "name": "Shield Slam",
+    "description": "Needs a Shield. Deal 100% attack plus x% of your Shield as Physical damage, ignoring Armor. The Shield stays.",
+    "iconPath": "images/skills/warrior_shield_slam.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 4,
+    "targetingType": 1,
+    "gate": 2,
+    "rage": { "cost": 30 },
+    "effects": [
+      {
+        "kind": 4,
+        "baseValue": 0.5,
+        "valueScaler": 0.125,
+        "statusEffectType": 4
+      }
+    ],
+    "masteryName": "Unbroken Wall",
+    "masteryDescription": "25% of Shield Slam's damage refills your Shield (50% with 3 tokens), up to max HP."
+  },
+  {
+    "id": "warrior-3-rampage",
+    "class": 0,
+    "tier": 3,
+    "name": "Rampage",
+    "description": "Needs you below half health. Spends all your Rage (at least 50): x% damage per Rage spent, ignores half of Armor, and heals 25% of the damage dealt.",
+    "iconPath": "images/skills/warrior_rampage.png",
+    "buttonColor": 1,
+    "type": 0,
+    "apCost": 3,
+    "cooldown": 8,
+    "targetingType": 1,
+    "gate": 3,
+    "rage": { "all": true, "min": 50 },
+    "effects": [
+      { "kind": 0, "baseValue": 0.03, "valueScaler": 0.005, "damageType": 0 }
+    ],
+    "masteryName": "Frenzied Rampage",
+    "masteryDescription": "For 6h after Rampage, hits on you give double Rage (12h with 3 tokens)."
+  },
+  {
+    "id": "warrior-3-second_wind",
+    "class": 0,
+    "tier": 3,
+    "name": "Second Wind",
+    "description": "Heal x% of max HP.",
+    "iconPath": "images/skills/warrior_second_wind.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 12,
+    "targetingType": 0,
+    "rage": { "cost": 40 },
+    "effects": [{ "kind": 5, "baseValue": 0.2, "valueScaler": 0.05 }],
+    "masteryName": "Battle Trance",
+    "masteryDescription": "Also clears Burn, Poison and Slow from you, and none can land on you for 2h (6h with 3 tokens)."
+  },
+  {
+    "id": "warrior-3-hold_the_line",
+    "class": 0,
+    "tier": 3,
+    "name": "Hold the Line",
+    "description": "Every enemy's next attack is pushed back 3h (once per attack).",
+    "iconPath": "images/skills/warrior_hold_the_line.png",
+    "buttonColor": 0,
+    "type": 0,
+    "apCost": 2,
+    "cooldown": 12,
+    "targetingType": 2,
+    "rage": { "cost": 30 },
+    "masteryName": "Deadline",
+    "masteryDescription": "The pushed attacks are lined up to land together, at the latest of them. Their hits give +25% Rage (+50% with 3 tokens)."
+  },
+  {
+    "id": "warrior-3-momentum",
+    "class": 0,
+    "tier": 3,
+    "name": "Momentum",
+    "description": "Each Opening you spend gives +x% damage for 12h, stacking up to 5 times.",
+    "iconPath": "images/skills/warrior_momentum.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.04,
+        "valueScaler": 0.01,
+        "statModifierType": 42
+      }
+    ]
+  },
+  {
+    "id": "warrior-3-fortress",
+    "class": 0,
+    "tier": 3,
+    "name": "Fortress",
+    "description": "+x% Armor. While you hold a Shield, retaliation deals y% more.",
+    "iconPath": "images/skills/warrior_fortress.png",
+    "buttonColor": 0,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.1,
+        "valueScaler": 0.0375,
+        "statModifierType": 43
+      },
+      {
+        "kind": 3,
+        "baseValue": 0.2,
+        "valueScaler": 0.05,
+        "statModifierType": 44
+      }
+    ]
+  },
+  {
+    "id": "warrior-3-bloodthirst",
+    "class": 0,
+    "tier": 3,
+    "name": "Bloodthirst",
+    "description": "While below half health, +x% lifesteal.",
+    "iconPath": "images/skills/warrior_bloodthirst.png",
+    "buttonColor": 1,
+    "type": 1,
+    "effects": [
+      {
+        "kind": 3,
+        "baseValue": 0.05,
+        "valueScaler": 0.025,
+        "statModifierType": 45
+      }
+    ]
   }
 ]

@@ -136,6 +136,53 @@ class RageCost {
   String toString() => 'RageCost(amount: $amount, spendAll: $spendAll)';
 }
 
+// A hard condition a cast must meet, checked at cast time before AP is
+// spent (vault: Warrior skill tree, Tier 3 "hard gates"; "gate": 1–3 in
+// skills.json). Appended only.
+enum SkillGate {
+  none,
+  // The target must be Open (Sundering Strike).
+  openTarget,
+  // The caster must hold a Shield (Shield Slam).
+  shield,
+  // The caster must be below 50% of max HP (Rampage).
+  belowHalfHealth;
+
+  // The line a blocked skill shows.
+  String get needs {
+    switch (this) {
+      case SkillGate.none:
+        return '';
+      case SkillGate.openTarget:
+        return 'Needs an Open target';
+      case SkillGate.shield:
+        return 'Needs a Shield';
+      case SkillGate.belowHalfHealth:
+        return 'Needs you below half health';
+    }
+  }
+
+  // Whether the gate is met. [targetOpen] matters only for openTarget
+  // (null = no target chosen yet: met if any enemy is Open). Pure.
+  bool met({
+    bool targetOpen = false,
+    bool hasShield = false,
+    int currentHealth = 0,
+    int maxHealth = 1,
+  }) {
+    switch (this) {
+      case SkillGate.none:
+        return true;
+      case SkillGate.openTarget:
+        return targetOpen;
+      case SkillGate.shield:
+        return hasShield;
+      case SkillGate.belowHalfHealth:
+        return currentHealth < maxHealth * 0.5;
+    }
+  }
+}
+
 // What a single numeric knob on a skill actually does — see the Skill
 // System Foundations ticket, subtask 6. Replaces the old fixed
 // primaryBaseValue/secondaryBaseValue pair, which was already straining
@@ -158,6 +205,8 @@ enum SkillEffectKind {
   // Kindle's Burn per stack per tick (fraction of attack power), Ice
   // Spike's Freeze (hours). Appended.
   statusMagnitude,
+  // A heal as a share of max HP (Second Wind). Appended.
+  heal,
 }
 
 class SkillEffectComponent {
@@ -251,6 +300,8 @@ class SkillData {
   final String? masteryDescription;
   // Warrior skills: what the cast takes from the Rage bar.
   final RageCost rageCost;
+  // A hard condition checked at cast time (Tier 3 Warrior skills).
+  final SkillGate gate;
 
   const SkillData({
     required this.id,
@@ -271,6 +322,7 @@ class SkillData {
     this.masteryName,
     this.masteryDescription,
     this.rageCost = RageCost.none,
+    this.gate = SkillGate.none,
   });
 
   // The gate a cast must pass. A declared one wins; otherwise a spender
@@ -318,6 +370,9 @@ class SkillData {
 
   SkillEffectComponent? get shieldEffect =>
       effects.firstWhereOrNull((e) => e.kind == SkillEffectKind.shield);
+
+  SkillEffectComponent? get healEffect =>
+      effects.firstWhereOrNull((e) => e.kind == SkillEffectKind.heal);
 
   List<SkillEffectComponent> get statusEffectChances => effects
       .where((e) => e.kind == SkillEffectKind.statusEffectChance)
@@ -388,6 +443,7 @@ class SkillData {
       rageCost: json['rage'] != null
           ? RageCost.fromJson(json['rage'] as Map<String, dynamic>)
           : RageCost.none,
+      gate: SkillGate.values[json['gate'] as int? ?? 0],
     );
   }
 }

@@ -41,7 +41,11 @@ enum CombatMarkerType {
   // Warrior (Challenger's Mark, Challenge's Mastery): when this enemy's
   // hit lands the Warrior gains Challenger's Mark (stacks = its +%).
   // Cleared when the enemy attacks.
-  challengerMark;
+  challengerMark,
+  // Warrior (Deadline, Hold the Line's Mastery): this attack was lined up
+  // with the others; when it hits it gives +stacks % Rage. Cleared when the
+  // enemy attacks.
+  deadline;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -55,7 +59,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.thawed ||
       this == CombatMarkerType.lingeringCold ||
       this == CombatMarkerType.goaded ||
-      this == CombatMarkerType.challengerMark;
+      this == CombatMarkerType.challengerMark ||
+      this == CombatMarkerType.deadline;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -66,6 +71,7 @@ enum CombatMarkerType {
       case CombatMarkerType.goaded:
       case CombatMarkerType.relentless:
       case CombatMarkerType.challengerMark:
+      case CombatMarkerType.deadline:
         return 100;
       case CombatMarkerType.absoluteZero:
         return 1 << 30;
@@ -86,6 +92,7 @@ enum CombatMarkerType {
         CombatMarkerType.goaded: 'Goaded',
         CombatMarkerType.relentless: 'Relentless',
         CombatMarkerType.challengerMark: 'Marked',
+        CombatMarkerType.deadline: 'Deadline',
       }[this]!;
 }
 

@@ -46,6 +46,10 @@ class PlayerStatModifierStats {
   final double rageGain;
   final double bloodlustCap;
   final double unyieldingHeal;
+  final double momentumPerStack;
+  final double fortressArmor;
+  final double fortressRetaliation;
+  final double bloodthirstLifesteal;
 
   PlayerStatModifierStats({
     required this.baseAttackPower,
@@ -89,6 +93,10 @@ class PlayerStatModifierStats {
     this.rageGain = 0,
     this.bloodlustCap = 0,
     this.unyieldingHeal = 0,
+    this.momentumPerStack = 0,
+    this.fortressArmor = 0,
+    this.fortressRetaliation = 0,
+    this.bloodthirstLifesteal = 0,
   });
 
   // Equipment and equipped passive skills both feed this same accumulator
@@ -143,6 +151,10 @@ class PlayerStatModifierStats {
     double rageGain = 0;
     double bloodlustCap = 0;
     double unyieldingHeal = 0;
+    double momentumPerStack = 0;
+    double fortressArmor = 0;
+    double fortressRetaliation = 0;
+    double bloodthirstLifesteal = 0;
 
     // One accumulation switch shared by both sources below — each source
     // resolves its own `value` (equipmentTierValue vs the passive's own value)
@@ -279,6 +291,18 @@ class PlayerStatModifierStats {
         case StatModifierType.unyieldingHeal:
           unyieldingHeal += value;
           break;
+        case StatModifierType.momentumPerStack:
+          momentumPerStack += value;
+          break;
+        case StatModifierType.fortressArmor:
+          fortressArmor += value;
+          break;
+        case StatModifierType.fortressRetaliation:
+          fortressRetaliation += value;
+          break;
+        case StatModifierType.bloodthirstLifesteal:
+          bloodthirstLifesteal += value;
+          break;
       }
     }
 
@@ -344,6 +368,10 @@ class PlayerStatModifierStats {
       rageGain: rageGain,
       bloodlustCap: bloodlustCap,
       unyieldingHeal: unyieldingHeal,
+      momentumPerStack: momentumPerStack,
+      fortressArmor: fortressArmor,
+      fortressRetaliation: fortressRetaliation,
+      bloodthirstLifesteal: bloodthirstLifesteal,
     );
   }
 }

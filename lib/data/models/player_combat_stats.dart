@@ -137,7 +137,9 @@ class PlayerCombatStats {
   int get burnStackCap =>
       StatusEffectType.burn.stackCap +
       statModifierStats.burnStackCapBonus.round();
-  double get armor => statModifierStats.baseArmor;
+  // Gear Armor, × (1 + Fortress's +% Armor).
+  double get armor =>
+      statModifierStats.baseArmor * (1 + statModifierStats.fortressArmor);
   // × (1 + Shield Strength %) on every shield the player gains (gear and
   // Kindling Spirit; vault: Mage skill tree).
   double get shieldStrengthMultiplier =>
