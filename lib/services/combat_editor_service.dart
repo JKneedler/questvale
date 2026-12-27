@@ -1,6 +1,8 @@
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
+import 'package:questvale/services/rage_service.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
@@ -208,6 +210,14 @@ class CombatEditorService {
         cap: cap);
     await characterRepository.updateMageMotes(updated);
     return updated;
+  }
+
+  // Sets the Warrior's Rage bar (0–100). Null when this isn't a test
+  // character.
+  Future<WarriorRage?> setRage(String characterId, int rage) async {
+    if (!await _isTest(characterId)) return null;
+    return RageService(characterRepository: characterRepository)
+        .set(characterId, rage);
   }
 
   // Puts a status on [targetId] (an enemy id, or the character's own id).

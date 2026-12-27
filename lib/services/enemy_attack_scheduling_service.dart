@@ -304,6 +304,30 @@ class EnemyAttackSchedulingService {
     return figures;
   }
 
+  // What each living enemy's next attack would give the player's class
+  // resource (the Warrior's "+N Rage" on the nameplate): its raw size,
+  // through the class hooks. Keyed by Enemy.id; empty for a class with
+  // nothing to show.
+  static Map<String, int> nextAttackResource({
+    required Map<String, ScheduledTimer> attackTimersByEnemyId,
+    required List<Enemy> enemies,
+    required EnemyData? Function(Enemy enemy) enemyDataFor,
+    required ClassCombatHooks hooks,
+  }) {
+    final previews = <String, int>{};
+    for (final enemy in enemies) {
+      final timer = attackTimersByEnemyId[enemy.id];
+      if (timer == null || enemy.currentHealth <= 0) continue;
+      final attack = enemyDataFor(enemy)
+          ?.attacks
+          .firstWhereOrNull((a) => a.name == timer.payload);
+      if (attack == null) continue;
+      final preview = hooks.resourcePreviewForAttack(attack.damage);
+      if (preview != null) previews[enemy.id] = preview;
+    }
+    return previews;
+  }
+
   // Picks a move for `enemy` and persists a fresh timer for it, replacing
   // any stale one that owner already had (e.g. re-arming after an attack).
   // Also (re)schedules the attack-incoming notification for this timer —
@@ -598,6 +622,7 @@ class EnemyAttackSchedulingService {
             character: currentCharacter,
             encounterId: encounter.id,
             damageTaken: damageResult.damageDealt,
+            rawDamage: attack.damage,
             shieldAbsorbed: damageResult.shieldAbsorbed,
             shieldBroke: damageResult.shieldBroke,
           ));

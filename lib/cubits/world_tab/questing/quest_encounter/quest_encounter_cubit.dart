@@ -19,6 +19,7 @@ import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/mote_service.dart';
+import 'package:questvale/services/rage_service.dart';
 import 'package:questvale/services/skill_cooldown_service.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -290,6 +291,10 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     if (character.characterClass == CharacterClass.mage) {
       await MoteService(characterRepository: characterRepository)
           .emptyBank(characterId);
+    }
+    if (character.characterClass == CharacterClass.warrior) {
+      await RageService(characterRepository: characterRepository)
+          .empty(characterId);
     }
   }
 

@@ -7,7 +7,7 @@ import 'package:questvale/services/class_resource_resolver.dart';
 SkillData _skill() {
   return SkillData(
     id: 'test-skill',
-    characterClass: CharacterClass.warrior,
+    characterClass: CharacterClass.rogue,
     tier: 1,
     name: 'Test Skill',
     description: '',
@@ -19,8 +19,8 @@ SkillData _skill() {
 
 void main() {
   group('NoopClassResourceResolver', () {
-    // Warrior/Rogue don't have a resource yet — this is the seam
-    // Rage/Focus slot into later without touching CombatService.castSkill
+    // The Rogue doesn't have a resource yet — this is the seam Shadow
+    // slots into later without touching CombatService.castSkill
     // or any skill's execute(). Pure/no DB, unlike MageMoteResolver which
     // wraps MoteService's DB-touching resolve().
     test('always resolves to NoopClassResourceResult, regardless of skill',
@@ -31,7 +31,7 @@ void main() {
           const Character(
             id: 'character-1',
             name: 'Test',
-            characterClass: CharacterClass.warrior,
+            characterClass: CharacterClass.rogue,
             level: 1,
             gold: 0,
             currentExp: 0,

@@ -12,10 +12,12 @@ import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/widgets/qv_rage_bar.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/services/mote_service.dart';
+import 'package:questvale/services/rage_service.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -173,6 +175,11 @@ class _NormalContent extends StatelessWidget {
         ],
       );
     }
+    final rage = playerState.warriorRage;
+    if (character.characterClass == CharacterClass.warrior && rage != null) {
+      resource =
+          QvRageBar(rage: rage, height: 22, insetBackgroundType: troughType);
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -237,11 +244,14 @@ class _NormalContent extends StatelessWidget {
                           .read<CombatCubit>()
                           .onSkillButtonTap(context, skill),
                       skill: skill,
-                      darkened: (combatState.status ==
-                                  CombatStatus.targetingSkill &&
-                              combatState.targetingSkill?.id != skill.id) ||
-                          costOf(skill) > character.actionPoints ||
-                          !MoteService.meetsMoteRequirement(skill.data, motes),
+                      darkened:
+                          (combatState.status == CombatStatus.targetingSkill &&
+                                  combatState.targetingSkill?.id != skill.id) ||
+                              costOf(skill) > character.actionPoints ||
+                              !MoteService.meetsMoteRequirement(
+                                  skill.data, motes) ||
+                              !RageService.canCast(
+                                  skill.data, playerState.warriorRage),
                       cooldownTimer: combatState.skillCooldownFor(skill),
                     ),
                     const SizedBox(height: 4),
@@ -394,6 +404,8 @@ class _SkillContentState extends State<_SkillContent> {
     if (stats == null) return const SizedBox.shrink();
 
     final skill = widget.skill;
+    final rage = context.watch<PlayerCubit>().state.warriorRage;
+    final rageLabel = RageService.costLabel(skill.data.rageCost);
     final cost = widget.freeCasting ? 0 : skill.data.apCost ?? 0;
     final left =
         widget.combatState.skillCooldownFor(skill)?.remainingAt(Clock.now());
@@ -404,7 +416,9 @@ class _SkillContentState extends State<_SkillContent> {
             ? 'Needs $cost AP, you have ${widget.actionPoints}'
             : !MoteService.meetsMoteRequirement(skill.data, widget.motes)
                 ? 'Needs a ${skill.data.moteElement == MoteElement.ice ? 'Ice' : 'Fire'} mote'
-                : null;
+                : !RageService.canCast(skill.data, rage)
+                    ? 'Needs ${skill.data.rageCost.minimum} Rage, you have ${rage?.rage ?? 0}'
+                    : null;
     final wellColors =
         theme.isLight ? theme.wellColors : theme.surfaceContainerColors;
 
@@ -504,6 +518,8 @@ class _SkillContentState extends State<_SkillContent> {
                             icon: GameIcons.timer),
                       // What a mote-spending skill has to work with: at
                       // 0 the cast would do nothing.
+                      if (rageLabel != null)
+                        chip(rageLabel, swatch: RAGE_COLOR),
                       if (moteCount != null)
                         chip('$moteCount ${moteCount == 1 ? 'mote' : 'motes'}',
                             swatch: moteColor),

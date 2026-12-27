@@ -1326,7 +1326,8 @@ class StatusEffectService {
           playerDamageTaken += await _resolvePlayerTick(due, at,
               characterId: characterId,
               playerCombatStats: playerCombatStats,
-              zoneTier: zoneTier);
+              zoneTier: zoneTier,
+              hooks: hooks);
           continue;
         }
         final damageDone = await _resolveTick(due, at,
@@ -1567,10 +1568,14 @@ class StatusEffectService {
     required String characterId,
     PlayerCombatStats? playerCombatStats,
     int zoneTier = 1,
+    ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final effectType = _dotFor(due);
     final instance = await _liveDotInstance(due, effectType);
     if (instance == null) return 0;
+    // The Warrior gains Rage from the tick's raw size (no floor).
+    await hooks.onPlayerDotTick(
+        this, characterId, (instance.magnitude * instance.stacks).round());
     final damageType = effectType!.damageType!;
     final stats = playerCombatStats;
     final tickDamage = DamageFormula.landHit(

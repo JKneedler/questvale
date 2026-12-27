@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/mage_motes.dart';
+import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 
@@ -47,6 +48,8 @@ class PlayerState extends Equatable {
   // will get their own analogous class-resource fields once those trees
   // exist, rather than this one being repurposed for them.
   final MageMotes? mageMotes;
+  // The Warrior's Rage bar; null for other classes.
+  final WarriorRage? warriorRage;
   // Developer test kit: skills cost no AP (vault: Account Page, "Character
   // setup and free casting"). Only ever true on a test character.
   final bool freeCasting;
@@ -58,6 +61,7 @@ class PlayerState extends Equatable {
     required this.playerSkills,
     required this.playerCombatStats,
     this.mageMotes,
+    this.warriorRage,
     this.freeCasting = false,
     this.noCooldowns = false,
   });
@@ -70,6 +74,7 @@ class PlayerState extends Equatable {
     PlayerSkills? playerSkills,
     PlayerCombatStats? playerCombatStats,
     MageMotes? mageMotes,
+    WarriorRage? warriorRage,
     bool? freeCasting,
     bool? noCooldowns,
   }) {
@@ -78,6 +83,7 @@ class PlayerState extends Equatable {
       playerSkills: playerSkills ?? this.playerSkills,
       playerCombatStats: playerCombatStats ?? this.playerCombatStats,
       mageMotes: mageMotes ?? this.mageMotes,
+      warriorRage: warriorRage ?? this.warriorRage,
       freeCasting: freeCasting ?? this.freeCasting,
       noCooldowns: noCooldowns ?? this.noCooldowns,
     );
@@ -89,6 +95,7 @@ class PlayerState extends Equatable {
         playerSkills,
         playerCombatStats,
         mageMotes,
+        warriorRage,
         freeCasting,
         noCooldowns,
       ];

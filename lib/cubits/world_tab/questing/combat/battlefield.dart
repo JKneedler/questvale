@@ -126,6 +126,8 @@ class _BattlefieldState extends State<Battlefield> {
                                     .attackTimerFor(combatState.enemies[i]),
                                 nextAttackDamage: combatState.nextAttackDamage[
                                     combatState.enemies[i].id],
+                                resourcePreview: combatState.nextAttackResource[
+                                    combatState.enemies[i].id],
                                 statuses: combatState.enemyStatuses[
                                         combatState.enemies[i].id] ??
                                     const [],
@@ -171,6 +173,7 @@ class _Enemy extends StatelessWidget {
   final EnemyData enemyData;
   final ScheduledTimer? attackTimer;
   final int? nextAttackDamage;
+  final int? resourcePreview;
   final VoidCallback onTap;
   final bool isTargeted;
   final List<StatusEffectInstance> statuses;
@@ -181,6 +184,7 @@ class _Enemy extends StatelessWidget {
     required this.enemyData,
     required this.attackTimer,
     this.nextAttackDamage,
+    this.resourcePreview,
     required this.onTap,
     required this.isTargeted,
     this.statuses = const [],
@@ -262,6 +266,7 @@ class _Enemy extends StatelessWidget {
                 enemyData: enemyData,
                 attackTimer: attackTimer,
                 nextAttackDamage: nextAttackDamage,
+                resourcePreview: resourcePreview,
                 isTargeted: isTargeted,
                 statuses: statuses,
               ),
@@ -282,6 +287,9 @@ class _Nameplate extends StatelessWidget {
   // The attack after damage reduction (step 0); falls back to its listed
   // damage when unknown.
   final int? nextAttackDamage;
+  // What the hit would give the Warrior ("+N Rage"); null for other
+  // classes.
+  final int? resourcePreview;
   final bool isTargeted;
   final List<StatusEffectInstance> statuses;
 
@@ -290,6 +298,7 @@ class _Nameplate extends StatelessWidget {
     required this.enemyData,
     required this.attackTimer,
     this.nextAttackDamage,
+    this.resourcePreview,
     required this.isTargeted,
     this.statuses = const [],
   });
@@ -390,6 +399,14 @@ class _Nameplate extends StatelessWidget {
                         : '${nextAttackDamage ?? attack.damage}',
                     style: QvType.small
                         .copyWith(color: colorScheme.onSurface, height: 1)),
+                if (resourcePreview != null) ...[
+                  const SizedBox(width: 6),
+                  QvIcon(GameIcons.flame, size: 12, color: RAGE_COLOR),
+                  const SizedBox(width: 2),
+                  Text('+$resourcePreview',
+                      style: QvType.small
+                          .copyWith(color: colorScheme.onSurface, height: 1)),
+                ],
                 const Spacer(),
                 QvIcon(GameIcons.timer, size: 12, color: timeColor),
                 const SizedBox(width: 4),

@@ -3,6 +3,7 @@ import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/mote_service.dart';
+import 'package:questvale/services/rage_service.dart';
 
 // Marker base for whatever a class resource reports back from a single
 // skill cast — deliberately empty. Each class resource's actual result
@@ -25,12 +26,17 @@ class MoteClassResourceResult implements ClassResourceResult {
   const MoteClassResourceResult(this.moteResult);
 }
 
+class RageClassResourceResult implements ClassResourceResult {
+  final RageSpend rageSpend;
+  const RageClassResourceResult(this.rageSpend);
+}
+
 // One resolver implementation per class, so CombatService.castSkill doesn't
 // need to switch on characterClass itself to know which resource system to
-// touch — see the vault's Skill System Architecture note. Warrior and Rogue
-// don't have a resource yet, so they fall back to NoopClassResourceResolver
-// rather than throwing; that's the seam Rage/Focus slot into later without
-// touching castSkill or any skill's execute().
+// touch — see the vault's Skill System Architecture note. The Rogue doesn't
+// have a resource yet, so it falls back to NoopClassResourceResolver rather
+// than throwing; that's the seam Shadow slots into later without touching
+// castSkill or any skill's execute().
 abstract class ClassResourceResolver {
   Future<ClassResourceResult> resolve(SkillData skillData, Character caster);
 
@@ -41,6 +47,8 @@ abstract class ClassResourceResolver {
         return MageMoteResolver(
             moteService: MoteService(characterRepository: characterRepository));
       case CharacterClass.warrior:
+        return WarriorRageResolver(
+            rageService: RageService(characterRepository: characterRepository));
       case CharacterClass.rogue:
         return const NoopClassResourceResolver();
     }
@@ -70,5 +78,20 @@ class MageMoteResolver implements ClassResourceResolver {
       SkillData skillData, Character caster) async {
     final result = await moteService.resolve(skillData, caster);
     return MoteClassResourceResult(result);
+  }
+}
+
+// Spends a Warrior skill's Rage cost (CombatService.castSkill has already
+// checked the bar can pay it).
+class WarriorRageResolver implements ClassResourceResolver {
+  final RageService rageService;
+
+  WarriorRageResolver({required this.rageService});
+
+  @override
+  Future<ClassResourceResult> resolve(
+      SkillData skillData, Character caster) async {
+    return RageClassResourceResult(
+        await rageService.spendFor(skillData, caster));
   }
 }

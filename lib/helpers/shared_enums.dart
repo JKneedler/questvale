@@ -34,7 +34,7 @@ enum CharacterClass {
   // The classes a new character can pick. A class goes in here once it's
   // built (Warrior: C7, Rogue: C11), together with its starterSkillId;
   // until then the New character page shows it as "Not ready yet".
-  static const playable = {CharacterClass.mage};
+  static const playable = {CharacterClass.mage, CharacterClass.warrior};
 
   bool get isPlayable => playable.contains(this);
 
@@ -54,7 +54,7 @@ enum CharacterClass {
   String? get starterSkillId {
     switch (this) {
       case CharacterClass.warrior:
-        return null;
+        return 'warrior-1-slash';
       case CharacterClass.rogue:
         return null;
       case CharacterClass.mage:

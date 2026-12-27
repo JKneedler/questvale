@@ -45,6 +45,8 @@ import 'package:questvale/data/skills/thermal_shock.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/mage_combat_hooks.dart';
+import 'package:questvale/services/warrior_combat_hooks.dart';
+import 'package:questvale/data/skills/slash.dart';
 import 'package:questvale/services/mastery_service.dart';
 
 // Both directions of a registry check between skills.json and a
@@ -101,6 +103,7 @@ class SkillService {
     'mage-5-pyroclasm',
     'mage-5-absolute_zero',
     'mage-5-frostfire_ascendance',
+    'warrior-1-slash',
   };
 
   // Same idea, for getPassiveSkillById.
@@ -231,6 +234,8 @@ class SkillService {
         return AbsoluteZero(data: skillData, level: level);
       case 'mage-5-frostfire_ascendance':
         return FrostfireAscendance(data: skillData, level: level);
+      case 'warrior-1-slash':
+        return Slash(data: skillData, level: level);
       default:
         throw Exception('Skill not found: $id');
     }
@@ -301,6 +306,16 @@ class SkillService {
     switch (character.characterClass) {
       case CharacterClass.mage:
         return MageCombatHooks(
+          character: character,
+          playerCombatStats: playerCombatStats,
+          ownedSkills: {
+            for (final skill in character.skills)
+              if (registeredActiveSkillIds.contains(skill.skillId))
+                skill.skillId: ownedSkill(skill),
+          },
+        );
+      case CharacterClass.warrior:
+        return WarriorCombatHooks(
           character: character,
           playerCombatStats: playerCombatStats,
           ownedSkills: {
