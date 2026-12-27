@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -31,7 +32,7 @@ class MoteClassResourceResult implements ClassResourceResult {
 // rather than throwing; that's the seam Rage/Focus slot into later without
 // touching castSkill or any skill's execute().
 abstract class ClassResourceResolver {
-  Future<ClassResourceResult> resolve(SkillData skillData, String characterId);
+  Future<ClassResourceResult> resolve(SkillData skillData, Character caster);
 
   static ClassResourceResolver forCharacterClass(
       CharacterClass characterClass, CharacterRepository characterRepository) {
@@ -51,7 +52,7 @@ class NoopClassResourceResolver implements ClassResourceResolver {
 
   @override
   Future<ClassResourceResult> resolve(
-      SkillData skillData, String characterId) async {
+      SkillData skillData, Character caster) async {
     return const NoopClassResourceResult();
   }
 }
@@ -66,8 +67,8 @@ class MageMoteResolver implements ClassResourceResolver {
 
   @override
   Future<ClassResourceResult> resolve(
-      SkillData skillData, String characterId) async {
-    final result = await moteService.resolve(skillData, characterId);
+      SkillData skillData, Character caster) async {
+    final result = await moteService.resolve(skillData, caster);
     return MoteClassResourceResult(result);
   }
 }

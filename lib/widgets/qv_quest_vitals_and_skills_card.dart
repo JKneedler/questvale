@@ -146,7 +146,7 @@ class _NormalContent extends StatelessWidget {
     if (character.characterClass == CharacterClass.mage && motes != null) {
       resource = Row(
         children: [
-          for (int i = 0; i < MOTE_CAP; i++)
+          for (int i = 0; i < MageMotes.capForLevel(character.level); i++)
             Expanded(
               child: Padding(
                 padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
@@ -233,7 +233,7 @@ class _NormalContent extends StatelessWidget {
                                   CombatStatus.targetingSkill &&
                               combatState.targetingSkill?.id != skill.id) ||
                           (skill.data.apCost ?? 0) > character.actionPoints ||
-                          !MoteService.hasMotesFor(skill.data, motes),
+                          !MoteService.meetsMoteRequirement(skill.data, motes),
                       cooldownTimer: combatState.skillCooldownFor(skill),
                     ),
                     const SizedBox(height: 4),
@@ -392,7 +392,7 @@ class _SkillContentState extends State<_SkillContent> {
         ? 'Ready in ${DataFormatters.formatCountdown(left)}'
         : widget.actionPoints < cost
             ? 'Needs $cost AP, you have ${widget.actionPoints}'
-            : !MoteService.hasMotesFor(skill.data, widget.motes)
+            : !MoteService.meetsMoteRequirement(skill.data, widget.motes)
                 ? 'Needs a ${skill.data.moteElement == MoteElement.ice ? 'Ice' : 'Fire'} mote'
                 : null;
     final wellColors =

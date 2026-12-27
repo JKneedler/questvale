@@ -32,9 +32,10 @@ const PRIORITY_HIGH_COLOR = Color(0xFFDC143C); // Red
 const BASE_CRIT_CHANCE = .05;
 const BASE_CRIT_DAMAGE_MULTIPLIER = 1.5;
 
-// Mage's Mote resource: a shared cap across both elements (not per-element)
-// — see the vault's Mage skill tree. A mote generated past this fizzles.
-const MOTE_CAP = 3;
+// Mage's Mote resource: one cap shared by both elements (vault: Mage skill
+// tree). This is the Tier 1 cap; it grows by tier (MageMotes.capForLevel),
+// and a mote generated past the cap fizzles.
+const MOTE_CAP_BASE = 3;
 
 // AppTheme, APP_THEMES, DEFAULT_THEME_ID, GRAY_FILTER_MATRIX and
 // SCROLL_FADE_DISTANCE all moved to jk_pixel_ui's

@@ -103,4 +103,29 @@ abstract class BaseActiveSkill {
     }
     return damageResults;
   }
+
+  // A hybrid (Frostfire) skill's hit as its parts — one DamageData per
+  // damage component (a Fire part and an Ice part), each scaled by
+  // [scale] (e.g. motes consumed). Pure.
+  List<DamageData> hybridParts({double scale = 1}) => [
+        for (final effect in data.damageEffects)
+          DamageData(
+            damageMultiplier: effect.valueAtLevel(level) * scale,
+            damageType: effect.damageType ?? SkillDamageType.physical,
+          ),
+      ];
+
+  // A hybrid cast on one enemy (vault: Combat Formulas, B10): one crit
+  // roll for the whole cast, each part resisted and rounded on its own.
+  // Returns one result per part that landed.
+  Future<List<DamageResult>> hybridEnemyDamage(
+    CombatService combatService,
+    PlayerCombatStats playerCombatStats,
+    Enemy enemy, {
+    double scale = 1,
+    Iterable<double> extraDamageLines = const [],
+  }) =>
+      combatService.applyHybridDamage(
+          hybridParts(scale: scale), playerCombatStats, enemy.id,
+          extraDamageLines: extraDamageLines);
 }
