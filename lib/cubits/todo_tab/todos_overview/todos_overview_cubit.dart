@@ -209,6 +209,8 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     await todoRepository.updateTodo(
       todo.copyWith(
           isCompleted: isCompleting,
+          completedAt: isCompleting ? DateTime.now() : null,
+          clearCompletedAt: !isCompleting,
           completionAwarded: completionAwarded,
           completionCounted: completionCounted),
     );
@@ -306,17 +308,24 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   }
 
   void setFilter(TodoFilter filter, {Tag? tag, PriorityLevel? priority}) {
+    // Built directly (copyWith keeps the filter) but carrying every other
+    // field over, so the status card's motes and timers don't blank out
+    // until the next reload.
     emit(TodosOverviewState(
       character: state.character,
       characterStats: state.characterStats,
+      mageMotes: state.mageMotes,
       todos: state.todos,
       availableTags: state.availableTags,
       filter: filter,
       filterTag: filter == TodoFilter.byTag ? tag : null,
       filterPriority: filter == TodoFilter.byPriority ? priority : null,
       sort: state.sort,
+      viewMode: state.viewMode,
       activeEncounter: state.activeEncounter,
       activeQuestZone: state.activeQuestZone,
+      enemyAttackTimers: state.enemyAttackTimers,
+      skillCooldowns: state.skillCooldowns,
     ));
   }
 

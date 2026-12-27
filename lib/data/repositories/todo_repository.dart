@@ -157,6 +157,10 @@ class TodoRepository {
       monthlyRepeatMode: map[Todo.monthlyRepeatModeColumnName] != null
           ? MonthlyRepeatMode.values[map[Todo.monthlyRepeatModeColumnName] as int]
           : MonthlyRepeatMode.dayOfMonth,
+      completedAt: map[Todo.completedAtColumnName] != null
+          ? DateTime.fromMillisecondsSinceEpoch(
+              map[Todo.completedAtColumnName] as int)
+          : null,
     );
   }
 

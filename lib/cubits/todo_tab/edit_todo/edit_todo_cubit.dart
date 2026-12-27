@@ -312,6 +312,7 @@ class EditTodoCubit extends Cubit<EditTodoState> {
       repeatInterval: state.repeatInterval,
       repeatWeekdays: state.repeatWeekdays,
       monthlyRepeatMode: state.monthlyRepeatMode,
+      completedAt: isNowHabit ? null : state.todo.completedAt,
     );
 
     await todoRepository.updateTodo(updatedTodo);
