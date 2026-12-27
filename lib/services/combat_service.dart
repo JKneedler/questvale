@@ -25,6 +25,7 @@ import 'package:questvale/services/reaction_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
+import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/helpers/clock.dart';
 
 class DamageData {
@@ -202,7 +203,14 @@ class CombatService {
   }) async {
     final skillData = skill.data;
     final apCost = skillData.apCost ?? 0;
-    if (character.actionPoints < apCost) {
+    // Developer free casting skips only the AP; Mastery still counts the
+    // skill's real cost below (vault: Account Page, "Character setup and
+    // free casting"). Always off on a real character.
+    final apCharged =
+        (await DevRepository(db: db).getFlags(character.id)).freeCasting
+            ? 0
+            : apCost;
+    if (character.actionPoints < apCharged) {
       return SkillCastResult.insufficientAp;
     }
 
@@ -225,7 +233,7 @@ class CombatService {
     }
 
     final updatedCharacter = await characterRepository.updateCharacter(
-        character.copyWith(actionPoints: character.actionPoints - apCost));
+        character.copyWith(actionPoints: character.actionPoints - apCharged));
 
     final resolver = ClassResourceResolver.forCharacterClass(
         character.characterClass, characterRepository);

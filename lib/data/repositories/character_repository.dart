@@ -536,6 +536,14 @@ class CharacterRepository {
     return skillMaps.map((skillMap) => _getSkillFromMap(skillMap)).toList();
   }
 
+  Future<void> deleteCharacterSkill(String id) async {
+    await db.delete(
+      CharacterSkill.characterSkillTableName,
+      where: '${CharacterSkill.idColumnName} = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> deleteAllSkillsForCharacter(String characterId) async {
     await db.delete(
       CharacterSkill.characterSkillTableName,

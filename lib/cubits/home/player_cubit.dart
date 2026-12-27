@@ -4,6 +4,7 @@ import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -11,6 +12,7 @@ import 'package:sqflite/sqflite.dart';
 class PlayerCubit extends Cubit<PlayerState> {
   late CharacterRepository characterRepository;
   late SkillService skillService;
+  late DevRepository devRepository;
 
   PlayerCubit({required Database db, required GameData gameData})
       : super(PlayerState(
@@ -20,6 +22,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         )) {
     characterRepository = CharacterRepository(db: db);
     skillService = SkillService(gameData: gameData);
+    devRepository = DevRepository(db: db);
     loadCharacter();
   }
 
@@ -63,12 +66,16 @@ class PlayerCubit extends Cubit<PlayerState> {
     final MageMotes? mageMotes = character.characterClass == CharacterClass.mage
         ? await characterRepository.getMageMotes(character.id)
         : null;
+    // Developer free casting: always false on a real character.
+    final freeCasting =
+        (await devRepository.getFlags(character.id)).freeCasting;
     if (!isClosed) {
       emit(state.copyWith(
           character: character,
           playerSkills: playerSkills,
           playerCombatStats: playerCombatStats,
-          mageMotes: mageMotes));
+          mageMotes: mageMotes,
+          freeCasting: freeCasting));
     }
   }
 }
