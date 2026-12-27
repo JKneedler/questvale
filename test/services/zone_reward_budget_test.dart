@@ -2,7 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:questvale/data/providers/game_data.dart';
+import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/services/zone_reward_budget.dart';
+
+List<QuestZone> _shippedZones() => GameData.fromJson(
+      materialsJson: jsonDecode(File('data/materials.json').readAsStringSync())
+          as List<dynamic>,
+      questZonesJson:
+          jsonDecode(File('data/quest_zones.json').readAsStringSync())
+              as List<dynamic>,
+    ).questZones;
 
 void main() {
   group('ZoneRewardBudget', () {
@@ -28,31 +38,42 @@ void main() {
       }
     });
 
-    test('every zone\'s completion bonus scales with its budget', () {
-      // Each zone's completion bonus is Fieldlands' scaled by the zone
-      // step, keeping the same share of the run's budget; enemy rewards
-      // make up the rest (C8).
-      final zones = jsonDecode(File('data/quest_zones.json').readAsStringSync())
-          as List<dynamic>;
+    test('every zone\'s completion bonus is the same share of its run budget',
+        () {
+      // Runs grow with the zone (vault: Combat Formulas, AP per Run), so
+      // each bonus is its run's budget × Fieldlands' share, keeping exp and
+      // gold per AP on budget. Enemy rewards make up the rest (C8).
+      final zones = _shippedZones();
       expect(zones.length, 12);
-      final base = zones.first as Map<String, dynamic>;
       for (var i = 0; i < zones.length; i++) {
-        final zone = zones[i] as Map<String, dynamic>;
-        final m = ZoneRewardBudget.zoneMultiplier(i + 1);
-        for (final key in [
-          'completionExp',
-          'completionMinGold',
-          'completionMaxGold'
-        ]) {
-          expect(zone[key], closeTo((base[key] as int) * m, 1),
-              reason: '${zone['id']} $key');
-        }
-        // The completion bonus never exceeds the run's whole budget.
-        expect(
-            zone['completionExp'], lessThan(ZoneRewardBudget.expPerRun(i + 1)));
-        expect(zone['completionMaxGold'],
-            lessThan(ZoneRewardBudget.goldPerRun(i + 1)));
+        final zone = zones[i];
+        final ap = ZoneRewardBudget.expectedApPerRun(zone);
+        final exp = ZoneRewardBudget.expPerRun(i + 1, ap) *
+            ZoneRewardBudget.completionExpShare;
+        final gold = ZoneRewardBudget.goldPerRun(i + 1, ap) *
+            ZoneRewardBudget.completionGoldShare;
+        expect(zone.completionExp, closeTo(exp, 1), reason: zone.id);
+        // 40–60 in Fieldlands: the range is ±20% around the average.
+        expect(zone.completionMinGold, closeTo(gold * 0.8, 1), reason: zone.id);
+        expect(zone.completionMaxGold, closeTo(gold * 1.2, 1), reason: zone.id);
       }
+    });
+
+    test('Fieldlands anchors the shares at its 15-AP run', () {
+      final fieldlands = _shippedZones().first;
+      expect(ZoneRewardBudget.expectedApPerRun(fieldlands),
+          ZoneRewardBudget.fieldlandsApPerRun);
+      expect(fieldlands.completionExp, 120);
+      expect(fieldlands.completionMinGold, 40);
+      expect(fieldlands.completionMaxGold, 60);
+    });
+
+    test('enemies pay the run budget the completion bonus leaves', () {
+      // Fieldlands' 15-AP run: 240 exp and 90 gold, half-ish on clear.
+      expect(ZoneRewardBudget.enemyExpPerRun(1, 15), closeTo(120, 0.01));
+      expect(ZoneRewardBudget.enemyGoldPerRun(1, 15), closeTo(40, 0.01));
+      // Heart of the Abyss' ~125-AP run.
+      expect(ZoneRewardBudget.enemyExpPerRun(12, 125), closeTo(9300, 1));
     });
   });
 }

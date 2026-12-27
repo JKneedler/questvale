@@ -16,14 +16,20 @@ class ZoneRewardBudget {
   static const double baseGoldPerAp = 6;
   static const double stepPerTier = 1.5;
 
-  // AP a typical run costs a mid-zone player (vault: Combat Formulas,
-  // AP per Run). A zone's quest completion bonus plus its enemies' rewards
-  // should add up to budget × this.
-  static const int apPerRun = 15;
+  // Fieldlands' run AP, the anchor for run length and the forge's Q.
+  static const int fieldlandsApPerRun = 15;
+
+  // Share of a run's budget paid as the quest completion bonus, set by
+  // Fieldlands' bonus (120 exp, 40–60 gold) over its 15-AP run (vault:
+  // Level Base Values, "Completion bonus per zone"). Every zone keeps this
+  // share of its own run's budget, however long the run; its enemies (and
+  // chests, for gold) pay the rest.
+  static const double completionExpShare = 120 / (16 * 15);
+  static const double completionGoldShare = 50 / (6 * 15);
 
   // Runs get longer as zones go up (vault: Combat Formulas, AP per Run): a
   // fight costs about the same AP at every level, so a run's AP follows its
-  // room count. Fieldlands' 15 AP over its 6 rooms sets the rate.
+  // room count. Fieldlands' fieldlandsApPerRun over its 6 rooms sets the rate.
   static const double apPerRoom = 2.5;
 
   // The AP a typical full run of [zone] costs: its average rooms × apPerRoom.
@@ -41,6 +47,16 @@ class ZoneRewardBudget {
   static double expPerAp(int zone) => baseExpPerAp * zoneMultiplier(zone);
   static double goldPerAp(int zone) => baseGoldPerAp * zoneMultiplier(zone);
 
-  static double expPerRun(int zone) => expPerAp(zone) * apPerRun;
-  static double goldPerRun(int zone) => goldPerAp(zone) * apPerRun;
+  // A run's whole budget for [zone] (1-based) when it costs [apPerRun] AP.
+  static double expPerRun(int zone, double apPerRun) =>
+      expPerAp(zone) * apPerRun;
+  static double goldPerRun(int zone, double apPerRun) =>
+      goldPerAp(zone) * apPerRun;
+
+  // What a full run's enemies should pay: the run's budget minus the
+  // completion bonus. Enemy gold also covers chest gold.
+  static double enemyExpPerRun(int zone, double apPerRun) =>
+      expPerRun(zone, apPerRun) * (1 - completionExpShare);
+  static double enemyGoldPerRun(int zone, double apPerRun) =>
+      goldPerRun(zone, apPerRun) * (1 - completionGoldShare);
 }
