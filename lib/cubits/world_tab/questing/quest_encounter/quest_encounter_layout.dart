@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/game_icons.dart';
+import 'package:questvale/cubits/character_select/active_character_cubit.dart';
+import 'package:questvale/cubits/settings/dev/combat_editor_sheet.dart';
+import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/background_page.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
@@ -115,6 +118,9 @@ class QuestTopBar extends StatelessWidget {
           ),
         );
 
+    final showDev = isLiveCombat &&
+        context.watch<DeveloperModeCubit>().state &&
+        context.watch<ActiveCharacterCubit>().state.activeIsTest;
     return SizedBox(
       height: 54,
       child: Row(
@@ -151,10 +157,27 @@ class QuestTopBar extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 100,
+            width: showDev ? 154 : 100,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                // Developer test kit: the combat editor (vault: Account
+                // Page, "Combat editor"), on a test character only.
+                if (showDev) ...[
+                  QvButton(
+                    width: 46,
+                    height: 46,
+                    buttonColor: ButtonColor.surface,
+                    padding: EdgeInsets.zero,
+                    onTap: () => showCombatEditorSheet(context),
+                    child: Center(
+                      child: Text('Dev',
+                          style: QvType.small.copyWith(
+                              color: colorScheme.onSurface, height: 1)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 iconButton(
                   GameIcons.potion,
                   () => showComingSoonSheet(context,
