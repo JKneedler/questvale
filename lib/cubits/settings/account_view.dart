@@ -8,6 +8,7 @@ import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
 import 'package:questvale/cubits/settings/dev/time_skip_sheet.dart';
 import 'package:questvale/cubits/settings/dev/character_setup_sheets.dart';
 import 'package:questvale/cubits/settings/dev/dev_widgets.dart';
+import 'package:questvale/cubits/settings/dev/preset_sheet.dart';
 import 'package:questvale/cubits/settings/dev/gear_builder_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -153,6 +154,19 @@ class AccountView extends StatelessWidget {
                 // Kit"). On a real character only the way to a test
                 // character shows; the tools change test characters only.
                 if (developerMode && isTest) ...[
+                  _Section(
+                    label: 'Dev · Test character',
+                    children: [
+                      _Row(
+                        label: 'Apply preset',
+                        chevron: true,
+                        onTap: () => showDevSheet(
+                            context,
+                            BlocProvider.value(
+                                value: cubit, child: const PresetSheet())),
+                      ),
+                    ],
+                  ),
                   _Section(
                     label: 'Dev · Character',
                     children: [

@@ -26,6 +26,7 @@ import 'package:questvale/data/repositories/todo_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/dev_character_service.dart';
+import 'package:questvale/services/dev_preset_service.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/services/notification_service.dart';
@@ -224,6 +225,19 @@ class SettingsCubit extends Cubit<SettingsState> {
     await playerCubit.loadCharacter();
   }
 
+  // Developer presets (vault: Account Page, "Presets"): level, skills,
+  // gear and free casting in one go. Returns false on a real character.
+  Future<bool> applyPreset(DevPreset preset) async {
+    if (!isTestCharacter) return false;
+    final updated = await DevPresetService(db: db, gameData: gameData)
+        .apply(state.character.id, preset);
+    if (updated == null) return false;
+    emit(state.copyWith(character: updated));
+    await playerCubit.loadCharacter();
+    navCubit.requestCombatRefresh();
+    return true;
+  }
+
   Future<void> setFreeCasting(bool on) async {
     if (!isTestCharacter) return;
     await DevRepository(db: db).setFreeCasting(state.character.id, on);
@@ -261,8 +275,8 @@ class SettingsCubit extends Cubit<SettingsState> {
   // System Foundations ticket's damage seam.
   Future<void> deleteAllEquipment() async {
     if (!isTestCharacter) return;
-    final cleared =
-        await characterRepository.updateCharacter(_unequipped(state.character));
+    final cleared = await characterRepository
+        .updateCharacter(DevCharacterService.unequipped(state.character));
     await equipmentRepository.deleteAllEquipmentForCharacter(cleared.id);
     final weapon = EquipmentService.generateStarterWeapon(cleared);
     await equipmentRepository.insertEquipment(weapon);
@@ -440,33 +454,5 @@ class SettingsCubit extends Cubit<SettingsState> {
 
     emit(state.copyWith(character: equipped));
     await playerCubit.loadCharacter();
-  }
-
-  // Character.copyWith can't null a field (its `?? this.field` pattern
-  // treats an explicit null as "unchanged"), so unequipping requires
-  // constructing a new Character directly, omitting every equipped* param
-  // — same workaround used elsewhere in this codebase (e.g.
-  // AddTodoCubit/EditTodoCubit's dueDateCleared()).
-  Character _unequipped(Character c) {
-    return Character(
-      id: c.id,
-      name: c.name,
-      characterClass: c.characterClass,
-      level: c.level,
-      gold: c.gold,
-      currentExp: c.currentExp,
-      currentHealth: c.currentHealth,
-      actionPoints: c.actionPoints,
-      skills: c.skills,
-      activeSkillSlot1: c.activeSkillSlot1,
-      activeSkillSlot2: c.activeSkillSlot2,
-      activeSkillSlot3: c.activeSkillSlot3,
-      activeSkillSlot4: c.activeSkillSlot4,
-      activeSkillSlot5: c.activeSkillSlot5,
-      dailyApEarned: c.dailyApEarned,
-      dailyApEarnedDate: c.dailyApEarnedDate,
-      themeId: c.themeId,
-      skillPoints: c.skillPoints,
-    );
   }
 }
