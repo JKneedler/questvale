@@ -1,7 +1,6 @@
 import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:async';
 
-import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/todo_tab/todos_overview/todos_overview_state.dart';
@@ -113,8 +112,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         encounter: encounter,
         character: reconciledCharacter,
         playerCombatStats: playerCombatStats,
-        enemyDataFor: (enemy) => questZone?.enemies
-            .firstWhereOrNull((data) => data.id == enemy.enemyDataId),
+        enemyDataFor: (enemy) => questZone?.dataFor(enemy),
         zoneTier: questZone?.tier ?? 1,
         hooks: playerCubit.skillService
             .combatHooksFor(reconciledCharacter, playerCombatStats),

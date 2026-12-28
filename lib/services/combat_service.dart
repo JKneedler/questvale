@@ -687,8 +687,7 @@ class CombatService {
       ? (damage - landed.damageDone).clamp(0, damage).toInt()
       : 0;
 
-  EnemyData? enemyDataFor(Enemy enemy) =>
-      questZone?.enemies.firstWhereOrNull((d) => d.id == enemy.enemyDataId);
+  EnemyData? enemyDataFor(Enemy enemy) => questZone?.dataFor(enemy);
 
   int get zoneTier => questZone?.tier ?? 1;
 

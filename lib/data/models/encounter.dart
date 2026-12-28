@@ -11,14 +11,16 @@ enum EncounterType {
   shrine,
   campfire;
 
-  // What the quest's progress chip calls the room ("Fight 2 / 7").
-  // Ambushes are fights; the chip under the scene says which kind.
+  // What the quest's progress chip calls the room ("Fight 2 / 7"). An
+  // ambush names itself there: "First strike" (yours) or "Ambushed".
   String get label {
     switch (this) {
       case genericCombat:
-      case playerAmbush:
-      case enemyAmbush:
         return 'Fight';
+      case playerAmbush:
+        return 'First strike';
+      case enemyAmbush:
+        return 'Ambushed';
       case miniBoss:
         return 'Mini-boss';
       case finalBoss:

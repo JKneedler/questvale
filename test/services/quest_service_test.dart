@@ -113,7 +113,7 @@ Character _character({int level = 1}) => Character(
 void main() {
   group('rollEncounterType', () {
     test('the first room of a quest is always a fight', () {
-      final service = _service(_ScriptedRandom([0.0]));
+      final service = _service(_ScriptedRandom([0.5]));
       expect(service.rollEncounterType(_quest(), _zone()),
           EncounterType.genericCombat);
     });
@@ -124,7 +124,8 @@ void main() {
           _service(_ScriptedRandom([0.14])).rollEncounterType(quest, _zone()),
           EncounterType.chest);
       expect(
-          _service(_ScriptedRandom([0.15])).rollEncounterType(quest, _zone()),
+          _service(_ScriptedRandom([0.15, 0.5]))
+              .rollEncounterType(quest, _zone()),
           EncounterType.genericCombat);
     });
 
@@ -249,8 +250,9 @@ void main() {
 
   group('generateEncounter', () {
     test('a fight has the rolled number of enemies, in positions', () async {
-      // 0.5 → 2 enemies; then one pick per enemy.
-      final service = _service(_ScriptedRandom([0.5, 0.0, 0.9]));
+      // First room: 0.5 → a plain fight; 0.5 → 2 enemies; then a pick and
+      // an elite roll per enemy (0.9: not elite).
+      final service = _service(_ScriptedRandom([0.5, 0.5, 0.0, 0.9, 0.9]));
       final zone = _zone(enemies: [_enemyData('a', 1), _enemyData('b', 1)]);
       final encounter = await service.generateEncounter(_quest(), zone);
       expect(encounter.encounterType, EncounterType.genericCombat);

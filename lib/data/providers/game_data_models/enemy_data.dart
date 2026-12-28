@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -81,6 +83,48 @@ class EnemyData {
     required this.attacks,
     required this.drops,
   });
+
+  // An Elite is a normal enemy powered up when it spawns (vault: Quests/
+  // Overview, "Elites"; decided 2026-12-28, C6): ×2.5 health, hits ×2 on a
+  // ×2 timer (the same damage per hour, in bigger hits), ×2.5 exp and gold,
+  // ×2 drop chances. It keeps its id, so its art and drop table are its own.
+  static const double eliteHealthMultiplier = 2.5;
+  static const double eliteHitMultiplier = 2;
+  static const double eliteCooldownMultiplier = 2;
+  static const double eliteRewardMultiplier = 2.5;
+  static const double eliteDropChanceMultiplier = 2;
+
+  EnemyData asElite() => EnemyData(
+        id: id,
+        name: name,
+        rarity: rarity,
+        enemyType: enemyType,
+        experience: (experience * eliteRewardMultiplier).round(),
+        health: (health * eliteHealthMultiplier).round(),
+        minGold: (minGold * eliteRewardMultiplier).round(),
+        maxGold: (maxGold * eliteRewardMultiplier).round(),
+        spawnRate: spawnRate,
+        armor: armor,
+        resists: resists,
+        role: role == EnemyRole.normal ? EnemyRole.elite : role,
+        attacks: [
+          for (final attack in attacks)
+            attack.copyWith(
+              damage: (attack.damage * eliteHitMultiplier).round(),
+              cooldown: attack.cooldown * eliteCooldownMultiplier,
+            ),
+        ],
+        drops: [
+          for (final drop in drops)
+            EnemyDropData(
+              kind: drop.kind,
+              material: drop.material,
+              quantityMin: drop.quantityMin,
+              quantityMax: drop.quantityMax,
+              dropChance: min(1.0, drop.dropChance * eliteDropChanceMultiplier),
+            ),
+        ],
+      );
 
   // This enemy's resist % to [damageType], clamped to the enemy range
   // (−100%..100%). Physical uses Armor instead, so it's 0.

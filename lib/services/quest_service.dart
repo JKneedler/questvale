@@ -41,6 +41,18 @@ class QuestService {
   // and fled just to farm chests.
   static const double chestChance = 0.15;
 
+  // Chance a fight that isn't a boss room is an ambush, either way (vault:
+  // Quests/Overview, "Ambush odds", decided 2026-12-28, C6). The quest's
+  // first room can be one.
+  static const double playerAmbushChance = 0.10;
+  static const double enemyAmbushChance = 0.15;
+  // An Enemy Ambush's first strikes land this soon, then normal cadence.
+  static const Duration enemyAmbushFirstStrike = Duration(seconds: 30);
+
+  // Chance each enemy in a fight that isn't a boss room spawns as an Elite,
+  // at most one per fight (vault: Quests/Overview, "Elites").
+  static const double eliteChance = 0.05;
+
   // Weights for a normal fight having 1, 2 or 3 enemies.
   static const Map<int, int> enemyCountWeights = {1: 25, 2: 50, 3: 25};
 
@@ -148,10 +160,20 @@ class QuestService {
   EncounterType rollEncounterType(Quest quest, QuestZone questZone) {
     final bossRoom = bossRoomFor(quest, questZone);
     if (bossRoom != null) return bossRoom;
-    if (isFirstEncounter(quest)) return EncounterType.genericCombat;
-    return random.nextDouble() < chestChance
-        ? EncounterType.chest
-        : EncounterType.genericCombat;
+    if (!isFirstEncounter(quest) && random.nextDouble() < chestChance) {
+      return EncounterType.chest;
+    }
+    return rollFightType();
+  }
+
+  // A fight is a Player Ambush, an Enemy Ambush or a plain fight.
+  EncounterType rollFightType() {
+    final roll = random.nextDouble();
+    if (roll < playerAmbushChance) return EncounterType.playerAmbush;
+    if (roll < playerAmbushChance + enemyAmbushChance) {
+      return EncounterType.enemyAmbush;
+    }
+    return EncounterType.genericCombat;
   }
 
   T _weighted<T>(Map<T, num> weights) {
@@ -233,22 +255,28 @@ class QuestService {
         : fixed.isNotEmpty
             ? fixed.length
             : rollEnemyCount();
-    final enemies = [
-      for (var position = 0; position < count; position++)
-        () {
-          final data = boss ??
-              (fixed.isNotEmpty
-                  ? fixed[position]
-                  : pickEnemy(questZone.normalEnemies));
-          return Enemy(
-            id: Uuid().v4(),
-            encounterId: encounterId,
-            enemyDataId: data.id,
-            currentHealth: data.health,
-            position: position,
-          );
-        }(),
-    ];
+    // Only rolled fights get Elites: never a boss room or a Training
+    // Grounds setup.
+    final canRollElite = boss == null && fixed.isEmpty;
+    var eliteTaken = false;
+    final enemies = <Enemy>[];
+    for (var position = 0; position < count; position++) {
+      final data = boss ??
+          (fixed.isNotEmpty
+              ? fixed[position]
+              : pickEnemy(questZone.normalEnemies));
+      final isElite =
+          canRollElite && !eliteTaken && random.nextDouble() < eliteChance;
+      if (isElite) eliteTaken = true;
+      enemies.add(Enemy(
+        id: Uuid().v4(),
+        encounterId: encounterId,
+        enemyDataId: data.id,
+        currentHealth: isElite ? data.asElite().health : data.health,
+        position: position,
+        isElite: isElite,
+      ));
+    }
     return Encounter(
       id: encounterId,
       encounterType: encounterType,
@@ -271,7 +299,7 @@ class QuestService {
     } else {
       final enemies = [
         for (final enemy in encounter.enemies)
-          ...questZone.enemies.where((d) => d.id == enemy.enemyDataId),
+          if (questZone.dataFor(enemy) != null) questZone.dataFor(enemy)!,
       ];
       final fight = rewardService.rollFight(enemies);
       final bossItem = bossItemTableFor(encounter.encounterType);

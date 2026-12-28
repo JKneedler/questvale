@@ -116,8 +116,11 @@ class EnemyAttackSchedulingService {
     required EnemyAttackData move,
     required DateTime now,
     required String id,
+    Duration? lands,
   }) {
-    final remainingWorkMs =
+    // [lands] overrides the move's cooldown for this one attack (an Enemy
+    // Ambush's first strike at 30s).
+    final remainingWorkMs = lands?.inMilliseconds ??
         (move.cooldown * Duration.millisecondsPerHour).round();
     return ScheduledTimer(
       id: id,
@@ -365,6 +368,7 @@ class EnemyAttackSchedulingService {
     required Encounter encounter,
     DateTime? from,
     Random? random,
+    Duration? lands,
   }) async {
     final move = selectMove(enemyData.attacks, random ?? Random());
     final timer = buildInitialTimer(
@@ -373,6 +377,7 @@ class EnemyAttackSchedulingService {
       move: move,
       now: from ?? Clock.now(),
       id: Uuid().v4(),
+      lands: lands,
     );
     final existing = await scheduledTimerRepository.getTimerForOwner(
         enemy.id, ScheduledTimerKind.enemyMove);

@@ -70,6 +70,7 @@ class EnemyRepository {
       encounterId: map[Enemy.encounterIdColumnName] as String,
       currentHealth: map[Enemy.currentHealthColumnName] as int,
       position: map[Enemy.positionColumnName] as int,
+      isElite: (map[Enemy.isEliteColumnName] as int? ?? 0) == 1,
     );
   }
 }

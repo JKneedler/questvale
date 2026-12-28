@@ -1,6 +1,5 @@
 import 'package:questvale/combat_events/combat_event_repository.dart';
 import 'package:questvale/combat_events/combat_events.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
 import 'package:questvale/data/models/encounter.dart';
@@ -122,16 +121,25 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         fixedEnemyIds:
             questZone.isDev ? await devRepository.getTrainingSetup() : null);
     await encounterRepository.insertEncounter(newEncounter);
+    // A Player Ambush: every running skill cooldown ends as the fight
+    // starts (vault: Quests/Overview, "Player Ambush").
+    if (newEncounter.encounterType == EncounterType.playerAmbush) {
+      await skillCooldownService.clearAll(quest.characterId);
+    }
+    // An Enemy Ambush: every enemy's first attack lands 30s in.
+    final lands = newEncounter.encounterType == EncounterType.enemyAmbush
+        ? QuestService.enemyAmbushFirstStrike
+        : null;
     for (var enemy in newEncounter.enemies) {
       await enemyRepository.insertEnemy(enemy);
-      final enemyData =
-          questZone.enemies.firstWhereOrNull((d) => d.id == enemy.enemyDataId);
+      final enemyData = questZone.dataFor(enemy);
       // Training Grounds dummies with no attacks never get a timer.
       if (enemyData != null && enemyData.attacks.isNotEmpty) {
         await enemyAttackSchedulingService.scheduleNextMove(
           enemy: enemy,
           enemyData: enemyData,
           encounter: newEncounter,
+          lands: lands,
         );
       }
     }

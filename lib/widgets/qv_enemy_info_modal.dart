@@ -152,6 +152,11 @@ class _EnemySheet extends StatelessWidget {
                                 label: _capitalized(enemyData.rarity.name),
                                 color: enemyData.rarity.pixelColors.main,
                               ),
+                              if (enemyData.role.label != null)
+                                QvInfoChip(
+                                  label: enemyData.role.label!,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
                               QvInfoChip(
                                   label:
                                       _capitalized(enemyData.enemyType.name)),
