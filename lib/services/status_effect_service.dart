@@ -1175,8 +1175,8 @@ class StatusEffectService {
                 ? await ZoneModifiers.offBalanceDamage(
                     zoneModifierId, this, enemy.id, damage)
                 : damage));
-    final resolved =
-        CombatService.resolveDamageAgainstEnemy(afterShield, enemy);
+    final resolved = CombatService.resolveDamageAgainstEnemy(afterShield, enemy,
+        floor: await healthFloor(enemy, enemyData));
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
     CombatEvents.damage(
         cause: cause,
@@ -1801,6 +1801,14 @@ class StatusEffectService {
 
   // [damage] landing on [targetId] after its damage-taken multiplier:
   // rounded, at least 1 if any got through.
+  // The health [enemy] can't be taken below now (0: none), from its
+  // trait's floor (the Hollow Lich's Deathless).
+  Future<int> healthFloor(Enemy enemy, EnemyData? data) async {
+    final floor = BossTraits.healthFloors[data?.traitId];
+    if (floor == null || data == null || enemy.currentHealth <= 0) return 0;
+    return floor(this, enemy, data);
+  }
+
   Future<int> takenBy(String targetId, int damage) async {
     final multiplier = await damageTakenMultiplier(targetId);
     if (multiplier == 1 || damage <= 0) return damage;
@@ -2020,7 +2028,8 @@ class StatusEffectService {
       resistPenetration: penetration,
     );
     final resolved = CombatService.resolveDamageAgainstEnemy(
-        await takenBy(targetId, tickDamage), enemy);
+        await takenBy(targetId, tickDamage), enemy,
+        floor: await healthFloor(enemy, enemyData));
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
     CombatEvents.damage(
         cause: CombatEventCause.tick,

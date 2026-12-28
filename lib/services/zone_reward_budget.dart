@@ -6,6 +6,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/services/reward_service.dart';
 import 'package:questvale/services/run_shape.dart';
+import 'package:questvale/services/zone_modifiers.dart';
 
 // Each zone's reward budget per AP spent there (vault:
 // 07_Balance_and_Formulas/Level Base Values.md, Zone Rewards). Fieldlands is
@@ -83,10 +84,17 @@ class ZoneRewardBudget {
   // B11). Every enemy pays the same per point of health in its zone, so
   // every AP spent pays the same in any fight.
 
-  // A normal fight's expected enemy health: the spawn-weighted average
-  // normal enemy × the expected number of enemies per fight. A boss room's
-  // health is its weight × this.
-  static double averageFightHealth(QuestZone zone) {
+  // A normal fight's expected enemy health, counting what rises again
+  // (Tomb of Whispers' Mindless dead: ×1.25). A boss room's health is its
+  // weight × this.
+  static double averageFightHealth(QuestZone zone) =>
+      paidFightHealth(zone) *
+      ZoneModifiers.fightHealthMultiplier(zone.modifier?.id);
+
+  // A normal fight's paid health: the spawn-weighted average normal enemy
+  // × the expected number of enemies per fight (first lives only; a risen
+  // enemy pays nothing again).
+  static double paidFightHealth(QuestZone zone) {
     final normal = zone.normalEnemies;
     if (normal.isEmpty) return 0;
     final spawnTotal = normal.fold<double>(0, (a, e) => a + e.spawnRate);
@@ -104,10 +112,17 @@ class ZoneRewardBudget {
         total;
   }
 
-  // The enemy health a full run holds, boss rooms at their weight (Elites'
-  // extra health and summons are left out: summons pay nothing).
-  static double expectedEnemyHealthPerRun(QuestZone zone) =>
-      expectedFightRoomsPerRun(zone) * averageFightHealth(zone);
+  // The paid enemy health a full run holds: normal fights at their paid
+  // health, boss rooms at their weight × the fight health (Elites' extra
+  // health and summons are left out: summons pay nothing). Rewards per
+  // health point divide by this, so the run pays its budget exactly.
+  static double expectedEnemyHealthPerRun(QuestZone zone) {
+    final shape = RunShape.expected(zone, assumeBosses: true);
+    final bossWeights = shape.miniBossRooms * miniBossRoomWeight(zone.tier) +
+        shape.bossRooms * bossRoomWeight(zone.tier);
+    return shape.fights * paidFightHealth(zone) +
+        bossWeights * averageFightHealth(zone);
+  }
 
   // The gold a run's chests pay on average, which comes out of the
   // enemies' share.

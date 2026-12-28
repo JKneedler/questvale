@@ -191,7 +191,22 @@ enum CombatMarkerType {
   // skill cooldowns 10% slower.
   rimefrost,
   // The Rimewyrm has had its opening Rime Shell. Bookkeeping.
-  rimeShell;
+  rimeShell,
+  // Tomb of Whispers (appended by C8). It has come back from death once
+  // this fight (Rise, Raise or Toll the Bell): no second return.
+  // Bookkeeping; kept when a return wipes its other markers.
+  returned,
+  // Shown on an enemy that came back (a Risen chip).
+  risen,
+  // When it fell (setAt), so a Raise finds the most recently fallen.
+  // Bookkeeping.
+  grave,
+  // How many raises this enemy has made this fight (stacks; Raise Dead's
+  // limit). Bookkeeping.
+  raises,
+  // The Hollow Lich can't drop below its next break while a thrall
+  // stands (a Deathless chip).
+  deathless;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -250,6 +265,7 @@ enum CombatMarkerType {
       case CombatMarkerType.castHits:
       case CombatMarkerType.summons:
       case CombatMarkerType.regrowth:
+      case CombatMarkerType.raises:
         return 100;
       case CombatMarkerType.cauldron:
         return 4;
@@ -328,6 +344,11 @@ enum CombatMarkerType {
         CombatMarkerType.veil: 'Snow Veil',
         CombatMarkerType.rimefrost: 'Rimefrost',
         CombatMarkerType.rimeShell: 'Rime Shell',
+        CombatMarkerType.returned: 'Returned',
+        CombatMarkerType.risen: 'Risen',
+        CombatMarkerType.grave: 'Fallen',
+        CombatMarkerType.raises: 'Raised',
+        CombatMarkerType.deathless: 'Deathless',
       }[this]!;
 }
 

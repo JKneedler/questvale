@@ -673,6 +673,7 @@ class EnemyAttackSchedulingService {
     StatusEffectType.weaknessPhysical,
     StatusEffectType.weaknessFire,
     StatusEffectType.weaknessPoison,
+    StatusEffectType.weaknessIce,
     StatusEffectType.slow,
     StatusEffectType.exposed,
   ];
@@ -759,6 +760,21 @@ class EnemyAttackSchedulingService {
             }
           }
           break;
+        case EnemyAttackEffectKind.raise:
+          if (enemyDataFor == null) break;
+          final raised =
+              await raise(enemy, effect, encounter, enemyDataFor, random, at);
+          // Nothing to raise: it Shields itself instead (the Grave Priest).
+          if (raised == 0 && effect.amount > 0) {
+            await statuses.applyShield(
+                targetId: enemy.id,
+                encounterId: encounter.id,
+                magnitude: effect.amount,
+                duration: effect.duration,
+                maxMagnitude: enemyData.health,
+                now: at);
+          }
+          break;
         case EnemyAttackEffectKind.cleanse:
           if (enemyData.role.isBoss) {
             await _cleanse(enemy.id, effect.count, at);
@@ -823,7 +839,8 @@ class EnemyAttackSchedulingService {
           enemy.id,
           await statuses.takenBy(
               enemy.id, DamageFormula.roundHit(data.health * share)));
-      final resolved = CombatService.resolveDamageAgainstEnemy(damage, enemy);
+      final resolved = CombatService.resolveDamageAgainstEnemy(damage, enemy,
+          floor: await statuses.healthFloor(enemy, data));
       await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
       CombatEvents.damage(
           cause: CombatEventCause.zoneEvent,
@@ -928,6 +945,113 @@ class EnemyAttackSchedulingService {
       }
     }
     return called;
+  }
+
+  // Brings a fallen [enemy] back from death (B11, "Return from death"):
+  // at [share] of its max health (at least 1), in its own place if no
+  // living enemy took it, otherwise the first free one (none: it stays
+  // down). It comes back with nothing on it (statuses, rigged tricks,
+  // every marker) and a fresh attack timer, as itself (an Elite stays an
+  // Elite), shown Risen. [oneReturn] marks it, so it never returns again
+  // this fight. It pays nothing the second time: a fight pays per enemy,
+  // once. Returns whether it came back.
+  Future<bool> returnFromDeath(Enemy enemy, EnemyData data, Encounter encounter,
+      Random random, DateTime at,
+      {required double share, bool oneReturn = true}) async {
+    final repository = combatService.enemyRepository;
+    final statuses = combatService.statusEffectService;
+    final current = await repository.getEnemyById(enemy.id);
+    if (current.currentHealth > 0) return false;
+    final others = [
+      for (final e in await repository.getEnemiesByEncounterId(encounter.id))
+        if (e.id != enemy.id) e
+    ];
+    final ownPlaceTaken = others
+        .any((e) => e.currentHealth > 0 && e.position == current.position);
+    final position = ownPlaceTaken ? freePosition(others) : current.position;
+    if (position == null) return false;
+    for (final effect in await statuses.statusEffectRepository
+        .getInstancesForOwner(enemy.id)) {
+      await statuses.removeEffect(enemy.id, effect.effectType, now: at);
+    }
+    final returned = oneReturn ||
+        await statuses.hasMarker(enemy.id, CombatMarkerType.returned);
+    await statuses.combatMarkerRepository.deleteAllMarkersForOwner(enemy.id);
+    if (returned) {
+      await statuses.setMarker(enemy.id, CombatMarkerType.returned);
+    }
+    await statuses.setMarker(enemy.id, CombatMarkerType.risen);
+    final back = current.copyWith(
+        currentHealth: max(1, DamageFormula.roundHit(data.health * share)),
+        position: position);
+    await repository.updateEnemy(back);
+    await scheduledTimerRepository.deleteTimersByOwnerId(enemy.id);
+    if (data.attacks.isNotEmpty) {
+      await scheduleNextMove(
+          enemy: back,
+          enemyData: data,
+          encounter: encounter,
+          from: at,
+          random: random);
+    }
+    // (Its Risen marker records the event the log and recap show.)
+    return true;
+  }
+
+  // A raise effect from [raiser] (Tomb of Whispers): up to [effect.count]
+  // fallen enemies come back at [effect.strength]. With [effect.enemy],
+  // only that zone enemy, outside the one-return rule, at most
+  // [effect.limit] a fight (Raise Dead; a break's raise has no limit).
+  // Without, the most recently fallen that haven't returned yet (the Grave
+  // Priest's Raise, Toll the Bell). Returns how many came back.
+  Future<int> raise(
+      Enemy raiser,
+      EnemyAttackEffect effect,
+      Encounter encounter,
+      EnemyData? Function(Enemy enemy) enemyDataFor,
+      Random random,
+      DateTime at) async {
+    final statuses = combatService.statusEffectService;
+    final named = effect.enemy;
+    final made = effect.limit > 0
+        ? (await statuses.getMarker(raiser.id, CombatMarkerType.raises))
+                ?.stacks ??
+            0
+        : 0;
+    final wanted = effect.limit > 0
+        ? min(effect.count, effect.limit - made)
+        : effect.count;
+    if (wanted <= 0) return 0;
+    final fallen = <Enemy, DateTime>{};
+    for (final e in await combatService.enemyRepository
+        .getEnemiesByEncounterId(encounter.id)) {
+      if (e.id == raiser.id || e.currentHealth > 0) continue;
+      if (named != null) {
+        if (e.enemyDataId != named) continue;
+      } else if (await statuses.hasMarker(e.id, CombatMarkerType.returned)) {
+        continue;
+      }
+      fallen[e] =
+          (await statuses.getMarker(e.id, CombatMarkerType.grave))?.setAt ?? at;
+    }
+    // The most recently fallen first.
+    final order = fallen.keys.toList()
+      ..sort((a, b) => fallen[b]!.compareTo(fallen[a]!));
+    var raised = 0;
+    for (final e in order) {
+      if (raised >= wanted) break;
+      final data = enemyDataFor(e);
+      if (data == null) continue;
+      if (await returnFromDeath(e, data, encounter, random, at,
+          share: effect.strength, oneReturn: named == null)) {
+        raised++;
+      }
+    }
+    if (effect.limit > 0 && raised > 0) {
+      await statuses.setMarker(raiser.id, CombatMarkerType.raises,
+          stacks: made + raised);
+    }
+    return raised;
   }
 
   // Removes up to [count] of the player's statuses from [enemyId], in
@@ -1218,6 +1342,32 @@ class EnemyAttackSchedulingService {
     if (await ZoneModifiers.keepSnowstorm(
         this.zoneModifierId, statuses, characterId, encounter.id, at)) {
       changed = true;
+    }
+
+    // When each enemy fell (so a Raise finds the most recently fallen),
+    // and Mindless dead's rises (Tomb of Whispers): a normal enemy or an
+    // Elite, not a summon, that fell and hasn't returned yet rises once.
+    // Nothing rises once the final boss is down.
+    enemies = await repository.getEnemiesByEncounterId(encounter.id);
+    final bossFell = enemies.any(
+        (e) => e.currentHealth <= 0 && enemyDataFor(e)?.role == EnemyRole.boss);
+    final rises = !bossFell && ZoneModifiers.raisesTheDead(this.zoneModifierId);
+    for (final enemy in enemies) {
+      if (enemy.currentHealth > 0) continue;
+      if (!await statuses.hasMarker(enemy.id, CombatMarkerType.grave)) {
+        await statuses.setMarker(enemy.id, CombatMarkerType.grave, setAt: at);
+      }
+      if (!rises || enemy.isSummoned) continue;
+      final data = enemyDataFor(enemy);
+      if (data == null ||
+          (data.role != EnemyRole.normal && data.role != EnemyRole.elite) ||
+          await statuses.hasMarker(enemy.id, CombatMarkerType.returned)) {
+        continue;
+      }
+      if (await returnFromDeath(enemy, data, encounter, rolls, at,
+          share: ZoneModifiers.riseShare)) {
+        changed = true;
+      }
     }
 
     // Each death, answered once by the living whose traits react to it
@@ -1588,7 +1738,9 @@ class EnemyAttackSchedulingService {
                     combatService.statusEffectService,
                     enemy.id,
                     damageResult.reflectedDamage)),
-            enemy);
+            enemy,
+            floor: await combatService.statusEffectService
+                .healthFloor(enemy, enemyDataFor(enemy)));
         await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
         enemiesById[enemy.id] = resolved.updatedEnemy;
         CombatEvents.damage(

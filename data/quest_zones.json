@@ -3558,7 +3558,446 @@
     "completionExp": 5487,
     "completionMinUpgradeMaterials": 18,
     "completionMaxUpgradeMaterials": 18,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "bone-rattler",
+        "questZoneId": 10,
+        "name": "Bone Rattler",
+        "rarity": 0,
+        "enemyType": 2,
+        "job": "fodder",
+        "experience": 34,
+        "health": 38,
+        "minGold": 8,
+        "maxGold": 14,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "poison": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Rusty Blade",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0613
+          }
+        ]
+      },
+      {
+        "id": "barrow-warden",
+        "questZoneId": 10,
+        "name": "Barrow Warden",
+        "rarity": 0,
+        "enemyType": 2,
+        "job": "bruiser",
+        "experience": 88,
+        "health": 97,
+        "minGold": 21,
+        "maxGold": 36,
+        "spawnRate": 0.15,
+        "armor": 100,
+        "resists": {
+          "poison": 0.5,
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Grave Maul",
+            "damage": 19,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1564
+          }
+        ]
+      },
+      {
+        "id": "whispering-shade",
+        "questZoneId": 10,
+        "name": "Whispering Shade",
+        "rarity": 0,
+        "enemyType": 6,
+        "job": "lesson",
+        "experience": 59,
+        "health": 65,
+        "minGold": 14,
+        "maxGold": 24,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "poison": 1.0,
+          "ice": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Whisper",
+            "damage": 12,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 2,
+                "strength": 0.25,
+                "hours": 8.0,
+                "chance": 0.25
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1048
+          }
+        ]
+      },
+      {
+        "id": "crypt-spider",
+        "questZoneId": 10,
+        "name": "Crypt Spider",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "caster",
+        "experience": 46,
+        "health": 51,
+        "minGold": 11,
+        "maxGold": 19,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {
+          "poison": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Venom Bite",
+            "damage": 10,
+            "damageType": 3,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "poison",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 20,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0823
+          }
+        ]
+      },
+      {
+        "id": "grave-priest",
+        "questZoneId": 10,
+        "name": "Grave Priest",
+        "rarity": 1,
+        "enemyType": 0,
+        "job": "support",
+        "experience": 66,
+        "health": 73,
+        "minGold": 16,
+        "maxGold": 27,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Dark Rite",
+            "damage": 16,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0
+          },
+          {
+            "name": "Raise",
+            "damage": 6,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "raise",
+                "strength": 0.5,
+                "count": 1,
+                "amount": 20,
+                "hours": 6.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1472
+          }
+        ]
+      },
+      {
+        "id": "the-gravekeeper",
+        "questZoneId": 10,
+        "name": "The Gravekeeper",
+        "rarity": 0,
+        "enemyType": 2,
+        "role": "miniBoss",
+        "experience": 557,
+        "health": 590,
+        "minGold": 136,
+        "maxGold": 227,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "poison": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Shovel Strike",
+            "damage": 46,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Fresh Grave",
+            "damage": 15,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "bone-rattler",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Last Rites",
+            "damage": 12,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "cleanse",
+                "count": 1
+              },
+              {
+                "type": "shield",
+                "amount": 40,
+                "hours": 6.0
+              }
+            ]
+          },
+          {
+            "name": "Toll the Bell",
+            "damage": 15,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 3,
+            "effects": [
+              {
+                "type": "raise",
+                "strength": 0.25,
+                "count": 3
+              }
+            ]
+          },
+          {
+            "name": "Open the Crypt",
+            "damage": 15,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 3,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "barrow-warden",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "the-hollow-lich",
+        "questZoneId": 10,
+        "name": "The Hollow Lich",
+        "rarity": 0,
+        "enemyType": 2,
+        "role": "boss",
+        "experience": 1114,
+        "health": 630,
+        "minGold": 272,
+        "maxGold": 453,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "poison": 1.0,
+          "ice": 0.5
+        },
+        "trait": {
+          "id": "deathless",
+          "name": "Deathless",
+          "description": "While any of its thralls stands, it can't drop below its next break (66%, then 33%, then 1 health); damage past it is lost."
+        },
+        "companions": [
+          "bone-thrall",
+          "bone-thrall"
+        ],
+        "breaks": [
+          {
+            "at": 0.66,
+            "name": "Bone Wall",
+            "description": "Shields every enemy 40 for 8h.",
+            "effects": [
+              {
+                "type": "shield",
+                "target": "all",
+                "amount": 40,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "at": 0.33,
+            "name": "Unending",
+            "description": "Every fallen thrall rises at full health, and it Enrages: +50% to its next 2 attacks.",
+            "effects": [
+              {
+                "type": "raise",
+                "enemy": "bone-thrall",
+                "strength": 1.0,
+                "count": 2
+              },
+              {
+                "type": "enrage",
+                "strength": 0.5,
+                "attacks": 2
+              }
+            ]
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Soul Bolt",
+            "damage": 30,
+            "damageType": 2,
+            "cooldown": 8.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Grave Chill",
+            "damage": 18,
+            "damageType": 2,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 4.0
+              }
+            ]
+          },
+          {
+            "name": "Raise Dead",
+            "damage": 10,
+            "damageType": 2,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "raise",
+                "enemy": "bone-thrall",
+                "strength": 1.0,
+                "count": 1,
+                "limit": 2
+              }
+            ]
+          },
+          {
+            "name": "Death Knell",
+            "damage": 66,
+            "damageType": 2,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 2,
+                "strength": 0.5,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "bone-thrall",
+        "questZoneId": 10,
+        "name": "Bone Thrall",
+        "rarity": 0,
+        "enemyType": 2,
+        "role": "companion",
+        "experience": 0,
+        "health": 120,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "poison": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Bone Claw",
+            "damage": 9,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "mindless-dead",
+      "name": "Mindless dead",
+      "description": "Every normal enemy that dies rises once, at 25% of its health, with a fresh timer and nothing on it. It pays only the first time. Redirected enemy attacks deal 50% more."
+    }
   },
   {
     "id": "eclipsed-citadel",

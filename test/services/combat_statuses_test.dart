@@ -97,14 +97,16 @@ void main() {
       expect(StatusEffectType.poison.stackCap, 10);
     });
 
-    test('one Weakness form per type, no Ice form', () {
+    test('one Weakness form per type (Ice appended by C8)', () {
       expect(StatusEffectType.weaknessFor(DamageType.fire),
           StatusEffectType.weaknessFire);
       expect(StatusEffectType.weaknessFor(DamageType.poison),
           StatusEffectType.weaknessPoison);
       expect(StatusEffectType.weaknessFor(DamageType.physical),
           StatusEffectType.weaknessPhysical);
-      expect(StatusEffectType.weaknessFor(DamageType.ice), isNull);
+      expect(StatusEffectType.weaknessFor(DamageType.ice),
+          StatusEffectType.weaknessIce);
+      expect(StatusEffectType.weaknessIce.weaknessDamageType, DamageType.ice);
       expect(StatusEffectType.weaknessPhysical.label, 'Sunder');
     });
   });

@@ -239,6 +239,9 @@ bool _markerShown(int? index) {
     CombatMarkerType.mirrored,
     CombatMarkerType.snowstorm,
     CombatMarkerType.rimeShell,
+    CombatMarkerType.returned,
+    CombatMarkerType.grave,
+    CombatMarkerType.raises,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

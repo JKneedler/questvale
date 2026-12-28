@@ -291,7 +291,10 @@ enum StatusEffectType {
   // Vanishing Act (Smoke Bomb's Mastery): none of the Rogue's hits pause the Shadow refill.
   vanishingAct,
   // Puppet Master (Rogue Tier 5 stance): every enemy attack is turned onto another enemy.
-  puppetMaster;
+  puppetMaster,
+  // Ice Weakness (appended by C8): lowers Ice resist, like the other
+  // forms. B11's undead and crystals put it on the player.
+  weaknessIce;
 
   // A field the caster holds that hits enemies on its own clock.
   bool get isField => this == StatusEffectType.whiteout;
@@ -358,6 +361,8 @@ enum StatusEffectType {
         return DamageType.poison;
       case StatusEffectType.weaknessPhysical:
         return DamageType.physical;
+      case StatusEffectType.weaknessIce:
+        return DamageType.ice;
       default:
         return null;
     }
@@ -372,8 +377,7 @@ enum StatusEffectType {
       this == StatusEffectType.slow ||
       this == StatusEffectType.freeze;
 
-  // The Weakness form for [damageType]. There's no Ice form today (vault:
-  // Status Effects, Weakness), so Ice returns null.
+  // The Weakness form for [damageType] (Ice's appended by C8).
   static StatusEffectType? weaknessFor(DamageType damageType) {
     switch (damageType) {
       case DamageType.fire:
@@ -383,7 +387,7 @@ enum StatusEffectType {
       case DamageType.physical:
         return StatusEffectType.weaknessPhysical;
       case DamageType.ice:
-        return null;
+        return StatusEffectType.weaknessIce;
     }
   }
 
@@ -428,6 +432,7 @@ enum StatusEffectType {
         StatusEffectType.miasma: 'Miasma',
         StatusEffectType.vanishingAct: 'Vanishing Act',
         StatusEffectType.puppetMaster: 'Puppet Master',
+        StatusEffectType.weaknessIce: 'Ice Weakness',
       }[this]!;
 
   // Same hex values as the damage type colours (vault: Color Palette) —
@@ -465,5 +470,6 @@ enum StatusEffectType {
         StatusEffectType.miasma: null,
         StatusEffectType.vanishingAct: null,
         StatusEffectType.puppetMaster: null,
+        StatusEffectType.weaknessIce: const Color(0xff3DA9FF),
       }[this];
 }

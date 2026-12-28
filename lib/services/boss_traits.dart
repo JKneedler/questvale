@@ -105,6 +105,11 @@ class ReflectShare {
 typedef Reflector = Future<ReflectShare?> Function(
     StatusEffectService statuses, Enemy enemy, EnemyData enemyData);
 
+// The health [enemy] can't be taken below right now (0: none). Damage
+// past it is lost (CombatService.resolveDamageAgainstEnemy's floor).
+typedef HealthFloor = Future<int> Function(
+    StatusEffectService statuses, Enemy enemy, EnemyData enemyData);
+
 // Another enemy in the fight just fell ([fallen]); returns whether it
 // changed anything shown.
 typedef AllyDeathHook = Future<bool> Function(
@@ -164,6 +169,12 @@ class BossTraits {
     'temper': _ventOnFreeze,
     'regrowingArms': _submerge,
     'rimefrost': _openingRimeShell,
+    'deathless': _showDeathless,
+  };
+
+  // A floor under an enemy's health, by trait id (the Hollow Lich).
+  static final Map<String, HealthFloor> healthFloors = {
+    'deathless': _deathlessFloor,
   };
 
   static final Map<String, DefenseShaper> defenseShapers = {
@@ -831,4 +842,47 @@ Future<void> _meltRimefrost(StatusEffectService statuses, Enemy enemy,
     return;
   }
   await statuses.addRimefrost(casterId, -1);
+}
+
+// Tomb of Whispers: the Hollow Lich is Deathless. While any of its thralls
+// (its companions) stands, it can't drop below its next break's
+// threshold (66%, then 33%, then 1 health); damage past it is lost, so its
+// breaks come in order and a nuke takes at most a third of it. The floor
+// is the threshold's health rounded down, so the break still fires there.
+Future<bool> _thrallStands(
+    StatusEffectService statuses, Enemy enemy, EnemyData data) async {
+  if (data.companions.isEmpty) return false;
+  final fight =
+      await statuses.enemyRepository.getEnemiesByEncounterId(enemy.encounterId);
+  return fight.any((e) =>
+      e.id != enemy.id &&
+      e.currentHealth > 0 &&
+      data.companions.contains(e.enemyDataId));
+}
+
+Future<int> _deathlessFloor(
+    StatusEffectService statuses, Enemy enemy, EnemyData data) async {
+  if (!await _thrallStands(statuses, enemy, data)) return 0;
+  final fired =
+      (await statuses.getMarker(enemy.id, CombatMarkerType.breaksFired))
+              ?.stacks ??
+          0;
+  if (fired >= data.breaks.length) return 1;
+  return max(1, (data.health * data.breaks[fired].at).floor());
+}
+
+// The Deathless chip: shown while a thrall stands.
+Future<bool> _showDeathless(BossTraitContext context) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  final id = context.enemy.id;
+  final shown = await statuses.hasMarker(id, CombatMarkerType.deathless);
+  final stands =
+      await _thrallStands(statuses, context.enemy, context.enemyData);
+  if (stands == shown) return false;
+  if (stands) {
+    await statuses.setMarker(id, CombatMarkerType.deathless);
+  } else {
+    await statuses.clearMarker(id, CombatMarkerType.deathless);
+  }
+  return true;
 }
