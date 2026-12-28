@@ -14,6 +14,7 @@ import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/models/shrine_blessing.dart';
 import 'package:questvale/data/providers/game_data.dart';
+import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_quest_vitals_and_skills_card.dart';
 import 'package:sqflite/sqflite.dart';
@@ -204,12 +205,39 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
   Widget build(BuildContext context) {
     // Listens outside the builder: the tree inside it is rebuilt from
     // scratch when a fight starts or ends.
-    return BlocListener<QuestEncounterCubit, QuestEncounterState>(
-      listenWhen: (prev, next) => next.quest.curFloor > prev.quest.curFloor,
-      listener: (context, questState) {
-        showFloorBanner(
-            context, questState.quest.curFloor, questState.quest.numFloors);
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<QuestEncounterCubit, QuestEncounterState>(
+          listenWhen: (prev, next) => next.quest.curFloor > prev.quest.curFloor,
+          listener: (context, questState) {
+            showFloorBanner(
+                context, questState.quest.curFloor, questState.quest.numFloors);
+          },
+        ),
+        // An ambush says so as its room starts (vault: Quests/Overview,
+        // "Player Ambush", "Enemy Ambush"). Only a room made just now: not
+        // again when the app reopens on it.
+        BlocListener<QuestEncounterCubit, QuestEncounterState>(
+          listenWhen: (prev, next) =>
+              next.encounter != null &&
+              next.encounter!.id != prev.encounter?.id &&
+              next.questStatus == QuestStatus.encounterInProgress &&
+              ambushBanner(next.encounter!.encounterType) != null &&
+              Clock.now().difference(next.encounter!.createdAt) <
+                  const Duration(minutes: 1),
+          listener: (context, questState) async {
+            final banner = ambushBanner(questState.encounter!.encounterType)!;
+            // A new floor's banner goes first.
+            if (questState.quest.curEncounterNum == 1 &&
+                questState.quest.curFloor > 1) {
+              await Future.delayed(const Duration(milliseconds: 2000));
+            }
+            if (!context.mounted) return;
+            showSceneBanner(context, banner[0], banner[1],
+                duration: const Duration(milliseconds: 3000));
+          },
+        ),
+      ],
       child: BlocBuilder<QuestEncounterCubit, QuestEncounterState>(
         builder: (context, questState) {
           // True only while a live combat encounter is actually in progress
@@ -317,5 +345,23 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
         },
       ),
     );
+  }
+}
+
+// An ambush room's banner: title and line; null for any other room.
+List<String>? ambushBanner(EncounterType type) {
+  switch (type) {
+    case EncounterType.playerAmbush:
+      return const [
+        'Ambush!',
+        'You caught them off guard: every cooldown is ready.'
+      ];
+    case EncounterType.enemyAmbush:
+      return const [
+        'Ambushed!',
+        'They caught you off guard: they strike in 30 seconds.'
+      ];
+    default:
+      return null;
   }
 }
