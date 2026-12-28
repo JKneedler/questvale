@@ -5,6 +5,7 @@ import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/run_shape.dart';
 
 /// What an encounter (or the completion bonus) pays, before any gear is
 /// built: [gearRarities] holds one rarity per item to make.
@@ -157,48 +158,48 @@ class RewardService {
   }
 
   /// What a run of [zone] pays on average if it's completed, from the same
-  /// numbers the rolls use, so the Quest Board stays true when they're
-  /// retuned. [chestChance], [enemyCountWeights] and [chestRarityWeights]
-  /// are QuestService's structure numbers.
+  /// numbers the rolls use, so the Forge's Q stays true when they're
+  /// retuned. [shape] is the run's rooms by kind; [enemyCountWeights] and
+  /// [chestRarityWeights] are QuestService's structure numbers.
   static ExpectedRunReward expectedRun(
     QuestZone zone, {
-    required double chestChance,
+    required RunShape shape,
     required Map<int, int> enemyCountWeights,
     required Map<Rarity, int> chestRarityWeights,
   }) {
-    final floors = (zone.minFloors + zone.maxFloors) / 2;
-    final roomsPerFloor =
-        (zone.minEncountersPerFloor + zone.maxEncountersPerFloor) / 2;
-    final rooms = floors * roomsPerFloor;
-    // The quest's first room is always a fight; every other rolls.
-    final chests = rooms <= 0 ? 0.0 : (rooms - 1) * chestChance;
-    final fights = rooms - chests;
     final enemiesPerFight =
         _weightedAverage<int>(enemyCountWeights, (n) => n.toDouble());
-
-    final spawn = {
-      for (final e in zone.enemies) e: e.spawnRate,
-    };
+    final normal = zone.normalEnemies;
+    final spawn = {for (final e in normal) e: e.spawnRate};
     final allZero = spawn.values.every((w) => w <= 0);
-    final weights = allZero ? {for (final e in zone.enemies) e: 1.0} : spawn;
+    final weights = allZero ? {for (final e in normal) e: 1.0} : spawn;
     double perEnemy(double Function(EnemyData) f) =>
-        zone.enemies.isEmpty ? 0 : _weightedAverage<EnemyData>(weights, f);
-
-    final enemies = fights * enemiesPerFight;
-    final enemyXp = perEnemy((e) => e.experience.toDouble());
-    final enemyGold = perEnemy((e) => (e.minGold + e.maxGold) / 2);
-    final enemyItems = perEnemy((e) => e.drops
+        normal.isEmpty ? 0 : _weightedAverage<EnemyData>(weights, f);
+    double gearChance(EnemyData e) => e.drops
         .where((d) => d.kind == DropKind.gear)
-        .fold<double>(0, (sum, d) => sum + d.dropChance));
+        .fold<double>(0, (sum, d) => sum + d.dropChance);
+
+    final enemies = shape.fights * enemiesPerFight;
     final chestGoldAverage = _weightedAverage<Rarity>(
         chestRarityWeights, (r) => chestGold[r]!.toDouble());
 
+    // A boss room pays its boss's own exp, gold and drops, plus one
+    // guaranteed item.
+    double bosses(double Function(EnemyData) f) =>
+        (zone.miniBoss == null ? 0 : shape.miniBossRooms * f(zone.miniBoss!)) +
+        (zone.boss == null ? 0 : shape.bossRooms * f(zone.boss!));
+
     return ExpectedRunReward(
-      xp: enemies * enemyXp + zone.completionExp,
-      gold: enemies * enemyGold +
-          chests * chestGoldAverage +
+      xp: enemies * perEnemy((e) => e.experience.toDouble()) +
+          bosses((e) => e.experience.toDouble()) +
+          zone.completionExp,
+      gold: enemies * perEnemy((e) => (e.minGold + e.maxGold) / 2) +
+          bosses((e) => (e.minGold + e.maxGold) / 2) +
+          shape.chests * chestGoldAverage +
           (zone.completionMinGold + zone.completionMaxGold) / 2,
-      items: enemies * enemyItems + chests,
+      items: enemies * perEnemy(gearChance) +
+          bosses((e) => gearChance(e) + 1) +
+          shape.chests,
     );
   }
 }

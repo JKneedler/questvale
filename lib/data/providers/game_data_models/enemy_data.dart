@@ -26,6 +26,23 @@ enum EnemyRole {
   boss;
 
   bool get isEliteOrBoss => this != EnemyRole.normal;
+
+  bool get isBoss => this == EnemyRole.miniBoss || this == EnemyRole.boss;
+
+  // How the Quest Board and enemy sheets name the role; null for a normal
+  // enemy.
+  String? get label {
+    switch (this) {
+      case EnemyRole.normal:
+        return null;
+      case EnemyRole.elite:
+        return 'Elite';
+      case EnemyRole.miniBoss:
+        return 'Mini-boss';
+      case EnemyRole.boss:
+        return 'Boss';
+    }
+  }
 }
 
 class EnemyData {

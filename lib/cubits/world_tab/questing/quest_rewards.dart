@@ -309,7 +309,16 @@ class _QuestRewardsPanelState extends State<QuestRewardsPanel> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(isChest ? 'Chest opened' : 'Fight won',
+              Text(
+                  isChest
+                      ? 'Chest opened'
+                      : widget.encounter.encounterType ==
+                              EncounterType.finalBoss
+                          ? 'Boss defeated'
+                          : widget.encounter.encounterType ==
+                                  EncounterType.miniBoss
+                              ? 'Mini-boss defeated'
+                              : 'Fight won',
                   style: QvType.title
                       .copyWith(color: colorScheme.onSurface, height: 1)),
               const SizedBox(height: 10),

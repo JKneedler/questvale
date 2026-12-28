@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/encounter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -66,9 +67,7 @@ class QuestEncounterLayout extends StatelessWidget {
                       child: QuestTopBar(
                         quest: questState.quest,
                         isLiveCombat: isLiveCombat,
-                        isChest: questState.encounter?.encounterType
-                                .isChestEncounter() ??
-                            false,
+                        encounterType: questState.encounter?.encounterType,
                       ),
                     ),
                   Expanded(child: content),
@@ -95,13 +94,13 @@ class QuestEncounterLayout extends StatelessWidget {
 class QuestTopBar extends StatelessWidget {
   final Quest quest;
   final bool isLiveCombat;
-  final bool isChest;
+  final EncounterType? encounterType;
 
   const QuestTopBar({
     super.key,
     required this.quest,
     required this.isLiveCombat,
-    required this.isChest,
+    this.encounterType,
   });
 
   @override
@@ -153,7 +152,7 @@ class QuestTopBar extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(left: isLiveCombat ? 8 : 0, right: 8),
-              child: _ProgressChip(quest: quest, isChest: isChest),
+              child: _ProgressChip(quest: quest, encounterType: encounterType),
             ),
           ),
           SizedBox(
@@ -197,15 +196,15 @@ class QuestTopBar extends StatelessWidget {
   }
 }
 
-/// Where you are in the quest. "Fight 2 / 7" with one pip per encounter
+/// Where you are in the quest. "Fight 2 / 7" (or "Chest", "Boss"…) with one pip per encounter
 /// on this floor (done, current, ahead); the pips share the chip's width,
 /// so a 12-fight floor fits the same space. On a multi-floor quest the
 /// floor goes on the same line, ahead of the fight.
 class _ProgressChip extends StatelessWidget {
   final Quest quest;
-  final bool isChest;
+  final EncounterType? encounterType;
 
-  const _ProgressChip({required this.quest, required this.isChest});
+  const _ProgressChip({required this.quest, this.encounterType});
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +217,7 @@ class _ProgressChip extends StatelessWidget {
     final current = quest.curEncounterNum;
     final floor = quest.curFloor;
     final floors = quest.numFloors;
-    final kind = isChest ? 'Chest' : 'Fight';
+    final kind = encounterType?.label ?? 'Fight';
     final text = QvType.body.copyWith(color: colorScheme.onSurface, height: 1);
     return QvPixelBox(
       style: style.withRadius(5),

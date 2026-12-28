@@ -565,7 +565,8 @@ class _EnemyRow extends StatelessWidget {
                     Flexible(
                       child: Text(
                         '${_capitalized(enemy.rarity.name)} '
-                        '${enemy.enemyType.name}',
+                        '${enemy.enemyType.name}'
+                        '${enemy.role.label == null ? '' : ' · ${enemy.role.label}'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: QvType.small.copyWith(color: muted, height: 1),
@@ -573,6 +574,16 @@ class _EnemyRow extends StatelessWidget {
                     ),
                   ],
                 ),
+                // A boss room always pays an item (vault: Equipment/
+                // Overview, "Boss loot").
+                if (enemy.role.isBoss) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                      enemy.role == EnemyRole.boss
+                          ? 'Always drops gear, Uncommon or better'
+                          : 'Always drops gear',
+                      style: QvType.small.copyWith(color: muted, height: 1)),
+                ],
                 if (enemy.drops.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Wrap(

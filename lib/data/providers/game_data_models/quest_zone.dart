@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 
 class QuestZone {
@@ -51,6 +52,21 @@ class QuestZone {
     this.enemies = const [],
     this.isDev = false,
   });
+
+  // The enemies a normal fight picks from: everything but the zone's
+  // mini-boss and final boss, which only appear in their own rooms
+  // (vault: Quests/Overview, "Boss rooms").
+  List<EnemyData> get normalEnemies => [
+        for (final e in enemies)
+          if (e.role != EnemyRole.miniBoss && e.role != EnemyRole.boss) e,
+      ];
+
+  // The zone's mini-boss and final boss: entries in its enemy list tagged
+  // "role": "miniBoss" / "boss" (one of each; null until the zone has one).
+  EnemyData? get miniBoss =>
+      enemies.firstWhereOrNull((e) => e.role == EnemyRole.miniBoss);
+  EnemyData? get boss =>
+      enemies.firstWhereOrNull((e) => e.role == EnemyRole.boss);
 
   @override
   String toString() {

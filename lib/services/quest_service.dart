@@ -15,6 +15,7 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/reward_service.dart';
+import 'package:questvale/services/run_shape.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -129,7 +130,24 @@ class QuestService {
   static bool isFirstEncounter(Quest quest) =>
       quest.curFloor == 1 && quest.curEncounterNum == 1;
 
-  EncounterType rollEncounterType(Quest quest) {
+  static bool isOnLastEncounterOfFloor(Quest quest) =>
+      quest.curEncounterNum >= quest.numEncountersCurFloor;
+
+  // The boss room this room is, if any (vault: Quests/Overview, "Boss
+  // rooms"): every floor's last room is the zone's mini-boss, and the last
+  // floor's is its final boss. A zone without that boss yet rolls the room
+  // like any other.
+  static EncounterType? bossRoomFor(Quest quest, QuestZone questZone) {
+    if (!isOnLastEncounterOfFloor(quest)) return null;
+    if (quest.curFloor >= quest.numFloors) {
+      return questZone.boss != null ? EncounterType.finalBoss : null;
+    }
+    return questZone.miniBoss != null ? EncounterType.miniBoss : null;
+  }
+
+  EncounterType rollEncounterType(Quest quest, QuestZone questZone) {
+    final bossRoom = bossRoomFor(quest, questZone);
+    if (bossRoom != null) return bossRoom;
     if (isFirstEncounter(quest)) return EncounterType.genericCombat;
     return random.nextDouble() < chestChance
         ? EncounterType.chest
@@ -147,6 +165,31 @@ class QuestService {
   }
 
   int rollEnemyCount() => _weighted(enemyCountWeights);
+
+  // A boss room's guaranteed item (vault: Equipment/Overview, "Boss loot"):
+  // a mini-boss's rolls on the chest rarity table, a final boss's on that
+  // table one step higher, so Uncommon at worst.
+  static Map<Rarity, int>? bossItemTableFor(EncounterType type) {
+    switch (type) {
+      case EncounterType.miniBoss:
+        return chestRarityWeights;
+      case EncounterType.finalBoss:
+        return stepUp(chestRarityWeights);
+      default:
+        return null;
+    }
+  }
+
+  // [weights] with every rarity moved one step up (Legendary stays).
+  static Map<Rarity, int> stepUp(Map<Rarity, int> weights) {
+    final stepped = <Rarity, int>{};
+    for (final entry in weights.entries) {
+      final rarity =
+          Rarity.values[min(entry.key.index + 1, Rarity.legendary.index)];
+      stepped[rarity] = (stepped[rarity] ?? 0) + entry.value;
+    }
+    return stepped;
+  }
 
   Rarity rollChestRarity() => _weighted(chestRarityWeights);
 
@@ -169,7 +212,7 @@ class QuestService {
     ];
     final encounterType = fixed.isNotEmpty
         ? EncounterType.genericCombat
-        : rollEncounterType(quest);
+        : rollEncounterType(quest, questZone);
     if (encounterType.isChestEncounter()) {
       return Encounter(
         id: encounterId,
@@ -179,12 +222,24 @@ class QuestService {
         chestRarity: rollChestRarity(),
       );
     }
-    final count = fixed.isNotEmpty ? fixed.length : rollEnemyCount();
+    // A boss room holds its boss alone (companions come with C8's bosses).
+    final boss = encounterType == EncounterType.finalBoss
+        ? questZone.boss
+        : encounterType == EncounterType.miniBoss
+            ? questZone.miniBoss
+            : null;
+    final count = boss != null
+        ? 1
+        : fixed.isNotEmpty
+            ? fixed.length
+            : rollEnemyCount();
     final enemies = [
       for (var position = 0; position < count; position++)
         () {
-          final data =
-              fixed.isNotEmpty ? fixed[position] : pickEnemy(questZone.enemies);
+          final data = boss ??
+              (fixed.isNotEmpty
+                  ? fixed[position]
+                  : pickEnemy(questZone.normalEnemies));
           return Enemy(
             id: Uuid().v4(),
             encounterId: encounterId,
@@ -206,7 +261,8 @@ class QuestService {
   // What a finished encounter pays (vault: Quests/Overview, "Rewards";
   // Equipment/Overview, "Gear Drops"): a fight pays each of its enemies'
   // exp, gold and drop table; a chest pays its gold and one item of its
-  // rarity. Gear is made at the zone's tier.
+  // rarity; a boss room adds its guaranteed item. Gear is made at the
+  // zone's tier.
   EncounterReward generateEncounterReward(Character character,
       Encounter encounter, Quest quest, QuestZone questZone) {
     final RolledReward rolled;
@@ -217,7 +273,16 @@ class QuestService {
         for (final enemy in encounter.enemies)
           ...questZone.enemies.where((d) => d.id == enemy.enemyDataId),
       ];
-      rolled = rewardService.rollFight(enemies);
+      final fight = rewardService.rollFight(enemies);
+      final bossItem = bossItemTableFor(encounter.encounterType);
+      rolled = bossItem == null
+          ? fight
+          : RolledReward(
+              xp: fight.xp,
+              gold: fight.gold,
+              materials: fight.materials,
+              gearRarities: [...fight.gearRarities, _weighted(bossItem)],
+            );
     }
     return _toReward(rolled, character, encounter.id, quest, questZone);
   }
@@ -253,11 +318,11 @@ class QuestService {
     );
   }
 
-  // The Quest Board's figures: what a completed run of [zone] pays on
-  // average, from this service's structure numbers.
+  // What a completed run of [zone] pays on average, from this service's
+  // structure numbers (the Forge's Q reads it).
   static ExpectedRunReward expectedRun(QuestZone zone) =>
       RewardService.expectedRun(zone,
-          chestChance: chestChance,
+          shape: RunShape.expected(zone),
           enemyCountWeights: enemyCountWeights,
           chestRarityWeights: chestRarityWeights);
 }
