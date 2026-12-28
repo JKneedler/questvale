@@ -206,7 +206,16 @@ enum CombatMarkerType {
   raises,
   // The Hollow Lich can't drop below its next break while a thrall
   // stands (a Deathless chip).
-  deathless;
+  deathless,
+  // Eclipsed Citadel. On the player: the Inquisitor's Condemn halves every
+  // heal they receive (stacks = hours, from setAt).
+  condemned,
+  // On the player: Total Eclipse drops their damage-reduction cap to 50%
+  // (stacks = hours, from setAt).
+  eclipsed,
+  // On the Eclipsed King: his Kingsguard have knelt, so they no longer
+  // intercept. Bookkeeping.
+  knelt;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -266,6 +275,8 @@ enum CombatMarkerType {
       case CombatMarkerType.summons:
       case CombatMarkerType.regrowth:
       case CombatMarkerType.raises:
+      case CombatMarkerType.condemned:
+      case CombatMarkerType.eclipsed:
         return 100;
       case CombatMarkerType.cauldron:
         return 4;
@@ -349,6 +360,9 @@ enum CombatMarkerType {
         CombatMarkerType.grave: 'Fallen',
         CombatMarkerType.raises: 'Raised',
         CombatMarkerType.deathless: 'Deathless',
+        CombatMarkerType.condemned: 'Condemned',
+        CombatMarkerType.eclipsed: 'Total Eclipse',
+        CombatMarkerType.knelt: 'Knelt',
       }[this]!;
 }
 

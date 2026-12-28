@@ -4014,7 +4014,396 @@
     "completionExp": 8154,
     "completionMinUpgradeMaterials": 18,
     "completionMaxUpgradeMaterials": 18,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "citadel-squire",
+        "questZoneId": 11,
+        "name": "Citadel Squire",
+        "rarity": 0,
+        "enemyType": 0,
+        "job": "fodder",
+        "experience": 46,
+        "health": 59,
+        "minGold": 11,
+        "maxGold": 19,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Squire's Blade",
+            "damage": 13,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0777
+          }
+        ]
+      },
+      {
+        "id": "eclipse-knight",
+        "questZoneId": 11,
+        "name": "Eclipse Knight",
+        "rarity": 0,
+        "enemyType": 0,
+        "job": "bruiser",
+        "experience": 116,
+        "health": 148,
+        "minGold": 28,
+        "maxGold": 48,
+        "spawnRate": 0.2,
+        "armor": 300,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Oathblade",
+            "damage": 30,
+            "damageType": 0,
+            "cooldown": 4.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1949
+          }
+        ]
+      },
+      {
+        "id": "eclipse-priest",
+        "questZoneId": 11,
+        "name": "Eclipse Priest",
+        "rarity": 0,
+        "enemyType": 0,
+        "job": "lesson",
+        "experience": 78,
+        "health": 99,
+        "minGold": 19,
+        "maxGold": 32,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Smite",
+            "damage": 18,
+            "damageType": 1,
+            "cooldown": 3.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "heal",
+                "target": "mostHurt",
+                "strength": 0.1
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1304
+          }
+        ]
+      },
+      {
+        "id": "standard-bearer",
+        "questZoneId": 11,
+        "name": "Standard Bearer",
+        "rarity": 1,
+        "enemyType": 0,
+        "job": "support",
+        "experience": 87,
+        "health": 111,
+        "minGold": 21,
+        "maxGold": 36,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Banner Pole",
+            "damage": 24,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Close Ranks",
+            "damage": 8,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "shield",
+                "target": "others",
+                "strength": 0.15,
+                "hours": 6.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1827
+          }
+        ]
+      },
+      {
+        "id": "tower-arbalest",
+        "questZoneId": 11,
+        "name": "Tower Arbalest",
+        "rarity": 1,
+        "enemyType": 0,
+        "job": "glassCannon",
+        "experience": 58,
+        "health": 74,
+        "minGold": 14,
+        "maxGold": 24,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Heavy Bolt",
+            "damage": 50,
+            "damageType": 0,
+            "cooldown": 3.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1218
+          }
+        ]
+      },
+      {
+        "id": "the-inquisitor",
+        "questZoneId": 11,
+        "name": "The Inquisitor",
+        "rarity": 0,
+        "enemyType": 0,
+        "role": "miniBoss",
+        "experience": 683,
+        "health": 870,
+        "minGold": 168,
+        "maxGold": 279,
+        "spawnRate": 0.0,
+        "armor": 150,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Brand",
+            "damage": 56,
+            "damageType": 1,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Interrogate",
+            "damage": 24,
+            "damageType": 1,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "cleanse",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Purge",
+            "damage": 24,
+            "damageType": 1,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 3,
+            "effects": [
+              {
+                "type": "cleanse",
+                "target": "everything"
+              }
+            ]
+          },
+          {
+            "name": "Condemn",
+            "damage": 24,
+            "damageType": 1,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "condemn",
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "name": "Witness",
+            "damage": 24,
+            "damageType": 1,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "eclipse-priest",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "the-eclipsed-king",
+        "questZoneId": 11,
+        "name": "The Eclipsed King",
+        "rarity": 0,
+        "enemyType": 0,
+        "role": "boss",
+        "experience": 1367,
+        "health": 760,
+        "minGold": 335,
+        "maxGold": 559,
+        "spawnRate": 0.0,
+        "armor": 150,
+        "resists": {},
+        "trait": {
+          "id": "kingsguard",
+          "name": "Kingsguard",
+          "description": "While a Kingsguard can guard, every single-target cast hit aimed at the King is taken by the healthiest guard that isn't Staggered, Frozen or Exposed. Area casts, ticks, retaliation and redirects reach him."
+        },
+        "companions": [
+          "kingsguard",
+          "kingsguard"
+        ],
+        "breaks": [
+          {
+            "at": 0.66,
+            "name": "The Oath",
+            "nextMove": "Royal Decree",
+            "description": "Both living Kingsguard Shield themselves 20% of their health for 6h. His next attack is Royal Decree.",
+            "effects": [
+              {
+                "type": "shield",
+                "target": "all",
+                "enemy": "kingsguard",
+                "strength": 0.2,
+                "hours": 6.0
+              }
+            ]
+          },
+          {
+            "at": 0.33,
+            "name": "The Guard Kneels",
+            "hook": "guardKneels",
+            "description": "Interception ends for the fight; each living Kingsguard gives the King a Shield of 80 (8h) as it kneels."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Black Blade",
+            "damage": 40,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Royal Decree",
+            "damage": 20,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "pull",
+                "enemy": "kingsguard",
+                "hours": 0.5
+              }
+            ]
+          },
+          {
+            "name": "Eclipse Rite",
+            "damage": 20,
+            "damageType": 2,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "heal",
+                "strength": 0.1
+              }
+            ]
+          },
+          {
+            "name": "Total Eclipse",
+            "damage": 90,
+            "damageType": 2,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "darken",
+                "hours": 6.0
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "kingsguard",
+        "questZoneId": 11,
+        "name": "Kingsguard",
+        "rarity": 0,
+        "enemyType": 0,
+        "role": "companion",
+        "experience": 0,
+        "health": 250,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 300,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Guard's Halberd",
+            "damage": 16,
+            "damageType": 0,
+            "cooldown": 4.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "eclipse",
+      "name": "Eclipse",
+      "description": "Every heal here is 50% bigger, yours and theirs: enemy heals, your lifesteal and heals. Shields aren't heals."
+    }
   },
   {
     "id": "heart-of-the-abyss",

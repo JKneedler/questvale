@@ -48,7 +48,13 @@ enum EnemyAttackEffectKind {
   // fight, outside the one-return rule; without, the most recently fallen
   // that haven't returned yet. If none rises, it Shields itself `amount`
   // for `hours` instead.
-  raise;
+  raise,
+  // On the player for `hours`, with the hit: Condemned halves every heal
+  // they receive (the Inquisitor's Condemn).
+  condemn,
+  // On the player for `hours`, with the hit: their damage-reduction cap
+  // drops to 50% (the Eclipsed King's Total Eclipse).
+  darken;
 
   bool get onPlayer =>
       this == burn ||
@@ -56,7 +62,9 @@ enum EnemyAttackEffectKind {
       this == slow ||
       this == weakness ||
       this == rimefrost ||
-      this == bury;
+      this == bury ||
+      this == condemn ||
+      this == darken;
 }
 
 class EnemyAttackEffect {
@@ -191,10 +199,17 @@ class EnemyAttackEffect {
             : '−${(strength * 100).round()} ${type.label} resist';
         return 'Weakens you: $what, $h$chancePart';
       case EnemyAttackEffectKind.shield:
-        final shielded = shieldTarget == 'all' ? 'every enemy' : 'itself';
+        final shielded = shieldTarget == 'all'
+            ? 'every enemy'
+            : shieldTarget == 'others'
+                ? 'every other enemy'
+                : 'itself';
         final when =
             condition == 'playerBurning' ? ' if you\'re already Burning' : '';
-        return 'Shields $shielded for $amount, $h$when$chancePart';
+        final size = strength > 0
+            ? '${(strength * 100).round()}% of ${shieldTarget == 'self' ? 'its' : 'their'} health'
+            : '$amount';
+        return 'Shields ${enemy != null && shieldTarget != 'self' ? 'its guards' : shielded} for $size, $h$when$chancePart';
       case EnemyAttackEffectKind.enrage:
         if (target == 'others') {
           return 'Enrages every other enemy: +${(strength * 100).round()}% '
@@ -206,6 +221,12 @@ class EnemyAttackEffect {
         if (healTarget == 'mostHurt') {
           return 'Heals its most-hurt ally ${(strength * 100).round()}% of its health$chancePart';
         }
+        if (strength > 0) {
+          final pct = '${(strength * 100).round()}%';
+          return healTarget == 'self'
+              ? 'Heals itself $pct of its health$chancePart'
+              : 'Heals every enemy $pct of its health$chancePart';
+        }
         final who = healTarget == 'self'
             ? 'itself'
             : healTarget == 'boss'
@@ -216,6 +237,9 @@ class EnemyAttackEffect {
         final most = limit > 0 ? ' (at most $limit a fight)' : '';
         return 'Calls ${count == 1 ? 'an ally' : '$count allies'} into the fight$most$chancePart';
       case EnemyAttackEffectKind.cleanse:
+        if (target == 'everything') {
+          return 'Shakes off every status and mark you put on it$chancePart';
+        }
         return 'Shakes off ${count == 1 ? 'one of your statuses' : '$count of your statuses'}$chancePart';
       case EnemyAttackEffectKind.pull:
         final whose =
@@ -233,6 +257,10 @@ class EnemyAttackEffect {
         return 'Puts $stacks Rimefrost on you';
       case EnemyAttackEffectKind.bury:
         return 'Every skill on cooldown gets $h more';
+      case EnemyAttackEffectKind.condemn:
+        return 'Condemns you: every heal you receive is halved, $h$chancePart';
+      case EnemyAttackEffectKind.darken:
+        return 'Your damage reduction can\'t go above 50%, $h$chancePart';
       case EnemyAttackEffectKind.raise:
         final share = strength >= 1
             ? 'full health'

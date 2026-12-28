@@ -110,6 +110,11 @@ typedef Reflector = Future<ReflectShare?> Function(
 typedef HealthFloor = Future<int> Function(
     StatusEffectService statuses, Enemy enemy, EnemyData enemyData);
 
+// The enemy that takes a single-target cast hit aimed at [target] instead
+// (null: none). Not a redirect: the whole cast resolves against it.
+typedef Interceptor = Future<Enemy?> Function(
+    StatusEffectService statuses, Enemy target, EnemyData targetData);
+
 // Another enemy in the fight just fell ([fallen]); returns whether it
 // changed anything shown.
 typedef AllyDeathHook = Future<bool> Function(
@@ -123,6 +128,7 @@ class BossTraits {
   static final Map<String, BreakHook> breakHooks = {
     ..._oldTuskBreaks,
     'callTheGlade': _callTheGlade,
+    'guardKneels': _guardKneels,
     'boilOver': _boilOver,
     'crack': _crack,
     'shellCracks': _shellCracks,
@@ -170,6 +176,12 @@ class BossTraits {
     'regrowingArms': _submerge,
     'rimefrost': _openingRimeShell,
     'deathless': _showDeathless,
+  };
+
+  // Who takes a single-target cast hit aimed at an enemy, by trait id
+  // (the Eclipsed King's Kingsguard).
+  static final Map<String, Interceptor> interceptors = {
+    'kingsguard': _kingsguard,
   };
 
   // A floor under an enemy's health, by trait id (the Hollow Lich).
@@ -885,4 +897,61 @@ Future<bool> _showDeathless(BossTraitContext context) async {
     await statuses.clearMarker(id, CombatMarkerType.deathless);
   }
   return true;
+}
+
+// Eclipsed Citadel: the Eclipsed King's Kingsguard. While a guard can
+// guard, every single-target cast hit aimed at the King is taken by the
+// living guard with the most health that isn't Staggered, Frozen or
+// Exposed (CombatService.castSkill swaps the target before anything
+// resolves, so the whole cast lands on the guard). The Guard Kneels (his
+// 33% break) ends it for the fight.
+Future<Enemy?> _kingsguard(
+    StatusEffectService statuses, Enemy king, EnemyData data) async {
+  if (king.currentHealth <= 0 ||
+      await statuses.hasMarker(king.id, CombatMarkerType.knelt)) {
+    return null;
+  }
+  Enemy? guard;
+  for (final e in await statuses.enemyRepository
+      .getEnemiesByEncounterId(king.encounterId)) {
+    if (e.id == king.id ||
+        e.currentHealth <= 0 ||
+        !data.companions.contains(e.enemyDataId)) {
+      continue;
+    }
+    if (await statuses.hasMarker(e.id, CombatMarkerType.staggered) ||
+        await statuses.isFrozen(e.id) ||
+        await statuses.isExposed(e.id)) {
+      continue;
+    }
+    if (guard == null || e.currentHealth > guard.currentHealth) guard = e;
+  }
+  return guard;
+}
+
+// The Guard Kneels: interception ends, and each living Kingsguard gives
+// the King a Shield of 80 (8h) as it kneels.
+const kneelShield = 80;
+
+Future<void> _guardKneels(
+    BossTraitContext context, EnemyBreak enemyBreak) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  final king = context.enemy;
+  await statuses.setMarker(king.id, CombatMarkerType.knelt);
+  final fight = await context.engine.combatService.enemyRepository
+      .getEnemiesByEncounterId(context.encounter.id);
+  final kneeling = fight
+      .where((e) =>
+          e.id != king.id &&
+          e.currentHealth > 0 &&
+          context.enemyData.companions.contains(e.enemyDataId))
+      .length;
+  if (kneeling == 0) return;
+  await statuses.applyShield(
+      targetId: king.id,
+      encounterId: context.encounter.id,
+      magnitude: kneelShield * kneeling,
+      duration: const Duration(hours: 8),
+      maxMagnitude: context.enemyData.health,
+      now: context.at);
 }

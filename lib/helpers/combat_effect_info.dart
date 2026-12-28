@@ -29,6 +29,8 @@ const windColor = Color(0xffA9BCCB);
 const crystalColor = Color(0xffB48CFF);
 // Tomb of Whispers' grave-light: Risen and Deathless.
 const graveColor = Color(0xff8E7CC3);
+// The Eclipsed Citadel's dark sun: Condemn and Total Eclipse.
+const eclipseColor = Color(0xff6B5B95);
 
 // What [type] does, in a line or two.
 String statusDescription(StatusEffectType type) => _statusDescriptions[type]!;
@@ -204,6 +206,9 @@ const _markerDescriptions = {
       'It came back from death. It won\'t again this fight, and it pays nothing the second time.',
   CombatMarkerType.grave: 'When it fell.',
   CombatMarkerType.raises: 'How many it has raised this fight.',
+  CombatMarkerType.condemned: 'Every heal you receive is halved.',
+  CombatMarkerType.eclipsed: 'Your damage reduction can\'t go above 50%.',
+  CombatMarkerType.knelt: 'His guard has knelt: no more interception.',
   CombatMarkerType.deathless:
       'While a thrall stands, it can\'t drop below its next break; damage past it is lost.',
   CombatMarkerType.temper:
@@ -325,7 +330,11 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.returned:
     case CombatMarkerType.grave:
     case CombatMarkerType.raises:
+    case CombatMarkerType.knelt:
       return null;
+    case CombatMarkerType.condemned:
+    case CombatMarkerType.eclipsed:
+      return eclipseColor;
     case CombatMarkerType.risen:
     case CombatMarkerType.deathless:
       return graveColor;
