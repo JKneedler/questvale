@@ -242,38 +242,50 @@ class _Fact extends StatelessWidget {
 
 /// Announces a new floor over the scene for a moment, without a page to
 /// tap through.
-void showFloorBanner(BuildContext context, int floor, int floors) {
+void showFloorBanner(BuildContext context, int floor, int floors) =>
+    showSceneBanner(context, 'Floor $floor', 'of $floors');
+
+/// A short banner over the scene: a big title and a muted line under it
+/// (a new floor; an ambush as its room starts).
+void showSceneBanner(BuildContext context, String title, String subtitle,
+    {Duration duration = const Duration(milliseconds: 2000)}) {
   final overlay = Overlay.of(context);
   final themes = InheritedTheme.capture(from: context, to: overlay.context);
   late OverlayEntry entry;
   entry = OverlayEntry(
     builder: (_) => themes.wrap(
-      _FloorBanner(floor: floor, floors: floors, onDone: () => entry.remove()),
+      _SceneBanner(
+          title: title,
+          subtitle: subtitle,
+          duration: duration,
+          onDone: () => entry.remove()),
     ),
   );
   overlay.insert(entry);
 }
 
-class _FloorBanner extends StatefulWidget {
-  final int floor;
-  final int floors;
+class _SceneBanner extends StatefulWidget {
+  final String title;
+  final String subtitle;
+  final Duration duration;
   final VoidCallback onDone;
 
-  const _FloorBanner({
-    required this.floor,
-    required this.floors,
+  const _SceneBanner({
+    required this.title,
+    required this.subtitle,
+    required this.duration,
     required this.onDone,
   });
 
   @override
-  State<_FloorBanner> createState() => _FloorBannerState();
+  State<_SceneBanner> createState() => _SceneBannerState();
 }
 
-class _FloorBannerState extends State<_FloorBanner>
+class _SceneBannerState extends State<_SceneBanner>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2000),
+    duration: widget.duration,
   )..forward().whenComplete(widget.onDone);
 
   @override
@@ -309,11 +321,13 @@ class _FloorBannerState extends State<_FloorBanner>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Floor ${widget.floor}',
+                    Text(widget.title,
+                        textAlign: TextAlign.center,
                         style: QvType.display
                             .copyWith(color: colors.onSurface, height: 1)),
                     const SizedBox(height: 4),
-                    Text('of ${widget.floors}',
+                    Text(widget.subtitle,
+                        textAlign: TextAlign.center,
                         style: QvType.body.copyWith(
                             color: colors.onSurface.withValues(alpha: 0.6),
                             height: 1)),

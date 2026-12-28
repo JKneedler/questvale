@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_page.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/quest.dart';
@@ -251,5 +252,17 @@ void main() {
           {'old': false, 'new': true});
       await db.close();
     });
+  });
+
+  test('only ambush rooms get a banner', () {
+    expect(ambushBanner(EncounterType.playerAmbush)!.first, 'Ambush!');
+    expect(ambushBanner(EncounterType.enemyAmbush)!.first, 'Ambushed!');
+    for (final type in EncounterType.values) {
+      if (type == EncounterType.playerAmbush ||
+          type == EncounterType.enemyAmbush) {
+        continue;
+      }
+      expect(ambushBanner(type), isNull, reason: '$type');
+    }
   });
 }
