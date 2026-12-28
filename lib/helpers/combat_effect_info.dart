@@ -156,6 +156,7 @@ const _markerDescriptions = {
   CombatMarkerType.dotCarry: 'Damage building up from ticks.',
   CombatMarkerType.breaksFired: 'Its breaks so far.',
   CombatMarkerType.nextMove: 'Its next move.',
+  CombatMarkerType.castHits: 'Your casts that hit it since its last attack.',
   CombatMarkerType.blessing:
       'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
@@ -258,6 +259,7 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.dotCarry:
     case CombatMarkerType.breaksFired:
     case CombatMarkerType.nextMove:
+    case CombatMarkerType.castHits:
       return null;
     case CombatMarkerType.blessing:
       return GOLD_COLOR;

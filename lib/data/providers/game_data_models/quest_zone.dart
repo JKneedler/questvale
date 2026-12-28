@@ -127,10 +127,11 @@ class QuestZone {
 
   // The zone's mini-boss and final boss: entries in its enemy list tagged
   // "role": "miniBoss" / "boss" (one of each; null until the zone has one).
-  EnemyData? get miniBoss =>
-      enemies.firstWhereOrNull((e) => e.role == EnemyRole.miniBoss);
+  // A retired placeholder boss is never the zone's boss.
+  EnemyData? get miniBoss => enemies
+      .firstWhereOrNull((e) => e.role == EnemyRole.miniBoss && !e.retired);
   EnemyData? get boss =>
-      enemies.firstWhereOrNull((e) => e.role == EnemyRole.boss);
+      enemies.firstWhereOrNull((e) => e.role == EnemyRole.boss && !e.retired);
 
   @override
   String toString() {

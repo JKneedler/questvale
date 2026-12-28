@@ -405,6 +405,57 @@ void main() {
           isNull);
     });
 
+    test('Riled: the third cast hit turns a pending Gore into Charge',
+        () async {
+      final riled = EnemyData(
+          id: 'tusk',
+          name: 'Old Tusk',
+          rarity: Rarity.common,
+          enemyType: EnemyType.beast,
+          experience: 0,
+          health: 80,
+          minGold: 0,
+          maxGold: 0,
+          spawnRate: 0,
+          role: EnemyRole.boss,
+          traitId: 'riled',
+          attacks: [
+            _attack('Gore', damage: 9),
+            _attack('Root Up'),
+            EnemyAttackData(
+                name: 'Charge',
+                damage: 12,
+                damageType: DamageType.physical,
+                cooldown: 6,
+                weight: 0),
+          ],
+          drops: const []);
+      final boss = await insert('b', 'tusk', 80, 0);
+      await engine.scheduleNextMove(
+          enemy: boss,
+          enemyData: riled,
+          encounter: encounter([boss]),
+          move: 'Gore');
+      Future<String?> pending() async => (await ScheduledTimerRepository(db: db)
+              .getTimerForOwner('b', ScheduledTimerKind.enemyMove))
+          ?.payload;
+      for (var cast = 1; cast <= 3; cast++) {
+        await engine.noteCastHits(
+            enemyIds: {'b'},
+            encounter: encounter([boss]),
+            enemyDataFor: (_) => riled);
+        expect(await pending(), cast < 3 ? 'Gore' : 'Charge',
+            reason: 'cast $cast');
+      }
+      // Charge is never picked on its own.
+      for (var i = 0; i < 20; i++) {
+        expect(
+            EnemyAttackSchedulingService.selectMove(riled.attacks, Random(i))
+                .name,
+            isNot('Charge'));
+      }
+    });
+
     test('a queued move is used when the next attack is armed', () async {
       final boss = await insert('b', 'tusk', 80, 0);
       await engine.queueMove('b', tusk, 'Root Up');

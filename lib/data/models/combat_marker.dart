@@ -116,7 +116,11 @@ enum CombatMarkerType {
   // The move an enemy's next armed attack will be (appended by C8), by
   // name in refId: set by a trait or a break for an attack not armed yet.
   // Bookkeeping.
-  nextMove;
+  nextMove,
+  // How many of the player's casts have hit this enemy since its last
+  // attack (appended by C8; a cast counts once, however many hits): read
+  // by traits such as Old Tusk's Riled. Bookkeeping.
+  castHits;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -140,7 +144,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.deadline ||
       this == CombatMarkerType.rallied ||
       this == CombatMarkerType.turncoat ||
-      this == CombatMarkerType.neurotoxin;
+      this == CombatMarkerType.neurotoxin ||
+      this == CombatMarkerType.castHits;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -165,6 +170,7 @@ enum CombatMarkerType {
       case CombatMarkerType.blessing:
       case CombatMarkerType.enraged:
       case CombatMarkerType.breaksFired:
+      case CombatMarkerType.castHits:
         return 100;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
@@ -207,6 +213,7 @@ enum CombatMarkerType {
         CombatMarkerType.dotCarry: 'Carried damage',
         CombatMarkerType.breaksFired: 'Broken',
         CombatMarkerType.nextMove: 'Next move',
+        CombatMarkerType.castHits: 'Hits taken',
       }[this]!;
 }
 

@@ -219,8 +219,8 @@ void main() {
     final expected = QuestService.expectedRun(fieldlands);
     expect(expected.xp / ap, closeTo(16, 1.6));
     expect(expected.gold / ap, closeTo(6, 0.6));
-    // The enemies' gear chances over 4 fights, the boss's guaranteed item
-    // and 0.6 chests.
-    expect(expected.items, closeTo(2.9, 0.2));
+    // The enemies' gear chances over 4 fights (1% per health, B11), the
+    // boss's guaranteed item and 0.6 chests.
+    expect(expected.items, closeTo(2.55, 0.1));
   });
 }

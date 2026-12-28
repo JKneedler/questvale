@@ -25,7 +25,7 @@
         "health": 10,
         "minGold": 0,
         "maxGold": 3,
-        "spawnRate": 0.3,
+        "spawnRate": 0.0,
         "armor": 0,
         "resists": {
           "fire": -0.5
@@ -41,17 +41,11 @@
         ],
         "drops": [
           {
-            "kind": 0,
-            "materialId": "rat-tail",
-            "quantityMin": 1,
-            "quantityMax": 2,
-            "dropChance": 0.65
-          },
-          {
             "kind": 1,
             "dropChance": 0.1
           }
-        ]
+        ],
+        "retired": true
       },
       {
         "id": "bog-slime",
@@ -63,7 +57,7 @@
         "health": 12,
         "minGold": 0,
         "maxGold": 5,
-        "spawnRate": 0.25,
+        "spawnRate": 0.0,
         "armor": 0,
         "resists": {},
         "attacks": [
@@ -84,17 +78,11 @@
         ],
         "drops": [
           {
-            "kind": 0,
-            "materialId": "slime-goo",
-            "quantityMin": 1,
-            "quantityMax": 3,
-            "dropChance": 0.75
-          },
-          {
             "kind": 1,
             "dropChance": 0.12
           }
-        ]
+        ],
+        "retired": true
       },
       {
         "id": "wild-wolf",
@@ -106,7 +94,7 @@
         "health": 18,
         "minGold": 2,
         "maxGold": 6,
-        "spawnRate": 0.2,
+        "spawnRate": 0.0,
         "armor": 0,
         "resists": {
           "fire": -0.5
@@ -131,17 +119,11 @@
         ],
         "drops": [
           {
-            "kind": 0,
-            "materialId": "wolf-pelt",
-            "quantityMin": 1,
-            "quantityMax": 1,
-            "dropChance": 0.55
-          },
-          {
             "kind": 1,
             "dropChance": 0.2
           }
-        ]
+        ],
+        "retired": true
       },
       {
         "id": "field-hawk",
@@ -153,7 +135,7 @@
         "health": 14,
         "minGold": 1,
         "maxGold": 4,
-        "spawnRate": 0.1,
+        "spawnRate": 0.0,
         "armor": 0,
         "resists": {},
         "attacks": [
@@ -167,17 +149,11 @@
         ],
         "drops": [
           {
-            "kind": 0,
-            "materialId": "feather",
-            "quantityMin": 1,
-            "quantityMax": 2,
-            "dropChance": 0.65
-          },
-          {
             "kind": 1,
             "dropChance": 0.16
           }
-        ]
+        ],
+        "retired": true
       },
       {
         "id": "grass-viper",
@@ -189,7 +165,7 @@
         "health": 20,
         "minGold": 2,
         "maxGold": 5,
-        "spawnRate": 0.15,
+        "spawnRate": 0.0,
         "armor": 0,
         "resists": {
           "ice": -0.5,
@@ -221,17 +197,11 @@
         ],
         "drops": [
           {
-            "kind": 0,
-            "materialId": "venom-gland",
-            "quantityMin": 1,
-            "quantityMax": 1,
-            "dropChance": 0.6
-          },
-          {
             "kind": 1,
             "dropChance": 0.3
           }
-        ]
+        ],
+        "retired": true
       },
       {
         "id": "thornback-boar",
@@ -334,6 +304,284 @@
                 "count": 1
               }
             ]
+          }
+        ],
+        "drops": [],
+        "retired": true
+      },
+      {
+        "id": "burrow-vole",
+        "questZoneId": 1,
+        "name": "Burrow Vole",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "fodder",
+        "experience": 7,
+        "health": 8,
+        "minGold": 2,
+        "maxGold": 2,
+        "spawnRate": 0.3,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Nibble",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.08
+          }
+        ]
+      },
+      {
+        "id": "bramble-badger",
+        "questZoneId": 1,
+        "name": "Bramble Badger",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "bruiser",
+        "experience": 17,
+        "health": 20,
+        "minGold": 4,
+        "maxGold": 6,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Maul",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "shield",
+                "chance": 0.5,
+                "amount": 4,
+                "hours": 4.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.2
+          }
+        ]
+      },
+      {
+        "id": "meadow-adder",
+        "questZoneId": 1,
+        "name": "Meadow Adder",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "lesson",
+        "experience": 11,
+        "health": 13,
+        "minGold": 3,
+        "maxGold": 4,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {
+          "ice": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Bite",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "poison",
+                "chance": 0.5,
+                "stacks": 1,
+                "total": 4,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.13
+          }
+        ]
+      },
+      {
+        "id": "kestrel",
+        "questZoneId": 1,
+        "name": "Kestrel",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "skirmisher",
+        "experience": 9,
+        "health": 10,
+        "minGold": 2,
+        "maxGold": 3,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Dive",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "slow",
+                "chance": 0.25,
+                "hours": 2.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1
+          }
+        ]
+      },
+      {
+        "id": "hornet-swarm",
+        "questZoneId": 1,
+        "name": "Hornet Swarm",
+        "rarity": 1,
+        "enemyType": 5,
+        "job": "glassCannon",
+        "experience": 9,
+        "health": 10,
+        "minGold": 2,
+        "maxGold": 3,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Sting",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.125
+          }
+        ]
+      },
+      {
+        "id": "old-tusk",
+        "questZoneId": 1,
+        "name": "Old Tusk",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "boss",
+        "experience": 80,
+        "health": 80,
+        "minGold": 18,
+        "maxGold": 30,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "riled",
+          "name": "Riled",
+          "description": "After 3 of your casts hit it since its last attack, a coming Gore becomes Charge (12)."
+        },
+        "breaks": [
+          {
+            "at": 0.5,
+            "name": "Mud Wallow",
+            "description": "Heals itself 8 and shakes off one of your statuses.",
+            "effects": [
+              {
+                "type": "heal",
+                "amount": 8
+              },
+              {
+                "type": "cleanse",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Gore",
+            "damage": 9,
+            "damageType": 0,
+            "cooldown": 6.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Root Up",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 6.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 15,
+                "hours": 6.0
+              }
+            ]
+          },
+          {
+            "name": "Bellow",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 6.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "enrage",
+                "strength": 0.5,
+                "attacks": 2
+              }
+            ]
+          },
+          {
+            "name": "Stampede",
+            "damage": 16,
+            "damageType": 0,
+            "cooldown": 6.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 4.0
+              }
+            ]
+          },
+          {
+            "name": "Charge",
+            "damage": 12,
+            "damageType": 0,
+            "cooldown": 6.0,
+            "weight": 0.0
           }
         ],
         "drops": []

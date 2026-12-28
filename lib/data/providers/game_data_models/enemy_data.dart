@@ -89,6 +89,7 @@ class EnemyData {
   final bool retired;
   // A boss's signature trait, for the enemy sheet (its rule is code in
   // BossTraits).
+  final String? traitId;
   final String? traitName;
   final String? traitDescription;
 
@@ -112,6 +113,7 @@ class EnemyData {
     this.returns = const [],
     this.returnOpeners = const {},
     this.retired = false,
+    this.traitId,
     this.traitName,
     this.traitDescription,
   });
@@ -157,6 +159,7 @@ class EnemyData {
         returns: returns,
         returnOpeners: returnOpeners,
         retired: retired,
+        traitId: traitId,
         traitName: traitName,
         traitDescription: traitDescription,
       );

@@ -406,6 +406,8 @@ class CombatCubit extends Cubit<CombatState> {
       // does nothing and isn't reloaded. The skill buttons already refuse
       // a cast that can't be paid for and say why (combatSkillBlockReason);
       // what's left here is a gate the chosen target fails.
+      // The cast's hits, from the events it records (traits count them).
+      final eventsBefore = CombatEvents.pending.length;
       final result = await combatService.castSkill(
         skill: previousState.targetingSkill!,
         character: character,
@@ -426,6 +428,20 @@ class CombatCubit extends Cubit<CombatState> {
         }
         print('Skill cast blocked: ${result.blockReason}');
         return;
+      }
+      final hitIds = {
+        for (final e in CombatEvents.pending.skip(eventsBefore))
+          if (e.kind == CombatEventKind.damage &&
+              e.cause == CombatEventCause.cast &&
+              e.targetId != null &&
+              e.targetId != character.id)
+            e.targetId!,
+      };
+      if (hitIds.isNotEmpty) {
+        await enemyAttackSchedulingService.noteCastHits(
+            enemyIds: hitIds,
+            encounter: await encounterRepository.getEncounterById(encounterId),
+            enemyDataFor: combatService.enemyDataFor);
       }
       if (result.becameMastered && context.mounted) {
         // The skill buttons read Mastery from the player's skills.

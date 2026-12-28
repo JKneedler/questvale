@@ -260,7 +260,7 @@
             "effects": [
               {
                 "type": "summon",
-                "enemy": "field-rat",
+                "enemy": "burrow-vole",
                 "count": 1
               }
             ]
