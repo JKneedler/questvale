@@ -8,6 +8,7 @@ import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.da
 import 'package:questvale/data/providers/game_data_models/enemy_break.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
 
@@ -56,8 +57,22 @@ typedef AttackShaper = Future<EnemyAttackData> Function(
 
 // A cast hit's raw size on the enemy (after crit, before Armor and
 // resists), before it lands.
-typedef CastHitSizeHook = Future<void> Function(
-    StatusEffectService statuses, Enemy enemy, EnemyData enemyData, int raw);
+typedef CastHitSizeHook = Future<void> Function(StatusEffectService statuses,
+    Enemy enemy, EnemyData enemyData, CastHitSize hit);
+
+// A cast hit on an enemy: [raw] after crit, before Armor and resists;
+// [landed] after them (before a Shield); its type.
+class CastHitSize {
+  final int raw;
+  final int landed;
+  final DamageType damageType;
+  const CastHitSize(
+      {required this.raw, required this.landed, required this.damageType});
+}
+
+// An enemy's defenses as its trait has them now.
+typedef DefenseShaper = Future<EnemyData> Function(
+    StatusEffectService statuses, String enemyId, EnemyData enemyData);
 
 // After the enemy's attack landed on the player (not missed, redirected
 // or Blocked).
@@ -85,6 +100,7 @@ class BossTraits {
     'callTheGlade': _callTheGlade,
     'boilOver': _boilOver,
     'crack': _crack,
+    'shellCracks': _shellCracks,
   };
 
   // An enemy's trait reacting to a cast hit, by its trait id.
@@ -97,10 +113,17 @@ class BossTraits {
     'pixieLight': _pixieLight,
     'cauldron': _spillCauldron,
     'stoneSkin': _wearStoneSkin,
+    'temper': _ventOnFreeze,
+  };
+
+  static final Map<String, DefenseShaper> defenseShapers = {
+    'stoneSkin': _stoneSkinDefenses,
+    'temper': _shellDefenses,
   };
 
   static final Map<String, CastHitSizeHook> castHitSizeHooks = {
     'stoneSkin': _chipStoneSkin,
+    'temper': _ventOnHit,
   };
 
   static final Map<String, HitPlayerHook> hitPlayerHooks = {
@@ -109,10 +132,12 @@ class BossTraits {
 
   static final Map<String, AttackShaper> attackShapers = {
     'cauldron': _witchsBrew,
+    'temper': _tempered,
   };
 
   static final Map<String, AfterAttackHook> afterAttackHooks = {
     'cauldron': _stirCauldron,
+    'temper': _stokeTemper,
   };
 }
 
@@ -298,6 +323,14 @@ Future<int> _skin(
         StatusEffectService statuses, Enemy enemy, EnemyData data) async =>
     (await statuses.liveArmor(enemy.id, data)).round();
 
+Future<EnemyData> _stoneSkinDefenses(
+    StatusEffectService statuses, String enemyId, EnemyData data) async {
+  final live = int.tryParse(
+      (await statuses.getMarker(enemyId, CombatMarkerType.stoneSkin))?.refId ??
+          '');
+  return live == null || live == data.armor ? data : data.copyWith(armor: live);
+}
+
 Future<void> _setSkin(StatusEffectService statuses, Enemy enemy, int armor) =>
     statuses.setMarker(enemy.id, CombatMarkerType.stoneSkin, refId: '$armor');
 
@@ -318,9 +351,9 @@ Future<bool> _cracked(StatusEffectService statuses, String enemyId) async =>
         0) >
     0;
 
-Future<void> _chipStoneSkin(
-    StatusEffectService statuses, Enemy enemy, EnemyData data, int raw) async {
-  if (raw < stoneSkinChipAt) return;
+Future<void> _chipStoneSkin(StatusEffectService statuses, Enemy enemy,
+    EnemyData data, CastHitSize hit) async {
+  if (hit.raw < stoneSkinChipAt) return;
   final armor = await _skin(statuses, enemy, data);
   if (armor <= 0) return;
   await _setSkin(statuses, enemy, max(0, armor - stoneSkinStep));
@@ -346,3 +379,87 @@ Future<void> _packStone(
 Future<void> _crack(BossTraitContext context, EnemyBreak enemyBreak) =>
     _setSkin(
         context.engine.combatService.statusEffectService, context.enemy, 0);
+
+// Forgeheart (Ember Caverns): Temper. Each of its attacks adds 1 (up to 3,
+// shown); each makes its hits +25% (the hit only, never its Burn), rounded
+// half to even. An Ice cast hit on it or any cast hit of 20+ after resist
+// vents 1 (one per hit); a Freeze vents all. Meltdown deals 30 + 10 per
+// Temper instead and spends it all. Its shell makes it Fire-immune until
+// Shell Cracks (its 50% break): Fire −50% from then on, and +2 Temper.
+const meltdown = 'Meltdown';
+const temperHitBonus = 0.25;
+const meltdownBase = 30;
+const meltdownPerTemper = 10;
+const ventAt = 20;
+const crackedFireResist = -0.5;
+
+Future<int> temperOf(StatusEffectService statuses, String enemyId) async =>
+    (await statuses.getMarker(enemyId, CombatMarkerType.temper))?.stacks ?? 0;
+
+Future<void> _setTemper(
+    StatusEffectService statuses, String enemyId, int temper) async {
+  final capped = min(temper, CombatMarkerType.temper.maxStacks);
+  if (capped <= 0) {
+    await statuses.clearMarker(enemyId, CombatMarkerType.temper);
+  } else {
+    await statuses.setMarker(enemyId, CombatMarkerType.temper, stacks: capped);
+  }
+}
+
+// Half to even, as Temper's spec says (Dart's round() goes half up).
+int roundHalfToEven(double x) {
+  final floor = x.floor();
+  final diff = x - floor;
+  if (diff > 0.5) return floor + 1;
+  if (diff < 0.5) return floor;
+  return floor.isEven ? floor : floor + 1;
+}
+
+Future<EnemyAttackData> _tempered(EnemyAttackSchedulingService engine,
+    String enemyId, EnemyData enemyData, EnemyAttackData attack) async {
+  final temper =
+      await temperOf(engine.combatService.statusEffectService, enemyId);
+  if (attack.name == meltdown) {
+    return attack.copyWith(damage: meltdownBase + meltdownPerTemper * temper);
+  }
+  if (temper <= 0) return attack;
+  return attack.copyWith(
+      damage: roundHalfToEven(attack.damage * (1 + temperHitBonus * temper)));
+}
+
+Future<void> _stokeTemper(EnemyAttackSchedulingService engine, Enemy enemy,
+    EnemyData enemyData, EnemyAttackData attack) async {
+  final statuses = engine.combatService.statusEffectService;
+  await _setTemper(statuses, enemy.id,
+      attack.name == meltdown ? 0 : await temperOf(statuses, enemy.id) + 1);
+}
+
+Future<void> _ventOnHit(StatusEffectService statuses, Enemy enemy,
+    EnemyData data, CastHitSize hit) async {
+  if (hit.damageType != DamageType.ice && hit.landed < ventAt) return;
+  final temper = await temperOf(statuses, enemy.id);
+  if (temper > 0) await _setTemper(statuses, enemy.id, temper - 1);
+}
+
+Future<bool> _ventOnFreeze(BossTraitContext context) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  if (!await statuses.isFrozen(context.enemy.id)) return false;
+  if (await temperOf(statuses, context.enemy.id) <= 0) return false;
+  await _setTemper(statuses, context.enemy.id, 0);
+  return true;
+}
+
+Future<void> _shellCracks(
+    BossTraitContext context, EnemyBreak enemyBreak) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  await _setTemper(statuses, context.enemy.id,
+      await temperOf(statuses, context.enemy.id) + 2);
+}
+
+// Fire-immune in its shell (its data), Fire −50% once Shell Cracks fired.
+Future<EnemyData> _shellDefenses(
+    StatusEffectService statuses, String enemyId, EnemyData data) async {
+  if (!await _cracked(statuses, enemyId)) return data;
+  return data
+      .copyWith(resists: {...data.resists, DamageType.fire: crackedFireResist});
+}

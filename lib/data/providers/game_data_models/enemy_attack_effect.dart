@@ -60,9 +60,19 @@ class EnemyAttackEffect {
   final String? enemy;
   // Summon: how many come; Cleanse: how many statuses go.
   final int count;
-  // Heal: who it heals: every living enemy ("all", the default), only the
-  // healer ("self"), or the fight's final boss ("boss").
-  final String target;
+  // Who it's for, when the kind has a choice: Heal heals every living
+  // enemy ("all", the default), only the healer ("self") or the fight's
+  // final boss ("boss"); Shield shields the attacker ("self", the default)
+  // or every living enemy ("all"); Pull pulls the attacker's own next
+  // attack ("self") or its allies'. Null: the kind's default.
+  final String? target;
+
+  String get healTarget => target ?? 'all';
+  String get shieldTarget => target ?? 'self';
+
+  // Applies only when this holds as the attack lands: "playerBurning"
+  // (Cinderback's Eruption: you were already Burning). Null: always.
+  final String? condition;
 
   const EnemyAttackEffect({
     required this.kind,
@@ -76,7 +86,8 @@ class EnemyAttackEffect {
     this.attacks = 0,
     this.enemy,
     this.count = 1,
-    this.target = 'all',
+    this.target,
+    this.condition,
   });
 
   Duration get duration =>
@@ -107,7 +118,8 @@ class EnemyAttackEffect {
         attacks: (json['attacks'] as int?) ?? 0,
         enemy: json['enemy'] as String?,
         count: (json['count'] as int?) ?? 1,
-        target: (json['target'] as String?) ?? 'all',
+        target: json['target'] as String?,
+        condition: json['if'] as String?,
       );
 
   // An Elite's copy: tick damage, Shield and heals grow with its hits.
@@ -124,6 +136,7 @@ class EnemyAttackEffect {
         enemy: enemy,
         count: count,
         target: target,
+        condition: condition,
       );
 
   // One short line for the enemy sheet ("Poisons you: 2 stacks, 6h").
@@ -144,14 +157,17 @@ class EnemyAttackEffect {
             : '−${(strength * 100).round()} ${type.label} resist';
         return 'Weakens you: $what, $h$chancePart';
       case EnemyAttackEffectKind.shield:
-        return 'Shields itself for $amount, $h$chancePart';
+        final shielded = shieldTarget == 'all' ? 'every enemy' : 'itself';
+        final when =
+            condition == 'playerBurning' ? ' if you\'re already Burning' : '';
+        return 'Shields $shielded for $amount, $h$when$chancePart';
       case EnemyAttackEffectKind.enrage:
         return 'Enrages: +${(strength * 100).round()}% damage for $attacks '
             '${attacks == 1 ? 'attack' : 'attacks'}$chancePart';
       case EnemyAttackEffectKind.heal:
-        final who = target == 'self'
+        final who = healTarget == 'self'
             ? 'itself'
-            : target == 'boss'
+            : healTarget == 'boss'
                 ? 'its boss'
                 : 'every enemy';
         return 'Heals $who for $amount$chancePart';

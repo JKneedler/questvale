@@ -168,6 +168,8 @@ const _markerDescriptions = {
   CombatMarkerType.stoneSkin:
       'Its current Armor. Each of your hits of 20 or more chips 5 off; each slinger hit on you packs 5 back on. It cracks at 50%.',
   CombatMarkerType.rockfall: 'When the next rocks fall.',
+  CombatMarkerType.temper:
+      'Each Temper makes its hits 25% harder. An Ice hit or any hit of 20 or more vents 1; a Freeze vents all. Meltdown spends it.',
   CombatMarkerType.blessing:
       'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
@@ -276,6 +278,8 @@ Color? markerSwatchColor(CombatMarkerType type) {
       return null;
     case CombatMarkerType.stoneSkin:
       return mudColor;
+    case CombatMarkerType.temper:
+      return HEALTH_COLOR;
     case CombatMarkerType.stuck:
       return mudColor;
     case CombatMarkerType.cauldron:

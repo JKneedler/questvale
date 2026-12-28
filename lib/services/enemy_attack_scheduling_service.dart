@@ -537,6 +537,7 @@ class EnemyAttackSchedulingService {
     EnemyData? Function(Enemy enemy)? enemyDataFor,
     DateTime? from,
     Random? random,
+    Set<String> conditions = const {},
   }) async {
     final statuses = combatService.statusEffectService;
     // Its first attack frees a Stuck enemy (Sucking mud).
@@ -547,7 +548,7 @@ class EnemyAttackSchedulingService {
       await _rememberMove(enemy.id, attack.name, enemyData);
       await _applySelfEffects(attack, enemy, enemyData, encounter,
           random ?? Random(), from ?? Clock.now(),
-          enemyDataFor: enemyDataFor);
+          enemyDataFor: enemyDataFor, conditions: conditions);
       final after = BossTraits.afterAttackHooks[enemyData.traitId];
       if (after != null) await after(this, enemy, enemyData, attack);
     }
@@ -652,19 +653,35 @@ class EnemyAttackSchedulingService {
   // and (bosses only) cleanse. Heal and summon need [enemyDataFor].
   Future<void> _applySelfEffects(EnemyAttackData attack, Enemy enemy,
       EnemyData enemyData, Encounter encounter, Random random, DateTime at,
-      {EnemyData? Function(Enemy enemy)? enemyDataFor}) async {
+      {EnemyData? Function(Enemy enemy)? enemyDataFor,
+      Set<String> conditions = const {}}) async {
     final statuses = combatService.statusEffectService;
     for (final effect in attack.effects) {
       if (effect.kind.onPlayer || !_rolls(effect, random)) continue;
+      if (effect.condition != null && !conditions.contains(effect.condition)) {
+        continue;
+      }
       switch (effect.kind) {
         case EnemyAttackEffectKind.shield:
-          await statuses.applyShield(
-              targetId: enemy.id,
-              encounterId: encounter.id,
-              magnitude: effect.amount,
-              duration: effect.duration,
-              maxMagnitude: enemyData.health,
-              now: at);
+          // Every living enemy ("all", the Kiln Keeper's Stoke), or itself.
+          final shielded = effect.shieldTarget == 'all'
+              ? [
+                  for (final ally in await combatService.enemyRepository
+                      .getEnemiesByEncounterId(encounter.id))
+                    if (ally.currentHealth > 0) ally
+                ]
+              : [enemy];
+          for (final ally in shielded) {
+            final allyData =
+                ally.id == enemy.id ? enemyData : enemyDataFor?.call(ally);
+            await statuses.applyShield(
+                targetId: ally.id,
+                encounterId: encounter.id,
+                magnitude: effect.amount,
+                duration: effect.duration,
+                maxMagnitude: allyData?.health ?? enemyData.health,
+                now: at);
+          }
           break;
         case EnemyAttackEffectKind.enrage:
           if (effect.attacks <= 0 || effect.strength <= 0) break;
@@ -675,7 +692,7 @@ class EnemyAttackSchedulingService {
         case EnemyAttackEffectKind.heal:
           if (enemyDataFor != null) {
             await healSide(enemy, encounter, effect.amount, enemyDataFor,
-                target: effect.target);
+                target: effect.healTarget);
           }
           break;
         case EnemyAttackEffectKind.summon:
@@ -1056,7 +1073,10 @@ class EnemyAttackSchedulingService {
     DateTime? now,
     String? zoneModifierId,
   }) async {
-    if (zoneModifierId != null) this.zoneModifierId = zoneModifierId;
+    if (zoneModifierId != null) {
+      this.zoneModifierId = zoneModifierId;
+      combatService.statusEffectService.zoneModifierId = zoneModifierId;
+    }
     final at = now ?? Clock.now();
     final rolls = random ?? Random();
     final statuses = combatService.statusEffectService;
@@ -1197,7 +1217,10 @@ class EnemyAttackSchedulingService {
     ClassCombatHooks hooks = ClassCombatHooks.none,
     String? zoneModifierId,
   }) async {
-    if (zoneModifierId != null) this.zoneModifierId = zoneModifierId;
+    if (zoneModifierId != null) {
+      this.zoneModifierId = zoneModifierId;
+      combatService.statusEffectService.zoneModifierId = zoneModifierId;
+    }
     final enemiesById = {for (final e in encounter.enemies) e.id: e};
     // getTimersByEncounterId returns every kind sharing this encounter,
     // not just enemyMove (skillCooldown/statusEffect* timers are stored the
@@ -1266,6 +1289,13 @@ class EnemyAttackSchedulingService {
             orElse: () => enemyData.attacks.first,
           ),
           data: enemyData);
+      // What held before this attack landed, for conditional effects
+      // (Eruption's Shield if you were already Burning).
+      final conditions = {
+        if (await combatService.statusEffectService
+            .has(currentCharacter.id, StatusEffectType.burn))
+          'playerBurning',
+      };
 
       // An Opening lasts until the enemy's next attack, however that
       // attack turns out. It's cleared before the outcome so a hit can
@@ -1313,7 +1343,8 @@ class EnemyAttackSchedulingService {
               attack: attack,
               enemyDataFor: enemyDataFor,
               from: now,
-              random: random),
+              random: random,
+              conditions: conditions),
         ];
         continue;
       }
@@ -1443,6 +1474,7 @@ class EnemyAttackSchedulingService {
         enemyDataFor: enemyDataFor,
         from: now,
         random: random,
+        conditions: conditions,
       );
       timers = [...timers, nextTimer];
     }

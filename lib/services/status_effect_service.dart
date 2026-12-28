@@ -23,6 +23,8 @@ import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
+import 'package:questvale/services/boss_traits.dart';
+import 'package:questvale/services/zone_modifiers.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -344,6 +346,19 @@ class StatusEffectService {
   // rule. `tickDamage` is the caster's already-resolved flat
   // per-stack-per-tick damage (steps 1–3, snapshotted at cast time). Returns
   // false when the target is immune to Fire (B10) and nothing landed.
+  // The fight's zone modifier, for rules that size or flip statuses
+  // (Heat). Set by CombatService from its zone and by the scheduling
+  // service's reconcile.
+  String? zoneModifierId;
+
+  double? _heated(int tickDamage, double? exactTickDamage) {
+    final multiplier = ZoneModifiers.burnTickMultiplier(zoneModifierId);
+    if (multiplier == 1) return exactTickDamage;
+    return (exactTickDamage ?? tickDamage.toDouble()) * multiplier;
+  }
+
+  double get frozenTaken => ZoneModifiers.frozenTaken(zoneModifierId);
+
   Future<bool> applyBurn({
     required String targetId,
     required String encounterId,
@@ -363,7 +378,8 @@ class StatusEffectService {
         targetId: targetId,
         encounterId: encounterId,
         tickDamage: tickDamage,
-        exactTickDamage: exactTickDamage,
+        // Heat (Ember Caverns): every Burn ticks 50% harder, sized now.
+        exactTickDamage: _heated(tickDamage, exactTickDamage),
         applicationDuration: applicationDuration,
         stacks: stacks,
         stackCap: stackCap,
@@ -790,7 +806,9 @@ class StatusEffectService {
     final damageType = dotType.damageType;
     if (damageType == null || enemyDataFor == null) return false;
     final enemy = await enemyRepository.getEnemyById(enemyId);
-    final baseResist = enemyDataFor!(enemy)?.resistFor(damageType) ?? 0;
+    final baseResist = (await liveDefenses(enemyId, enemyDataFor!(enemy)))
+            ?.resistFor(damageType) ??
+        0;
     return blocksDot(effectiveResist(
         baseResist, await weaknessAmount(enemyId, damageType),
         isPlayer: false));
@@ -1074,7 +1092,7 @@ class StatusEffectService {
     double penetration = 0,
     CombatEventCause cause = CombatEventCause.selfFiring,
   }) async {
-    final enemyData = enemyDataFor?.call(enemy);
+    final enemyData = await liveDefenses(enemy.id, enemyDataFor?.call(enemy));
     final damage = DamageFormula.landHit(
       raw,
       damageType,
@@ -1085,6 +1103,7 @@ class StatusEffectService {
           isPlayer: false),
       zoneTier: zoneTier,
       targetFrozen: await isFrozen(enemy.id),
+      frozenTaken: frozenTaken,
       armorPenetration: penetration,
       resistPenetration: penetration,
     );
@@ -1675,20 +1694,21 @@ class StatusEffectService {
 
   // Whether [targetId] is Frozen right now (takes 25% less damage, attack
   // timer halted).
-  // An enemy's Armor now: its data's, unless a trait has changed it
-  // (Granitemaw's Stone skin keeps its current Armor in a marker).
-  Future<double> liveArmor(String enemyId, EnemyData? data) async {
-    final skin = await getMarker(enemyId, CombatMarkerType.stoneSkin);
-    final live = int.tryParse(skin?.refId ?? '');
-    return (live ?? data?.armor ?? 0).toDouble();
+  // An enemy's defenses now (Armor, resists): its data's, unless its trait
+  // changes them mid-fight (Granitemaw's Stone skin, Forgeheart's shell;
+  // BossTraits.defenseShapers). Used wherever an enemy's defenses count.
+  Future<EnemyData?> liveDefenses(String enemyId, EnemyData? data) async {
+    if (data == null) return null;
+    final shaper = BossTraits.defenseShapers[data.traitId];
+    if (shaper == null) return data;
+    return shaper(this, enemyId, data);
   }
 
-  // [data] with its live Armor, for the pure hit maths.
-  Future<EnemyData?> withLiveArmor(String enemyId, EnemyData? data) async {
-    if (data == null) return null;
-    final armor = (await liveArmor(enemyId, data)).round();
-    return armor == data.armor ? data : data.copyWith(armor: armor);
-  }
+  Future<double> liveArmor(String enemyId, EnemyData? data) async =>
+      ((await liveDefenses(enemyId, data))?.armor ?? 0).toDouble();
+
+  Future<EnemyData?> withLiveArmor(String enemyId, EnemyData? data) =>
+      liveDefenses(enemyId, data);
 
   // An enemy's damage-taken multiplier beyond Freeze (a damage-taken rule
   // like Freeze's, not the damage-reduction pool): the Crystal Spriggan's
@@ -1870,7 +1890,7 @@ class StatusEffectService {
     // crit); steps 4–6 run now, against the target's current defenses.
     final targetId = instance.ownerId;
     final enemy = await enemyRepository.getEnemyById(targetId);
-    final enemyData = enemyDataFor?.call(enemy);
+    final enemyData = await liveDefenses(enemy.id, enemyDataFor?.call(enemy));
     final damageType = effectType!.damageType!;
     // Hearthfire: the caster's banked Fire motes make Burn tick harder.
     final bonus = await hooks.enemyDotBonus(this, effectType);
@@ -1884,6 +1904,7 @@ class StatusEffectService {
           isPlayer: false),
       zoneTier: zoneTier,
       targetFrozen: await isFrozen(targetId),
+      frozenTaken: frozenTaken,
       armorPenetration: penetration,
       resistPenetration: penetration,
     );

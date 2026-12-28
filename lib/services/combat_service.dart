@@ -241,6 +241,7 @@ class CombatService {
     scheduledTimerRepository = ScheduledTimerRepository(db: db);
     statusEffectService =
         StatusEffectService(db: db, enemyDataFor: enemyDataFor);
+    statusEffectService.zoneModifierId = questZone?.modifier?.id;
   }
 
   // The single orchestration point for a skill cast (see the vault's Skill
@@ -543,9 +544,11 @@ class CombatService {
     double armorPiercing = 0,
     double resistWeakness = 0,
     double armorSunder = 0,
+    double frozenTaken = DamageFormula.freezeDamageTakenMultiplier,
   }) {
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     return DamageFormula.outgoingHit(
+      frozenTaken: frozenTaken,
       attackPower: playerCombatStats.attackPowerWith(damageType,
           targetIsEliteOrBoss: enemyData?.role.isEliteOrBoss ?? false,
           extraLines: extraDamageLines),
@@ -615,8 +618,10 @@ class CombatService {
     double redirectBonus = 0,
     int zoneTier = 1,
     double share = 1,
+    double frozenTaken = DamageFormula.freezeDamageTakenMultiplier,
   }) =>
       DamageFormula.landHit(
+        frozenTaken: frozenTaken,
         attack.damage *
             share *
             DamageFormula.damageBonusMultiplier([redirectBonus]),
@@ -810,8 +815,11 @@ class CombatService {
     final damageType = playerCombatStats.damageTypeFor(damageData.damageType);
     final blazing = await _blazingSpiritLine(enemy, damageType,
         playerCombatStats.statModifierStats.burningEnemyFireDamage);
+    // Deep Cold cancels Freeze's penalty on Ice hits; under Heat a Freeze
+    // is a bonus, so Deep Cold does nothing there.
+    final heat = statusEffectService.frozenTaken > 1;
     final frozen = await statusEffectService.isFrozen(enemyId) &&
-        !(_deepColdOn && damageType == DamageType.ice);
+        (heat || !(_deepColdOn && damageType == DamageType.ice));
     final liveData =
         await statusEffectService.withLiveArmor(enemyId, enemyDataFor(enemy));
     final damageReduction = await _casterDamageReduction(enemyId);
@@ -828,6 +836,7 @@ class CombatService {
       zoneTier: zoneTier,
       isCrit: crit,
       targetFrozen: frozen,
+      frozenTaken: statusEffectService.frozenTaken,
       damageReduction: damageReduction,
       extraDamageLines: hitLines,
       armorPiercing: armorPiercing,
@@ -846,7 +855,8 @@ class CombatService {
           isCrit: crit,
           damageReduction: damageReduction,
           extraDamageLines: hitLines);
-      await onCastHit(statusEffectService, enemy, liveData, raw);
+      await onCastHit(statusEffectService, enemy, liveData,
+          CastHitSize(raw: raw, landed: damage, damageType: damageType));
     }
     var result = await _landOnEnemy(damage, enemy, playerCombatStats,
         source: DamageSource.cast,
@@ -1197,7 +1207,8 @@ class CombatService {
     int? eventDetail,
   }) async {
     final enemy = await enemyRepository.getEnemyById(enemyId);
-    final enemyData = enemyDataFor(enemy);
+    final enemyData =
+        await statusEffectService.liveDefenses(enemyId, enemyDataFor(enemy));
     final damage = DamageFormula.landHit(
       raw,
       damageType,
@@ -1213,6 +1224,7 @@ class CombatService {
           isPlayer: false),
       zoneTier: zoneTier,
       targetFrozen: await statusEffectService.isFrozen(enemyId),
+      frozenTaken: statusEffectService.frozenTaken,
       armorPenetration: playerCombatStats.penetration,
       resistPenetration: playerCombatStats.penetration,
     );
@@ -1269,6 +1281,7 @@ class CombatService {
       armorSunder: await statusEffectService.weaknessAmount(
           targetId, DamageType.physical),
       targetFrozen: await statusEffectService.isFrozen(targetId),
+      frozenTaken: statusEffectService.frozenTaken,
       redirectBonus:
           playerCombatStats.statModifierStats.redirectDamageMultiplier,
       zoneTier: zoneTier,
