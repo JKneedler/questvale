@@ -328,7 +328,13 @@ class Equipment {
     return 'Equipment(id: $id, characterId: $characterId, rarity: $rarity, type: $type, tier: $tier, attackPower: $attackPower, damageType: $damageType, armorValue: $armorValue)';
   }
 
-  String iconPath(CharacterClass characterClass) {
+  // The item's art: one image per type, class and tier. Art for most
+  // tiers above I isn't drawn yet (QUES-15), so the UI falls back to
+  // Tier I's ([QvEquipmentArt]).
+  String iconPath(CharacterClass characterClass) =>
+      iconPathAt(characterClass, tier);
+
+  String iconPathAt(CharacterClass characterClass, int tier) {
     final classItemName = type.className(characterClass).toLowerCase();
     final itemName =
         classItemName == '' ? type.name.toLowerCase() : classItemName;
@@ -337,10 +343,22 @@ class Equipment {
   }
 
   // "Oak Staff", "Quartz Focus", "Bronze Greatsword", "Tanned Cloak".
-  String itemName(EquipmentType equipmentType, CharacterClass classType) {
+  String itemName(EquipmentType equipmentType, CharacterClass classType) =>
+      itemNameAt(equipmentType, classType, tier);
+
+  // The item's name at another [tier] ("Willow Staff" for an Oak Staff
+  // raised to Tier II).
+  String itemNameAt(
+      EquipmentType equipmentType, CharacterClass classType, int tier) {
     final material =
         GearNameTrack.forItem(equipmentType, classType).nameAt(tier);
     return '$material ${_baseName(equipmentType, classType)}';
+  }
+
+  // "I" … "VI", as tiers are written to the player.
+  static String tierNumeral(int tier) {
+    const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+    return numerals[(tier - 1).clamp(0, numerals.length - 1)];
   }
 
   // The item's kind as shown to the player ("Staff", "Focus", "Robe").

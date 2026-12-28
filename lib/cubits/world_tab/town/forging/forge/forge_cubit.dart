@@ -35,31 +35,52 @@ class ForgeCubit extends Cubit<ForgeState> {
     }
   }
 
-  ForgeCost? _costOf(Equipment equipment) =>
-      ForgeService.raiseRarityCost(equipment,
-          zones: gameData.questZones, materials: gameData.materials);
+  /// Switches between Raise Rarity and Raise Tier for the selected item.
+  Future<void> selectAction(ForgeAction action) async {
+    if (action == state.action) return;
+    if (!isClosed) {
+      emit(state.copyWith(action: action, cost: () => null, materialHeld: 0));
+    }
+    final equipment = state.selectedEquipment;
+    if (equipment != null) await _loadCost(equipment);
+  }
 
-  // Raise Rarity's price for [equipment] and how much of its material the
-  // character holds.
+  ForgeCost? _costOf(Equipment equipment, ForgeAction action) {
+    switch (action) {
+      case ForgeAction.rarity:
+        return ForgeService.raiseRarityCost(equipment,
+            zones: gameData.questZones, materials: gameData.materials);
+      case ForgeAction.tier:
+        return ForgeService.raiseTierCost(equipment,
+            zones: gameData.questZones, materials: gameData.materials);
+    }
+  }
+
+  // The chosen action's price for [equipment] and how much of its
+  // material the character holds.
   Future<void> _loadCost(Equipment equipment) async {
-    final cost = _costOf(equipment);
+    final action = state.action;
+    final cost = _costOf(equipment, action);
     final material = cost?.material;
     final held = material == null
         ? 0
         : await MaterialRepository(db: db)
             .getQuantity(characterId, material.id);
-    if (!isClosed && state.selectedEquipment?.id == equipment.id) {
+    if (!isClosed &&
+        state.selectedEquipment?.id == equipment.id &&
+        state.action == action) {
       emit(state.copyWith(cost: () => cost, materialHeld: held));
     }
   }
 
-  /// Raise Rarity on the selected item, if the character can pay both the
-  /// gold and the materials. Materials are taken first with a checked
+  /// The chosen action on the selected item, if the character can pay both
+  /// the gold and the materials. Materials are taken first with a checked
   /// update, so a short stack never forges.
   Future<void> upgradeEquipment() async {
     final equipment = state.selectedEquipment;
     if (equipment == null) return;
-    final cost = _costOf(equipment);
+    final action = state.action;
+    final cost = _costOf(equipment, action);
     final material = cost?.material;
     if (cost == null || material == null) return;
 
@@ -69,8 +90,16 @@ class ForgeCubit extends Cubit<ForgeState> {
     final paid = await MaterialRepository(db: db)
         .spendMaterial(characterId, material.id, cost.materialCount);
     if (!paid) return;
-    await EquipmentService(db: db)
-        .upgradeEquipment(equipment, character.characterClass);
+    final equipmentService = EquipmentService(db: db);
+    switch (action) {
+      case ForgeAction.rarity:
+        await equipmentService.upgradeEquipment(
+            equipment, character.characterClass);
+        break;
+      case ForgeAction.tier:
+        await equipmentService.raiseTier(equipment);
+        break;
+    }
     await characterRepository
         .updateCharacter(character.copyWith(gold: character.gold - cost.gold));
 

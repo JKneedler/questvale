@@ -188,11 +188,25 @@ enum StatModifierType {
   }
 
   // A modifier's value on an item of [tier]: every modifier is valued at
-  // its item's tier (vault: Tiers, "The item's tier is the only tier").
-  // Still the old linear `tier × k`; the vault's two curves come with
-  // tier upgrades (C2).
-  double equipmentTierValue(int tier) =>
-      isElementalResist ? elementalResistTierValue(tier) : tier * _perTier;
+  // its item's tier (vault: Tiers, "The item's tier is the only tier"),
+  // on one of the vault's two curves ("Tier-Based Value Formulas"), from
+  // its Tier I value k:
+  //  - flat lines (+Attack, +Armor) on the base-stat curve k × 1.5^(T − 1),
+  //    rounded to a whole number like the base stats they add to;
+  //  - percentage lines on the percentage curve k × (1 + (T − 1) × 0.5).
+  // Both give k at Tier I, so Tier I items keep their numbers.
+  double equipmentTierValue(int tier) {
+    if (isElementalResist) return elementalResistTierValue(tier);
+    final t = max(1, tier);
+    if (!isPercentage()) {
+      return (_perTier * pow(1.5, t - 1)).roundToDouble();
+    }
+    return percentageTierValue(_perTier, t);
+  }
+
+  // The vault's percentage curve: Base × (1 + (T − 1) × 0.5).
+  static double percentageTierValue(double base, int tier) =>
+      base * (1 + (tier - 1) * 0.5);
 
   double get _perTier {
     switch (this) {
@@ -292,7 +306,7 @@ enum StatModifierType {
   // Helmet's Elemental Resist: 10% at Tier I (user decision 2026-12-24),
   // on the vault's percentage curve Base × (1 + (T − 1) × 0.5).
   static double elementalResistTierValue(int tier) =>
-      0.10 * (1 + (tier - 1) * 0.5);
+      percentageTierValue(0.10, tier);
 
   bool get isElementalResist =>
       this == StatModifierType.fireResist ||

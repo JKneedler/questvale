@@ -73,6 +73,47 @@ class EquipmentService {
     await equipmentRepository.updateEquipment(upgradedEquipment);
   }
 
+  /// Raise Tier on [equipment] (vault: Equipment/Forge, "Raise Tier"):
+  /// one tier up, keeping rarity, modifiers and sockets. Modifier values
+  /// follow the item's tier, so they rescale by themselves; the name and
+  /// art come from the tier too.
+  Future<Equipment> raiseTier(Equipment equipment) async {
+    final raised = raisedTier(equipment);
+    await equipmentRepository.updateEquipment(raised);
+    return raised;
+  }
+
+  /// [equipment] one tier up, with base Attack and Armor moved to the new
+  /// tier's range at the same position in it (a high roll stays high).
+  /// Pure, so it's unit testable.
+  static Equipment raisedTier(Equipment equipment) {
+    final from = equipment.tier;
+    final to = from + 1;
+    final factor = equipment.type.attackFactor;
+    return equipment.copyWith(
+      tier: to,
+      attackPower: equipment.attackPower > 0
+          ? rescaleBaseStat(
+              equipment.attackPower,
+              baseStatRange(from, factor: factor),
+              baseStatRange(to, factor: factor))
+          : 0,
+      armorValue: equipment.armorValue > 0
+          ? rescaleBaseStat(
+              equipment.armorValue, baseStatRange(from), baseStatRange(to))
+          : 0,
+    );
+  }
+
+  /// [value]'s position in [from], carried to the same position in [to].
+  /// Not clamped: an older item outside its tier's range stays as far
+  /// outside it, so nothing it had is lost. Never below 1.
+  static int rescaleBaseStat(int value, BaseStatRange from, BaseStatRange to) {
+    final width = from.max - from.min;
+    final position = width == 0 ? 0.5 : (value - from.min) / width;
+    return max(1, (to.min + position * (to.max - to.min)).round());
+  }
+
   // The base Attack/Armor range at a tier (vault: Tiers, "Tier-Based Value
   // Formulas"): 4–8 at Tier I on the base-stat curve, ×1.5 per tier, which
   // gives the staff and robe tables' 6–12, 9–18, 14–27, 20–41 and 30–61.

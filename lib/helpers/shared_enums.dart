@@ -106,6 +106,23 @@ enum Rarity {
     return quests == null ? null : quests * 2;
   }
 
+  // Raise Tier's rarity multiplier (vault: Equipment/Forge, "Raise Tier"):
+  // the rarer the item, the more carrying it up a tier costs.
+  double get raiseTierMultiplier {
+    switch (this) {
+      case Rarity.common:
+        return 1;
+      case Rarity.uncommon:
+        return 1.5;
+      case Rarity.rare:
+        return 2;
+      case Rarity.epic:
+        return 3;
+      case Rarity.legendary:
+        return 4;
+    }
+  }
+
   // The rarity's Main/Light/Dark tones (the vault's Color Palette "Rarity
   // Level Colors" table).
   QvPixelColors get pixelColors {

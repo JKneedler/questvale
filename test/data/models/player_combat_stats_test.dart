@@ -24,7 +24,7 @@ Equipment _weapon({
 }
 
 Equipment _attackPowerGear({double tierValue = 4}) {
-  // attackPower's equipmentTierValue is flat (tier * 4), so tier 1 gives a
+  // attackPower's equipmentTierValue is flat (4 × 1.5^(tier − 1)), so tier 1 gives a
   // clean +4 baseAttackPower to build the expected numbers off of below.
   return Equipment(
     id: 'weapon-1',
@@ -164,9 +164,9 @@ void main() {
           playerLevel: 10,
           characterClass: CharacterClass.mage,
           equipments: [equipment]);
-      // (baseMaxHealth(mage)=60 + 3*(10-1)) × (1 + Max HP % tier-2 (8%))
-      // = 93.96 → 94.
-      expect(stats.maxHealth, 94);
+      // (baseMaxHealth(mage)=60 + 3*(10-1)) × (1 + Max HP % at Tier II on
+      // the percentage curve (4% × 1.5 = 6%)) = 92.22 → 92.
+      expect(stats.maxHealth, 92);
     });
 
     test('differs by class at the same level with no gear', () {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:questvale/widgets/qv_equipment_art.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/equipment.dart';
@@ -72,12 +73,9 @@ class QvEquipmentItem extends StatelessWidget {
                 colors: theme.surfaceContainerColors,
                 compact: true,
                 padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
-                child: Image.asset(
-                  e.iconPath(cls),
-                  width: double.infinity,
-                  height: double.infinity,
-                  filterQuality: FilterQuality.none,
-                  fit: BoxFit.contain,
+                child: QvEquipmentArt(
+                  path: e.iconPath(cls),
+                  fallbackPath: e.iconPathAt(cls, 1),
                 ),
               ),
             ),
