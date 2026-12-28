@@ -687,9 +687,19 @@ class CombatService {
   // itself owns a StatusEffectService (see the constructor above), so
   // StatusEffectService holding a CombatService back would be a circular
   // instantiation. Unit testable on its own (see combat_service_test.dart).
-  static DamageResolution resolveDamageAgainstEnemy(int damage, Enemy enemy) {
+  // [floor]: health it can't be taken below (the Hollow Lich's Deathless);
+  // damage past it is lost.
+  static DamageResolution resolveDamageAgainstEnemy(int damage, Enemy enemy,
+      {int floor = 0}) {
     int damageDone = 0;
     bool didKill = false;
+    if (floor > 0) {
+      final done = max(0, min(damage, enemy.currentHealth - floor));
+      return DamageResolution(
+        updatedEnemy: enemy.copyWith(currentHealth: enemy.currentHealth - done),
+        result: DamageResult(damageDone: done, didKill: false),
+      );
+    }
     if (enemy.currentHealth < damage) {
       damageDone = enemy.currentHealth;
       didKill = true;
@@ -998,7 +1008,9 @@ class CombatService {
     final maxHealth = enemyDataFor(enemy)?.health ?? 0;
     if (enemy.currentHealth <= 0 ||
         maxHealth <= 0 ||
-        enemy.currentHealth >= maxHealth * share) {
+        enemy.currentHealth >= maxHealth * share ||
+        // Deathless: an execute can't take it through its floor.
+        await statusEffectService.healthFloor(enemy, enemyDataFor(enemy)) > 0) {
       return result;
     }
     final rest = enemy.currentHealth;
@@ -1386,8 +1398,10 @@ class CombatService {
           targetId, DamageType.physical),
       targetFrozen: await statusEffectService.isFrozen(targetId),
       frozenTaken: statusEffectService.frozenTaken,
+      // Gear's Redirect Damage %, plus Mindless dead's +50% (Tomb).
       redirectBonus:
-          playerCombatStats.statModifierStats.redirectDamageMultiplier,
+          playerCombatStats.statModifierStats.redirectDamageMultiplier +
+              ZoneModifiers.redirectBonus(statusEffectService.zoneModifierId),
       zoneTier: zoneTier,
       share: share,
     );
@@ -1434,7 +1448,9 @@ class CombatService {
     }
     final afterShield = await statusEffectService.absorbDamage(
         enemy.id, await statusEffectService.takenBy(enemy.id, damage));
-    final resolved = resolveDamageAgainstEnemy(afterShield, enemy);
+    final resolved = resolveDamageAgainstEnemy(afterShield, enemy,
+        floor:
+            await statusEffectService.healthFloor(enemy, enemyDataFor(enemy)));
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
     CombatEvents.damage(
         cause: cause ??

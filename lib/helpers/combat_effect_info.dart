@@ -27,6 +27,8 @@ const mudColor = Color(0xff8A6A44);
 const windColor = Color(0xffA9BCCB);
 // Resonance's crystal hum.
 const crystalColor = Color(0xffB48CFF);
+// Tomb of Whispers' grave-light: Risen and Deathless.
+const graveColor = Color(0xff8E7CC3);
 
 // What [type] does, in a line or two.
 String statusDescription(StatusEffectType type) => _statusDescriptions[type]!;
@@ -61,6 +63,8 @@ const _statusDescriptions = {
       'Poison damage every 30 min for each stack, and each stack makes its attacks 2% weaker. Up to 10 stacks (15 with Pandemic).',
   StatusEffectType.weaknessPoison:
       'Lowers Poison resist by the amount shown, so Poison hits and ticks do more.',
+  StatusEffectType.weaknessIce:
+      'Lowers Ice resist by the amount shown, so Ice hits do more.',
   StatusEffectType.weaknessPhysical:
       'Sunder: lowers Armor by the % shown, so Physical hits do more.',
   StatusEffectType.exposed:
@@ -195,6 +199,13 @@ const _markerDescriptions = {
   CombatMarkerType.rimefrost:
       'Each Rimefrost makes your skill cooldowns 10% slower, on top of any Slow (never below a quarter speed). Fire hits or any hit of 10% of its health on the wyrm melt one.',
   CombatMarkerType.rimeShell: 'It has had its Rime Shell.',
+  CombatMarkerType.returned: 'It has come back from death this fight.',
+  CombatMarkerType.risen:
+      'It came back from death. It won\'t again this fight, and it pays nothing the second time.',
+  CombatMarkerType.grave: 'When it fell.',
+  CombatMarkerType.raises: 'How many it has raised this fight.',
+  CombatMarkerType.deathless:
+      'While a thrall stands, it can\'t drop below its next break; damage past it is lost.',
   CombatMarkerType.temper:
       'Each Temper makes its hits 25% harder. An Ice hit or any hit of 20 or more vents 1; a Freeze vents all. Meltdown spends it.',
   CombatMarkerType.blessing:
@@ -311,7 +322,13 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.mirrored:
     case CombatMarkerType.snowstorm:
     case CombatMarkerType.rimeShell:
+    case CombatMarkerType.returned:
+    case CombatMarkerType.grave:
+    case CombatMarkerType.raises:
       return null;
+    case CombatMarkerType.risen:
+    case CombatMarkerType.deathless:
+      return graveColor;
     case CombatMarkerType.veil:
       return windColor;
     case CombatMarkerType.rimefrost:

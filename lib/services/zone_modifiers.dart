@@ -476,6 +476,29 @@ class ZoneModifiers {
         now: at);
     return true;
   }
+
+  // Tomb of Whispers' Mindless dead (B11): every normal enemy (an Elite
+  // too, as an Elite) that dies rises once, at 25% of its max health,
+  // with a fresh timer and nothing on it: the rise pass in
+  // EnemyAttackSchedulingService.resolveFightRules. It pays only the
+  // first time (a fight pays per enemy, once). Redirected enemy attacks
+  // deal +50%. Rises count in the zone's fight health (×1.25), which sizes
+  // its boss rooms; rewards are paid on first lives only
+  // (ZoneRewardBudget).
+  static const mindlessDead = 'mindless-dead';
+  static const riseShare = 0.25;
+  static const mindlessRedirect = 0.5;
+
+  static bool raisesTheDead(String? zoneModifierId) =>
+      zoneModifierId == mindlessDead;
+
+  // A normal fight's health, rises included, over its paid health.
+  static double fightHealthMultiplier(String? zoneModifierId) =>
+      zoneModifierId == mindlessDead ? 1 + riseShare : 1;
+
+  // The zone's bonus to redirected enemy attacks (a +% added to gear's).
+  static double redirectBonus(String? zoneModifierId) =>
+      zoneModifierId == mindlessDead ? mindlessRedirect : 0;
 }
 
 // The tide at a moment: which turn it is (even = high), when it came in,

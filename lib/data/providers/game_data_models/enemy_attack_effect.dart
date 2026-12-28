@@ -41,7 +41,14 @@ enum EnemyAttackEffectKind {
   rimefrost,
   // Every skill on cooldown gets `hours` more cooldown left (Avalanche),
   // with the hit.
-  bury;
+  bury,
+  // Brings up to `count` fallen enemies back at `strength` of their max
+  // health (Tomb of Whispers; EnemyAttackSchedulingService.raise). With
+  // `enemy`, only that zone enemy (its own guards), at most `limit` a
+  // fight, outside the one-return rule; without, the most recently fallen
+  // that haven't returned yet. If none rises, it Shields itself `amount`
+  // for `hours` instead.
+  raise;
 
   bool get onPlayer =>
       this == burn ||
@@ -226,6 +233,17 @@ class EnemyAttackEffect {
         return 'Puts $stacks Rimefrost on you';
       case EnemyAttackEffectKind.bury:
         return 'Every skill on cooldown gets $h more';
+      case EnemyAttackEffectKind.raise:
+        final share = strength >= 1
+            ? 'full health'
+            : '${(strength * 100).round()}% health';
+        final who = enemy != null
+            ? (count == 1 ? 'a fallen guard' : 'its fallen guards')
+            : (count == 1 ? 'the last enemy to fall' : 'every fallen enemy');
+        final most = limit > 0 ? ' (at most $limit a fight)' : '';
+        final otherwise =
+            amount > 0 ? '; if none, Shields itself for $amount' : '';
+        return 'Raises $who at $share$most$otherwise$chancePart';
     }
   }
 
