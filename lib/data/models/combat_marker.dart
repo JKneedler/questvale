@@ -109,7 +109,14 @@ enum CombatMarkerType {
   // (appended by C8): enemy DoTs are a total over a duration, with no
   // minimum-1 tick (vault: Combat Formulas, "Enemy DoT riders").
   // Bookkeeping, never shown.
-  dotCarry;
+  dotCarry,
+  // A boss's breaks already fired this fight (appended by C8): stacks =
+  // how many of its EnemyData.breaks, highest first. Bookkeeping.
+  breaksFired,
+  // The move an enemy's next armed attack will be (appended by C8), by
+  // name in refId: set by a trait or a break for an attack not armed yet.
+  // Bookkeeping.
+  nextMove;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -157,6 +164,7 @@ enum CombatMarkerType {
       case CombatMarkerType.deadline:
       case CombatMarkerType.blessing:
       case CombatMarkerType.enraged:
+      case CombatMarkerType.breaksFired:
         return 100;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
@@ -197,6 +205,8 @@ enum CombatMarkerType {
         CombatMarkerType.plagued: 'Plagued',
         CombatMarkerType.blessing: 'Blessed',
         CombatMarkerType.dotCarry: 'Carried damage',
+        CombatMarkerType.breaksFired: 'Broken',
+        CombatMarkerType.nextMove: 'Next move',
       }[this]!;
 }
 

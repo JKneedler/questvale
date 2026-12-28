@@ -222,6 +222,8 @@ bool _markerShown(int? index) {
     CombatMarkerType.plagued,
     CombatMarkerType.moveHistory,
     CombatMarkerType.dotCarry,
+    CombatMarkerType.breaksFired,
+    CombatMarkerType.nextMove,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

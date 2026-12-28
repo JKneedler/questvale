@@ -239,6 +239,7 @@ void main() {
       await QuestvaleDB.migrateEliteEnemies(db);
       // Later migrations, so the repository's rows fit.
       await QuestvaleDB.migrateSummonedEnemies(db);
+      await QuestvaleDB.migrateEnemyReturnCount(db);
       final repository = EnemyRepository(db: db);
       await repository.insertEnemy(const Enemy(
           id: 'new',

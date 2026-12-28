@@ -2,6 +2,26 @@ import 'package:collection/collection.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 
+// A zone's environmental modifier (vault: Zone Design, "Environmental
+// modifiers"; B11): a trade, a threat plus an exploit, on every room of the
+// zone's quests. Shown as a chip on the Quest Board and in combat. Its rule
+// is code keyed by [id] (ZoneModifiers); the text is for the player.
+class ZoneModifier {
+  final String id;
+  final String name;
+  // The one-sentence rule.
+  final String description;
+
+  const ZoneModifier(
+      {required this.id, required this.name, required this.description});
+
+  factory ZoneModifier.fromJson(Map<String, dynamic> json) => ZoneModifier(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        description: (json['description'] as String?) ?? '',
+      );
+}
+
 class QuestZone {
   final String id;
   final String name;
@@ -40,6 +60,8 @@ class QuestZone {
   // A developer zone that borrows another zone's enemies (by id), ahead
   // of its own; GameData.load fills them in.
   final String? enemiesFrom;
+  // At most one per zone; none in Fieldlands.
+  final ZoneModifier? modifier;
 
   QuestZone({
     required this.id,
@@ -61,26 +83,47 @@ class QuestZone {
     this.isDev = false,
     this.scriptedRooms = const [],
     this.enemiesFrom,
+    this.modifier,
   });
 
   // The enemies a normal fight picks from: everything but the zone's
   // mini-boss and final boss, which only appear in their own rooms
   // (vault: Quests/Overview, "Boss rooms").
+  // Companions and retired placeholders never come into a normal fight.
   List<EnemyData> get normalEnemies => [
         for (final e in enemies)
-          if (e.role != EnemyRole.miniBoss && e.role != EnemyRole.boss) e,
+          if (e.role == EnemyRole.normal && !e.retired) e,
+      ];
+
+  // What the Quest Board lists: everything but the retired placeholders.
+  List<EnemyData> get shownEnemies => [
+        for (final e in enemies)
+          if (!e.retired) e,
+      ];
+
+  // [boss]'s companions' data, in its order (unknown ids are skipped).
+  List<EnemyData> companionsOf(EnemyData boss) => [
+        for (final id in boss.companions)
+          ...enemies.where((e) => e.id == id).take(1),
       ];
 
   // [enemy]'s data as it fights: its zone entry, scaled up if it spawned as
   // an Elite. Every lookup of a live enemy's data goes through here so
   // health, hits, timers and rewards all see the same numbers.
+  // A returning mini-boss gets its return specials.
   EnemyData? dataFor(Enemy enemy) {
     final data = enemies.firstWhereOrNull((d) => d.id == enemy.enemyDataId);
-    if (data == null || !enemy.isElite) return data;
+    if (data == null) return null;
+    if (enemy.returnCount > 0 && data.returns.isNotEmpty) {
+      return _returnData.putIfAbsent('${data.id}#${enemy.returnCount}',
+          () => data.withReturns(enemy.returnCount));
+    }
+    if (!enemy.isElite) return data;
     return _eliteData.putIfAbsent(data.id, data.asElite);
   }
 
   final Map<String, EnemyData> _eliteData = {};
+  final Map<String, EnemyData> _returnData = {};
 
   // The zone's mini-boss and final boss: entries in its enemy list tagged
   // "role": "miniBoss" / "boss" (one of each; null until the zone has one).
@@ -137,6 +180,7 @@ class QuestZone {
       isDev: isDev ?? this.isDev,
       scriptedRooms: scriptedRooms ?? this.scriptedRooms,
       enemiesFrom: enemiesFrom,
+      modifier: modifier,
     );
   }
 }

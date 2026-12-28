@@ -12,9 +12,11 @@ import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_break.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
+import 'package:questvale/services/boss_traits.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -384,13 +386,28 @@ class EnemyAttackSchedulingService {
     DateTime? from,
     Random? random,
     Duration? lands,
+    String? move,
   }) async {
-    final move = selectMove(enemyData.attacks, random ?? Random(),
-        recent: await recentMoves(enemy.id));
+    // A forced move ([move], or one a break or trait queued in the
+    // nextMove marker) wins over the pick.
+    final queued = move ??
+        (await combatService.statusEffectService
+                .getMarker(enemy.id, CombatMarkerType.nextMove))
+            ?.refId;
+    if (move == null && queued != null) {
+      await combatService.statusEffectService
+          .clearMarker(enemy.id, CombatMarkerType.nextMove);
+    }
+    final forced = queued == null
+        ? null
+        : enemyData.attacks.firstWhereOrNull((a) => a.name == queued);
+    final chosen = forced ??
+        selectMove(enemyData.attacks, random ?? Random(),
+            recent: await recentMoves(enemy.id));
     final timer = buildInitialTimer(
       enemy: enemy,
       encounterId: encounter.id,
-      move: move,
+      move: chosen,
       now: from ?? Clock.now(),
       id: Uuid().v4(),
       lands: lands,
@@ -816,6 +833,140 @@ class EnemyAttackSchedulingService {
       } else {
         await NotificationService().cancelEnemyAttackWarning(timer.id);
       }
+    }
+  }
+
+  // Makes [enemyId]'s next attack [moveName], keeping its timing if one is
+  // armed; otherwise its next armed attack will be (the nextMove marker).
+  // A move it doesn't have is ignored.
+  Future<void> queueMove(
+      String enemyId, EnemyData enemyData, String moveName) async {
+    if (enemyData.attacks.every((a) => a.name != moveName)) return;
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        enemyId, ScheduledTimerKind.enemyMove);
+    if (timer != null) {
+      await scheduledTimerRepository
+          .updateTimer(timer.copyWith(payload: moveName));
+    } else {
+      await combatService.statusEffectService
+          .setMarker(enemyId, CombatMarkerType.nextMove, refId: moveName);
+    }
+  }
+
+  // The fight's standing rules after anything changed enemy health (a
+  // cast, a tick, a reflection, an attack): call once a pass, after the
+  // reconciles.
+  // - **Breaks** (B11): a boss whose health has crossed one of its break
+  //   shares fires that break at once, outside its timer; several crossed
+  //   at once fire highest first. A boss killed outright fires none.
+  // - **A final boss's death wins the fight** (B11): companions and
+  //   summons still standing leave with it, paying nothing.
+  // Returns whether any enemy changed.
+  Future<bool> resolveFightRules({
+    required Encounter encounter,
+    required String characterId,
+    required PlayerCombatStats playerCombatStats,
+    required EnemyData? Function(Enemy enemy) enemyDataFor,
+    Random? random,
+    DateTime? now,
+  }) async {
+    final at = now ?? Clock.now();
+    final rolls = random ?? Random();
+    final statuses = combatService.statusEffectService;
+    final repository = combatService.enemyRepository;
+    var changed = false;
+    var enemies = await repository.getEnemiesByEncounterId(encounter.id);
+    for (final enemy in enemies) {
+      final data = enemyDataFor(enemy);
+      if (data == null || data.breaks.isEmpty || enemy.currentHealth <= 0) {
+        continue;
+      }
+      var fired =
+          (await statuses.getMarker(enemy.id, CombatMarkerType.breaksFired))
+                  ?.stacks ??
+              0;
+      while (fired < data.breaks.length) {
+        final current = await repository.getEnemyById(enemy.id);
+        final enemyBreak = data.breaks[fired];
+        if (current.currentHealth <= 0 ||
+            current.currentHealth > data.health * enemyBreak.at) {
+          break;
+        }
+        fired++;
+        await statuses.setMarker(enemy.id, CombatMarkerType.breaksFired,
+            stacks: fired);
+        await _fireBreak(enemyBreak, current, data, encounter,
+            characterId: characterId,
+            playerCombatStats: playerCombatStats,
+            enemyDataFor: enemyDataFor,
+            random: rolls,
+            at: at);
+        changed = true;
+      }
+    }
+
+    enemies = await repository.getEnemiesByEncounterId(encounter.id);
+    final bossDown = enemies.any(
+        (e) => e.currentHealth <= 0 && enemyDataFor(e)?.role == EnemyRole.boss);
+    if (bossDown) {
+      for (final enemy in enemies) {
+        if (enemy.currentHealth <= 0) continue;
+        await repository.updateEnemy(enemy.copyWith(currentHealth: 0));
+        final timer = await scheduledTimerRepository.getTimerForOwner(
+            enemy.id, ScheduledTimerKind.enemyMove);
+        if (timer != null) {
+          await NotificationService().cancelEnemyAttackWarning(timer.id);
+        }
+        await scheduledTimerRepository.deleteTimersByOwnerId(enemy.id);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  Future<void> _fireBreak(
+      EnemyBreak enemyBreak, Enemy enemy, EnemyData data, Encounter encounter,
+      {required String characterId,
+      required PlayerCombatStats playerCombatStats,
+      required EnemyData? Function(Enemy enemy) enemyDataFor,
+      required Random random,
+      required DateTime at}) async {
+    CombatEvents.record(CombatEventKind.breakFired,
+        actorId: enemy.id, targetId: characterId);
+    final move = EnemyAttackData(
+        name: enemyBreak.name,
+        damage: 0,
+        damageType: DamageType.physical,
+        cooldown: 0,
+        weight: 0,
+        effects: enemyBreak.effects);
+    await _applySelfEffects(move, enemy, data, encounter, random, at,
+        enemyDataFor: enemyDataFor);
+    // A break isn't an attack: its statuses on the player need no hit.
+    await applyPlayerEffects(
+        attack: move,
+        characterId: characterId,
+        encounter: encounter,
+        playerCombatStats: playerCombatStats,
+        random: random,
+        now: at);
+    if (enemyBreak.nextMove != null) {
+      await queueMove(enemy.id, data, enemyBreak.nextMove!);
+    }
+    final hook = BossTraits.breakHooks[enemyBreak.hook];
+    if (hook != null) {
+      await hook(
+          BossTraitContext(
+              engine: this,
+              enemy: enemy,
+              enemyData: data,
+              encounter: encounter,
+              enemies: await combatService.enemyRepository
+                  .getEnemiesByEncounterId(encounter.id),
+              enemyDataFor: enemyDataFor,
+              random: random,
+              at: at),
+          enemyBreak);
     }
   }
 

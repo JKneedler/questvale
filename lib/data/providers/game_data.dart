@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:questvale/data/providers/game_data_models/balance_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_break.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
 import 'package:questvale/data/providers/game_data_models/material_data.dart';
@@ -118,6 +119,9 @@ class GameData {
           room as String,
       ],
       enemiesFrom: json['enemiesFrom'] as String?,
+      modifier: json['modifier'] == null
+          ? null
+          : ZoneModifier.fromJson(json['modifier'] as Map<String, dynamic>),
     );
     // The completion bonus pays the zone's own tier's upgrade material.
     final maxCount = (json['completionMaxUpgradeMaterials'] as int?) ?? 0;
@@ -132,6 +136,10 @@ class GameData {
   }
 
   EnemyData enemyFromJson(Map<String, dynamic> json) {
+    final returns = [
+      for (final r in (json['returns'] as List<dynamic>?) ?? const [])
+        r as Map<String, dynamic>,
+    ];
     return EnemyData(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -158,6 +166,25 @@ class GameData {
       drops: (json['drops'] as List<dynamic>)
           .map((drop) => enemyDropFromJson(drop))
           .toList(),
+      companions: [
+        for (final id in (json['companions'] as List<dynamic>?) ?? const [])
+          id as String,
+      ],
+      breaks: [
+        for (final b in (json['breaks'] as List<dynamic>?) ?? const [])
+          EnemyBreak.fromJson(b as Map<String, dynamic>),
+      ]..sort((a, b) => b.at.compareTo(a.at)),
+      returns: [
+        for (final attack in returns) enemyAttackFromJson(attack),
+      ],
+      returnOpeners: {
+        for (var i = 0; i < returns.length; i++)
+          if ((returns[i]['opens'] as bool?) ?? false) i,
+      },
+      retired: (json['retired'] as bool?) ?? false,
+      traitName: (json['trait'] as Map<String, dynamic>?)?['name'] as String?,
+      traitDescription:
+          (json['trait'] as Map<String, dynamic>?)?['description'] as String?,
     );
   }
 

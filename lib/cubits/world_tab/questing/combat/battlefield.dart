@@ -18,6 +18,7 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_break.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/constants.dart';
@@ -26,6 +27,7 @@ import 'package:questvale/combat_events/combat_log.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_log_sheet.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/away_recap_sheet.dart';
+import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/widgets/qv_shield_bar.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/player_effects.dart';
 import 'package:questvale/helpers/data_formatters.dart';
@@ -317,6 +319,19 @@ class _BattlefieldState extends State<Battlefield> {
                 ),
               ),
             ),
+          // The zone's modifier, on every room (B11): tap for its rule.
+          if (zone.modifier != null &&
+              combatState.status != CombatStatus.complete)
+            Positioned(
+              bottom: 8,
+              left: 12,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () =>
+                    showMessageToast(context, zone.modifier!.description),
+                child: QvInfoChip(raised: true, label: zone.modifier!.name),
+              ),
+            ),
           // The combat log, a playtest tool (developer mode; see
           // combat_log.dart).
           if (combatLogVisible(
@@ -592,6 +607,14 @@ class _Nameplate extends StatelessWidget {
                 statuses: _shownStatuses(statuses),
                 markers: _shownMarkers(markers)),
           ],
+          // A boss's next break, shown in advance (B11).
+          if (nextBreak(enemyData, markers) != null) ...[
+            const SizedBox(height: 6),
+            Text(
+                'At ${nextBreak(enemyData, markers)!.atLabel}: '
+                '${nextBreak(enemyData, markers)!.name}',
+                style: QvType.small.copyWith(color: muted, height: 1)),
+          ],
           if (timer != null) ...[
             const SizedBox(height: 6),
             // A boss's Ultimate is telegraphed (vault: Combat Overview).
@@ -638,6 +661,16 @@ class _Nameplate extends StatelessWidget {
       ),
     );
   }
+}
+
+// The break [enemyData] fires next, from its breaksFired marker; null when
+// it has none left.
+EnemyBreak? nextBreak(EnemyData enemyData, List<CombatMarker> markers) {
+  final fired = markers
+          .firstWhereOrNull((m) => m.markerType == CombatMarkerType.breaksFired)
+          ?.stacks ??
+      0;
+  return fired < enemyData.breaks.length ? enemyData.breaks[fired] : null;
 }
 
 // The statuses a swatch row shows: all but a Shield, which is drawn on the

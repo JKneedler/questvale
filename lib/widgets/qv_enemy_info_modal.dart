@@ -186,8 +186,29 @@ class _EnemySheet extends StatelessWidget {
                     showPercent: false),
                 affinity('Resists', resistsWhere((v) => v > 0 && v < 1)),
                 affinity('Weak to', resistsWhere((v) => v < 0)),
+                // A boss's trait and breaks (B11).
+                if (enemyData.traitName != null) ...[
+                  sectionLabel('Trait'),
+                  _NoteWell(
+                      title: enemyData.traitName!,
+                      lines: [enemyData.traitDescription ?? '']),
+                ],
+                if (enemyData.breaks.isNotEmpty) ...[
+                  sectionLabel('Breaks'),
+                  for (final b in enemyData.breaks)
+                    _NoteWell(title: 'At ${b.atLabel}: ${b.name}', lines: [
+                      if (b.description.isNotEmpty) b.description,
+                      if (b.description.isEmpty)
+                        for (final effect in b.effects) effect.summary,
+                    ]),
+                ],
                 sectionLabel('Attacks'),
-                for (final attack in enemyData.attacks)
+                for (final attack in [
+                  ...enemyData.attacks,
+                  // A mini-boss's return specials, shown from the start.
+                  ...enemyData.returns
+                      .where((r) => !enemyData.attacks.contains(r)),
+                ])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: QvPixelBox(
@@ -208,6 +229,11 @@ class _EnemySheet extends StatelessWidget {
                                 ),
                                 // A boss's Ultimate, and what each attack
                                 // does besides its hit (C6).
+                                if (enemyData.returns.contains(attack))
+                                  Text(
+                                      'On return ${enemyData.returns.indexOf(attack) + 1}',
+                                      style: QvType.small
+                                          .copyWith(color: muted, height: 1.1)),
                                 if (attack.isUltimate)
                                   Text('Ultimate',
                                       style: QvType.small.copyWith(
@@ -373,6 +399,44 @@ class QvInfoChip extends StatelessWidget {
           ],
           Text(label, style: QvType.small.copyWith(color: textColor)),
         ],
+      ),
+    );
+  }
+}
+
+// A short titled note in a well: a boss's trait or a break.
+class _NoteWell extends StatelessWidget {
+  final String title;
+  final List<String> lines;
+
+  const _NoteWell({required this.title, required this.lines});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: QvPixelBox(
+        style: QvPixelStyle.standard.withRadius(5),
+        colors: theme.wellColors,
+        kind: QvPixelBoxKind.inset,
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: QvType.body.copyWith(color: colorScheme.onSurface)),
+              for (final line in lines)
+                if (line.isNotEmpty)
+                  Text(line,
+                      style: QvType.small.copyWith(color: muted, height: 1.1)),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -153,6 +153,10 @@ class QuestService {
   static bool isFirstEncounter(Quest quest) =>
       quest.curFloor == 1 && quest.curEncounterNum == 1;
 
+  // How many times this run has met its mini-boss before the room on
+  // [quest]'s current floor: once on each earlier floor.
+  static int miniBossReturnsFor(Quest quest) => max(0, quest.curFloor - 1);
+
   static bool isOnLastEncounterOfFloor(Quest quest) =>
       quest.curEncounterNum >= quest.numEncountersCurFloor;
 
@@ -301,7 +305,8 @@ class QuestService {
         chestRarity: rollChestRarity(),
       );
     }
-    // A boss room holds its boss alone (companions come with C8's bosses).
+    // A boss room holds its boss, and a final boss's companions beside it
+    // from the start (B11).
     final boss = encounterType == EncounterType.finalBoss
         ? questZone.boss
         : encounterType == EncounterType.miniBoss
@@ -327,6 +332,11 @@ class QuestService {
       final isElite = (forceElite && position == 0) ||
           (canRollElite && !eliteTaken && random.nextDouble() < eliteChance);
       if (isElite) eliteTaken = true;
+      // A mini-boss met again in this run comes back with more (vault:
+      // Quests/Overview, "Mini-Boss"): one return per earlier floor.
+      final returnCount = encounterType == EncounterType.miniBoss
+          ? miniBossReturnsFor(quest)
+          : 0;
       enemies.add(Enemy(
         id: Uuid().v4(),
         encounterId: encounterId,
@@ -334,7 +344,22 @@ class QuestService {
         currentHealth: isElite ? data.asElite().health : data.health,
         position: position,
         isElite: isElite,
+        returnCount: returnCount,
       ));
+    }
+    if (encounterType == EncounterType.finalBoss && boss != null) {
+      for (final companion in questZone.companionsOf(boss)) {
+        if (enemies.length >= EnemyAttackSchedulingService.maxEnemiesInFight) {
+          break;
+        }
+        enemies.add(Enemy(
+          id: Uuid().v4(),
+          encounterId: encounterId,
+          enemyDataId: companion.id,
+          currentHealth: companion.health,
+          position: enemies.length,
+        ));
+      }
     }
     return Encounter(
       id: encounterId,
@@ -359,9 +384,12 @@ class QuestService {
       rolled = rewardService.rollChest(encounter.chestRarity ?? Rarity.common);
     } else {
       final enemies = [
-        // A summoned add pays nothing.
+        // A summoned add or a boss's companion pays nothing (the boss
+        // pays the room).
         for (final enemy in encounter.enemies)
-          if (!enemy.isSummoned && questZone.dataFor(enemy) != null)
+          if (!enemy.isSummoned &&
+              questZone.dataFor(enemy) != null &&
+              questZone.dataFor(enemy)!.role != EnemyRole.companion)
             questZone.dataFor(enemy)!,
       ];
       final fight = rewardService.rollFight(enemies);
