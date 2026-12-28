@@ -65,8 +65,9 @@ void main() {
 
     test('a tier with no content scales the last one by ×1.5 per tier', () {
       // Every shipped zone is Tier I, so Tier II and III have no runs.
-      expect(ForgeService.questGold(2, data.questZones), 130); // 85.6 × 1.5
-      expect(ForgeService.questGold(3, data.questZones), 190); // 85.6 × 2.25
+      // Fieldlands' B11 roster pays about 88 gold per 15 AP.
+      expect(ForgeService.questGold(2, data.questZones), 130); // ×1.5
+      expect(ForgeService.questGold(3, data.questZones), 200); // ×2.25
     });
 
     test('Q is gold per 15 AP, so a longer run doesn\'t raise it', () {

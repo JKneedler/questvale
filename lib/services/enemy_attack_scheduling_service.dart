@@ -113,12 +113,15 @@ class EnemyAttackSchedulingService {
     if (totalWeight <= 0) {
       return attacks[random.nextInt(attacks.length)];
     }
+    // A weight-0 move (Old Tusk's Charge) is never picked: only a trait or
+    // break queues it.
+    final weighted = attacks.where((a) => a.weight > 0).toList();
     var roll = random.nextDouble() * totalWeight;
-    for (final attack in attacks) {
+    for (final attack in weighted) {
       roll -= attack.weight;
       if (roll <= 0) return attack;
     }
-    return attacks.last;
+    return weighted.last;
   }
 
   // Builds a fresh, unpersisted timer for `move` starting at `now`, at
@@ -850,6 +853,41 @@ class EnemyAttackSchedulingService {
     } else {
       await combatService.statusEffectService
           .setMarker(enemyId, CombatMarkerType.nextMove, refId: moveName);
+    }
+  }
+
+  // The player's cast just hit [enemyIds] (each counted once): their
+  // castHits markers go up, and traits that read them react (Riled).
+  Future<void> noteCastHits({
+    required Set<String> enemyIds,
+    required Encounter encounter,
+    required EnemyData? Function(Enemy enemy) enemyDataFor,
+    Random? random,
+  }) async {
+    final statuses = combatService.statusEffectService;
+    final enemies = await combatService.enemyRepository
+        .getEnemiesByEncounterId(encounter.id);
+    for (final enemy in enemies) {
+      if (!enemyIds.contains(enemy.id) || enemy.currentHealth <= 0) continue;
+      final data = enemyDataFor(enemy);
+      if (data == null) continue;
+      final hits =
+          (await statuses.getMarker(enemy.id, CombatMarkerType.castHits))
+                  ?.stacks ??
+              0;
+      await statuses.setMarker(enemy.id, CombatMarkerType.castHits,
+          stacks: hits + 1);
+      final hook = BossTraits.castHitHooks[data.traitId];
+      if (hook == null) continue;
+      await hook(BossTraitContext(
+          engine: this,
+          enemy: enemy,
+          enemyData: data,
+          encounter: encounter,
+          enemies: enemies,
+          enemyDataFor: enemyDataFor,
+          random: random ?? Random(),
+          at: Clock.now()));
     }
   }
 

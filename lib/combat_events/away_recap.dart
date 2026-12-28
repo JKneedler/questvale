@@ -224,6 +224,7 @@ bool _markerShown(int? index) {
     CombatMarkerType.dotCarry,
     CombatMarkerType.breaksFired,
     CombatMarkerType.nextMove,
+    CombatMarkerType.castHits,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

@@ -153,55 +153,48 @@ void main() {
       );
     });
 
-    test('the Fieldlands placeholders carry their riders', () {
+    test('the Fieldlands roster carries its riders (B11)', () {
       final fieldlands = data.questZones.first;
       EnemyAttackData attackOf(String enemy, String name) => fieldlands.enemies
           .firstWhere((e) => e.id == enemy)
           .attacks
           .firstWhere((a) => a.name == name);
-      final spit = attackOf('grass-viper', 'Venom Spit').effects.single;
-      expect(spit.kind, EnemyAttackEffectKind.poison);
-      expect(spit.stacks, 2);
-      expect(spit.duration, const Duration(hours: 6));
-      expect(attackOf('bog-slime', 'Slam').effects.single.kind,
+      final bite = attackOf('meadow-adder', 'Bite').effects.single;
+      expect(bite.kind, EnemyAttackEffectKind.poison);
+      expect(bite.chance, 0.5);
+      expect(bite.total, 4);
+      expect(bite.duration, const Duration(hours: 8));
+      expect(attackOf('kestrel', 'Dive').effects.single.kind,
           EnemyAttackEffectKind.slow);
-      final swipe = attackOf('wild-wolf', 'Claw Swipe').effects.single;
-      expect(swipe.kind, EnemyAttackEffectKind.weakness);
-      expect(swipe.damageType, DamageType.physical);
-      expect(attackOf('thornback-boar', 'Bristle').effects.single.kind,
+      expect(attackOf('bramble-badger', 'Maul').effects.single.kind,
           EnemyAttackEffectKind.shield);
-      final bellow = attackOf('thornback-boar', 'Bellow');
-      expect(bellow.gap, 2);
-      expect(bellow.effects.single.kind, EnemyAttackEffectKind.enrage);
     });
 
-    test('the placeholder boss has an Ultimate, a summon and a cleanse', () {
-      final fieldlands = data.questZones.first;
-      final boar = fieldlands.boss!;
-      final stampede = boar.attacks.firstWhere((a) => a.isUltimate);
+    test('Old Tusk: an Ultimate, Riled\'s Charge and a break', () {
+      final tusk = data.questZones.first.boss!;
+      expect(tusk.id, 'old-tusk');
+      expect(tusk.traitId, 'riled');
+      final stampede = tusk.attacks.firstWhere((a) => a.isUltimate);
       expect(stampede.gap, greaterThanOrEqualTo(2));
-      final summon = boar.attacks
-          .expand((a) => a.effects)
-          .firstWhere((e) => e.kind == EnemyAttackEffectKind.summon);
-      // It calls a real Fieldlands enemy, not a boss.
-      expect(fieldlands.normalEnemies.map((e) => e.id), contains(summon.enemy));
-      expect(
-          boar.attacks.expand((a) => a.effects).map((e) => e.kind),
-          containsAll(
-              [EnemyAttackEffectKind.heal, EnemyAttackEffectKind.cleanse]));
+      // Charge is only ever queued by Riled.
+      expect(tusk.attacks.firstWhere((a) => a.name == 'Charge').weight, 0);
+      final wallow = tusk.breaks.single;
+      expect(wallow.at, 0.5);
+      expect(wallow.effects.map((e) => e.kind),
+          [EnemyAttackEffectKind.heal, EnemyAttackEffectKind.cleanse]);
     });
 
     test('an Elite\'s riders grow with its hits', () {
-      final viper = data.questZones.first.enemies
-          .firstWhere((e) => e.id == 'grass-viper');
-      final spit = viper
+      final adder = data.questZones.first.enemies
+          .firstWhere((e) => e.id == 'meadow-adder');
+      final bite = adder
           .asElite()
           .attacks
-          .firstWhere((a) => a.name == 'Venom Spit')
+          .firstWhere((a) => a.name == 'Bite')
           .effects
           .single;
-      expect(spit.amount, 2);
-      expect(spit.stacks, 2);
+      expect(bite.total, 8);
+      expect(bite.stacks, 1);
     });
 
     test('summaries read plainly', () {
