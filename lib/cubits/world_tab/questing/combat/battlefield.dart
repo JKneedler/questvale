@@ -594,6 +594,12 @@ class _Nameplate extends StatelessWidget {
           ],
           if (timer != null) ...[
             const SizedBox(height: 6),
+            // A boss's Ultimate is telegraphed (vault: Combat Overview).
+            if (attack != null && attack.isUltimate) ...[
+              Text('Ultimate: ${attack.name}',
+                  style: QvType.small.copyWith(color: HEALTH_COLOR, height: 1)),
+              const SizedBox(height: 5),
+            ],
             Row(
               children: [
                 QvIcon(GameIcons.swords, size: 12, color: typeColor),

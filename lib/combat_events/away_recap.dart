@@ -113,7 +113,8 @@ class AwayRecap {
           }
           break;
         case CombatEventKind.heal:
-          healed += e.amount;
+          // An enemy healing its side (C6) isn't your health.
+          if (onYou(e)) healed += e.amount;
           break;
         case CombatEventKind.statusGained:
         case CombatEventKind.statusEnded:

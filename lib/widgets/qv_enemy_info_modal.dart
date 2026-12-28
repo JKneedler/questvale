@@ -198,10 +198,25 @@ class _EnemySheet extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              attack.name,
-                              style: QvType.body
-                                  .copyWith(color: colorScheme.onSurface),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  attack.name,
+                                  style: QvType.body
+                                      .copyWith(color: colorScheme.onSurface),
+                                ),
+                                // A boss's Ultimate, and what each attack
+                                // does besides its hit (C6).
+                                if (attack.isUltimate)
+                                  Text('Ultimate',
+                                      style: QvType.small.copyWith(
+                                          color: HEALTH_COLOR, height: 1.1)),
+                                for (final effect in attack.effects)
+                                  Text(effect.summary,
+                                      style: QvType.small
+                                          .copyWith(color: muted, height: 1.1)),
+                              ],
                             ),
                           ),
                           QvInfoChip(

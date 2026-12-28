@@ -178,6 +178,10 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
                       Text(attack.name,
                           style: QvType.body
                               .copyWith(color: colorScheme.onSurface)),
+                      if (attack.isUltimate)
+                        Text('Ultimate',
+                            style: QvType.small
+                                .copyWith(color: HEALTH_COLOR, height: 1.1)),
                       // What it does besides the hit (C6).
                       for (final effect in attack.effects)
                         Text(effect.summary,

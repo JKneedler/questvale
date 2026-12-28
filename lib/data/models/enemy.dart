@@ -7,6 +7,7 @@ class Enemy {
   static const String currentHealthColumnName = 'currentHealth';
   static const String positionColumnName = 'position';
   static const String isEliteColumnName = 'isElite';
+  static const String isSummonedColumnName = 'isSummoned';
 
   static const createTableSQL = '''
     CREATE TABLE $enemyTableName (
@@ -15,7 +16,8 @@ class Enemy {
       $encounterIdColumnName VARCHAR NOT NULL,
       $currentHealthColumnName INTEGER NOT NULL,
       $positionColumnName INTEGER NOT NULL,
-      $isEliteColumnName INTEGER NOT NULL DEFAULT 0
+      $isEliteColumnName INTEGER NOT NULL DEFAULT 0,
+      $isSummonedColumnName INTEGER NOT NULL DEFAULT 0
     );
   ''';
 
@@ -28,6 +30,9 @@ class Enemy {
   // its EnemyData is scaled by EnemyData.asElite wherever it's looked up
   // (QuestZone.dataFor).
   final bool isElite;
+  // Called into the fight by another enemy's summon (C6): it pays no exp,
+  // gold or drops, so a summoner can't be farmed.
+  final bool isSummoned;
 
   const Enemy(
       {required this.id,
@@ -35,7 +40,8 @@ class Enemy {
       required this.encounterId,
       required this.currentHealth,
       required this.position,
-      this.isElite = false});
+      this.isElite = false,
+      this.isSummoned = false});
 
   Map<String, Object?> toMap() {
     return {
@@ -45,12 +51,13 @@ class Enemy {
       currentHealthColumnName: currentHealth,
       positionColumnName: position,
       isEliteColumnName: isElite ? 1 : 0,
+      isSummonedColumnName: isSummoned ? 1 : 0,
     };
   }
 
   @override
   String toString() {
-    return 'Enemy(id: $id, enemyDataId: $enemyDataId, encounterId: $encounterId, currentHealth: $currentHealth, position: $position, isElite: $isElite)';
+    return 'Enemy(id: $id, enemyDataId: $enemyDataId, encounterId: $encounterId, currentHealth: $currentHealth, position: $position, isElite: $isElite, isSummoned: $isSummoned)';
   }
 
   Enemy copyWith({
@@ -60,6 +67,7 @@ class Enemy {
     int? currentHealth,
     int? position,
     bool? isElite,
+    bool? isSummoned,
   }) {
     return Enemy(
       id: id ?? this.id,
@@ -68,6 +76,7 @@ class Enemy {
       currentHealth: currentHealth ?? this.currentHealth,
       position: position ?? this.position,
       isElite: isElite ?? this.isElite,
+      isSummoned: isSummoned ?? this.isSummoned,
     );
   }
 }

@@ -13,7 +13,15 @@ enum EnemyAttackEffectKind {
   weakness,
   // On the attacker itself, however the attack turned out.
   shield,
-  enrage;
+  enrage,
+  // Heals every living enemy in the fight, itself included, by `amount`.
+  heal,
+  // Calls `count` of the zone's enemy `enemy` into the fight (up to
+  // EnemyAttackSchedulingService.maxEnemiesInFight). Adds pay nothing.
+  summon,
+  // Removes `count` of the player's statuses from itself. Bosses and
+  // mini-bosses only (B10: no generic cleansing).
+  cleanse;
 
   bool get onPlayer =>
       this == burn || this == poison || this == slow || this == weakness;
@@ -37,6 +45,10 @@ class EnemyAttackEffect {
   final DamageType? damageType;
   // Enrage: how many of the enemy's next attacks it lasts.
   final int attacks;
+  // Summon: the zone enemy's id.
+  final String? enemy;
+  // Summon: how many come; Cleanse: how many statuses go.
+  final int count;
 
   const EnemyAttackEffect({
     required this.kind,
@@ -47,6 +59,8 @@ class EnemyAttackEffect {
     this.strength = 0,
     this.damageType,
     this.attacks = 0,
+    this.enemy,
+    this.count = 1,
   });
 
   Duration get duration =>
@@ -64,9 +78,11 @@ class EnemyAttackEffect {
             ? null
             : DamageType.values[json['damageType'] as int],
         attacks: (json['attacks'] as int?) ?? 0,
+        enemy: json['enemy'] as String?,
+        count: (json['count'] as int?) ?? 1,
       );
 
-  // An Elite's copy: tick damage and Shield grow with its hits.
+  // An Elite's copy: tick damage, Shield and heals grow with its hits.
   EnemyAttackEffect scaled(double factor) => EnemyAttackEffect(
         kind: kind,
         chance: chance,
@@ -76,6 +92,8 @@ class EnemyAttackEffect {
         strength: strength,
         damageType: damageType,
         attacks: attacks,
+        enemy: enemy,
+        count: count,
       );
 
   // One short line for the enemy sheet ("Poisons you: 2 stacks, 6h").
@@ -100,6 +118,12 @@ class EnemyAttackEffect {
       case EnemyAttackEffectKind.enrage:
         return 'Enrages: +${(strength * 100).round()}% damage for $attacks '
             '${attacks == 1 ? 'attack' : 'attacks'}$chancePart';
+      case EnemyAttackEffectKind.heal:
+        return 'Heals every enemy for $amount$chancePart';
+      case EnemyAttackEffectKind.summon:
+        return 'Calls ${count == 1 ? 'an ally' : '$count allies'} into the fight$chancePart';
+      case EnemyAttackEffectKind.cleanse:
+        return 'Shakes off ${count == 1 ? 'one of your statuses' : '$count of your statuses'}$chancePart';
     }
   }
 

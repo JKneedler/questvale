@@ -129,6 +129,18 @@ void main() {
     });
   });
 
+  test('the v37 migration adds isSummoned, and runs twice', () async {
+    final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+        options: OpenDatabaseOptions(singleInstance: false));
+    await db.execute('CREATE TABLE ${Enemy.enemyTableName} (id TEXT)');
+    await db.insert(Enemy.enemyTableName, {'id': 'e'});
+    await QuestvaleDB.migrateSummonedEnemies(db);
+    await QuestvaleDB.migrateSummonedEnemies(db);
+    final row = (await db.query(Enemy.enemyTableName)).single;
+    expect(row[Enemy.isSummonedColumnName], 0);
+    await db.close();
+  });
+
   group('effects in the data', () {
     late GameData data;
     setUpAll(() {
@@ -161,6 +173,22 @@ void main() {
       final bellow = attackOf('thornback-boar', 'Bellow');
       expect(bellow.gap, 2);
       expect(bellow.effects.single.kind, EnemyAttackEffectKind.enrage);
+    });
+
+    test('the placeholder boss has an Ultimate, a summon and a cleanse', () {
+      final fieldlands = data.questZones.first;
+      final boar = fieldlands.boss!;
+      final stampede = boar.attacks.firstWhere((a) => a.isUltimate);
+      expect(stampede.gap, greaterThanOrEqualTo(2));
+      final summon = boar.attacks
+          .expand((a) => a.effects)
+          .firstWhere((e) => e.kind == EnemyAttackEffectKind.summon);
+      // It calls a real Fieldlands enemy, not a boss.
+      expect(fieldlands.normalEnemies.map((e) => e.id), contains(summon.enemy));
+      expect(
+          boar.attacks.expand((a) => a.effects).map((e) => e.kind),
+          containsAll(
+              [EnemyAttackEffectKind.heal, EnemyAttackEffectKind.cleanse]));
     });
 
     test('an Elite\'s riders grow with its hits', () {
@@ -382,6 +410,132 @@ void main() {
             random: _NoRolls());
       }
       expect(await engine.recentMoves(brute.id), ['Swipe', 'Swipe']);
+    });
+
+    group('heal, summon and cleanse', () {
+      final rat = EnemyData(
+          id: 'rat',
+          name: 'Rat',
+          rarity: Rarity.common,
+          enemyType: EnemyType.beast,
+          experience: 5,
+          health: 10,
+          minGold: 0,
+          maxGold: 0,
+          spawnRate: 1,
+          attacks: [_attack('Bite', damage: 2)],
+          drops: const []);
+      EnemyData? Function(Enemy) dataFor(EnemyData attacker) =>
+          (e) => e.enemyDataId == 'rat' ? rat : attacker;
+
+      Future<void> act(EnemyData attacker, EnemyAttackEffect effect) =>
+          engine.completeAttack(
+              enemy: brute,
+              enemyData: attacker,
+              encounter: encounter(),
+              attack: _attack('Move', effects: [effect]),
+              enemyDataFor: dataFor(attacker),
+              random: _NoRolls());
+
+      test('heal raises every living enemy, up to its max health', () async {
+        final repository = EnemyRepository(db: db);
+        await repository.updateEnemy(brute.copyWith(currentHealth: 50));
+        const hurtRat = Enemy(
+            id: 'r1',
+            enemyDataId: 'rat',
+            encounterId: 'enc',
+            currentHealth: 4,
+            position: 1);
+        await repository.insertEnemy(hurtRat);
+        await act(
+            _data([_attack('Swipe')]),
+            const EnemyAttackEffect(
+                kind: EnemyAttackEffectKind.heal, amount: 15));
+        expect((await repository.getEnemyById(brute.id)).currentHealth, 65);
+        expect((await repository.getEnemyById('r1')).currentHealth, 10);
+      });
+
+      test('summon brings in an add with its own attack, up to the cap',
+          () async {
+        const effect = EnemyAttackEffect(
+            kind: EnemyAttackEffectKind.summon, enemy: 'rat', count: 2);
+        await act(_data([_attack('Swipe')]), effect);
+        var present =
+            await EnemyRepository(db: db).getEnemiesByEncounterId('enc');
+        expect(present, hasLength(3));
+        final add = present.firstWhere((e) => e.enemyDataId == 'rat');
+        expect(add.isSummoned, isTrue);
+        expect(add.currentHealth, 10);
+        expect(
+            await ScheduledTimerRepository(db: db)
+                .getTimerForOwner(add.id, ScheduledTimerKind.enemyMove),
+            isNotNull);
+        // Two more would make 5: only one comes.
+        await act(_data([_attack('Swipe')]), effect);
+        present = await EnemyRepository(db: db).getEnemiesByEncounterId('enc');
+        expect(
+            present, hasLength(EnemyAttackSchedulingService.maxEnemiesInFight));
+      });
+
+      test('a reconcile shows the summoned add\'s attack timer', () async {
+        final squealer = _data([
+          _attack('Squeal', effects: const [
+            EnemyAttackEffect(kind: EnemyAttackEffectKind.summon, enemy: 'rat'),
+          ])
+        ]);
+        await engine.scheduleNextMove(
+            enemy: brute, enemyData: squealer, encounter: encounter());
+        await engine.forceAttackNow(brute.id);
+        final result = await engine.reconcile(
+            encounter: encounter(),
+            character:
+                await CharacterRepository(db: db).getCharacterById(player.id),
+            playerCombatStats: stats(),
+            enemyDataFor: dataFor(squealer),
+            random: _NoRolls());
+        expect(result.attackTimersByEnemyId, hasLength(2));
+      });
+
+      Future<void> burnAndPoison() async {
+        await statuses.applyBurn(
+            targetId: brute.id,
+            encounterId: 'enc',
+            tickDamage: 1,
+            applicationDuration: const Duration(hours: 6));
+        await statuses.applyPoison(
+            targetId: brute.id,
+            encounterId: 'enc',
+            tickDamage: 1,
+            applicationDuration: const Duration(hours: 6));
+      }
+
+      const cleanse = EnemyAttackEffect(kind: EnemyAttackEffectKind.cleanse);
+
+      test('a boss cleanses one of your statuses, Burn first', () async {
+        await burnAndPoison();
+        final boss = EnemyData(
+            id: 'brute',
+            name: 'Brute',
+            rarity: Rarity.rare,
+            enemyType: EnemyType.monster,
+            experience: 0,
+            health: 100,
+            minGold: 0,
+            maxGold: 0,
+            spawnRate: 1,
+            role: EnemyRole.boss,
+            attacks: [_attack('Swipe')],
+            drops: const []);
+        await act(boss, cleanse);
+        expect(await statuses.has(brute.id, StatusEffectType.burn), isFalse);
+        expect(await statuses.has(brute.id, StatusEffectType.poison), isTrue);
+      });
+
+      test('a normal enemy can\'t cleanse', () async {
+        await burnAndPoison();
+        await act(_data([_attack('Swipe')]), cleanse);
+        expect(await statuses.has(brute.id, StatusEffectType.burn), isTrue);
+      });
     });
 
     group('Slow on the player\'s cooldowns', () {

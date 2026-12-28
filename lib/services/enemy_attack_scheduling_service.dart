@@ -476,6 +476,7 @@ class EnemyAttackSchedulingService {
     required EnemyData enemyData,
     required Encounter encounter,
     EnemyAttackData? attack,
+    EnemyData? Function(Enemy enemy)? enemyDataFor,
     DateTime? from,
     Random? random,
   }) async {
@@ -485,7 +486,8 @@ class EnemyAttackSchedulingService {
       await statuses.spendMarker(enemy.id, CombatMarkerType.enraged);
       await _rememberMove(enemy.id, attack.name, enemyData);
       await _applySelfEffects(attack, enemy, enemyData, encounter,
-          random ?? Random(), from ?? Clock.now());
+          random ?? Random(), from ?? Clock.now(),
+          enemyDataFor: enemyDataFor);
     }
     return scheduleNextMove(
       enemy: enemy,
@@ -535,15 +537,27 @@ class EnemyAttackSchedulingService {
   static bool _rolls(EnemyAttackEffect effect, Random random) =>
       effect.chance >= 1 || random.nextDouble() < effect.chance;
 
-  // The attacker's effects on itself: Shield (capped at its max health)
-  // and Enrage (replacing any Enrage it still had).
-  Future<void> _applySelfEffects(
-      EnemyAttackData attack,
-      Enemy enemy,
-      EnemyData enemyData,
-      Encounter encounter,
-      Random random,
-      DateTime at) async {
+  // The most enemies a fight holds, the fallen included (the battlefield's
+  // room): a summon past it doesn't come.
+  static const maxEnemiesInFight = 4;
+
+  // The player's statuses a boss's cleanse removes, first to last.
+  static const cleansable = [
+    StatusEffectType.burn,
+    StatusEffectType.poison,
+    StatusEffectType.weaknessPhysical,
+    StatusEffectType.weaknessFire,
+    StatusEffectType.weaknessPoison,
+    StatusEffectType.slow,
+    StatusEffectType.exposed,
+  ];
+
+  // The attacker's effects on itself and its side: Shield (capped at its
+  // max health), Enrage (replacing any Enrage it still had), heal, summon
+  // and (bosses only) cleanse. Heal and summon need [enemyDataFor].
+  Future<void> _applySelfEffects(EnemyAttackData attack, Enemy enemy,
+      EnemyData enemyData, Encounter encounter, Random random, DateTime at,
+      {EnemyData? Function(Enemy enemy)? enemyDataFor}) async {
     final statuses = combatService.statusEffectService;
     for (final effect in attack.effects) {
       if (effect.kind.onPlayer || !_rolls(effect, random)) continue;
@@ -563,9 +577,91 @@ class EnemyAttackSchedulingService {
               stacks: effect.attacks,
               refId: '${(effect.strength * 100).round()}');
           break;
+        case EnemyAttackEffectKind.heal:
+          if (enemyDataFor != null) {
+            await _healSide(enemy, encounter, effect.amount, enemyDataFor);
+          }
+          break;
+        case EnemyAttackEffectKind.summon:
+          if (enemyDataFor != null && effect.enemy != null) {
+            await _summon(effect.enemy!, effect.count, encounter, enemyDataFor,
+                random, at);
+          }
+          break;
+        case EnemyAttackEffectKind.cleanse:
+          if (enemyData.role.isBoss) {
+            await _cleanse(enemy.id, effect.count, at);
+          }
+          break;
         default:
           break;
       }
+    }
+  }
+
+  // Every living enemy in the fight heals [amount], up to its max health.
+  Future<void> _healSide(Enemy healer, Encounter encounter, int amount,
+      EnemyData? Function(Enemy enemy) enemyDataFor) async {
+    if (amount <= 0) return;
+    final repository = combatService.enemyRepository;
+    for (final ally in await repository.getEnemiesByEncounterId(encounter.id)) {
+      final data = enemyDataFor(ally);
+      if (ally.currentHealth <= 0 || data == null) continue;
+      final healed = min(data.health, ally.currentHealth + amount);
+      if (healed <= ally.currentHealth) continue;
+      await repository.updateEnemy(ally.copyWith(currentHealth: healed));
+      CombatEvents.record(CombatEventKind.heal,
+          actorId: healer.id,
+          targetId: ally.id,
+          amount: healed - ally.currentHealth);
+    }
+  }
+
+  // [count] of the zone's [enemyDataId] join the fight, each with its own
+  // first attack armed from [at]. Never past maxEnemiesInFight.
+  Future<void> _summon(
+      String enemyDataId,
+      int count,
+      Encounter encounter,
+      EnemyData? Function(Enemy enemy) enemyDataFor,
+      Random random,
+      DateTime at) async {
+    final repository = combatService.enemyRepository;
+    for (var i = 0; i < count; i++) {
+      final present = await repository.getEnemiesByEncounterId(encounter.id);
+      if (present.length >= maxEnemiesInFight) return;
+      final probe = Enemy(
+          id: const Uuid().v4(),
+          enemyDataId: enemyDataId,
+          encounterId: encounter.id,
+          currentHealth: 0,
+          position: present.fold<int>(-1, (m, e) => max(m, e.position)) + 1,
+          isSummoned: true);
+      final data = enemyDataFor(probe);
+      if (data == null) return;
+      final add = probe.copyWith(currentHealth: data.health);
+      await repository.insertEnemy(add);
+      if (data.attacks.isNotEmpty) {
+        await scheduleNextMove(
+            enemy: add,
+            enemyData: data,
+            encounter: encounter,
+            from: at,
+            random: random);
+      }
+    }
+  }
+
+  // Removes up to [count] of the player's statuses from [enemyId], in
+  // cleansable order.
+  Future<void> _cleanse(String enemyId, int count, DateTime at) async {
+    final statuses = combatService.statusEffectService;
+    var left = count;
+    for (final type in cleansable) {
+      if (left <= 0) return;
+      if (!await statuses.has(enemyId, type)) continue;
+      await statuses.removeEffect(enemyId, type, now: at);
+      left--;
     }
   }
 
@@ -835,6 +931,7 @@ class EnemyAttackSchedulingService {
               enemyData: enemyData,
               encounter: encounter,
               attack: attack,
+              enemyDataFor: enemyDataFor,
               from: now,
               random: random),
         ];
@@ -948,6 +1045,7 @@ class EnemyAttackSchedulingService {
         enemyData: enemyData,
         encounter: encounter,
         attack: attack,
+        enemyDataFor: enemyDataFor,
         from: now,
         random: random,
       );
@@ -955,6 +1053,18 @@ class EnemyAttackSchedulingService {
     }
 
     CombatEvents.eventTime = null;
+    // A summon or a heal may have changed the fight: read the enemies and
+    // their attack timers back.
+    for (final enemy in await combatService.enemyRepository
+        .getEnemiesByEncounterId(encounter.id)) {
+      enemiesById[enemy.id] = enemy;
+    }
+    timers =
+        (await scheduledTimerRepository.getTimersByEncounterId(encounter.id))
+            .where((t) =>
+                t.kind == ScheduledTimerKind.enemyMove &&
+                (enemiesById[t.ownerId]?.currentHealth ?? 0) > 0)
+            .toList();
     final timersByEnemyId = {for (final t in timers) t.ownerId: t};
     await refreshAttackWarnings(
       attackTimersByEnemyId: timersByEnemyId,
