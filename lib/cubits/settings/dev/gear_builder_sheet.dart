@@ -208,7 +208,11 @@ class _GearBuilderSheetState extends State<GearBuilderSheet> {
           ]),
         const SizedBox(height: 12),
         if (preview != null)
-          QvEquipmentItem(equipment: preview, showName: true)
+          QvEquipmentItem(
+              equipment: preview,
+              showName: true,
+              // Dev sheets open above the game's providers (no PlayerCubit).
+              characterClass: _character.characterClass)
         else
           Text(
               'Pick ${_count - _modifiers.length} more '

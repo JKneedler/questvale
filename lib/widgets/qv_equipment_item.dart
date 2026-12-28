@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/helpers/constants.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 class QvEquipmentItem extends StatelessWidget {
@@ -18,6 +19,9 @@ class QvEquipmentItem extends StatelessWidget {
   /// with [compareTo], the item worn in its slot (null = slot empty).
   final bool showComparison;
   final Equipment? compareTo;
+  // The wearer's class, for the item's name and art. Defaults to the
+  // player's (PlayerCubit); pass it where no PlayerCubit is provided.
+  final CharacterClass? characterClass;
 
   const QvEquipmentItem({
     super.key,
@@ -29,12 +33,14 @@ class QvEquipmentItem extends StatelessWidget {
     this.showName = false,
     this.showComparison = false,
     this.compareTo,
+    this.characterClass,
   });
 
   @override
   Widget build(BuildContext context) {
     const style = QvPixelStyle.standard;
-    final cls = context.read<PlayerCubit>().state.character!.characterClass;
+    final cls = characterClass ??
+        context.read<PlayerCubit>().state.character!.characterClass;
     final colorScheme = Theme.of(context).colorScheme;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
