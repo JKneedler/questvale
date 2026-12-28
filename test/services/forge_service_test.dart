@@ -51,23 +51,28 @@ void main() {
   });
 
   group('questGold (Q)', () {
-    test('Tier I is 15 AP of Fieldlands gold, rounded to 10: about 90', () {
-      final fieldlands =
-          data.questZones.firstWhere((z) => z.id == 'fieldlands');
-      final per15 = QuestService.expectedRun(fieldlands).gold /
-          ZoneRewardBudget.expectedApPerRun(fieldlands) *
-          15;
+    double per15(QuestZone zone) =>
+        QuestService.expectedRun(zone).gold /
+        ZoneRewardBudget.expectedApPerRun(zone) *
+        15;
+
+    test('Tier I is 15 AP of its zones\' gold, averaged, rounded to 10', () {
+      final tierOne = data.questZones
+          .where((z) => z.tier == 1 && z.enemies.isNotEmpty)
+          .toList();
+      // Fieldlands and Verdant Hollow (×1.225 the gold per AP).
+      expect(tierOne.map((z) => z.id), ['fieldlands', 'verdant-hollow']);
+      final average = tierOne.map(per15).reduce((a, b) => a + b) / 2;
       final q = ForgeService.questGold(1, data.questZones);
       expect(q % ForgeService.questGoldRounding, 0);
-      expect(q, closeTo(per15, ForgeService.questGoldRounding / 2));
-      expect(q, 90);
+      expect(q, closeTo(average, ForgeService.questGoldRounding / 2));
+      expect(q, 100);
     });
 
     test('a tier with no content scales the last one by ×1.5 per tier', () {
-      // Every shipped zone is Tier I, so Tier II and III have no runs.
-      // Fieldlands' B11 roster pays about 88 gold per 15 AP.
-      expect(ForgeService.questGold(2, data.questZones), 130); // ×1.5
-      expect(ForgeService.questGold(3, data.questZones), 200); // ×2.25
+      final tierOne = data.questZones.where((z) => z.tier == 1).toList();
+      expect(ForgeService.questGold(2, tierOne), 150); // ×1.5
+      expect(ForgeService.questGold(3, tierOne), 220); // ×2.25
     });
 
     test('Q is gold per 15 AP, so a longer run doesn\'t raise it', () {
@@ -100,7 +105,8 @@ void main() {
           completionExp: 0,
         ),
       ];
-      expect(ForgeService.questGold(1, withEmpty), 90);
+      expect(ForgeService.questGold(1, withEmpty),
+          ForgeService.questGold(1, data.questZones));
     });
 
     test('no zones at all gives 0', () {
@@ -112,16 +118,16 @@ void main() {
     ForgeCost? costOf(Equipment e) => ForgeService.raiseRarityCost(e,
         zones: data.questZones, materials: data.materials);
 
-    test('Common → Uncommon at Tier I: 90 gold and 2 Copper Shard', () {
+    test('Common → Uncommon at Tier I: 1 Q (100 gold) and 2 Copper Shard', () {
       final cost = costOf(_item(Rarity.common))!;
-      expect(cost.gold, 90);
+      expect(cost.gold, 100);
       expect(cost.material?.id, 'copper-shard');
       expect(cost.materialCount, 2);
     });
 
-    test('Epic → Legendary: 720 gold and 16', () {
+    test('Epic → Legendary: 8 Q (800 gold) and 16', () {
       final cost = costOf(_item(Rarity.epic))!;
-      expect(cost.gold, 720);
+      expect(cost.gold, 800);
       expect(cost.materialCount, 16);
     });
 

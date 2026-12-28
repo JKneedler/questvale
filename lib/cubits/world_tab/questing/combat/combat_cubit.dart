@@ -110,6 +110,7 @@ class CombatCubit extends Cubit<CombatState> {
       enemyDataFor: questZone.dataFor,
       zoneTier: questZone.tier,
       hooks: hooks,
+      zoneModifierId: questZone.modifier?.id,
     );
     // Own reconcile pass for Burn ticks/Slow expiry — a separate call
     // rather than one unified dispatcher, since only these two non-
@@ -142,6 +143,7 @@ class CombatCubit extends Cubit<CombatState> {
       characterId: character.id,
       playerCombatStats: playerCombatStats,
       enemyDataFor: combatService.enemyDataFor,
+      zoneModifierId: questZone.modifier?.id,
     )) {
       // A break may have changed a move or ended the fight.
       final living = {

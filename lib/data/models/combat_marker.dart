@@ -120,7 +120,11 @@ enum CombatMarkerType {
   // How many of the player's casts have hit this enemy since its last
   // attack (appended by C8; a cast counts once, however many hits): read
   // by traits such as Old Tusk's Riled. Bookkeeping.
-  castHits;
+  castHits,
+  // The Crystal Spriggan's Pixie light (appended by C8): it takes 50% less
+  // damage from everything while any pixie lives (kept in step by
+  // resolveFightRules).
+  pixieLight;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -214,6 +218,7 @@ enum CombatMarkerType {
         CombatMarkerType.breaksFired: 'Broken',
         CombatMarkerType.nextMove: 'Next move',
         CombatMarkerType.castHits: 'Hits taken',
+        CombatMarkerType.pixieLight: 'Pixie light',
       }[this]!;
 }
 

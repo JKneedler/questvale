@@ -514,7 +514,8 @@
             "effects": [
               {
                 "type": "heal",
-                "amount": 8
+                "amount": 8,
+                "target": "self"
               },
               {
                 "type": "cleanse",
@@ -603,7 +604,353 @@
     "completionExp": 280,
     "completionMinUpgradeMaterials": 4,
     "completionMaxUpgradeMaterials": 5,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "sporeling",
+        "questZoneId": 2,
+        "name": "Sporeling",
+        "rarity": 0,
+        "enemyType": 9,
+        "job": "fodder",
+        "experience": 8,
+        "health": 10,
+        "minGold": 2,
+        "maxGold": 3,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Puff",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0816
+          }
+        ]
+      },
+      {
+        "id": "bramble-bear",
+        "questZoneId": 2,
+        "name": "Bramble Bear",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "bruiser",
+        "experience": 19,
+        "health": 24,
+        "minGold": 4,
+        "maxGold": 7,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Swipe",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.196
+          }
+        ]
+      },
+      {
+        "id": "mossback-tortoise",
+        "questZoneId": 2,
+        "name": "Mossback Tortoise",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "lesson",
+        "experience": 13,
+        "health": 16,
+        "minGold": 3,
+        "maxGold": 5,
+        "spawnRate": 0.2,
+        "armor": 12,
+        "resists": {
+          "fire": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Snap",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1306
+          }
+        ]
+      },
+      {
+        "id": "glade-dryad",
+        "questZoneId": 2,
+        "name": "Glade Dryad",
+        "rarity": 1,
+        "enemyType": 6,
+        "job": "support",
+        "experience": 14,
+        "health": 18,
+        "minGold": 3,
+        "maxGold": 6,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Thorn Lash",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Mend",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "heal",
+                "amount": 6
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1837
+          }
+        ]
+      },
+      {
+        "id": "thorn-creeper",
+        "questZoneId": 2,
+        "name": "Thorn Creeper",
+        "rarity": 0,
+        "enemyType": 9,
+        "job": "caster",
+        "experience": 10,
+        "health": 13,
+        "minGold": 2,
+        "maxGold": 4,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Lash",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "poison",
+                "chance": 0.5,
+                "stacks": 1,
+                "total": 2,
+                "hours": 4.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1061
+          }
+        ]
+      },
+      {
+        "id": "thornwarden",
+        "questZoneId": 2,
+        "name": "Thornwarden",
+        "rarity": 0,
+        "enemyType": 9,
+        "role": "miniBoss",
+        "experience": 49,
+        "health": 55,
+        "minGold": 11,
+        "maxGold": 18,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Branch Slam",
+            "damage": 8,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Sap Drink",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "heal",
+                "amount": 8,
+                "target": "self"
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "crystal-spriggan",
+        "questZoneId": 2,
+        "name": "Crystal Spriggan",
+        "rarity": 0,
+        "enemyType": 6,
+        "role": "boss",
+        "experience": 98,
+        "health": 70,
+        "minGold": 22,
+        "maxGold": 36,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "pixieLight",
+          "name": "Pixie light",
+          "description": "While any pixie lives, it takes 50% less damage from everything."
+        },
+        "companions": [
+          "verdant-pixie",
+          "verdant-pixie"
+        ],
+        "breaks": [
+          {
+            "at": 0.5,
+            "name": "Call the Glade",
+            "hook": "callTheGlade",
+            "description": "Calls a Verdant Pixie into a fallen pixie's place; if none has fallen, heals every enemy 6."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Crystal Shard",
+            "damage": 6,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Thorn Bloom",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "poison",
+                "stacks": 1,
+                "total": 6,
+                "hours": 6.0
+              }
+            ]
+          },
+          {
+            "name": "Regrowth",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "heal",
+                "amount": 5
+              }
+            ]
+          },
+          {
+            "name": "Shatterbloom",
+            "damage": 15,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "verdant-pixie",
+        "questZoneId": 2,
+        "name": "Verdant Pixie",
+        "rarity": 0,
+        "enemyType": 6,
+        "role": "companion",
+        "experience": 0,
+        "health": 21,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Dust",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Mend",
+            "damage": 2,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "heal",
+                "amount": 4,
+                "target": "boss"
+              }
+            ]
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "living-wood",
+      "name": "Living wood",
+      "description": "Every enemy hit that damages your health heals the attacker 2. Burning or Poisoned enemies can't be healed by anything."
+    }
   },
   {
     "id": "ashfen-marsh",

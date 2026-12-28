@@ -114,6 +114,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         playerCombatStats: playerCombatStats,
         enemyDataFor: (enemy) => questZone?.dataFor(enemy),
         zoneTier: questZone?.tier ?? 1,
+        zoneModifierId: questZone?.modifier?.id,
         hooks: playerCubit.skillService
             .combatHooksFor(reconciledCharacter, playerCombatStats),
       );

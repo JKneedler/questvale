@@ -157,6 +157,7 @@ const _markerDescriptions = {
   CombatMarkerType.breaksFired: 'Its breaks so far.',
   CombatMarkerType.nextMove: 'Its next move.',
   CombatMarkerType.castHits: 'Your casts that hit it since its last attack.',
+  CombatMarkerType.pixieLight: 'Takes 50% less damage while a pixie lives.',
   CombatMarkerType.blessing:
       'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
@@ -262,6 +263,7 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.castHits:
       return null;
     case CombatMarkerType.blessing:
+    case CombatMarkerType.pixieLight:
       return GOLD_COLOR;
     case CombatMarkerType.enraged:
       return HEALTH_COLOR;

@@ -1088,7 +1088,8 @@ class StatusEffectService {
       armorPenetration: penetration,
       resistPenetration: penetration,
     );
-    final afterShield = await absorbDamage(enemy.id, damage);
+    final afterShield =
+        await absorbDamage(enemy.id, await takenBy(enemy.id, damage));
     final resolved =
         CombatService.resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
@@ -1674,6 +1675,32 @@ class StatusEffectService {
 
   // Whether [targetId] is Frozen right now (takes 25% less damage, attack
   // timer halted).
+  // An enemy's damage-taken multiplier beyond Freeze (a damage-taken rule
+  // like Freeze's, not the damage-reduction pool): the Crystal Spriggan's
+  // Pixie light (×0.5 while a pixie lives; the pixieLight marker).
+  // The marker's refId names the companion that lights it; it holds only
+  // while one of them still lives in the target's fight.
+  Future<double> damageTakenMultiplier(String targetId) async {
+    final light = await getMarker(targetId, CombatMarkerType.pixieLight);
+    if (light == null) return 1.0;
+    final target = await enemyRepository.getEnemyById(targetId);
+    final fight =
+        await enemyRepository.getEnemiesByEncounterId(target.encounterId);
+    final lit = fight.any((e) =>
+        e.id != targetId &&
+        e.currentHealth > 0 &&
+        e.enemyDataId == light.refId);
+    return lit ? 0.5 : 1.0;
+  }
+
+  // [damage] landing on [targetId] after its damage-taken multiplier:
+  // rounded, at least 1 if any got through.
+  Future<int> takenBy(String targetId, int damage) async {
+    final multiplier = await damageTakenMultiplier(targetId);
+    if (multiplier == 1 || damage <= 0) return damage;
+    return DamageFormula.roundHit(damage * multiplier);
+  }
+
   Future<bool> isFrozen(String targetId) async =>
       await statusEffectRepository.getInstance(
           targetId, StatusEffectType.freeze) !=
@@ -1845,7 +1872,8 @@ class StatusEffectService {
       armorPenetration: penetration,
       resistPenetration: penetration,
     );
-    final resolved = CombatService.resolveDamageAgainstEnemy(tickDamage, enemy);
+    final resolved = CombatService.resolveDamageAgainstEnemy(
+        await takenBy(targetId, tickDamage), enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
     CombatEvents.damage(
         cause: CombatEventCause.tick,
