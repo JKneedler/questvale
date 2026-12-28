@@ -1641,7 +1641,350 @@
     "completionExp": 1032,
     "completionMinUpgradeMaterials": 7,
     "completionMaxUpgradeMaterials": 8,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "cinder-bat",
+        "questZoneId": 5,
+        "name": "Cinder Bat",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "fodder",
+        "experience": 15,
+        "health": 18,
+        "minGold": 3,
+        "maxGold": 6,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Scorch Bite",
+            "damage": 3,
+            "damageType": 1,
+            "cooldown": 2.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.08
+          }
+        ]
+      },
+      {
+        "id": "basalt-brute",
+        "questZoneId": 5,
+        "name": "Basalt Brute",
+        "rarity": 0,
+        "enemyType": 7,
+        "job": "bruiser",
+        "experience": 35,
+        "health": 44,
+        "minGold": 8,
+        "maxGold": 14,
+        "spawnRate": 0.15,
+        "armor": 45,
+        "resists": {
+          "fire": 0.5,
+          "ice": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Crust Slam",
+            "damage": 7,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1956
+          }
+        ]
+      },
+      {
+        "id": "flame-imp",
+        "questZoneId": 5,
+        "name": "Flame Imp",
+        "rarity": 0,
+        "enemyType": 7,
+        "job": "lesson",
+        "experience": 23,
+        "health": 29,
+        "minGold": 5,
+        "maxGold": 10,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "fire": 1.0,
+          "ice": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Firebolt",
+            "damage": 4,
+            "damageType": 1,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "burn",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 8,
+                "hours": 4.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1289
+          }
+        ]
+      },
+      {
+        "id": "kiln-keeper",
+        "questZoneId": 5,
+        "name": "Kiln Keeper",
+        "rarity": 1,
+        "enemyType": 0,
+        "job": "support",
+        "experience": 27,
+        "health": 33,
+        "minGold": 6,
+        "maxGold": 11,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {
+          "fire": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Brand",
+            "damage": 5,
+            "damageType": 1,
+            "cooldown": 2.5,
+            "weight": 1.0
+          },
+          {
+            "name": "Stoke",
+            "damage": 3,
+            "damageType": 1,
+            "cooldown": 2.5,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 12,
+                "hours": 6.0,
+                "target": "all"
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1833
+          }
+        ]
+      },
+      {
+        "id": "cinder-hound",
+        "questZoneId": 5,
+        "name": "Cinder Hound",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "skirmisher",
+        "experience": 19,
+        "health": 23,
+        "minGold": 4,
+        "maxGold": 8,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Snap",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "burn",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 8,
+                "hours": 2.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1022
+          }
+        ]
+      },
+      {
+        "id": "cinderback",
+        "questZoneId": 5,
+        "name": "Cinderback",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "miniBoss",
+        "experience": 135,
+        "health": 160,
+        "minGold": 32,
+        "maxGold": 53,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Tail Lash",
+            "damage": 13,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Flame Spit",
+            "damage": 8,
+            "damageType": 1,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "burn",
+                "stacks": 1,
+                "total": 12,
+                "hours": 3.0
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Eruption",
+            "damage": 10,
+            "damageType": 1,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "burn",
+                "stacks": 2,
+                "total": 16,
+                "hours": 2.0
+              },
+              {
+                "type": "shield",
+                "amount": 25,
+                "hours": 6.0,
+                "if": "playerBurning"
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "forgeheart",
+        "questZoneId": 5,
+        "name": "Forgeheart",
+        "rarity": 0,
+        "enemyType": 11,
+        "role": "boss",
+        "experience": 270,
+        "health": 295,
+        "minGold": 63,
+        "maxGold": 106,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "fire": 1.0
+        },
+        "trait": {
+          "id": "temper",
+          "name": "Temper",
+          "description": "Each of its attacks adds 1 Temper (up to 3); each makes its hits 25% harder. An Ice hit or any hit of 20 or more vents 1; a Freeze vents all. Fire-immune until its shell cracks."
+        },
+        "breaks": [
+          {
+            "at": 0.5,
+            "name": "Shell Cracks",
+            "hook": "shellCracks",
+            "description": "Loses its Fire immunity (Fire −50% from now on) and gains 2 Temper."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Hammer Fist",
+            "damage": 20,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Slag Spray",
+            "damage": 10,
+            "damageType": 1,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "burn",
+                "stacks": 2,
+                "total": 16,
+                "hours": 2.0
+              }
+            ]
+          },
+          {
+            "name": "Stoke the Forge",
+            "damage": 6,
+            "damageType": 1,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 40,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "name": "Meltdown",
+            "damage": 30,
+            "damageType": 1,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "heat",
+      "name": "Heat",
+      "description": "Every Burn ticks 50% harder, yours and the enemies'. A Frozen enemy takes 25% more damage instead of 25% less."
+    }
   },
   {
     "id": "howling-steppe",

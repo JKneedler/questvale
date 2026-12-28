@@ -141,7 +141,10 @@ enum CombatMarkerType {
   stoneSkin,
   // Rockfall's zone clock, on the player (appended by C8): refId =
   // "{clock start ms};{falls counted}". Lasts the quest. Bookkeeping.
-  rockfall;
+  rockfall,
+  // Forgeheart's Temper (appended by C8): stacks, up to 3; each makes its
+  // hits +25%.
+  temper;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -198,6 +201,8 @@ enum CombatMarkerType {
         return 100;
       case CombatMarkerType.cauldron:
         return 4;
+      case CombatMarkerType.temper:
+        return 3;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
       case CombatMarkerType.creeping:
@@ -246,6 +251,7 @@ enum CombatMarkerType {
         CombatMarkerType.cauldronMark: 'Spilled',
         CombatMarkerType.stoneSkin: 'Stone skin',
         CombatMarkerType.rockfall: 'Rockfall',
+        CombatMarkerType.temper: 'Temper',
       }[this]!;
 }
 

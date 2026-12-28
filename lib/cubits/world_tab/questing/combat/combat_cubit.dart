@@ -58,7 +58,8 @@ class CombatCubit extends Cubit<CombatState> {
     characterRepository = CharacterRepository(db: db);
     combatService = CombatService(db: db, questZone: questZone);
     enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db);
-    statusEffectService = StatusEffectService(db: db);
+    statusEffectService = StatusEffectService(db: db)
+      ..zoneModifierId = questZone.modifier?.id;
     skillCooldownService = SkillCooldownService(db: db);
     init();
   }

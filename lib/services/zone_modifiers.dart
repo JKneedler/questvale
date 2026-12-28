@@ -7,6 +7,7 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/status_effect_service.dart';
 
 // Each zone modifier's rule (vault: Zone Design, "Zone modifiers (one hook
@@ -29,6 +30,20 @@ class ZoneModifiers {
     return !await statuses.has(enemyId, StatusEffectType.burn) &&
         !await statuses.has(enemyId, StatusEffectType.poison);
   }
+
+  // Ember Caverns: Heat. Every Burn ticks 50% harder, yours and the
+  // enemies' (sized when it's applied, like any tick), and a Frozen enemy
+  // takes 25% more damage instead of 25% less.
+  static const heat = 'heat';
+  static const heatBurnTicks = 1.5;
+  static const heatFrozenTaken = 1.25;
+
+  static double burnTickMultiplier(String? modifierId) =>
+      modifierId == heat ? heatBurnTicks : 1.0;
+
+  static double frozenTaken(String? modifierId) => modifierId == heat
+      ? heatFrozenTaken
+      : DamageFormula.freezeDamageTakenMultiplier;
 
   // Cragspire Foothills: Rockfall. Every 6h rocks fall: you take 7
   // Physical (Armor applies; never Blocked) and every Staggered or Frozen

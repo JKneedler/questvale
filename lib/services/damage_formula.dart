@@ -187,13 +187,16 @@ class DamageFormula {
     double damageReduction = 0,
     double armorPenetration = 0,
     double resistPenetration = 0,
+    double frozenTaken = freezeDamageTakenMultiplier,
   }) {
     var amount = raw * (1 - damageReduction.clamp(0.0, 1.0));
     amount = mitigate(amount, damageType,
         armor: penetrate(targetArmor, armorPenetration),
         resist: penetrate(targetResist, resistPenetration),
         zoneTier: zoneTier);
-    if (targetFrozen) amount *= freezeDamageTakenMultiplier;
+    // [frozenTaken]: Freeze's damage-taken multiplier (×1.25 under
+    // Ember Caverns' Heat; ZoneModifiers.frozenTaken).
+    if (targetFrozen) amount *= frozenTaken;
     return roundHit(amount);
   }
 
@@ -211,6 +214,7 @@ class DamageFormula {
     double damageReduction = 0,
     double armorPenetration = 0,
     double resistPenetration = 0,
+    double frozenTaken = freezeDamageTakenMultiplier,
   }) =>
       landHit(
         rawOutgoing(
@@ -227,6 +231,7 @@ class DamageFormula {
         damageReduction: damageReduction,
         armorPenetration: armorPenetration,
         resistPenetration: resistPenetration,
+        frozenTaken: frozenTaken,
       );
 
   // The incoming hit (enemy → player) up to the shield: step 0 (the pooled

@@ -32,6 +32,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 // Cragspire Foothills (B11, C8): Rockfall, Skyrend's Stoop (a self pull),
 // and Granitemaw's Stone skin, Rally and Crack.
 
+CastHitSize _hit(int raw) =>
+    CastHitSize(raw: raw, landed: raw, damageType: DamageType.physical);
+
 class _NoRolls implements Random {
   @override
   double nextDouble() => 0.999;
@@ -220,10 +223,10 @@ void main() {
                 .refId,
             '40');
         final chip = BossTraits.castHitSizeHooks['stoneSkin']!;
-        await chip(statuses, maw, crags.boss!, 19);
+        await chip(statuses, maw, crags.boss!, _hit(19));
         expect(await armor(), 40);
-        await chip(statuses, maw, crags.boss!, 20);
-        await chip(statuses, maw, crags.boss!, 60);
+        await chip(statuses, maw, crags.boss!, _hit(20));
+        await chip(statuses, maw, crags.boss!, _hit(60));
         expect(await armor(), 30);
         // A slinger's hit that lands packs 5 back, up to 40.
         await arm(s1, 'Sling Stone');

@@ -89,7 +89,7 @@ void main() {
           .firstWhere((a) => a.name == attack)
           .effects
           .single;
-      expect(healOf('glade-dryad', 'Mend').target, 'all');
+      expect(healOf('glade-dryad', 'Mend').healTarget, 'all');
       expect(healOf('glade-dryad', 'Mend').amount, 6);
       expect(healOf('thornwarden', 'Sap Drink').target, 'self');
       expect(healOf('verdant-pixie', 'Mend').target, 'boss');
