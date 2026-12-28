@@ -8,11 +8,11 @@ import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Training Grounds' setup (vault: Account Page, "Training Grounds"): 1–4
-/// slots, each a dummy variant (the first is never empty). Saved as it changes, so the next visit
+/// Training Grounds' setup (vault: Account Page, "Training Grounds"): 1–3
+/// slots (no fight holds more than 3 enemies, B11), each a dummy variant (the first is never empty). Saved as it changes, so the next visit
 /// starts from the last setup; the fight is made from it.
 class TrainingSetup extends StatefulWidget {
-  static const maxSlots = 4;
+  static const maxSlots = 3;
 
   final QuestZone zone;
 
@@ -36,6 +36,7 @@ class _TrainingSetupState extends State<TrainingSetup> {
   Future<void> _load() async {
     final saved = (await _repository.getTrainingSetup())
         .where((id) => _data(id) != null)
+        .take(TrainingSetup.maxSlots)
         .toList();
     final ids = saved.isEmpty ? [widget.zone.enemies.first.id] : saved;
     if (!mounted) return;

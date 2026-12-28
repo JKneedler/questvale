@@ -348,6 +348,7 @@ class StatusEffectService {
     required String targetId,
     required String encounterId,
     required int tickDamage,
+    double? exactTickDamage,
     required Duration applicationDuration,
     int stacks = 1,
     int? stackCap,
@@ -362,6 +363,7 @@ class StatusEffectService {
         targetId: targetId,
         encounterId: encounterId,
         tickDamage: tickDamage,
+        exactTickDamage: exactTickDamage,
         applicationDuration: applicationDuration,
         stacks: stacks,
         stackCap: stackCap,
@@ -379,6 +381,7 @@ class StatusEffectService {
     required String targetId,
     required String encounterId,
     required int tickDamage,
+    double? exactTickDamage,
     required Duration applicationDuration,
     int stacks = 1,
     int? stackCap,
@@ -391,6 +394,7 @@ class StatusEffectService {
         targetId: targetId,
         encounterId: encounterId,
         tickDamage: tickDamage,
+        exactTickDamage: exactTickDamage,
         applicationDuration: applicationDuration,
         stacks: stacks,
         stackCap: stackCap,
@@ -410,6 +414,7 @@ class StatusEffectService {
     required String targetId,
     required String encounterId,
     required int tickDamage,
+    double? exactTickDamage,
     required Duration applicationDuration,
     int stacks = 1,
     int? stackCap,
@@ -454,7 +459,7 @@ class StatusEffectService {
       ownerId: targetId,
       effectType: effectType,
       stacks: merged.stacks,
-      magnitude: tickDamage.toDouble(),
+      magnitude: exactTickDamage ?? tickDamage.toDouble(),
       charges: rechargedCharges(effectType,
           existing: existingInstance?.charges ?? 0, applied: charges),
     ));
@@ -1879,18 +1884,22 @@ class StatusEffectService {
         encounterId: due.encounterId);
     final damageType = effectType!.damageType!;
     final stats = playerCombatStats;
-    final tickDamage = DamageFormula.landHit(
+    // Enemy DoTs have no minimum-1 tick (vault: Combat Formulas, "Enemy
+    // DoT riders"): each tick's exact share after the player's resist or
+    // Armor builds up, and whole points land as they accumulate.
+    final exact = DamageFormula.mitigate(
       instance.magnitude * instance.stacks,
       damageType,
-      targetArmor: effectiveArmor(stats?.armor ?? 0,
+      armor: effectiveArmor(stats?.armor ?? 0,
           await weaknessAmount(characterId, DamageType.physical)),
-      targetResist: stats == null
+      resist: stats == null
           ? 0
           : stats.resistFor(damageType,
               weakness: await weaknessAmount(characterId, damageType)),
       zoneTier: zoneTier,
-      targetFrozen: false,
     );
+    final tickDamage =
+        await _carriedTick(characterId, effectType, max(0.0, exact));
     final throughShield = await absorbDamage(characterId, tickDamage);
     final Character character =
         await characterRepository.getCharacterById(characterId);
@@ -1915,6 +1924,22 @@ class StatusEffectService {
     }
     await _afterTick(due, effectType, at, newHealth <= 0);
     return lost;
+  }
+
+  // [exact] damage plus what [effectType]'s earlier ticks on [ownerId]
+  // left over: the whole points land now, the fraction is kept for the
+  // next tick (the dotCarry marker).
+  Future<int> _carriedTick(
+      String ownerId, StatusEffectType effectType, double exact) async {
+    final marker = await getMarker(ownerId, CombatMarkerType.dotCarry);
+    final carry = DotCarry.parse(marker?.refId);
+    final total = exact + (carry[effectType.name] ?? 0);
+    // A hair of slack so 0.1 × 10 lands as 1.
+    final whole = (total + 1e-9).floor();
+    carry[effectType.name] = max(0.0, total - whole);
+    await setMarker(ownerId, CombatMarkerType.dotCarry,
+        refId: DotCarry.format(carry));
+    return whole;
   }
 
   // Returns HP removed by anything the expiry set off (an Absolute Zero
@@ -1965,4 +1990,18 @@ class StatusEffectService {
     }
     return 0;
   }
+}
+
+// The dotCarry marker's refId: each DoT's carried fraction, by name.
+class DotCarry {
+  static Map<String, double> parse(String? refId) => {
+        for (final part in (refId ?? '').split(';'))
+          if (part.contains('='))
+            part.split('=')[0]: double.tryParse(part.split('=')[1]) ?? 0,
+      };
+
+  static String format(Map<String, double> carry) => [
+        for (final entry in carry.entries)
+          '${entry.key}=${entry.value.toStringAsFixed(6)}',
+      ].join(';');
 }

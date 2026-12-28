@@ -153,6 +153,7 @@ const _markerDescriptions = {
   CombatMarkerType.enraged:
       'Its hits deal the extra % shown, for the number of its attacks shown.',
   CombatMarkerType.moveHistory: 'Its recent attacks.',
+  CombatMarkerType.dotCarry: 'Damage building up from ticks.',
   CombatMarkerType.blessing:
       'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
@@ -252,6 +253,7 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.rearmed:
     case CombatMarkerType.plagued:
     case CombatMarkerType.moveHistory:
+    case CombatMarkerType.dotCarry:
       return null;
     case CombatMarkerType.blessing:
       return GOLD_COLOR;

@@ -1,6 +1,10 @@
 import 'dart:math';
 
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/quest_service.dart';
+import 'package:questvale/services/reward_service.dart';
 import 'package:questvale/services/run_shape.dart';
 
 // Each zone's reward budget per AP spent there (vault:
@@ -27,22 +31,31 @@ class ZoneRewardBudget {
 
   // A fight costs about the same AP at every level (vault: Combat Formulas,
   // AP per Run), so a run's AP follows its rooms, weighted by kind: a fight
-  // is one room's worth, a mini-boss room two and a final boss room four;
-  // chests, Shrines and Campfires cost nothing (decided 2026-12-28, C6;
-  // a placeholder until C8 designs real bosses).
+  // is one room's worth; chests, Shrines and Campfires cost nothing.
+  // Boss rooms step up by tier (decided 2026-12-28, B11, replacing C6's
+  // fixed 2 / 4): a mini-boss room weighs 2 + 0.5 per tier above I, a
+  // final boss room twice that.
   static const double apPerRoom = 2.5;
-  static const double miniBossRoomWeight = 2;
-  static const double bossRoomWeight = 4;
+  static const double miniBossBaseWeight = 2;
+  static const double miniBossWeightPerTier = 0.5;
+
+  static double miniBossRoomWeight(int tier) =>
+      miniBossBaseWeight + miniBossWeightPerTier * (tier - 1);
+  static double bossRoomWeight(int tier) => 2 * miniBossRoomWeight(tier);
 
   // The AP a typical full run of [zone] costs, planned as if the zone has
   // its mini-boss and boss (every zone gets them), so a zone's budget
   // doesn't move when its bosses are written.
-  static double expectedApPerRun(QuestZone zone) {
+  static double expectedApPerRun(QuestZone zone) =>
+      expectedFightRoomsPerRun(zone) * apPerRoom;
+
+  // A run's rooms in fights' worth: each normal fight one, each boss room
+  // its weight.
+  static double expectedFightRoomsPerRun(QuestZone zone) {
     final shape = RunShape.expected(zone, assumeBosses: true);
-    return (shape.fights +
-            shape.miniBossRooms * miniBossRoomWeight +
-            shape.bossRooms * bossRoomWeight) *
-        apPerRoom;
+    return shape.fights +
+        shape.miniBossRooms * miniBossRoomWeight(zone.tier) +
+        shape.bossRooms * bossRoomWeight(zone.tier);
   }
 
   // ×1.5 per tier, two zones per tier. `zone` is 1-based (Fieldlands = 1).
@@ -64,4 +77,96 @@ class ZoneRewardBudget {
       expPerRun(zone, apPerRun) * (1 - completionExpShare);
   static double enemyGoldPerRun(int zone, double apPerRun) =>
       goldPerRun(zone, apPerRun) * (1 - completionGoldShare);
+
+  // ---- Rewards follow health (vault: Combat Formulas, Enemy Scaling;
+  // Equipment/Overview, "Gear chance follows health"; decided 2026-12-28,
+  // B11). Every enemy pays the same per point of health in its zone, so
+  // every AP spent pays the same in any fight.
+
+  // A normal fight's expected enemy health: the spawn-weighted average
+  // normal enemy × the expected number of enemies per fight. A boss room's
+  // health is its weight × this.
+  static double averageFightHealth(QuestZone zone) {
+    final normal = zone.normalEnemies;
+    if (normal.isEmpty) return 0;
+    final spawnTotal = normal.fold<double>(0, (a, e) => a + e.spawnRate);
+    final perEnemy = spawnTotal <= 0
+        ? normal.fold<double>(0, (a, e) => a + e.health) / normal.length
+        : normal.fold<double>(0, (a, e) => a + e.spawnRate * e.health) /
+            spawnTotal;
+    return perEnemy * enemiesPerFight;
+  }
+
+  static double get enemiesPerFight {
+    const weights = QuestService.enemyCountWeights;
+    final total = weights.values.fold<int>(0, (a, b) => a + b);
+    return weights.entries.fold<double>(0, (a, e) => a + e.key * e.value) /
+        total;
+  }
+
+  // The enemy health a full run holds, boss rooms at their weight (Elites'
+  // extra health and summons are left out: summons pay nothing).
+  static double expectedEnemyHealthPerRun(QuestZone zone) =>
+      expectedFightRoomsPerRun(zone) * averageFightHealth(zone);
+
+  // The gold a run's chests pay on average, which comes out of the
+  // enemies' share.
+  static double expectedChestGoldPerRun(QuestZone zone) {
+    const weights = QuestService.chestRarityWeights;
+    final total = weights.values.fold<int>(0, (a, b) => a + b);
+    final average = weights.entries.fold<double>(
+            0, (a, e) => a + RewardService.chestGold[e.key]! * e.value) /
+        total;
+    return RunShape.expected(zone, assumeBosses: true).chests * average;
+  }
+
+  // Exp and gold per point of enemy health in [zone] (1-based [zoneNumber]).
+  static double expPerHealth(int zoneNumber, QuestZone zone) {
+    final health = expectedEnemyHealthPerRun(zone);
+    if (health <= 0) return 0;
+    return enemyExpPerRun(zoneNumber, expectedApPerRun(zone)) / health;
+  }
+
+  static double goldPerHealth(int zoneNumber, QuestZone zone) {
+    final health = expectedEnemyHealthPerRun(zone);
+    if (health <= 0) return 0;
+    return (enemyGoldPerRun(zoneNumber, expectedApPerRun(zone)) -
+            expectedChestGoldPerRun(zone)) /
+        health;
+  }
+
+  // The health an enemy is paid on: its own for a normal enemy, its room's
+  // weight × the zone's average fight health for a mini-boss or boss
+  // (their listed health is lower: sustain counts inside the weight).
+  static double paidHealth(QuestZone zone, EnemyData enemy) {
+    switch (enemy.role) {
+      case EnemyRole.miniBoss:
+        return miniBossRoomWeight(zone.tier) * averageFightHealth(zone);
+      case EnemyRole.boss:
+        return bossRoomWeight(zone.tier) * averageFightHealth(zone);
+      default:
+        return enemy.health.toDouble();
+    }
+  }
+
+  // What [enemy] should pay: exp, and the average of its gold range.
+  static double expFor(int zoneNumber, QuestZone zone, EnemyData enemy) =>
+      paidHealth(zone, enemy) * expPerHealth(zoneNumber, zone);
+  static double goldFor(int zoneNumber, QuestZone zone, EnemyData enemy) =>
+      paidHealth(zone, enemy) * goldPerHealth(zoneNumber, zone);
+
+  // A normal enemy's chance to drop an item: 1% per point of its
+  // Fieldlands-equivalent health (its health ÷ the zone step), ×1.25 for
+  // an Uncommon. (An Elite's doubles in EnemyData.asElite.)
+  static const double gearChancePerHealth = 0.01;
+  static const double uncommonGearChanceMultiplier = 1.25;
+
+  static double gearChanceFor(int zoneNumber, EnemyData enemy) {
+    final rarity =
+        enemy.rarity == Rarity.uncommon ? uncommonGearChanceMultiplier : 1.0;
+    return gearChancePerHealth *
+        enemy.health /
+        zoneMultiplier(zoneNumber) *
+        rarity;
+  }
 }

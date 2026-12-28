@@ -13,6 +13,7 @@ import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/reward_service.dart';
 import 'package:questvale/services/run_shape.dart';
@@ -309,7 +310,7 @@ class QuestService {
     final count = boss != null
         ? 1
         : fixed.isNotEmpty
-            ? fixed.length
+            ? min(fixed.length, EnemyAttackSchedulingService.maxEnemiesInFight)
             : rollEnemyCount();
     // Only rolled fights get Elites: never a boss room or a Training
     // Grounds setup. The Room Tour's Elite room is led by one.

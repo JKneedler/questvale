@@ -537,9 +537,25 @@ class EnemyAttackSchedulingService {
   static bool _rolls(EnemyAttackEffect effect, Random random) =>
       effect.chance >= 1 || random.nextDouble() < effect.chance;
 
-  // The most enemies a fight holds, the fallen included (the battlefield's
-  // room): a summon past it doesn't come.
-  static const maxEnemiesInFight = 4;
+  // The most living enemies a fight holds, summons and boss companions
+  // included (vault: Combat Overview, "Attack effects"; B11): a summon
+  // past it doesn't come. Only the living count, and a summon takes a
+  // fallen enemy's place on the battlefield (its position).
+  static const maxEnemiesInFight = 3;
+
+  // The battlefield place a new enemy takes: the first of the
+  // [maxEnemiesInFight] places no living enemy holds, or null when all are
+  // taken. A fallen enemy's place is free. Pure.
+  static int? freePosition(Iterable<Enemy> present) {
+    final taken = {
+      for (final e in present)
+        if (e.currentHealth > 0) e.position,
+    };
+    for (var p = 0; p < maxEnemiesInFight; p++) {
+      if (!taken.contains(p)) return p;
+    }
+    return null;
+  }
 
   // The player's statuses a boss's cleanse removes, first to last.
   static const cleansable = [
@@ -629,13 +645,14 @@ class EnemyAttackSchedulingService {
     final repository = combatService.enemyRepository;
     for (var i = 0; i < count; i++) {
       final present = await repository.getEnemiesByEncounterId(encounter.id);
-      if (present.length >= maxEnemiesInFight) return;
+      final position = freePosition(present);
+      if (position == null) return;
       final probe = Enemy(
           id: const Uuid().v4(),
           enemyDataId: enemyDataId,
           encounterId: encounter.id,
           currentHealth: 0,
-          position: present.fold<int>(-1, (m, e) => max(m, e.position)) + 1,
+          position: position,
           isSummoned: true);
       final data = enemyDataFor(probe);
       if (data == null) return;
@@ -686,6 +703,8 @@ class EnemyAttackSchedulingService {
               targetId: characterId,
               encounterId: encounter.id,
               tickDamage: effect.amount,
+              exactTickDamage: effect.tickDamagePerStack(
+                  StatusEffectService.tickIntervalFor(StatusEffectType.burn)),
               applicationDuration: effect.duration,
               stacks: effect.stacks,
               durationMultiplier: tenacity,
@@ -697,6 +716,8 @@ class EnemyAttackSchedulingService {
               targetId: characterId,
               encounterId: encounter.id,
               tickDamage: effect.amount,
+              exactTickDamage: effect.tickDamagePerStack(
+                  StatusEffectService.tickIntervalFor(StatusEffectType.poison)),
               applicationDuration: effect.duration,
               stacks: effect.stacks,
               durationMultiplier: tenacity,
