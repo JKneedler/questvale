@@ -56,6 +56,8 @@ class DamageResult {
   // The hit got a class's cast-hit multiplier (the Warrior spent an
   // Opening on the target for the counter bonus).
   final bool countered;
+  // How much of the hit the target's Shield took (reflection counts it).
+  final int shieldAbsorbed;
 
   DamageResult(
       {required this.damageDone,
@@ -63,7 +65,8 @@ class DamageResult {
       this.isCrit = false,
       this.lifestealHeal = 0,
       this.overkill = 0,
-      this.countered = false});
+      this.countered = false,
+      this.shieldAbsorbed = 0});
 }
 
 // Bundles resolveDamageAgainstEnemy's two outputs — the DamageResult a
@@ -228,6 +231,9 @@ class CombatService {
   double _ascendShare = 0;
   bool _ascending = false;
   bool _inHybrid = false;
+  // A hybrid cast's Resonance line, decided by its first part (its own
+  // parts never switch).
+  double? _hybridResonance;
   // Undying Ascendance (its Mastery): how far reactions may extend the
   // buff in total (zero without the Mastery).
   Duration _undyingCap = Duration.zero;
@@ -825,11 +831,22 @@ class CombatService {
     final liveData =
         await statusEffectService.withLiveArmor(enemyId, enemyDataFor(enemy));
     final damageReduction = await _casterDamageReduction(enemyId);
+    // Resonance (Obsidian Depths): a cast hit of a switched type gets +25%;
+    // a hybrid counts once, as its first part.
+    var resonanceLine = 0.0;
+    if (castSkill != null && !_ascending) {
+      final decided = _inHybrid ? _hybridResonance : null;
+      resonanceLine = decided ??
+          await ZoneModifiers.resonate(statusEffectService.zoneModifierId,
+              statusEffectService, enemyId, damageType);
+      if (_inHybrid) _hybridResonance = resonanceLine;
+    }
     final hitLines = [
       ...extraDamageLines,
       ..._castLines,
       ...classLines,
       if (blazing > 0) blazing,
+      if (resonanceLine > 0) resonanceLine,
     ];
     final damage = computeHitDamage(
       damageData,
@@ -850,21 +867,30 @@ class CombatService {
     // A trait reading the cast hit's raw size (after crit, before Armor
     // and resists): Granitemaw's Stone skin chips on hits of 20+.
     final onCastHit = BossTraits.castHitSizeHooks[liveData?.traitId];
+    int rawHit() => computeHitDamage(damageData, playerCombatStats,
+        enemyData: liveData!.copyWith(armor: 0, resists: const {}),
+        zoneTier: zoneTier,
+        isCrit: crit,
+        damageReduction: damageReduction,
+        extraDamageLines: hitLines);
     if (castSkill != null && onCastHit != null && liveData != null) {
-      final raw = computeHitDamage(damageData, playerCombatStats,
-          enemyData: liveData.copyWith(armor: 0, resists: const {}),
-          zoneTier: zoneTier,
-          isCrit: crit,
-          damageReduction: damageReduction,
-          extraDamageLines: hitLines);
       await onCastHit(statusEffectService, enemy, liveData,
-          CastHitSize(raw: raw, landed: damage, damageType: damageType));
+          CastHitSize(raw: rawHit(), landed: damage, damageType: damageType));
     }
+    // A reflective enemy, as it stands before this hit (Geodeheart's Facet
+    // Shield must hold as the hit arrives).
+    final mirror = castSkill == null || liveData == null
+        ? null
+        : await BossTraits.reflectionFor(statusEffectService, enemy, liveData);
     var result = await _landOnEnemy(damage, enemy, playerCombatStats,
         source: DamageSource.cast,
         isCrit: crit,
         countered: counter != 1.0,
         damageType: damageType);
+    if (mirror != null) {
+      await _reflect(enemy, liveData!, mirror, rawHit(),
+          result.damageDone + result.shieldAbsorbed);
+    }
     // Executes (Death Mark, Executioner): an ambush hit that leaves its
     // target low kills it.
     if (!result.didKill && (castSkill?.isAmbush ?? false) && !_ascending) {
@@ -887,6 +913,46 @@ class CombatService {
       }
     }
     return result;
+  }
+
+  // Reflection (Prism Sentinel, Geodeheart's Facet Shield, the Obsidian
+  // Colossus): [mirror]'s share of the part of a cast hit above its
+  // threshold of the enemy's max health, measured on the hit's raw size
+  // (after crit, before Armor and resist) capped at what it removed
+  // (health and Shield), so overkill reflects nothing. Lands on the caster
+  // as Physical, ignoring Armor and Shield, never below 1 health, and
+  // nothing reacts to it (no Rage, retaliation or Flask).
+  Future<void> _reflect(Enemy enemy, EnemyData data, ReflectShare mirror,
+      int raw, int removed) async {
+    final casterId = _casterId;
+    if (casterId == null) return;
+    final amount = reflectedAmount(mirror,
+        raw: raw, removed: removed, maxHealth: data.health);
+    if (amount <= 0) return;
+    final character = await characterRepository.getCharacterById(casterId);
+    final health =
+        max(min(character.currentHealth, 1), character.currentHealth - amount);
+    final taken = character.currentHealth - health;
+    if (taken > 0) {
+      await characterRepository
+          .updateCharacter(character.copyWith(currentHealth: health));
+    }
+    CombatEvents.damage(
+        cause: CombatEventCause.reflection,
+        actorId: enemy.id,
+        targetId: casterId,
+        amount: taken,
+        damageType: DamageType.physical);
+    await BossTraits.noteReflected(statusEffectService, enemy, data, amount);
+  }
+
+  // What [mirror] throws back from a cast hit of [raw] that removed
+  // [removed] (health and Shield) from an enemy of [maxHealth]. Pure.
+  static int reflectedAmount(ReflectShare mirror,
+      {required int raw, required int removed, required int maxHealth}) {
+    final excess = min(raw, removed) - maxHealth * mirror.above;
+    if (excess <= 0) return 0;
+    return roundHalfToEven(excess * mirror.share);
   }
 
   // Kills [enemyId] if [result] left it below [share] of its max health
@@ -1178,7 +1244,9 @@ class CombatService {
         await rollCritOn(enemyId, playerCombatStats, bonus: critChanceBonus);
     final results = <DamageResult>[];
     final wasHybrid = _inHybrid;
+    final wasResonance = _hybridResonance;
     _inHybrid = true;
+    _hybridResonance = null;
     try {
       for (final part in parts) {
         final result = await applyDamage(part, playerCombatStats, enemyId,
@@ -1188,6 +1256,7 @@ class CombatService {
       }
     } finally {
       _inHybrid = wasHybrid;
+      _hybridResonance = wasResonance;
     }
     return results;
   }
@@ -1364,6 +1433,7 @@ class CombatService {
       isCrit: isCrit,
       lifestealHeal: heal,
       overkill: overkillOf(afterShield, resolved.result),
+      shieldAbsorbed: damage - afterShield,
       countered: countered,
     );
   }

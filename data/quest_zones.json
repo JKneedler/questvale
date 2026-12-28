@@ -2796,7 +2796,370 @@
     "completionExp": 2950,
     "completionMinUpgradeMaterials": 14,
     "completionMaxUpgradeMaterials": 15,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "shard-mite",
+        "questZoneId": 8,
+        "name": "Shard Mite",
+        "rarity": 0,
+        "enemyType": 11,
+        "job": "fodder",
+        "experience": 27,
+        "health": 32,
+        "minGold": 7,
+        "maxGold": 11,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Shard Nip",
+            "damage": 7,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0774
+          }
+        ]
+      },
+      {
+        "id": "obsidian-golem",
+        "questZoneId": 8,
+        "name": "Obsidian Golem",
+        "rarity": 0,
+        "enemyType": 11,
+        "job": "bruiser",
+        "experience": 69,
+        "health": 81,
+        "minGold": 17,
+        "maxGold": 28,
+        "spawnRate": 0.15,
+        "armor": 150,
+        "resists": {
+          "ice": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Glass Fist",
+            "damage": 12,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.196
+          }
+        ]
+      },
+      {
+        "id": "prism-sentinel",
+        "questZoneId": 8,
+        "name": "Prism Sentinel",
+        "rarity": 0,
+        "enemyType": 11,
+        "job": "lesson",
+        "experience": 46,
+        "health": 54,
+        "minGold": 11,
+        "maxGold": 19,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "reflective",
+          "name": "Reflective",
+          "description": "30% of the part of any single cast hit above 25% of its max health is thrown back at you: Physical, ignoring your Armor and Shield, never below 1 health."
+        },
+        "attacks": [
+          {
+            "name": "Refracted Beam",
+            "damage": 8,
+            "damageType": 1,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1306
+          }
+        ]
+      },
+      {
+        "id": "acid-crawler",
+        "questZoneId": 8,
+        "name": "Acid Crawler",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "caster",
+        "experience": 37,
+        "health": 43,
+        "minGold": 9,
+        "maxGold": 15,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {
+          "poison": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Acid Spit",
+            "damage": 7,
+            "damageType": 3,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "poison",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 14,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.104
+          }
+        ]
+      },
+      {
+        "id": "shardfang-lurker",
+        "questZoneId": 8,
+        "name": "Shardfang Lurker",
+        "rarity": 1,
+        "enemyType": 5,
+        "job": "glassCannon",
+        "experience": 34,
+        "health": 40,
+        "minGold": 8,
+        "maxGold": 14,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Shardfang",
+            "damage": 16,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.121
+          }
+        ]
+      },
+      {
+        "id": "geodeheart",
+        "questZoneId": 8,
+        "name": "Geodeheart",
+        "rarity": 0,
+        "enemyType": 11,
+        "role": "miniBoss",
+        "experience": 289,
+        "health": 300,
+        "minGold": 70,
+        "maxGold": 116,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "facets",
+          "name": "Facets",
+          "description": "While its Facet Shield holds, it is Reflective: 30% of the part of a cast hit above 25% of its max health comes back at you."
+        },
+        "attacks": [
+          {
+            "name": "Crystal Fist",
+            "damage": 32,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Splinter",
+            "damage": 8,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "shard-mite",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Facet Shield",
+            "damage": 6,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 50,
+                "hours": 6.0
+              }
+            ]
+          },
+          {
+            "name": "Amethyst Pulse",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 3,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 1,
+                "strength": 0.25,
+                "hours": 8.0
+              },
+              {
+                "type": "weakness",
+                "damageType": 2,
+                "strength": 0.25,
+                "hours": 8.0
+              },
+              {
+                "type": "weakness",
+                "damageType": 3,
+                "strength": 0.25,
+                "hours": 8.0
+              },
+              {
+                "type": "pull",
+                "enemy": "shard-mite",
+                "hours": 0.5
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "obsidian-colossus",
+        "questZoneId": 8,
+        "name": "Obsidian Colossus",
+        "rarity": 0,
+        "enemyType": 11,
+        "role": "boss",
+        "experience": 579,
+        "health": 540,
+        "minGold": 140,
+        "maxGold": 232,
+        "spawnRate": 0.0,
+        "armor": 150,
+        "resists": {},
+        "trait": {
+          "id": "blackMirror",
+          "name": "Black Mirror",
+          "description": "30% of the part of any cast hit above 10% of its max health is reflected to you. Its first break cuts this to 15%; its second ends it."
+        },
+        "breaks": [
+          {
+            "at": 0.66,
+            "name": "First Plate Falls",
+            "hook": "firstPlateFalls",
+            "description": "Reflection drops to 15%; its next attack adds everything it has reflected this fight, and it Shields itself 40.",
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 40,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "at": 0.33,
+            "name": "Heart Exposed",
+            "hook": "heartExposed",
+            "description": "Reflection ends and its Armor halves to 75, but its next 2 attacks strip your whole Shield."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Obsidian Fist",
+            "damage": 56,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Glass Storm",
+            "damage": 20,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 6.0
+              }
+            ]
+          },
+          {
+            "name": "Refract",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 60,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "name": "Shatterpoint",
+            "damage": 80,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "ignoreShield"
+              }
+            ]
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "resonance",
+      "name": "Resonance",
+      "description": "An elemental cast hit of the same type as your last on an enemy adds 1 Resonance (max 3): +15% each to its next attack. A cast hit of a different type deals 25% more."
+    }
   },
   {
     "id": "frostbound-expanse",

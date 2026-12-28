@@ -167,7 +167,20 @@ enum CombatMarkerType {
   submerged,
   // Tentacles waiting to regrow after the Kraken's next attack (stacks).
   // Bookkeeping.
-  regrowth;
+  regrowth,
+  // Resonance (Obsidian Depths, appended by C8): stacks (max 3), each
+  // +15% to the enemy's next attack, which spends them.
+  resonance,
+  // The damage type of the last cast hit on this enemy, by index, in
+  // refId (Resonance). Bookkeeping.
+  lastHitType,
+  // Everything the Obsidian Colossus has reflected this fight (stacks).
+  // Bookkeeping.
+  mirrored,
+  // Reflected damage its next attack adds (First Plate Falls; stacks).
+  mirrorCharge,
+  // Its next attacks (stacks) strip your whole Shield (Heart Exposed).
+  stripping;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -196,7 +209,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.turncoat ||
       this == CombatMarkerType.neurotoxin ||
       this == CombatMarkerType.castHits ||
-      this == CombatMarkerType.stuck;
+      this == CombatMarkerType.stuck ||
+      this == CombatMarkerType.resonance;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -228,7 +242,13 @@ enum CombatMarkerType {
       case CombatMarkerType.cauldron:
         return 4;
       case CombatMarkerType.temper:
+      case CombatMarkerType.resonance:
         return 3;
+      case CombatMarkerType.stripping:
+        return 2;
+      case CombatMarkerType.mirrored:
+      case CombatMarkerType.mirrorCharge:
+        return 1 << 30;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
       case CombatMarkerType.creeping:
@@ -285,6 +305,11 @@ enum CombatMarkerType {
         CombatMarkerType.tideMark: 'Tide',
         CombatMarkerType.submerged: 'Submerged',
         CombatMarkerType.regrowth: 'Regrowing',
+        CombatMarkerType.resonance: 'Resonance',
+        CombatMarkerType.lastHitType: 'Last hit',
+        CombatMarkerType.mirrored: 'Reflected',
+        CombatMarkerType.mirrorCharge: 'Mirror charge',
+        CombatMarkerType.stripping: 'Shield breaker',
       }[this]!;
 }
 

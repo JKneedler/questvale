@@ -25,6 +25,8 @@ const dormantToxinColor = Color(0xff5E9E1F);
 const mudColor = Color(0xff8A6A44);
 // Howling wind's off balance.
 const windColor = Color(0xffA9BCCB);
+// Resonance's crystal hum.
+const crystalColor = Color(0xffB48CFF);
 
 // What [type] does, in a line or two.
 String statusDescription(StatusEffectType type) => _statusDescriptions[type]!;
@@ -179,6 +181,14 @@ const _markerDescriptions = {
   CombatMarkerType.submerged:
       'Submerged: takes 50% less from your cast hits while a tentacle lives. Ticks, retaliation and redirects hit in full.',
   CombatMarkerType.regrowth: 'Arms waiting to regrow.',
+  CombatMarkerType.resonance:
+      'Each Resonance makes its next attack 15% harder; the attack spends them. Elemental hits of the same type as the last add one; a different type deals 25% more.',
+  CombatMarkerType.lastHitType: 'The type of your last hit on it.',
+  CombatMarkerType.mirrored: 'What it has reflected this fight.',
+  CombatMarkerType.mirrorCharge:
+      'Its next attack adds everything it has reflected.',
+  CombatMarkerType.stripping:
+      'Its next attacks (the number shown) strip your whole Shield before they land.',
   CombatMarkerType.temper:
       'Each Temper makes its hits 25% harder. An Ice hit or any hit of 20 or more vents 1; a Freeze vents all. Meltdown spends it.',
   CombatMarkerType.blessing:
@@ -291,7 +301,14 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.tide:
     case CombatMarkerType.tideMark:
     case CombatMarkerType.regrowth:
+    case CombatMarkerType.lastHitType:
+    case CombatMarkerType.mirrored:
       return null;
+    case CombatMarkerType.resonance:
+      return crystalColor;
+    case CombatMarkerType.mirrorCharge:
+    case CombatMarkerType.stripping:
+      return HEALTH_COLOR;
     case CombatMarkerType.submerged:
       return thawedColor;
     case CombatMarkerType.offBalance:
