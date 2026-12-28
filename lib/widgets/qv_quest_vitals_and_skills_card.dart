@@ -227,7 +227,7 @@ class _NormalContent extends StatelessWidget {
               compact: true,
               padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
               child: Text(
-                freeCasting ? 'Free casting' : '${character.actionPoints} AP',
+                freeCasting ? 'Free' : '${character.actionPoints} AP',
                 style: QvType.body
                     .copyWith(color: colorScheme.onPrimary, height: 1),
               ),

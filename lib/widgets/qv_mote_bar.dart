@@ -59,14 +59,17 @@ class QvMoteBar extends StatelessWidget {
             children: [
               if (fire > 0) fill(0, fire, QvBarResource.fire),
               if (ice > 0) fill(slot * fire, ice, QvBarResource.ice),
-              // The gaps that split the bar into slots.
-              for (var i = 1; i < cap; i++)
-                Positioned(
-                  left: slot * i - 1,
-                  top: 0,
-                  bottom: 0,
-                  width: 2,
-                  child: ColoredBox(color: trough.dark),
+              // The gaps that split the bar into slots, with each slot's
+              // corners beside a gap bevelled by one art pixel.
+              if (cap > 1)
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _SlotGapPainter(
+                      count: cap,
+                      color: trough.dark,
+                      artPixel: style.px.toDouble(),
+                    ),
+                  ),
                 ),
             ],
           );
@@ -74,6 +77,48 @@ class QvMoteBar extends StatelessWidget {
       ),
     );
   }
+}
+
+// The gaps between mote slots: a 2px bar per gap, with a two-step stair
+// notched off both neighbouring slots at the top and bottom, so each
+// slot's edges beside a gap read as a small stepped bevel (not rounded).
+class _SlotGapPainter extends CustomPainter {
+  final int count;
+  final Color color;
+  final double artPixel;
+
+  const _SlotGapPainter(
+      {required this.count, required this.color, required this.artPixel});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..isAntiAlias = false;
+    final slot = size.width / count;
+    final px = artPixel;
+    for (var i = 1; i < count; i++) {
+      final x = slot * i;
+      // The gap itself.
+      canvas.drawRect(Rect.fromLTRB(x - 1, 0, x + 1, size.height), paint);
+      // The bevels: a two-step stair on each side, top and bottom — two
+      // art pixels off the outer row, one off the next.
+      for (var step = 0; step < 2; step++) {
+        final reach = px * (2 - step);
+        final top = px * step;
+        canvas.drawRect(
+            Rect.fromLTRB(x - 1 - reach, top, x + 1 + reach, top + px), paint);
+        canvas.drawRect(
+            Rect.fromLTRB(x - 1 - reach, size.height - top - px, x + 1 + reach,
+                size.height - top),
+            paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SlotGapPainter old) =>
+      old.count != count || old.color != color || old.artPixel != artPixel;
 }
 
 class _SpanClipper extends CustomClipper<Rect> {
