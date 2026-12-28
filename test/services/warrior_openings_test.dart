@@ -60,7 +60,7 @@ void main() {
   setUpAll(() async {
     gameData = await GameData.load();
     skills = SkillService(gameData: gameData);
-    grounds = gameData.devZones.single;
+    grounds = gameData.zoneById('training-grounds')!;
   });
 
   test('Battle Sense: Tier 2 passive, counter bonus +30% → +50%', () {

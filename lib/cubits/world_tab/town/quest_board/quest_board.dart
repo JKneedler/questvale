@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:questvale/data/models/encounter.dart';
+import 'package:questvale/services/quest_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
@@ -466,7 +468,22 @@ class _ZoneDetail extends StatelessWidget {
                         style:
                             QvType.body.copyWith(color: colorScheme.onSurface)),
                   ),
-                if (zone.isDev)
+                // The developer Room Tour: its rooms in order, then the
+                // enemies it fights.
+                if (zone.scriptedRooms.isNotEmpty) ...[
+                  sectionLabel('Rooms, in order'),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (var i = 0; i < zone.scriptedRooms.length; i++)
+                        QvInfoChip(
+                            label:
+                                '${i + 1}. ${_roomLabel(zone.scriptedRooms[i])}'),
+                    ],
+                  ),
+                ],
+                if (zone.isDev && zone.scriptedRooms.isEmpty)
                   TrainingSetup(zone: zone)
                 else if (zone.enemies.isNotEmpty) ...[
                   sectionLabel('Enemies and what they drop'),
@@ -652,3 +669,8 @@ class _DropLine extends StatelessWidget {
     );
   }
 }
+
+// A Room Tour room's name: an EncounterType's label, or "Elite fight".
+String _roomLabel(String room) => room == QuestService.eliteRoom
+    ? 'Elite fight'
+    : EncounterType.values.byName(room).label;

@@ -34,7 +34,8 @@ class GameData {
     // Materials first: enemy drop tables point at them by id.
     gameData.materials = await gameData.loadMaterials();
     gameData.questZones = await gameData.loadQuestZones();
-    gameData.devZones = await gameData.loadQuestZones('data/dev_zones.json');
+    gameData.devZones = gameData.withBorrowedEnemies(
+        await gameData.loadQuestZones('data/dev_zones.json'));
     gameData.skills = await gameData.loadSkills();
     gameData.balance = await gameData.loadBalanceData();
     return gameData;
@@ -57,6 +58,20 @@ class GameData {
     ];
     return gameData;
   }
+
+  // Developer zones with "enemiesFrom" get that zone's enemies ahead of
+  // their own (the Room Tour fights Fieldlands' roster).
+  List<QuestZone> withBorrowedEnemies(List<QuestZone> zones) => [
+        for (final zone in zones)
+          zone.enemiesFrom == null
+              ? zone
+              : zone.copyWith(enemies: [
+                  ...?questZones
+                      .firstWhereOrNull((z) => z.id == zone.enemiesFrom)
+                      ?.enemies,
+                  ...zone.enemies,
+                ]),
+      ];
 
   Future<List<MaterialData>> loadMaterials() async {
     final materialsStr = await rootBundle.loadString('data/materials.json');
@@ -98,6 +113,11 @@ class GameData {
           .map((enemy) => enemyFromJson(enemy))
           .toList(),
       isDev: (json['dev'] as bool?) ?? false,
+      scriptedRooms: [
+        for (final room in (json['rooms'] as List<dynamic>?) ?? const [])
+          room as String,
+      ],
+      enemiesFrom: json['enemiesFrom'] as String?,
     );
     // The completion bonus pays the zone's own tier's upgrade material.
     final maxCount = (json['completionMaxUpgradeMaterials'] as int?) ?? 0;
