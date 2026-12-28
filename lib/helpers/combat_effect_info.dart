@@ -165,6 +165,9 @@ const _markerDescriptions = {
       'Ingredients in her cauldron. Witch\'s Brew deals 6 more and Poisons you 1 more stack for each. Every 10% of her health you take spills one.',
   CombatMarkerType.cauldronMark:
       'How much of her health has spilled her cauldron.',
+  CombatMarkerType.stoneSkin:
+      'Its current Armor. Each of your hits of 20 or more chips 5 off; each slinger hit on you packs 5 back on. It cracks at 50%.',
+  CombatMarkerType.rockfall: 'When the next rocks fall.',
   CombatMarkerType.blessing:
       'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
@@ -269,7 +272,10 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.nextMove:
     case CombatMarkerType.castHits:
     case CombatMarkerType.cauldronMark:
+    case CombatMarkerType.rockfall:
       return null;
+    case CombatMarkerType.stoneSkin:
+      return mudColor;
     case CombatMarkerType.stuck:
       return mudColor;
     case CombatMarkerType.cauldron:

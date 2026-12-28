@@ -183,6 +183,9 @@ String? causeOfDeath(List<CombatEvent> events,
   if (killer.cause == CombatEventCause.tick) {
     return 'Killed by ${_statusName(killer.detail)} · ${killer.amount}';
   }
+  if (killer.cause == CombatEventCause.zoneEvent) {
+    return 'Killed by falling rocks · ${killer.amount}';
+  }
   final by = killer.cause == CombatEventCause.selfDamage
       ? 'your own skill'
       : killer.actorId == null
@@ -226,6 +229,7 @@ bool _markerShown(int? index) {
     CombatMarkerType.nextMove,
     CombatMarkerType.castHits,
     CombatMarkerType.cauldronMark,
+    CombatMarkerType.rockfall,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }
@@ -262,6 +266,8 @@ String _sourceName(CombatEvent e) {
       return 'Reactions';
     case CombatEventCause.burst:
       return 'Bursts';
+    case CombatEventCause.zoneEvent:
+      return 'Rockfall';
     case CombatEventCause.cast:
       return 'Skills';
     default:

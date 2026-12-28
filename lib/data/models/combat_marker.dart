@@ -135,13 +135,21 @@ enum CombatMarkerType {
   cauldron,
   // How many tenths of its max health the Bog Hag is down, in refId, as of
   // the last time her Cauldron spilled (appended by C8). Bookkeeping.
-  cauldronMark;
+  cauldronMark,
+  // Granitemaw's Stone skin (appended by C8): its current Armor in refId
+  // (StatusEffectService.liveArmor reads it).
+  stoneSkin,
+  // Rockfall's zone clock, on the player (appended by C8): refId =
+  // "{clock start ms};{falls counted}". Lasts the quest. Bookkeeping.
+  rockfall;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
   // quest ends (StatusEffectService.clearQuestMarkers).
   bool get outlivesFight =>
-      this == CombatMarkerType.plague || this == CombatMarkerType.blessing;
+      this == CombatMarkerType.plague ||
+      this == CombatMarkerType.blessing ||
+      this == CombatMarkerType.rockfall;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -236,6 +244,8 @@ enum CombatMarkerType {
         CombatMarkerType.stuck: 'Stuck',
         CombatMarkerType.cauldron: 'Cauldron',
         CombatMarkerType.cauldronMark: 'Spilled',
+        CombatMarkerType.stoneSkin: 'Stone skin',
+        CombatMarkerType.rockfall: 'Rockfall',
       }[this]!;
 }
 

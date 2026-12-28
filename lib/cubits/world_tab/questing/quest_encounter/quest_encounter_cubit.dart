@@ -164,7 +164,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         questZone.modifier?.id,
         enemyAttackSchedulingService.combatService.statusEffectService,
         newEncounter.enemies,
-        newEncounter.id);
+        newEncounter.id,
+        characterId: quest.characterId);
     return newEncounter;
   }
 

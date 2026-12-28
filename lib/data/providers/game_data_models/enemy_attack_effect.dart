@@ -21,7 +21,12 @@ enum EnemyAttackEffectKind {
   summon,
   // Removes `count` of the player's statuses from itself. Bosses and
   // mini-bosses only (B10: no generic cleansing).
-  cleanse;
+  cleanse,
+  // Pulls attacks forward to land within `hours` (C8, B11's timer pulls):
+  // the enemy's own next attack ("target": "self", applied once it's
+  // armed), or every living zone enemy `enemy`'s. Never later than it
+  // was; a pull clears Stagger; a Frozen enemy isn't pulled.
+  pull;
 
   bool get onPlayer =>
       this == burn || this == poison || this == slow || this == weakness;
@@ -154,6 +159,10 @@ class EnemyAttackEffect {
         return 'Calls ${count == 1 ? 'an ally' : '$count allies'} into the fight$chancePart';
       case EnemyAttackEffectKind.cleanse:
         return 'Shakes off ${count == 1 ? 'one of your statuses' : '$count of your statuses'}$chancePart';
+      case EnemyAttackEffectKind.pull:
+        final whose =
+            target == 'self' ? 'its next attack' : 'its allies\' next attacks';
+        return 'Pulls $whose to land in $h$chancePart';
     }
   }
 

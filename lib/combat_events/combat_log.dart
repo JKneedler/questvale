@@ -160,6 +160,8 @@ String _causeName(CombatEventCause? cause) {
       return 'A reaction';
     case CombatEventCause.burst:
       return 'A burst';
+    case CombatEventCause.zoneEvent:
+      return 'Rockfall';
     default:
       return 'Damage';
   }

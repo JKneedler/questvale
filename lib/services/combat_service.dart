@@ -19,6 +19,7 @@ import 'package:questvale/data/skills/blazing_spirit.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
 import 'package:questvale/services/class_resource_resolver.dart';
+import 'package:questvale/services/boss_traits.dart';
 import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/services/mote_service.dart';
@@ -811,26 +812,42 @@ class CombatService {
         playerCombatStats.statModifierStats.burningEnemyFireDamage);
     final frozen = await statusEffectService.isFrozen(enemyId) &&
         !(_deepColdOn && damageType == DamageType.ice);
+    final liveData =
+        await statusEffectService.withLiveArmor(enemyId, enemyDataFor(enemy));
+    final damageReduction = await _casterDamageReduction(enemyId);
+    final hitLines = [
+      ...extraDamageLines,
+      ..._castLines,
+      ...classLines,
+      if (blazing > 0) blazing,
+    ];
     final damage = computeHitDamage(
       damageData,
       playerCombatStats,
-      enemyData: enemyDataFor(enemy),
+      enemyData: liveData,
       zoneTier: zoneTier,
       isCrit: crit,
       targetFrozen: frozen,
-      damageReduction: await _casterDamageReduction(enemyId),
-      extraDamageLines: [
-        ...extraDamageLines,
-        ..._castLines,
-        ...classLines,
-        if (blazing > 0) blazing,
-      ],
+      damageReduction: damageReduction,
+      extraDamageLines: hitLines,
       armorPiercing: armorPiercing,
       resistWeakness:
           await statusEffectService.weaknessAmount(enemyId, damageType),
       armorSunder: await statusEffectService.weaknessAmount(
           enemyId, DamageType.physical),
     );
+    // A trait reading the cast hit's raw size (after crit, before Armor
+    // and resists): Granitemaw's Stone skin chips on hits of 20+.
+    final onCastHit = BossTraits.castHitSizeHooks[liveData?.traitId];
+    if (castSkill != null && onCastHit != null && liveData != null) {
+      final raw = computeHitDamage(damageData, playerCombatStats,
+          enemyData: liveData.copyWith(armor: 0, resists: const {}),
+          zoneTier: zoneTier,
+          isCrit: crit,
+          damageReduction: damageReduction,
+          extraDamageLines: hitLines);
+      await onCastHit(statusEffectService, enemy, liveData, raw);
+    }
     var result = await _landOnEnemy(damage, enemy, playerCombatStats,
         source: DamageSource.cast,
         isCrit: crit,
@@ -1187,7 +1204,7 @@ class CombatService {
       targetArmor: ignoreArmor
           ? 0
           : StatusEffectService.effectiveArmor(
-              (enemyData?.armor ?? 0).toDouble(),
+              await statusEffectService.liveArmor(enemyId, enemyData),
               await statusEffectService.weaknessAmount(
                   enemyId, DamageType.physical)),
       targetResist: StatusEffectService.effectiveResist(
@@ -1245,7 +1262,8 @@ class CombatService {
     final damage = computeRedirectedHit(
       attack: attack,
       attackerDamageReduction: reduction,
-      targetData: enemyDataFor(target),
+      targetData: await statusEffectService.withLiveArmor(
+          targetId, enemyDataFor(target)),
       resistWeakness:
           await statusEffectService.weaknessAmount(targetId, attack.damageType),
       armorSunder: await statusEffectService.weaknessAmount(
