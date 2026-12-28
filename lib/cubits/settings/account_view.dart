@@ -230,15 +230,15 @@ class AccountView extends StatelessWidget {
                             (_, after) => 'Now ${after.gold} gold'),
                       ),
                       _Row(
-                        label: 'Add 20 Copper Shards',
+                        label: 'Add 50 of every shard',
                         onTap: () async {
-                          final name = await cubit.addUpgradeMaterials(20);
+                          final kinds = await cubit.addUpgradeMaterials(50);
                           if (!context.mounted) return;
                           showMessageToast(
                               context,
-                              name == null
-                                  ? 'No upgrade material'
-                                  : 'Added 20 $name');
+                              kinds == null || kinds == 0
+                                  ? 'No upgrade materials'
+                                  : 'Added 50 of each of $kinds shards');
                         },
                       ),
                       _Row(

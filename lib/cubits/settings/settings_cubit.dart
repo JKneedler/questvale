@@ -157,14 +157,20 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   // Adds [amount] of the Tier I upgrade material; returns its name.
-  Future<String?> addUpgradeMaterials(int amount) async {
+  // Adds [amount] of every tier's upgrade material (Copper … Shadow
+  // Shard), so the Forge can be tested at any tier. Returns how many kinds
+  // were added; null on a real character.
+  Future<int?> addUpgradeMaterials(int amount) async {
     if (!isTestCharacter) return null;
-    final material = gameData.upgradeMaterialForTier(1);
-    if (material == null) return null;
-    await MaterialRepository(db: db).addMaterials(state.character.id,
-        [MaterialAmount(materialId: material.id, quantity: amount)]);
+    final shards = [
+      for (final m in gameData.materials)
+        if (m.upgradeTier != null)
+          MaterialAmount(materialId: m.id, quantity: amount),
+    ];
+    if (shards.isEmpty) return 0;
+    await MaterialRepository(db: db).addMaterials(state.character.id, shards);
     await playerCubit.loadCharacter();
-    return material.name;
+    return shards.length;
   }
 
   // Developer character setup (vault: Account Page, "Character setup and
