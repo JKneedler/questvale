@@ -1,0 +1,113 @@
+import 'package:questvale/helpers/shared_enums.dart';
+
+// What an enemy attack can do besides its hit (vault: Combat Overview,
+// "Attack effects"; decided 2026-12-28, C6). Read from an attack's optional
+// "effects" list in the zone data, by name, so the order here is free.
+enum EnemyAttackEffectKind {
+  // Statuses on the player, landed with the hit (not on a miss, a redirect
+  // or a block).
+  burn,
+  poison,
+  // Slows the player's skill cooldowns.
+  slow,
+  weakness,
+  // On the attacker itself, however the attack turned out.
+  shield,
+  enrage;
+
+  bool get onPlayer =>
+      this == burn || this == poison || this == slow || this == weakness;
+}
+
+class EnemyAttackEffect {
+  final EnemyAttackEffectKind kind;
+  // The chance it happens on each use, 0–1.
+  final double chance;
+  // How long it lasts, in hours (statuses and Shield).
+  final double hours;
+  // Burn/Poison: stacks added.
+  final int stacks;
+  // Burn/Poison: damage per stack per tick. Shield: how much it absorbs.
+  final int amount;
+  // Weakness, as a fraction: resist points ÷ 100 for Fire/Poison (0.25 =
+  // −25), or the share of Armor for Physical (Sunder). Enrage: the +%
+  // damage (0.5 = +50%).
+  final double strength;
+  // Weakness: which damage type it weakens the player to.
+  final DamageType? damageType;
+  // Enrage: how many of the enemy's next attacks it lasts.
+  final int attacks;
+
+  const EnemyAttackEffect({
+    required this.kind,
+    this.chance = 1,
+    this.hours = 0,
+    this.stacks = 1,
+    this.amount = 0,
+    this.strength = 0,
+    this.damageType,
+    this.attacks = 0,
+  });
+
+  Duration get duration =>
+      Duration(milliseconds: (hours * Duration.millisecondsPerHour).round());
+
+  factory EnemyAttackEffect.fromJson(Map<String, dynamic> json) =>
+      EnemyAttackEffect(
+        kind: EnemyAttackEffectKind.values.byName(json['type'] as String),
+        chance: (json['chance'] as num?)?.toDouble() ?? 1,
+        hours: (json['hours'] as num?)?.toDouble() ?? 0,
+        stacks: (json['stacks'] as int?) ?? 1,
+        amount: (json['amount'] as int?) ?? 0,
+        strength: (json['strength'] as num?)?.toDouble() ?? 0,
+        damageType: json['damageType'] == null
+            ? null
+            : DamageType.values[json['damageType'] as int],
+        attacks: (json['attacks'] as int?) ?? 0,
+      );
+
+  // An Elite's copy: tick damage and Shield grow with its hits.
+  EnemyAttackEffect scaled(double factor) => EnemyAttackEffect(
+        kind: kind,
+        chance: chance,
+        hours: hours,
+        stacks: stacks,
+        amount: (amount * factor).round(),
+        strength: strength,
+        damageType: damageType,
+        attacks: attacks,
+      );
+
+  // One short line for the enemy sheet ("Poisons you: 2 stacks, 6h").
+  String get summary {
+    final h = _hours(hours);
+    final chancePart = chance < 1 ? ' (${(chance * 100).round()}%)' : '';
+    switch (kind) {
+      case EnemyAttackEffectKind.burn:
+        return 'Burns you: $stacks ${stacks == 1 ? 'stack' : 'stacks'}, $h$chancePart';
+      case EnemyAttackEffectKind.poison:
+        return 'Poisons you: $stacks ${stacks == 1 ? 'stack' : 'stacks'}, $h$chancePart';
+      case EnemyAttackEffectKind.slow:
+        return 'Slows your cooldowns for $h$chancePart';
+      case EnemyAttackEffectKind.weakness:
+        final type = damageType ?? DamageType.physical;
+        final what = type == DamageType.physical
+            ? '−${(strength * 100).round()}% Armor'
+            : '−${(strength * 100).round()} ${type.label} resist';
+        return 'Weakens you: $what, $h$chancePart';
+      case EnemyAttackEffectKind.shield:
+        return 'Shields itself for $amount, $h$chancePart';
+      case EnemyAttackEffectKind.enrage:
+        return 'Enrages: +${(strength * 100).round()}% damage for $attacks '
+            '${attacks == 1 ? 'attack' : 'attacks'}$chancePart';
+    }
+  }
+
+  static String _hours(double hours) {
+    if (hours >= 1 && hours == hours.roundToDouble()) {
+      return '${hours.round()}h';
+    }
+    if (hours < 1) return '${(hours * 60).round()}m';
+    return '${hours}h';
+  }
+}

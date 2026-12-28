@@ -27,7 +27,9 @@
         "maxGold": 3,
         "spawnRate": 0.3,
         "armor": 0,
-        "resists": {"fire": -0.5},
+        "resists": {
+          "fire": -0.5
+        },
         "attacks": [
           {
             "name": "Bite",
@@ -70,7 +72,14 @@
             "damage": 4,
             "damageType": 0,
             "cooldown": 6.0,
-            "weight": 1.0
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 2.0,
+                "chance": 0.5
+              }
+            ]
           }
         ],
         "drops": [
@@ -99,14 +108,25 @@
         "maxGold": 6,
         "spawnRate": 0.2,
         "armor": 0,
-        "resists": {"fire": -0.5},
+        "resists": {
+          "fire": -0.5
+        },
         "attacks": [
           {
             "name": "Claw Swipe",
             "damage": 5,
             "damageType": 0,
             "cooldown": 7.0,
-            "weight": 1.0
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 0,
+                "strength": 0.25,
+                "hours": 6.0,
+                "chance": 0.5
+              }
+            ]
           }
         ],
         "drops": [
@@ -171,7 +191,10 @@
         "maxGold": 5,
         "spawnRate": 0.15,
         "armor": 0,
-        "resists": {"ice": -0.5, "fire": 0.5},
+        "resists": {
+          "ice": -0.5,
+          "fire": 0.5
+        },
         "attacks": [
           {
             "name": "Bite",
@@ -185,7 +208,15 @@
             "damage": 4,
             "damageType": 3,
             "cooldown": 6.0,
-            "weight": 0.2
+            "weight": 0.2,
+            "effects": [
+              {
+                "type": "poison",
+                "stacks": 2,
+                "amount": 1,
+                "hours": 6.0
+              }
+            ]
           }
         ],
         "drops": [
@@ -223,6 +254,36 @@
             "damageType": 0,
             "cooldown": 8.0,
             "weight": 1.0
+          },
+          {
+            "name": "Bristle",
+            "damage": 5,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 20,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "name": "Bellow",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "enrage",
+                "strength": 0.5,
+                "attacks": 2
+              }
+            ]
           }
         ],
         "drops": []

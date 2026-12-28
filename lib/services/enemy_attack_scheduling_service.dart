@@ -11,6 +11,7 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/services/class_combat_hooks.dart';
@@ -89,11 +90,23 @@ class EnemyAttackSchedulingService {
   // existing (previously unconsumed) `weight` field. Falls back to a
   // uniform pick if every weight is zero/negative, so a bad data entry
   // can't make move selection dead-end with no move chosen.
+  //
+  // [recent] is the enemy's last attacks, most recent first: an attack with
+  // a gap can't be picked within that many attacks of its last use (vault:
+  // Combat Overview, "Move choice"). If the gaps rule out everything, the
+  // whole moveset is back in.
   static EnemyAttackData selectMove(
-      List<EnemyAttackData> attacks, Random random) {
+      List<EnemyAttackData> attacks, Random random,
+      {List<String> recent = const []}) {
     if (attacks.isEmpty) {
       throw ArgumentError('Cannot select a move from an empty attack list');
     }
+    final allowed = attacks.where((a) {
+      if (a.gap <= 0) return true;
+      final since = recent.indexOf(a.name);
+      return since < 0 || since >= a.gap;
+    }).toList();
+    if (allowed.isNotEmpty) attacks = allowed;
     final totalWeight = attacks.fold<double>(0, (sum, a) => sum + a.weight);
     if (totalWeight <= 0) {
       return attacks[random.nextInt(attacks.length)];
@@ -311,10 +324,11 @@ class EnemyAttackSchedulingService {
     for (final enemy in enemies) {
       final timer = attackTimersByEnemyId[enemy.id];
       if (timer == null || enemy.currentHealth <= 0) continue;
-      final attack = enemyDataFor(enemy)
+      final base = enemyDataFor(enemy)
           ?.attacks
           .firstWhereOrNull((a) => a.name == timer.payload);
-      if (attack == null) continue;
+      if (base == null) continue;
+      final attack = await withEnrage(enemy.id, base);
       figures[enemy.id] = DamageFormula.reducedAttack(
           attack.damage,
           await attackDamageReduction(
@@ -345,10 +359,11 @@ class EnemyAttackSchedulingService {
     for (final enemy in enemies) {
       final timer = attackTimersByEnemyId[enemy.id];
       if (timer == null || enemy.currentHealth <= 0) continue;
-      final attack = enemyDataFor(enemy)
+      final base = enemyDataFor(enemy)
           ?.attacks
           .firstWhereOrNull((a) => a.name == timer.payload);
-      if (attack == null) continue;
+      if (base == null) continue;
+      final attack = await withEnrage(enemy.id, base);
       final preview = await hooks.resourcePreviewForAttack(
           combatService.statusEffectService, characterId, attack.damage,
           attackerId: enemy.id);
@@ -370,7 +385,8 @@ class EnemyAttackSchedulingService {
     Random? random,
     Duration? lands,
   }) async {
-    final move = selectMove(enemyData.attacks, random ?? Random());
+    final move = selectMove(enemyData.attacks, random ?? Random(),
+        recent: await recentMoves(enemy.id));
     final timer = buildInitialTimer(
       enemy: enemy,
       encounterId: encounter.id,
@@ -450,14 +466,27 @@ class EnemyAttackSchedulingService {
   // (B10: a redirected, missed or forced attack still counts): Staggered
   // and Thawed end, and the next attack is armed from [from]. Returns the
   // new timer.
+  //
+  // [attack] is the attack it just made: an Enrage from before counts
+  // down, the attack joins the move history (for gaps), and its effects on
+  // the enemy itself (Shield, Enrage) land, whether it hit, missed or was
+  // redirected.
   Future<ScheduledTimer> completeAttack({
     required Enemy enemy,
     required EnemyData enemyData,
     required Encounter encounter,
+    EnemyAttackData? attack,
     DateTime? from,
     Random? random,
   }) async {
-    await combatService.statusEffectService.onEnemyAttacked(enemy.id);
+    final statuses = combatService.statusEffectService;
+    await statuses.onEnemyAttacked(enemy.id);
+    if (attack != null) {
+      await statuses.spendMarker(enemy.id, CombatMarkerType.enraged);
+      await _rememberMove(enemy.id, attack.name, enemyData);
+      await _applySelfEffects(attack, enemy, enemyData, encounter,
+          random ?? Random(), from ?? Clock.now());
+    }
     return scheduleNextMove(
       enemy: enemy,
       enemyData: enemyData,
@@ -465,6 +494,142 @@ class EnemyAttackSchedulingService {
       from: from,
       random: random,
     );
+  }
+
+  // [enemyId]'s last attacks, most recent first (the moveHistory marker).
+  Future<List<String>> recentMoves(String enemyId) async {
+    final refId = (await combatService.statusEffectService
+            .getMarker(enemyId, CombatMarkerType.moveHistory))
+        ?.refId;
+    if (refId == null || refId.isEmpty) return const [];
+    return refId.split(moveHistorySeparator);
+  }
+
+  static const moveHistorySeparator = '\u001f';
+
+  // Keeps as many recent attacks as the enemy's longest gap needs (none
+  // when it has no gaps).
+  Future<void> _rememberMove(
+      String enemyId, String name, EnemyData enemyData) async {
+    final keep = enemyData.attacks.fold<int>(0, (m, a) => max(m, a.gap));
+    if (keep <= 0) return;
+    final recent = [name, ...await recentMoves(enemyId)].take(keep).toList();
+    await combatService.statusEffectService.setMarker(
+        enemyId, CombatMarkerType.moveHistory,
+        refId: recent.join(moveHistorySeparator));
+  }
+
+  // [attack] as [enemyId] would land it now: an Enrage adds its % to the
+  // hit (vault: Combat Overview, "Attack effects").
+  Future<EnemyAttackData> withEnrage(
+      String enemyId, EnemyAttackData attack) async {
+    final marker = await combatService.statusEffectService
+        .getMarker(enemyId, CombatMarkerType.enraged);
+    final percent = int.tryParse(marker?.refId ?? '') ?? 0;
+    if (marker == null || marker.stacks <= 0 || percent <= 0) return attack;
+    return attack.copyWith(
+        damage: (attack.damage * (100 + percent) / 100).round());
+  }
+
+  // Whether an effect with [chance] happens this time.
+  static bool _rolls(EnemyAttackEffect effect, Random random) =>
+      effect.chance >= 1 || random.nextDouble() < effect.chance;
+
+  // The attacker's effects on itself: Shield (capped at its max health)
+  // and Enrage (replacing any Enrage it still had).
+  Future<void> _applySelfEffects(
+      EnemyAttackData attack,
+      Enemy enemy,
+      EnemyData enemyData,
+      Encounter encounter,
+      Random random,
+      DateTime at) async {
+    final statuses = combatService.statusEffectService;
+    for (final effect in attack.effects) {
+      if (effect.kind.onPlayer || !_rolls(effect, random)) continue;
+      switch (effect.kind) {
+        case EnemyAttackEffectKind.shield:
+          await statuses.applyShield(
+              targetId: enemy.id,
+              encounterId: encounter.id,
+              magnitude: effect.amount,
+              duration: effect.duration,
+              maxMagnitude: enemyData.health,
+              now: at);
+          break;
+        case EnemyAttackEffectKind.enrage:
+          if (effect.attacks <= 0 || effect.strength <= 0) break;
+          await statuses.setMarker(enemy.id, CombatMarkerType.enraged,
+              stacks: effect.attacks,
+              refId: '${(effect.strength * 100).round()}');
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  // The attack's statuses on the player, once its hit has landed (not on
+  // a block). Tenacity shortens them; Battle Trance keeps out DoTs and
+  // Slow (applyDot / applySlow check it).
+  Future<void> applyPlayerEffects({
+    required EnemyAttackData attack,
+    required String characterId,
+    required Encounter encounter,
+    required PlayerCombatStats playerCombatStats,
+    required Random random,
+    DateTime? now,
+  }) async {
+    final statuses = combatService.statusEffectService;
+    final tenacity = playerCombatStats.tenacityMultiplier;
+    for (final effect in attack.effects) {
+      if (!effect.kind.onPlayer || !_rolls(effect, random)) continue;
+      switch (effect.kind) {
+        case EnemyAttackEffectKind.burn:
+          await statuses.applyBurn(
+              targetId: characterId,
+              encounterId: encounter.id,
+              tickDamage: effect.amount,
+              applicationDuration: effect.duration,
+              stacks: effect.stacks,
+              durationMultiplier: tenacity,
+              targetIsPlayer: true,
+              now: now);
+          break;
+        case EnemyAttackEffectKind.poison:
+          await statuses.applyPoison(
+              targetId: characterId,
+              encounterId: encounter.id,
+              tickDamage: effect.amount,
+              applicationDuration: effect.duration,
+              stacks: effect.stacks,
+              durationMultiplier: tenacity,
+              targetIsPlayer: true,
+              now: now);
+          break;
+        case EnemyAttackEffectKind.slow:
+          await statuses.applySlow(
+              targetId: characterId,
+              encounterId: encounter.id,
+              affectedTimerKind: ScheduledTimerKind.skillCooldown,
+              duration: effect.duration,
+              durationMultiplier: tenacity,
+              now: now);
+          break;
+        case EnemyAttackEffectKind.weakness:
+          await statuses.applyWeakness(
+              targetId: characterId,
+              encounterId: encounter.id,
+              damageType: effect.damageType ?? DamageType.physical,
+              amount: effect.strength,
+              duration: effect.duration,
+              durationMultiplier: tenacity,
+              now: now);
+          break;
+        default:
+          break;
+      }
+    }
   }
 
   // Re-checks every living enemy's attack warning against the player as
@@ -490,12 +655,13 @@ class EnemyAttackSchedulingService {
       final timer = attackTimersByEnemyId[enemy.id];
       if (timer == null) continue;
       final enemyData = enemyDataFor(enemy);
-      final attack =
+      final base =
           enemyData?.attacks.firstWhereOrNull((a) => a.name == timer.payload);
-      if (enemy.currentHealth <= 0 || attack == null || timer.isPaused) {
+      if (enemy.currentHealth <= 0 || base == null || timer.isPaused) {
         await NotificationService().cancelEnemyAttackWarning(timer.id);
         continue;
       }
+      final attack = await withEnrage(enemy.id, base);
       final predicted = predictedIncomingDamage(
         attack: attack,
         damageReduction: await attackDamageReduction(
@@ -617,10 +783,13 @@ class EnemyAttackSchedulingService {
         await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
         continue;
       }
-      final attack = enemyData.attacks.firstWhere(
-        (a) => a.name == due.payload,
-        orElse: () => enemyData.attacks.first,
-      );
+      // An Enrage from an earlier attack makes this one hit harder.
+      final attack = await withEnrage(
+          enemy.id,
+          enemyData.attacks.firstWhere(
+            (a) => a.name == due.payload,
+            orElse: () => enemyData.attacks.first,
+          ));
 
       // An Opening lasts until the enemy's next attack, however that
       // attack turns out. It's cleared before the outcome so a hit can
@@ -665,6 +834,7 @@ class EnemyAttackSchedulingService {
               enemy: after,
               enemyData: enemyData,
               encounter: encounter,
+              attack: attack,
               from: now,
               random: random),
         ];
@@ -689,6 +859,17 @@ class EnemyAttackSchedulingService {
           attackerId: enemy.id);
       currentCharacter = damageResult.character;
       totalDamageDealt += damageResult.damageDealt;
+      // The attack's statuses on the player ride on the hit: a Block
+      // stops the whole hit, statuses included.
+      if (!damageResult.blocked && currentCharacter.currentHealth > 0) {
+        await applyPlayerEffects(
+            attack: attack,
+            characterId: currentCharacter.id,
+            encounter: encounter,
+            playerCombatStats: playerCombatStats,
+            random: random ?? Random(),
+            now: now);
+      }
       // A class's last stand (the Warrior's Unyielding), before anything
       // reacts to the hit.
       if (currentCharacter.currentHealth <= 0) {
@@ -766,6 +947,7 @@ class EnemyAttackSchedulingService {
         enemy: enemy,
         enemyData: enemyData,
         encounter: encounter,
+        attack: attack,
         from: now,
         random: random,
       );

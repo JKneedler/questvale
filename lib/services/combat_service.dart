@@ -375,6 +375,7 @@ class CombatService {
         encounterId: encounterId,
         now: now,
         id: existingCooldown?.id ?? const Uuid().v4(),
+        rate: await statusEffectService.cooldownRate(character.id),
       );
       if (existingCooldown != null) {
         await scheduledTimerRepository.updateTimer(timer);
@@ -487,6 +488,7 @@ class CombatService {
     required DateTime now,
     required String id,
     double cooldownMultiplier = 1.0,
+    double rate = 1.0,
   }) {
     final cooldownMs = ((skillData.cooldown ?? 0) *
             cooldownMultiplier *
@@ -500,8 +502,10 @@ class CombatService {
       payload: skillData.id,
       remainingWorkMs: cooldownMs,
       segmentStartedAt: now,
-      currentRate: 1.0,
-      nextTriggerAt: now.add(Duration(milliseconds: cooldownMs)),
+      currentRate: rate,
+      // [rate] < 1 while an enemy has Slowed the player's cooldowns.
+      nextTriggerAt:
+          now.add(Duration(milliseconds: (cooldownMs / rate).round())),
       recurring: false,
     );
   }

@@ -96,7 +96,14 @@ enum CombatMarkerType {
   // A Shrine's blessing on the player (appended by C6): refId = the
   // ShrineBlessing's name, stacks = fights left. Counted down as each
   // fight is won; outlives the fight, ends with the quest.
-  blessing;
+  blessing,
+  // An enemy's Enrage (appended by C6, an attack effect): its hits deal
+  // +refId % for its next `stacks` attacks; each of its attacks spends one.
+  enraged,
+  // An enemy's recent attacks, most recent first, as names joined by
+  // EnemyMoveHistory.separator in refId (appended by C6): the move gap
+  // reads it. Bookkeeping, never shown.
+  moveHistory;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -143,6 +150,7 @@ enum CombatMarkerType {
       case CombatMarkerType.challengerMark:
       case CombatMarkerType.deadline:
       case CombatMarkerType.blessing:
+      case CombatMarkerType.enraged:
         return 100;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
@@ -173,6 +181,8 @@ enum CombatMarkerType {
         CombatMarkerType.deadfall: 'Deadfall',
         CombatMarkerType.festering: 'Festering',
         CombatMarkerType.sprung: 'Sprung',
+        CombatMarkerType.enraged: 'Enraged',
+        CombatMarkerType.moveHistory: 'Recent attacks',
         CombatMarkerType.creeping: 'Creeping',
         CombatMarkerType.rearmed: 'Re-armed',
         CombatMarkerType.neurotoxin: 'Neurotoxin',

@@ -166,6 +166,19 @@ enum DamageType {
   ice,
   poison;
 
+  String get label {
+    switch (this) {
+      case DamageType.physical:
+        return 'Physical';
+      case DamageType.fire:
+        return 'Fire';
+      case DamageType.ice:
+        return 'Ice';
+      case DamageType.poison:
+        return 'Poison';
+    }
+  }
+
   Color get color {
     switch (this) {
       case DamageType.physical:
