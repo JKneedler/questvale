@@ -168,6 +168,12 @@ class QuestService {
   }
 
   EncounterType rollEncounterType(Quest quest, QuestZone questZone) {
+    final scripted = scriptedRoomFor(quest, questZone);
+    if (scripted != null) {
+      return scripted == eliteRoom
+          ? EncounterType.genericCombat
+          : EncounterType.values.byName(scripted);
+    }
     final bossRoom = bossRoomFor(quest, questZone);
     if (bossRoom != null) return bossRoom;
     if (!isFirstEncounter(quest)) {
@@ -182,6 +188,17 @@ class QuestService {
       }
     }
     return rollFightType();
+  }
+
+  // The developer Room Tour's room for [quest]'s current encounter, or
+  // null in a zone that rolls its rooms. Past the list, the last room
+  // repeats.
+  static const eliteRoom = 'elite';
+
+  static String? scriptedRoomFor(Quest quest, QuestZone questZone) {
+    final rooms = questZone.scriptedRooms;
+    if (rooms.isEmpty) return null;
+    return rooms[min(quest.curEncounterNum, rooms.length) - 1];
   }
 
   // [quest] once [type]'s room has been made: a Shrine or Campfire marks
@@ -295,8 +312,10 @@ class QuestService {
             ? fixed.length
             : rollEnemyCount();
     // Only rolled fights get Elites: never a boss room or a Training
-    // Grounds setup.
-    final canRollElite = boss == null && fixed.isEmpty;
+    // Grounds setup. The Room Tour's Elite room is led by one.
+    final scripted = scriptedRoomFor(quest, questZone);
+    final canRollElite = boss == null && fixed.isEmpty && scripted == null;
+    final forceElite = scripted == eliteRoom;
     var eliteTaken = false;
     final enemies = <Enemy>[];
     for (var position = 0; position < count; position++) {
@@ -304,8 +323,8 @@ class QuestService {
           (fixed.isNotEmpty
               ? fixed[position]
               : pickEnemy(questZone.normalEnemies));
-      final isElite =
-          canRollElite && !eliteTaken && random.nextDouble() < eliteChance;
+      final isElite = (forceElite && position == 0) ||
+          (canRollElite && !eliteTaken && random.nextDouble() < eliteChance);
       if (isElite) eliteTaken = true;
       enemies.add(Enemy(
         id: Uuid().v4(),

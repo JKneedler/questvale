@@ -33,6 +33,13 @@ class QuestZone {
   // Grounds"): from data/dev_zones.json, never in questZones, shown only in
   // developer mode on a test character.
   final bool isDev;
+  // Developer Room Tour: every room of a quest in this fixed order, one
+  // per encounter, instead of rolling them. Each is an EncounterType's
+  // name, or "elite" (a fight led by an Elite). Empty for every real zone.
+  final List<String> scriptedRooms;
+  // A developer zone that borrows another zone's enemies (by id), ahead
+  // of its own; GameData.load fills them in.
+  final String? enemiesFrom;
 
   QuestZone({
     required this.id,
@@ -52,6 +59,8 @@ class QuestZone {
     this.completionMaxMaterials = 0,
     this.enemies = const [],
     this.isDev = false,
+    this.scriptedRooms = const [],
+    this.enemiesFrom,
   });
 
   // The enemies a normal fight picks from: everything but the zone's
@@ -102,6 +111,7 @@ class QuestZone {
     int? completionMaxMaterials,
     List<EnemyData>? enemies,
     bool? isDev,
+    List<String>? scriptedRooms,
   }) {
     return QuestZone(
       id: id,
@@ -125,6 +135,8 @@ class QuestZone {
           completionMaxMaterials ?? this.completionMaxMaterials,
       enemies: enemies ?? this.enemies,
       isDev: isDev ?? this.isDev,
+      scriptedRooms: scriptedRooms ?? this.scriptedRooms,
+      enemiesFrom: enemiesFrom,
     );
   }
 }

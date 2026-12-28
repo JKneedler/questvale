@@ -127,8 +127,9 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     }
     // Training Grounds fights hold the dummies picked in its setup sheet.
     final newEncounter = await questService.generateEncounter(quest, questZone,
-        fixedEnemyIds:
-            questZone.isDev ? await devRepository.getTrainingSetup() : null);
+        fixedEnemyIds: questZone.isDev && questZone.scriptedRooms.isEmpty
+            ? await devRepository.getTrainingSetup()
+            : null);
     await encounterRepository.insertEncounter(newEncounter);
     // A Shrine or Campfire uses up its floor's one.
     final noted = QuestService.noteRoom(quest, newEncounter.encounterType);

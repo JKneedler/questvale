@@ -20,11 +20,12 @@ void main() {
     materialsJson: _json('data/materials.json'),
     questZonesJson: _json('data/quest_zones.json'),
   );
-  final devZones = [
+  final devZones = gameData.withBorrowedEnemies([
     for (final json in _json('data/dev_zones.json'))
       gameData.questZoneFromJson(json as Map<String, dynamic>),
-  ];
-  final grounds = devZones.single;
+  ]);
+  final grounds = devZones.firstWhere((z) => z.id == 'training-grounds');
+  final tour = devZones.firstWhere((z) => z.id == 'room-tour');
 
   group('Training Grounds data', () {
     test('is a dev zone, kept apart from the real zones', () {
@@ -106,5 +107,68 @@ void main() {
     expect(data.zoneById('training-grounds'), isA<QuestZone>());
     expect(data.zoneById(data.questZones.first.id), data.questZones.first);
     expect(data.zoneById('nowhere'), isNull);
+  });
+
+  group('Room Tour', () {
+    Quest atRoom(int n) => Quest(
+          id: 'q',
+          zoneId: tour.id,
+          characterId: 'c',
+          numFloors: 1,
+          numEncountersCurFloor: tour.scriptedRooms.length,
+          curFloor: 1,
+          curEncounterNum: n,
+          createdAt: DateTime(2026, 12, 28),
+        );
+
+    test('is a dev zone of one floor, a room per scripted room', () {
+      expect(tour.isDev, isTrue);
+      expect(tour.minFloors, 1);
+      expect(tour.maxFloors, 1);
+      expect(tour.minEncountersPerFloor, tour.scriptedRooms.length);
+      expect(tour.maxEncountersPerFloor, tour.scriptedRooms.length);
+    });
+
+    test('fights Fieldlands\' roster, with its own mini-boss', () {
+      final fieldlands = gameData.questZones.first;
+      for (final enemy in fieldlands.enemies) {
+        expect(tour.enemies.map((e) => e.id), contains(enemy.id));
+      }
+      expect(tour.miniBoss!.id, 'rat-king');
+      expect(tour.boss!.id, fieldlands.boss!.id);
+    });
+
+    test('every room type comes up once, in order', () async {
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      final service = QuestService(db: db);
+      final types = <EncounterType>[];
+      for (var n = 1; n <= tour.scriptedRooms.length; n++) {
+        final encounter = await service.generateEncounter(atRoom(n), tour);
+        types.add(encounter.encounterType);
+        if (tour.scriptedRooms[n - 1] == QuestService.eliteRoom) {
+          expect(encounter.enemies.first.isElite, isTrue);
+        }
+        if (encounter.encounterType == EncounterType.miniBoss) {
+          expect(encounter.enemies.single.enemyDataId, 'rat-king');
+        }
+        if (encounter.encounterType == EncounterType.finalBoss) {
+          expect(encounter.enemies.single.enemyDataId, tour.boss!.id);
+        }
+      }
+      expect(types, [
+        EncounterType.genericCombat,
+        EncounterType.playerAmbush,
+        EncounterType.enemyAmbush,
+        EncounterType.genericCombat,
+        EncounterType.chest,
+        EncounterType.shrine,
+        EncounterType.campfire,
+        EncounterType.miniBoss,
+        EncounterType.finalBoss,
+      ]);
+      // Every EncounterType a quest can roll is in the tour.
+      expect(types.toSet(), EncounterType.values.toSet());
+      await db.close();
+    });
   });
 }
