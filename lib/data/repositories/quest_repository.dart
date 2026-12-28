@@ -94,6 +94,8 @@ class QuestRepository {
       endReason: map[Quest.endReasonColumnName] != null
           ? QuestEndReason.values[map[Quest.endReasonColumnName] as int]
           : null,
+      shrineFloor: map[Quest.shrineFloorColumnName] as int?,
+      campfireFloor: map[Quest.campfireFloorColumnName] as int?,
     );
   }
 }

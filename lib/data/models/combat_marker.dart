@@ -92,7 +92,17 @@ enum CombatMarkerType {
   plague,
   // Rogue (Plague): this enemy has had its Plague (so a later catch-up
   // doesn't max its Poison again).
-  plagued;
+  plagued,
+  // A Shrine's blessing on the player (appended by C6): refId = the
+  // ShrineBlessing's name, stacks = fights left. Counted down as each
+  // fight is won; outlives the fight, ends with the quest.
+  blessing;
+
+  // Player markers that last the quest rather than the fight: the room
+  // cleanup between encounters keeps them, and they're cleared when the
+  // quest ends (StatusEffectService.clearQuestMarkers).
+  bool get outlivesFight =>
+      this == CombatMarkerType.plague || this == CombatMarkerType.blessing;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -132,6 +142,7 @@ enum CombatMarkerType {
       case CombatMarkerType.relentless:
       case CombatMarkerType.challengerMark:
       case CombatMarkerType.deadline:
+      case CombatMarkerType.blessing:
         return 100;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
@@ -168,6 +179,7 @@ enum CombatMarkerType {
         CombatMarkerType.deathMark: 'Death Mark',
         CombatMarkerType.plague: 'Plague',
         CombatMarkerType.plagued: 'Plagued',
+        CombatMarkerType.blessing: 'Blessed',
       }[this]!;
 }
 

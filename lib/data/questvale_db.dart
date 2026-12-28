@@ -29,7 +29,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 35;
+  static const version = 36;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -314,6 +314,27 @@ class QuestvaleDB {
     if (oldVersion < 35) {
       // New encounter types (C6): an enemy can spawn as an Elite.
       await migrateEliteEnemies(db);
+    }
+    if (oldVersion < 36) {
+      // New encounter types (C6): one Shrine and one Campfire per floor.
+      await migrateQuestRoomFloors(db);
+    }
+  }
+
+  // Version 36 (C6). Adds Quests.shrineFloor and campfireFloor, skipping
+  // any column already there, so running it twice is harmless.
+  static Future<void> migrateQuestRoomFloors(DatabaseExecutor db) async {
+    const t = Quest.questTableName;
+    final columns = (await db.rawQuery('PRAGMA table_info($t)'))
+        .map((c) => c['name'] as String)
+        .toSet();
+    for (final column in [
+      Quest.shrineFloorColumnName,
+      Quest.campfireFloorColumnName,
+    ]) {
+      if (!columns.contains(column)) {
+        await db.execute('ALTER TABLE $t ADD COLUMN $column INTEGER');
+      }
     }
   }
 

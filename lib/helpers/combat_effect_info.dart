@@ -135,6 +135,8 @@ const _markerDescriptions = {
   CombatMarkerType.plague:
       'Enemies of this quest enter later fights at max Poison while it lasts.',
   CombatMarkerType.plagued: 'It has already had its Plague.',
+  CombatMarkerType.blessing:
+      'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
 
 const _warriorBuffs = {
@@ -232,6 +234,8 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.rearmed:
     case CombatMarkerType.plagued:
       return null;
+    case CombatMarkerType.blessing:
+      return GOLD_COLOR;
   }
 }
 

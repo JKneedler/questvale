@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/combat_marker.dart';
+import 'package:questvale/data/models/shrine_blessing.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
@@ -599,7 +600,10 @@ class StatusEffectService {
   // Cry with its Rising Fury stacks, Challenger's Mark; later Frenzy and
   // Momentum). One line, read once per cast.
   Future<double> selfBuffDamageBonus(String ownerId) async {
-    var total = 0.0;
+    // A Shrine's Might joins the same line.
+    var total = await blessingOf(ownerId) == ShrineBlessing.might
+        ? ShrineBlessing.mightDamage
+        : 0.0;
     for (final buff in damageSelfBuffs) {
       final instance = await statusEffectRepository.getInstance(ownerId, buff);
       total += instance?.magnitude ?? 0;
@@ -1330,13 +1334,61 @@ class StatusEffectService {
   // Their expiry/tick timers are cleared separately by encounter id, but
   // the instances themselves aren't scoped to an encounter, so without this
   // a player Shield would outlive the fight and absorb damage forever.
-  Future<void> clearEncounterEffects(
-      Encounter encounter, String characterId) async {
+  // The player's quest-long markers (Plague, a Shrine blessing) survive:
+  // they're cleared when the quest ends, with [endingQuest] or
+  // clearQuestMarkers.
+  Future<void> clearEncounterEffects(Encounter encounter, String characterId,
+      {bool endingQuest = false}) async {
     for (final ownerId in effectOwnerIdsFor(encounter, characterId)) {
       await statusEffectRepository.deleteAllInstancesForOwner(ownerId);
-      await combatMarkerRepository.deleteAllMarkersForOwner(ownerId);
+      if (ownerId == characterId && !endingQuest) {
+        await combatMarkerRepository.deleteMarkersForOwnerExcept(
+            ownerId, _questMarkers);
+      } else {
+        await combatMarkerRepository.deleteAllMarkersForOwner(ownerId);
+      }
     }
   }
+
+  static final _questMarkers =
+      CombatMarkerType.values.where((t) => t.outlivesFight).toList();
+
+  // Ends the player's quest-long markers (the quest is over, or a new one
+  // starts and something was left behind).
+  Future<void> clearQuestMarkers(String characterId) => combatMarkerRepository
+      .deleteMarkersForOwnerOf(characterId, _questMarkers);
+
+  // The player's Shrine blessing and the fights it has left, or null
+  // (vault: Quests/Overview, "Shrine Room").
+  Future<ShrineBlessing?> blessingOf(String characterId) async {
+    final marker = await getMarker(characterId, CombatMarkerType.blessing);
+    return ShrineBlessing.byName(marker?.refId);
+  }
+
+  Future<int> blessingFightsLeft(String characterId) async =>
+      (await getMarker(characterId, CombatMarkerType.blessing))?.stacks ?? 0;
+
+  // Takes [blessing] for the next ShrineBlessing.fights fights, replacing
+  // any blessing already held.
+  Future<void> bless(String characterId, ShrineBlessing blessing) =>
+      setMarker(characterId, CombatMarkerType.blessing,
+          stacks: ShrineBlessing.fights, refId: blessing.name);
+
+  // A fight was won: the blessing has one fight fewer, and goes at 0.
+  Future<void> countDownBlessing(String characterId) =>
+      spendMarker(characterId, CombatMarkerType.blessing);
+
+  // The cooldown reduction a blessing adds (Haste), else 0.
+  Future<double> blessingCooldownReduction(String characterId) async =>
+      await blessingOf(characterId) == ShrineBlessing.haste
+          ? ShrineBlessing.hasteCooldownReduction
+          : 0;
+
+  // The gold and exp a blessing adds to fights (Fortune), else 0.
+  Future<double> blessingFightGain(String characterId) async =>
+      await blessingOf(characterId) == ShrineBlessing.fortune
+          ? ShrineBlessing.fortuneGain
+          : 0;
 
   // Resolves `incomingDamage` against `targetId`'s active shield (if any),
   // returning however much gets through after absorption — CombatService.
@@ -1518,6 +1570,10 @@ class StatusEffectService {
       // A partial trick on the attacker (Tripwire half): the attack that
       // springs it is weakened (B10: partial tricks feed this pool).
       if (trick != null && trick.damageReduction > 0) trick.damageReduction,
+      // A Shrine's Warding on the one being hit (only the player holds
+      // blessings).
+      if (await blessingOf(defenderId) == ShrineBlessing.warding)
+        ShrineBlessing.wardingReduction,
     ];
   }
 

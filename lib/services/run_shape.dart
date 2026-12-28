@@ -5,21 +5,28 @@ import 'package:questvale/services/quest_service.dart';
 /// Overview, "Quest Structure Numbers"; Combat Formulas, "AP per Run").
 /// The quest's first room is always a fight; every floor's last room is its
 /// mini-boss, and the last floor's is the final boss; every other room rolls
-/// a chest at [QuestService.chestChance], otherwise a fight.
+/// a chest, a Shrine or a Campfire at QuestService's chances, otherwise a
+/// fight. (The one-Shrine-and-one-Campfire-per-floor cap is left out: at 5%
+/// a second one on a floor is rare.)
 class RunShape {
   final double fights;
   final double chests;
+  final double shrines;
+  final double campfires;
   final double miniBossRooms;
   final double bossRooms;
 
   const RunShape({
     required this.fights,
     required this.chests,
+    this.shrines = 0,
+    this.campfires = 0,
     required this.miniBossRooms,
     required this.bossRooms,
   });
 
-  double get rooms => fights + chests + miniBossRooms + bossRooms;
+  double get rooms =>
+      fights + chests + shrines + campfires + miniBossRooms + bossRooms;
 
   /// The run [zone] gives as its data stands: a boss room exists only once
   /// the zone has that boss. With [assumeBosses] every zone is taken to have
@@ -27,7 +34,9 @@ class RunShape {
   /// the reward budget plans for before a zone's bosses are written.
   factory RunShape.expected(QuestZone zone,
       {bool assumeBosses = false,
-      double chestChance = QuestService.chestChance}) {
+      double chestChance = QuestService.chestChance,
+      double shrineChance = QuestService.shrineChance,
+      double campfireChance = QuestService.campfireChance}) {
     final floors = (zone.minFloors + zone.maxFloors) / 2;
     final roomsPerFloor =
         (zone.minEncountersPerFloor + zone.maxEncountersPerFloor) / 2;
@@ -42,8 +51,10 @@ class RunShape {
     // Everything but the first room and the boss rooms rolls.
     final rolled = rooms - 1 - miniBossRooms - bossRooms;
     return RunShape(
-      fights: 1 + rolled * (1 - chestChance),
+      fights: 1 + rolled * (1 - chestChance - shrineChance - campfireChance),
       chests: rolled * chestChance,
+      shrines: rolled * shrineChance,
+      campfires: rolled * campfireChance,
       miniBossRooms: miniBossRooms,
       bossRooms: bossRooms,
     );

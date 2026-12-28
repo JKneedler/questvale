@@ -62,18 +62,18 @@ void main() {
 
     test('a run\'s AP weighs its rooms by kind', () {
       // Fieldlands: 6 rooms on one floor. The first is a fight, the last
-      // the boss (4 rooms' worth), and the 4 between are chests 15% of the
-      // time: (1 + 4 × 0.85 + 4) × 2.5 = 21 AP.
+      // the boss (4 rooms' worth), and the 4 between are a chest, Shrine or
+      // Campfire 25% of the time: (1 + 4 × 0.75 + 4) × 2.5 = 20 AP.
       final fieldlands = _shippedZones().first;
-      expect(ZoneRewardBudget.expectedApPerRun(fieldlands), closeTo(21, 1e-9));
-      expect(fieldlands.completionExp, 168);
-      expect(fieldlands.completionMinGold, 56);
-      expect(fieldlands.completionMaxGold, 84);
+      expect(ZoneRewardBudget.expectedApPerRun(fieldlands), closeTo(20, 1e-9));
+      expect(fieldlands.completionExp, 160);
+      expect(fieldlands.completionMinGold, 53);
+      expect(fieldlands.completionMaxGold, 80);
       // Two floors add a mini-boss room (2 rooms' worth) at the first
       // floor's end.
       final twoFloors = fieldlands.copyWith(minFloors: 2, maxFloors: 2);
       expect(ZoneRewardBudget.expectedApPerRun(twoFloors),
-          closeTo((1 + 9 * 0.85 + 2 + 4) * 2.5, 1e-9));
+          closeTo((1 + 9 * 0.75 + 2 + 4) * 2.5, 1e-9));
     });
 
     test('the budget plans for bosses a zone hasn\'t got yet', () {

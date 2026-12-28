@@ -18,6 +18,8 @@ class Quest extends Equatable {
   static const createdAtColumnName = 'createdAt';
   static const completedAtColumnName = 'completedAt';
   static const endReasonColumnName = 'endReason';
+  static const shrineFloorColumnName = 'shrineFloor';
+  static const campfireFloorColumnName = 'campfireFloor';
 
   static const createTableSQL = '''
     CREATE TABLE ${Quest.questTableName}(
@@ -30,7 +32,9 @@ class Quest extends Equatable {
       ${Quest.curEncounterNumColumnName} INTEGER NOT NULL,
       ${Quest.createdAtColumnName} INTEGER NOT NULL,
       ${Quest.completedAtColumnName} INTEGER,
-      ${Quest.endReasonColumnName} INTEGER
+      ${Quest.endReasonColumnName} INTEGER,
+      ${Quest.shrineFloorColumnName} INTEGER,
+      ${Quest.campfireFloorColumnName} INTEGER
     );
   ''';
 
@@ -46,6 +50,10 @@ class Quest extends Equatable {
   // Set together with completedAt. Null on a quest still running (and on
   // rows from before this column, which read as completed).
   final QuestEndReason? endReason;
+  // The floor the quest's last Shrine / Campfire was on, or null: at most
+  // one of each per floor (vault: Quests/Overview, "Room odds").
+  final int? shrineFloor;
+  final int? campfireFloor;
 
   const Quest({
     required this.id,
@@ -58,6 +66,8 @@ class Quest extends Equatable {
     required this.createdAt,
     this.completedAt,
     this.endReason,
+    this.shrineFloor,
+    this.campfireFloor,
   });
 
   Map<String, Object?> toMap() {
@@ -72,12 +82,14 @@ class Quest extends Equatable {
       Quest.createdAtColumnName: createdAt.millisecondsSinceEpoch,
       Quest.completedAtColumnName: completedAt?.millisecondsSinceEpoch,
       Quest.endReasonColumnName: endReason?.index,
+      Quest.shrineFloorColumnName: shrineFloor,
+      Quest.campfireFloorColumnName: campfireFloor,
     };
   }
 
   @override
   String toString() {
-    return 'Quest(id: $id, zoneId: $zoneId, characterId: $characterId, numFloors: $numFloors, numEncountersCurFloor: $numEncountersCurFloor, curFloor: $curFloor, curEncounterNum: $curEncounterNum, createdAt: $createdAt, completedAt: $completedAt, endReason: $endReason)';
+    return 'Quest(id: $id, zoneId: $zoneId, characterId: $characterId, numFloors: $numFloors, numEncountersCurFloor: $numEncountersCurFloor, curFloor: $curFloor, curEncounterNum: $curEncounterNum, createdAt: $createdAt, completedAt: $completedAt, endReason: $endReason, shrineFloor: $shrineFloor, campfireFloor: $campfireFloor)';
   }
 
   Quest copyWith({
@@ -90,6 +102,8 @@ class Quest extends Equatable {
     DateTime? createdAt,
     DateTime? completedAt,
     QuestEndReason? endReason,
+    int? shrineFloor,
+    int? campfireFloor,
   }) {
     return Quest(
       id: id,
@@ -103,6 +117,8 @@ class Quest extends Equatable {
       createdAt: createdAt ?? this.createdAt,
       completedAt: completedAt ?? this.completedAt,
       endReason: endReason ?? this.endReason,
+      shrineFloor: shrineFloor ?? this.shrineFloor,
+      campfireFloor: campfireFloor ?? this.campfireFloor,
     );
   }
 
@@ -118,5 +134,7 @@ class Quest extends Equatable {
         createdAt,
         completedAt,
         endReason,
+        shrineFloor,
+        campfireFloor,
       ];
 }

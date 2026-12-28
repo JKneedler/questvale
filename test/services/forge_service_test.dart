@@ -157,12 +157,12 @@ void main() {
       expect(zones.last.completionMaterialId, 'shadow-shard');
     });
 
-    test('Fieldlands\' completion bonus pays 3 Copper Shards', () {
-      // 2 per 15 AP over its ~21 AP run (2.8).
+    test('Fieldlands\' completion bonus pays 2–3 Copper Shards', () {
+      // 2 per 15 AP over its ~20 AP run (2.67).
       final fieldlands =
           data.questZones.firstWhere((z) => z.id == 'fieldlands');
       expect(fieldlands.completionMaterialId, 'copper-shard');
-      expect(fieldlands.completionMinMaterials, 3);
+      expect(fieldlands.completionMinMaterials, 2);
       expect(fieldlands.completionMaxMaterials, 3);
     });
 

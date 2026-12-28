@@ -124,9 +124,43 @@ void main() {
           _service(_ScriptedRandom([0.14])).rollEncounterType(quest, _zone()),
           EncounterType.chest);
       expect(
-          _service(_ScriptedRandom([0.15, 0.5]))
+          _service(_ScriptedRandom([0.25, 0.5]))
               .rollEncounterType(quest, _zone()),
           EncounterType.genericCombat);
+    });
+
+    test('a Shrine, then a Campfire, follow the chest band, one per floor', () {
+      final quest = _quest(curEncounterNum: 2);
+      expect(
+          _service(_ScriptedRandom([0.17])).rollEncounterType(quest, _zone()),
+          EncounterType.shrine);
+      expect(
+          _service(_ScriptedRandom([0.22])).rollEncounterType(quest, _zone()),
+          EncounterType.campfire);
+      // This floor has had its Shrine and Campfire: the roll is a fight.
+      final used = quest.copyWith(shrineFloor: 1, campfireFloor: 1);
+      expect(
+          _service(_ScriptedRandom([0.17, 0.5]))
+              .rollEncounterType(used, _zone()),
+          EncounterType.genericCombat);
+      expect(
+          _service(_ScriptedRandom([0.22, 0.5]))
+              .rollEncounterType(used, _zone()),
+          EncounterType.genericCombat);
+      // A new floor gets its own.
+      final nextFloor = used.copyWith(numFloors: 2, curFloor: 2);
+      expect(
+          _service(_ScriptedRandom([0.17]))
+              .rollEncounterType(nextFloor, _zone()),
+          EncounterType.shrine);
+    });
+
+    test('noteRoom marks the floor\'s Shrine or Campfire as used', () {
+      final quest = _quest(curEncounterNum: 2);
+      expect(QuestService.noteRoom(quest, EncounterType.shrine).shrineFloor, 1);
+      expect(QuestService.noteRoom(quest, EncounterType.campfire).campfireFloor,
+          1);
+      expect(QuestService.noteRoom(quest, EncounterType.chest), quest);
     });
 
     test('the first room of a later floor can be a chest', () {

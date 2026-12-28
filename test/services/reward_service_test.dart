@@ -206,7 +206,7 @@ void main() {
   });
 
   // The shipped data: Fieldlands should pay about its budget of 16 exp and
-  // 6 gold per AP over its ~21 AP run, boss included (vault: Level Base
+  // 6 gold per AP over its ~20 AP run, boss included (vault: Level Base
   // Values; Combat Formulas, AP per Run).
   test('Fieldlands pays about its budget per AP', () {
     final fieldlands = GameData.fromJson(
@@ -219,7 +219,8 @@ void main() {
     final expected = QuestService.expectedRun(fieldlands);
     expect(expected.xp / ap, closeTo(16, 1.6));
     expect(expected.gold / ap, closeTo(6, 0.6));
-    // 8.8 enemies' gear chances, the boss's guaranteed item and 0.6 chests.
-    expect(expected.items, closeTo(3.1, 0.2));
+    // The enemies' gear chances over 4 fights, the boss's guaranteed item
+    // and 0.6 chests.
+    expect(expected.items, closeTo(2.9, 0.2));
   });
 }

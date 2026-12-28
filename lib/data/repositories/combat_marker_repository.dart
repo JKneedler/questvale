@@ -58,4 +58,26 @@ class CombatMarkerRepository {
     await db.delete(CombatMarker.tableName,
         where: '${CombatMarker.ownerIdColumnName} = ?', whereArgs: [ownerId]);
   }
+
+  // Deletes [ownerId]'s markers except those of [keep].
+  Future<void> deleteMarkersForOwnerExcept(
+      String ownerId, Iterable<CombatMarkerType> keep) async {
+    if (keep.isEmpty) return deleteAllMarkersForOwner(ownerId);
+    final kept = keep.map((t) => t.index).join(',');
+    await db.delete(CombatMarker.tableName,
+        where: '${CombatMarker.ownerIdColumnName} = ? AND '
+            '${CombatMarker.markerTypeColumnName} NOT IN ($kept)',
+        whereArgs: [ownerId]);
+  }
+
+  // Deletes [ownerId]'s markers of [types].
+  Future<void> deleteMarkersForOwnerOf(
+      String ownerId, Iterable<CombatMarkerType> types) async {
+    if (types.isEmpty) return;
+    final listed = types.map((t) => t.index).join(',');
+    await db.delete(CombatMarker.tableName,
+        where: '${CombatMarker.ownerIdColumnName} = ? AND '
+            '${CombatMarker.markerTypeColumnName} IN ($listed)',
+        whereArgs: [ownerId]);
+  }
 }

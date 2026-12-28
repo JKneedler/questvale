@@ -43,8 +43,7 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
     required this.mageMotes,
     required this.playerSkills,
     required this.combatState,
-    this.chestRarity,
-    this.onOpenChest,
+    this.roomAction,
   });
 
   final Character character;
@@ -53,11 +52,9 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
   // Non-null only while a live combat encounter is actually in progress —
   // see this class's own doc comment.
   final CombatState? combatState;
-  // Non-null only while a chest encounter is currently awaiting Open (i.e.
-  // combatState is null, no combat is involved) — QuestEncounterView
-  // computes both. Always non-null together.
-  final Rarity? chestRarity;
-  final VoidCallback? onOpenChest;
+  // Non-null only while a chest, Shrine or Campfire is waiting on the
+  // player (combatState is null then); QuestEncounterView builds it.
+  final QuestRoomAction? roomAction;
 
   // This panel's height at rest (vitals row and skills with their AP
   // costs): how much room QuestEncounterLayout keeps clear of the scene.
@@ -84,8 +81,8 @@ class QuestVitalsAndSkillsCard extends StatelessWidget {
         freeCasting: context.watch<PlayerCubit>().state.freeCasting,
         motes: mageMotes,
       );
-    } else if (chestRarity != null) {
-      content = _ChestContent(onOpen: onOpenChest!);
+    } else if (roomAction != null) {
+      content = _RoomContent(action: roomAction!);
     } else {
       content = _NormalContent(
         character: character,
@@ -606,33 +603,74 @@ class _SkillContentState extends State<_SkillContent> {
   }
 }
 
-class _ChestContent extends StatelessWidget {
-  final VoidCallback onOpen;
+/// One choice in a room's panel: a Primary button, with an optional muted
+/// line under its label (a Shrine blessing's effect).
+class QuestRoomChoice {
+  final String label;
+  final String? detail;
+  final VoidCallback onTap;
 
-  const _ChestContent({required this.onOpen});
+  const QuestRoomChoice(this.label, {this.detail, required this.onTap});
+}
+
+/// What the panel offers in a room that isn't a fight: a title, an optional
+/// muted line, and its choices (a chest's Open, a Campfire's Rest, a
+/// Shrine's two blessings).
+class QuestRoomAction {
+  final String title;
+  final String? subtitle;
+  final List<QuestRoomChoice> choices;
+
+  const QuestRoomAction(
+      {required this.title, this.subtitle, required this.choices});
+}
+
+class _RoomContent extends StatelessWidget {
+  final QuestRoomAction action;
+
+  const _RoomContent({required this.action});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
-        Text('You found a chest',
+        Text(action.title,
             style:
                 QvType.title.copyWith(color: colorScheme.onSurface, height: 1)),
-        const SizedBox(height: 14),
-        QvButton(
-          width: double.infinity,
-          height: 56,
-          buttonColor: ButtonColor.primary,
-          onTap: onOpen,
-          child: Center(
-            child: Text('Open chest',
-                style: QvType.title.copyWith(color: colorScheme.onPrimary)),
+        if (action.subtitle != null) ...[
+          const SizedBox(height: 4),
+          Text(action.subtitle!,
+              style: QvType.small.copyWith(color: muted, height: 1.1)),
+        ],
+        for (final choice in action.choices) ...[
+          const SizedBox(height: 10),
+          QvButton(
+            width: double.infinity,
+            height: choice.detail == null ? 56 : 64,
+            buttonColor: ButtonColor.primary,
+            onTap: choice.onTap,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(choice.label,
+                      style: QvType.title
+                          .copyWith(color: colorScheme.onPrimary, height: 1)),
+                  if (choice.detail != null)
+                    Text(choice.detail!,
+                        style: QvType.small.copyWith(
+                            color: colorScheme.onPrimary.withValues(alpha: 0.8),
+                            height: 1.1)),
+                ],
+              ),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
