@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:questvale/widgets/qv_mote_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/helpers/game_icons.dart';
@@ -601,25 +602,10 @@ class _Vitals extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 flex: 2,
-                child: Row(
-                  spacing: 4,
-                  children: [
-                    for (int i = 0;
-                        i < MageMotes.capForLevel(character.level);
-                        i++)
-                      Expanded(
-                        child: QvBar(
-                          currentValue:
-                              i < motes.fireMotes + motes.iceMotes ? 1 : 0,
-                          maxValue: 1,
-                          resource: i < motes.fireMotes
-                              ? QvBarResource.fire
-                              : QvBarResource.ice,
-                          height: _barHeight,
-                          child: const SizedBox.shrink(),
-                        ),
-                      ),
-                  ],
+                child: QvMoteBar(
+                  motes: motes,
+                  cap: MageMotes.capForLevel(character.level),
+                  height: _barHeight,
                 ),
               ),
             ],
