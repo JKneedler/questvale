@@ -131,6 +131,9 @@ class ZoneModifiers {
     if (modifierId == snowstorm && characterId != null) {
       await _startSnowstorm(statuses, characterId, at);
     }
+    if (modifierId == abyssalPull && characterId != null) {
+      await _startAbyss(statuses, characterId, at);
+    }
     if (modifierId != suckingMud) return;
     for (final enemy in enemies) {
       if (enemy.currentHealth <= 0) continue;
@@ -477,6 +480,81 @@ class ZoneModifiers {
     return true;
   }
 
+  // Heart of the Abyss's Abyssal pull (B11): a 12h clock on wall time
+  // from the quest's first fight (first pull 6h in), running between
+  // fights too. At each pull every living enemy's next attack is pulled to
+  // land 10 minutes after it (EnemyAttackSchedulingService
+  // .resolveFightRules; never an Ultimate, never a Frozen enemy; a pull
+  // between fights does nothing), and for 3h after it every enemy takes
+  // +50% from the player's cast hits (a +% line).
+  static const abyssalPull = 'abyssal-pull';
+  static const pullEvery = Duration(hours: 12);
+  static const pullFirst = Duration(hours: 6);
+  static const pullLands = Duration(minutes: 10);
+  static const pullWindow = Duration(hours: 3);
+  static const pullWindowBonus = 0.5;
+
+  static Future<void> _startAbyss(
+      StatusEffectService statuses, String characterId, DateTime at) async {
+    if (await statuses.hasMarker(characterId, CombatMarkerType.abyss)) return;
+    await statuses.setMarker(characterId, CombatMarkerType.abyss,
+        refId: '${at.millisecondsSinceEpoch};0');
+  }
+
+  // The abyss at [at] from its clock marker; null before it starts.
+  static AbyssState? abyssFrom(CombatMarker? marker, DateTime at) {
+    final clock = _clock(marker);
+    if (clock == null) return null;
+    final first = clock[0] + pullFirst.inMilliseconds;
+    final now = at.millisecondsSinceEpoch;
+    if (now < first) {
+      return AbyssState(
+          index: -1,
+          counted: clock[1],
+          lastPull: null,
+          nextPull: DateTime.fromMillisecondsSinceEpoch(first));
+    }
+    final index = (now - first) ~/ pullEvery.inMilliseconds;
+    final last = first + index * pullEvery.inMilliseconds;
+    return AbyssState(
+        index: index,
+        counted: clock[1],
+        lastPull: DateTime.fromMillisecondsSinceEpoch(last),
+        nextPull: DateTime.fromMillisecondsSinceEpoch(
+            last + pullEvery.inMilliseconds));
+  }
+
+  static AbyssState? abyssOf(
+          Iterable<CombatMarker> playerMarkers, DateTime at) =>
+      abyssFrom(
+          playerMarkers
+              .firstWhereOrNull((m) => m.markerType == CombatMarkerType.abyss),
+          at);
+
+  // The pull not yet answered at [at], if any, and marks it answered.
+  static Future<AbyssState?> takePull(String? modifierId,
+      StatusEffectService statuses, String characterId, DateTime at) async {
+    if (modifierId != abyssalPull) return null;
+    final marker =
+        await statuses.getMarker(characterId, CombatMarkerType.abyss);
+    final state = abyssFrom(marker, at);
+    if (state == null || state.index < 0 || state.index + 1 <= state.counted) {
+      return null;
+    }
+    await statuses.setMarker(characterId, CombatMarkerType.abyss,
+        refId: '${_clock(marker)![0]};${state.index + 1}');
+    return state;
+  }
+
+  // The +% line on the player's cast hits while the abyss is open.
+  static Future<double> abyssBonus(String? modifierId,
+      StatusEffectService statuses, String? characterId, DateTime at) async {
+    if (modifierId != abyssalPull || characterId == null) return 0;
+    final state = abyssFrom(
+        await statuses.getMarker(characterId, CombatMarkerType.abyss), at);
+    return state != null && state.open(at) ? pullWindowBonus : 0;
+  }
+
   // Tomb of Whispers' Mindless dead (B11): every normal enemy (an Elite
   // too, as an Elite) that dies rises once, at 25% of its max health,
   // with a fresh timer and nothing on it: the rise pass in
@@ -535,4 +613,22 @@ class StormState {
       required this.blowing,
       required this.counted,
       required this.changesAt});
+}
+
+// The Abyssal pull at a moment: the latest pull (-1 before the first),
+// how many pulls have been answered, and when the last and next are.
+class AbyssState {
+  final int index;
+  final int counted;
+  final DateTime? lastPull;
+  final DateTime nextPull;
+  const AbyssState(
+      {required this.index,
+      required this.counted,
+      required this.lastPull,
+      required this.nextPull});
+  // The 3h +50% window after a pull.
+  bool open(DateTime at) =>
+      lastPull != null && at.isBefore(lastPull!.add(ZoneModifiers.pullWindow));
+  DateTime? get windowEnds => lastPull?.add(ZoneModifiers.pullWindow);
 }

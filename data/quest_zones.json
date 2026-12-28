@@ -4420,6 +4420,444 @@
     "completionExp": 11346,
     "completionMinUpgradeMaterials": 25,
     "completionMaxUpgradeMaterials": 25,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "void-spawn",
+        "questZoneId": 12,
+        "name": "Void Spawn",
+        "rarity": 0,
+        "enemyType": 10,
+        "job": "fodder",
+        "experience": 59,
+        "health": 73,
+        "minGold": 14,
+        "maxGold": 25,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Gnash",
+            "damage": 16,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0785
+          }
+        ]
+      },
+      {
+        "id": "abyssal-behemoth",
+        "questZoneId": 12,
+        "name": "Abyssal Behemoth",
+        "rarity": 0,
+        "enemyType": 10,
+        "job": "bruiser",
+        "experience": 146,
+        "health": 181,
+        "minGold": 36,
+        "maxGold": 60,
+        "spawnRate": 0.15,
+        "armor": 150,
+        "resists": {
+          "fire": 0.5,
+          "ice": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Crushing Maw",
+            "damage": 28,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1946
+          }
+        ]
+      },
+      {
+        "id": "hollow-echo",
+        "questZoneId": 12,
+        "name": "Hollow Echo",
+        "rarity": 0,
+        "enemyType": 10,
+        "job": "lesson",
+        "experience": 68,
+        "health": 85,
+        "minGold": 17,
+        "maxGold": 28,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "ice": 0.5
+        },
+        "trait": {
+          "id": "splits",
+          "name": "Splits",
+          "description": "When it dies, an Echo Fragment takes its place and pays the rest of its rewards."
+        },
+        "splitsInto": "echo-fragment",
+        "attacks": [
+          {
+            "name": "Echoing Wail",
+            "damage": 18,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0914
+          }
+        ]
+      },
+      {
+        "id": "echo-fragment",
+        "questZoneId": 12,
+        "name": "Echo Fragment",
+        "rarity": 0,
+        "enemyType": 10,
+        "experience": 29,
+        "health": 36,
+        "minGold": 7,
+        "maxGold": 12,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Bite",
+            "damage": 14,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0387
+          }
+        ]
+      },
+      {
+        "id": "dread-eye",
+        "questZoneId": 12,
+        "name": "Dread Eye",
+        "rarity": 0,
+        "enemyType": 10,
+        "job": "caster",
+        "experience": 78,
+        "health": 97,
+        "minGold": 19,
+        "maxGold": 32,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {
+          "poison": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Searing Gaze",
+            "damage": 16,
+            "damageType": 1,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "burn",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 24,
+                "hours": 4.0
+              }
+            ]
+          },
+          {
+            "name": "Rotting Gaze",
+            "damage": 16,
+            "damageType": 3,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "poison",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 32,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1043
+          }
+        ]
+      },
+      {
+        "id": "abyss-caller",
+        "questZoneId": 12,
+        "name": "Abyss Caller",
+        "rarity": 1,
+        "enemyType": 10,
+        "job": "support",
+        "experience": 110,
+        "health": 136,
+        "minGold": 27,
+        "maxGold": 45,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Void Bolt",
+            "damage": 23,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0
+          },
+          {
+            "name": "Call the Deep",
+            "damage": 9,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "void-spawn",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1828
+          }
+        ]
+      },
+      {
+        "id": "herald-of-the-void",
+        "questZoneId": 12,
+        "name": "Herald of the Void",
+        "rarity": 0,
+        "enemyType": 10,
+        "role": "miniBoss",
+        "experience": 837,
+        "health": 950,
+        "minGold": 206,
+        "maxGold": 343,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Void Lash",
+            "damage": 70,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Spawn",
+            "damage": 32,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "void-spawn",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Abyssal Ward",
+            "damage": 32,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "shield",
+                "strength": 0.15,
+                "hours": 6.0
+              }
+            ]
+          },
+          {
+            "name": "Unmake",
+            "damage": 32,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 3,
+            "effects": [
+              {
+                "type": "unmake"
+              }
+            ]
+          },
+          {
+            "name": "Devour",
+            "damage": 32,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "devour",
+                "enemy": "void-spawn",
+                "strength": 0.5,
+                "attacks": 2
+              }
+            ]
+          },
+          {
+            "name": "Herald's Call",
+            "damage": 32,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 3,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "void-spawn",
+                "count": 2
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "the-heart",
+        "questZoneId": 12,
+        "name": "The Heart",
+        "rarity": 0,
+        "enemyType": 10,
+        "role": "boss",
+        "experience": 1674,
+        "health": 2000,
+        "minGold": 412,
+        "maxGold": 686,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "heartbeat",
+          "name": "Heartbeat and Adaptation",
+          "description": "Each of its attacks takes 1h off its next countdown (5h floor); a break resets it. At each break it hardens against the damage type that hurt it most that phase: immune to that element, or Armor 300 against Physical. Its Pulse and Arterial Spray take that type."
+        },
+        "breaks": [
+          {
+            "at": 0.66,
+            "name": "Systole",
+            "hook": "systole",
+            "description": "It hardens against what hurt it most, its Heartbeat resets, and it summons two Void Spawn.",
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "void-spawn",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "at": 0.33,
+            "name": "Diastole",
+            "hook": "diastole",
+            "nextMove": "Heartstop",
+            "description": "It hardens again against this phase's leader (the first hardening ends), its Heartbeat resets, and its next attack is Heartstop."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Pulse",
+            "damage": 80,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Arterial Spray",
+            "damage": 44,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 0,
+                "strength": 0.3,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "name": "Bleed the Deep",
+            "damage": 36,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "void-spawn",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "name": "Heartstop",
+            "damage": 150,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "ignoreReduction"
+              }
+            ]
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "abyssal-pull",
+      "name": "Abyssal pull",
+      "description": "Every 12h the abyss pulls: every enemy's next attack lands together, 10 minutes later (never an Ultimate or a Frozen enemy's). For 3h after, every enemy takes 50% more from your casts."
+    }
   }
 ]

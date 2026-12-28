@@ -173,8 +173,18 @@ class RewardService {
     final spawn = {for (final e in normal) e: e.spawnRate};
     final allZero = spawn.values.every((w) => w <= 0);
     final weights = allZero ? {for (final e in normal) e: 1.0} : spawn;
-    double perEnemy(double Function(EnemyData) f) =>
-        normal.isEmpty ? 0 : _weightedAverage<EnemyData>(weights, f);
+    // An enemy that splits on death pays its fragment's share too (the
+    // Hollow Echo).
+    double withSplit(EnemyData e, double Function(EnemyData) f) {
+      final into = e.splitsInto;
+      if (into == null) return f(e);
+      final split = zone.enemies.where((x) => x.id == into);
+      return f(e) + (split.isEmpty ? 0 : f(split.first));
+    }
+
+    double perEnemy(double Function(EnemyData) f) => normal.isEmpty
+        ? 0
+        : _weightedAverage<EnemyData>(weights, (e) => withSplit(e, f));
     double gearChance(EnemyData e) => e.drops
         .where((d) => d.kind == DropKind.gear)
         .fold<double>(0, (sum, d) => sum + d.dropChance);

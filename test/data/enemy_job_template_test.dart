@@ -50,13 +50,19 @@ void main() {
           (e as Map)['id']: e,
       };
       for (final enemy in zone.normalEnemies) {
+        // Split fragments never spawn on their own; their splitter carries them.
+        if (enemy.spawnRate == 0) continue;
         final job = raw[enemy.id]?['job'] as String?;
         expect(_jobHealth, contains(job), reason: '${zone.id} ${enemy.id}');
         final expected = _commonHealth *
             _jobHealth[job]! *
             _rarity[enemy.rarity]! *
             ZoneRewardBudget.zoneMultiplier(i + 1);
-        expect(enemy.health, closeTo(expected, max(1, expected / 4)),
+        // A splitter is sized with the fragment it leaves behind.
+        final split = enemy.splitsInto == null
+            ? 0
+            : zone.enemies.firstWhere((e) => e.id == enemy.splitsInto).health;
+        expect(enemy.health + split, closeTo(expected, max(1, expected / 4)),
             reason: '${zone.id} ${enemy.id}');
       }
     }

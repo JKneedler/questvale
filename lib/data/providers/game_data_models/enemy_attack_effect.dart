@@ -54,7 +54,16 @@ enum EnemyAttackEffectKind {
   condemn,
   // On the player for `hours`, with the hit: their damage-reduction cap
   // drops to 50% (the Eclipsed King's Total Eclipse).
-  darken;
+  darken,
+  // The hit skips the player's damage-reduction pool (the Heart's
+  // Heartstop); Armor, resist, Block and Shield still apply.
+  ignoreReduction,
+  // With the hit: ends the player's self-buff with the most clock time
+  // left, as if it ran out (the Herald's Unmake).
+  unmake,
+  // Eats a living zone enemy `enemy` beside it, then Enrages by
+  // `strength` for `attacks` (the Herald's Devour); no Enrage if none.
+  devour;
 
   bool get onPlayer =>
       this == burn ||
@@ -64,7 +73,8 @@ enum EnemyAttackEffectKind {
       this == rimefrost ||
       this == bury ||
       this == condemn ||
-      this == darken;
+      this == darken ||
+      this == unmake;
 }
 
 class EnemyAttackEffect {
@@ -257,6 +267,12 @@ class EnemyAttackEffect {
         return 'Puts $stacks Rimefrost on you';
       case EnemyAttackEffectKind.bury:
         return 'Every skill on cooldown gets $h more';
+      case EnemyAttackEffectKind.ignoreReduction:
+        return 'Ignores your damage reduction';
+      case EnemyAttackEffectKind.unmake:
+        return 'Ends the self-buff of yours with the most time left$chancePart';
+      case EnemyAttackEffectKind.devour:
+        return 'Eats an ally beside it, then Enrages: +${(strength * 100).round()}% for $attacks attacks$chancePart';
       case EnemyAttackEffectKind.condemn:
         return 'Condemns you: every heal you receive is halved, $h$chancePart';
       case EnemyAttackEffectKind.darken:

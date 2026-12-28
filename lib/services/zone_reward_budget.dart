@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:collection/collection.dart';
+
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -98,9 +100,19 @@ class ZoneRewardBudget {
     final normal = zone.normalEnemies;
     if (normal.isEmpty) return 0;
     final spawnTotal = normal.fold<double>(0, (a, e) => a + e.spawnRate);
+    // An enemy that splits on death counts its fragment too (the Hollow
+    // Echo; both pay).
+    double health(EnemyData e) {
+      final into = e.splitsInto;
+      final split = into == null
+          ? null
+          : zone.enemies.firstWhereOrNull((x) => x.id == into);
+      return (e.health + (split?.health ?? 0)).toDouble();
+    }
+
     final perEnemy = spawnTotal <= 0
-        ? normal.fold<double>(0, (a, e) => a + e.health) / normal.length
-        : normal.fold<double>(0, (a, e) => a + e.spawnRate * e.health) /
+        ? normal.fold<double>(0, (a, e) => a + health(e)) / normal.length
+        : normal.fold<double>(0, (a, e) => a + e.spawnRate * health(e)) /
             spawnTotal;
     return perEnemy * enemiesPerFight;
   }

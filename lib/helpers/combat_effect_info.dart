@@ -209,6 +209,12 @@ const _markerDescriptions = {
   CombatMarkerType.condemned: 'Every heal you receive is halved.',
   CombatMarkerType.eclipsed: 'Your damage reduction can\'t go above 50%.',
   CombatMarkerType.knelt: 'His guard has knelt: no more interception.',
+  CombatMarkerType.abyss: 'When the abyss next pulls.',
+  CombatMarkerType.split: 'It has split.',
+  CombatMarkerType.heartbeat: 'How much faster it beats.',
+  CombatMarkerType.adaptTally: 'What has hurt it most this phase.',
+  CombatMarkerType.adapted:
+      'Hardened against what hurt it most last phase: immune to that element, or Armor 300 against Physical. Its Pulse and Arterial Spray take that type.',
   CombatMarkerType.deathless:
       'While a thrall stands, it can\'t drop below its next break; damage past it is lost.',
   CombatMarkerType.temper:
@@ -331,7 +337,13 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.grave:
     case CombatMarkerType.raises:
     case CombatMarkerType.knelt:
+    case CombatMarkerType.abyss:
+    case CombatMarkerType.split:
+    case CombatMarkerType.heartbeat:
+    case CombatMarkerType.adaptTally:
       return null;
+    case CombatMarkerType.adapted:
+      return eclipseColor;
     case CombatMarkerType.condemned:
     case CombatMarkerType.eclipsed:
       return eclipseColor;

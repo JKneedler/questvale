@@ -268,12 +268,25 @@ class CombatCubit extends Cubit<CombatState> {
     // The player's markers (the self-trick, Payback, Relentless, a live
     // Plague…), less the bookkeeping ones nothing shows.
     final now = Clock.now();
+    final ownMarkers = await statusEffectService.markersFor(character.id);
     final playerMarkers = [
-      for (final marker in await statusEffectService.markersFor(character.id))
+      for (final marker in ownMarkers)
         if (markerSwatchColor(marker.markerType) != null &&
-            (marker.markerType != CombatMarkerType.plague ||
+            ((marker.markerType != CombatMarkerType.plague &&
+                    marker.markerType != CombatMarkerType.condemned &&
+                    marker.markerType != CombatMarkerType.eclipsed) ||
                 StatusEffectService.timedMarkerActive(marker, now)))
           marker
+    ];
+    const clockTypes = {
+      CombatMarkerType.rockfall,
+      CombatMarkerType.tide,
+      CombatMarkerType.snowstorm,
+      CombatMarkerType.abyss,
+    };
+    final zoneClocks = [
+      for (final marker in ownMarkers)
+        if (clockTypes.contains(marker.markerType)) marker
     ];
     CombatStatus newStatus = state.status;
     if (state.status != CombatStatus.complete &&
@@ -303,6 +316,7 @@ class CombatCubit extends Cubit<CombatState> {
         enemyStatuses: enemyStatuses,
         enemyMarkers: enemyMarkers,
         playerMarkers: playerMarkers,
+        zoneClocks: zoneClocks,
         canRigSelf: playerCombatStats.statModifierStats.masterOfTricks > 0,
         liveEvents: liveEvents,
         awayRecap: awayRecap,

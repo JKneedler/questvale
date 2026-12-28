@@ -236,6 +236,8 @@ class CombatService {
   double? _hybridResonance;
   // A snowstorm is blowing over this cast (Frostbound Expanse).
   bool _storm = false;
+  // The abyss's open window over this cast (Heart of the Abyss): +50%.
+  double _abyss = 0;
   // Undying Ascendance (its Mastery): how far reactions may extend the
   // buff in total (zero without the Mastery).
   Duration _undyingCap = Duration.zero;
@@ -464,10 +466,13 @@ class CombatService {
     _storm = await ZoneModifiers.inSnowstorm(statusEffectService.zoneModifierId,
         statusEffectService, character.id, Clock.now());
     statusEffectService.stormBurn = _storm;
+    _abyss = await ZoneModifiers.abyssBonus(statusEffectService.zoneModifierId,
+        statusEffectService, character.id, Clock.now());
     if (living.isNotEmpty || !veiled) {
       await skill.execute(this, playerCombatStats, living, context);
     }
     _storm = false;
+    _abyss = 0;
     statusEffectService.stormBurn = false;
     _casterId = null;
     _caster = null;
@@ -886,6 +891,8 @@ class CombatService {
       // Snowstorm: the player's Fire cast hits +50%.
       if (_storm && castSkill != null && damageType == DamageType.fire)
         ZoneModifiers.stormFire - 1,
+      // The abyss open after a pull: every cast hit +50%.
+      if (_abyss > 0 && castSkill != null) _abyss,
     ];
     final damage = computeHitDamage(
       damageData,
@@ -1472,6 +1479,8 @@ class CombatService {
         floor:
             await statusEffectService.healthFloor(enemy, enemyDataFor(enemy)));
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    await statusEffectService.noteDamage(enemy, enemyDataFor(enemy),
+        damageType ?? DamageType.physical, resolved.result.damageDone);
     CombatEvents.damage(
         cause: cause ??
             (source == DamageSource.cast
