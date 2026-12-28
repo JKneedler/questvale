@@ -967,7 +967,317 @@
     "completionExp": 398,
     "completionMinUpgradeMaterials": 4,
     "completionMaxUpgradeMaterials": 5,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "bog-leech",
+        "questZoneId": 3,
+        "name": "Bog Leech",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "fodder",
+        "experience": 10,
+        "health": 12,
+        "minGold": 2,
+        "maxGold": 4,
+        "spawnRate": 0.3,
+        "armor": 0,
+        "resists": {
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Latch",
+            "damage": 2,
+            "damageType": 3,
+            "cooldown": 2.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.08
+          }
+        ]
+      },
+      {
+        "id": "mire-toad",
+        "questZoneId": 3,
+        "name": "Mire Toad",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "bruiser",
+        "experience": 24,
+        "health": 29,
+        "minGold": 5,
+        "maxGold": 9,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Tongue Lash",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1933
+          }
+        ]
+      },
+      {
+        "id": "bilespitter",
+        "questZoneId": 3,
+        "name": "Bilespitter",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "lesson",
+        "experience": 16,
+        "health": 20,
+        "minGold": 4,
+        "maxGold": 6,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "poison": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Bile",
+            "damage": 2,
+            "damageType": 3,
+            "cooldown": 3.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "poison",
+                "chance": 0.5,
+                "stacks": 1,
+                "total": 4,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1333
+          }
+        ]
+      },
+      {
+        "id": "reedstalker",
+        "questZoneId": 3,
+        "name": "Reedstalker",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "skirmisher",
+        "experience": 13,
+        "health": 16,
+        "minGold": 3,
+        "maxGold": 5,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Spear Beak",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "slow",
+                "chance": 0.25,
+                "hours": 2.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1067
+          }
+        ]
+      },
+      {
+        "id": "marsh-wisp",
+        "questZoneId": 3,
+        "name": "Marsh Wisp",
+        "rarity": 1,
+        "enemyType": 6,
+        "job": "caster",
+        "experience": 16,
+        "health": 20,
+        "minGold": 4,
+        "maxGold": 6,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {
+          "fire": 0.5,
+          "ice": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Swamp Fire",
+            "damage": 3,
+            "damageType": 1,
+            "cooldown": 3.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "burn",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 6,
+                "hours": 4.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1667
+          }
+        ]
+      },
+      {
+        "id": "mirefang",
+        "questZoneId": 3,
+        "name": "Mirefang",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "miniBoss",
+        "experience": 75,
+        "health": 92,
+        "minGold": 17,
+        "maxGold": 29,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Jaws",
+            "damage": 9,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Drag Under",
+            "damage": 6,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "poison",
+                "stacks": 2,
+                "total": 12,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "bog-hag",
+        "questZoneId": 3,
+        "name": "Bog Hag",
+        "rarity": 0,
+        "enemyType": 0,
+        "role": "boss",
+        "experience": 150,
+        "health": 184,
+        "minGold": 34,
+        "maxGold": 58,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "cauldron",
+          "name": "Cauldron",
+          "description": "Each of her attacks but Witch's Brew drops an ingredient into her cauldron (up to 4). Every 10% of her health you take spills one. Witch's Brew deals 6 + 6 per ingredient, Poisons you 1 stack per ingredient (4 over 8h each) and empties it."
+        },
+        "breaks": [
+          {
+            "at": 0.5,
+            "name": "Boil Over",
+            "hook": "boilOver",
+            "description": "Adds 2 ingredients to her cauldron."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Bog Bolt",
+            "damage": 10,
+            "damageType": 3,
+            "cooldown": 7.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Leech Swarm",
+            "damage": 4,
+            "damageType": 3,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "bog-leech",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "name": "Siphon",
+            "damage": 4,
+            "damageType": 3,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "cleanse",
+                "count": 1
+              },
+              {
+                "type": "heal",
+                "amount": 15,
+                "target": "self"
+              }
+            ]
+          },
+          {
+            "name": "Witch's Brew",
+            "damage": 18,
+            "damageType": 3,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "sucking-mud",
+      "name": "Sucking mud",
+      "description": "Every enemy starts the fight stuck: Slowed until its first attack, which lunges out of the mud at +50%."
+    }
   },
   {
     "id": "cragspire-foothills",

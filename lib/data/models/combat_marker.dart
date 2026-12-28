@@ -124,7 +124,18 @@ enum CombatMarkerType {
   // The Crystal Spriggan's Pixie light (appended by C8): it takes 50% less
   // damage from everything while any pixie lives (kept in step by
   // resolveFightRules).
-  pixieLight;
+  pixieLight,
+  // Sucking mud (Ashfen Marsh, appended by C8): the enemy started the
+  // fight stuck, Slowed until its first attack, which lunges at +50%.
+  // setAt = when the Stuck Slow would run out, so ending Stuck removes only
+  // that Slow, not one the player put on it since.
+  stuck,
+  // The Bog Hag's Cauldron (appended by C8): stacks = ingredients, up to
+  // 4, read by Witch's Brew.
+  cauldron,
+  // How many tenths of its max health the Bog Hag is down, in refId, as of
+  // the last time her Cauldron spilled (appended by C8). Bookkeeping.
+  cauldronMark;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -149,7 +160,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.rallied ||
       this == CombatMarkerType.turncoat ||
       this == CombatMarkerType.neurotoxin ||
-      this == CombatMarkerType.castHits;
+      this == CombatMarkerType.castHits ||
+      this == CombatMarkerType.stuck;
 
   // The most stacks a marker holds by default.
   int get maxStacks {
@@ -176,6 +188,8 @@ enum CombatMarkerType {
       case CombatMarkerType.breaksFired:
       case CombatMarkerType.castHits:
         return 100;
+      case CombatMarkerType.cauldron:
+        return 4;
       case CombatMarkerType.absoluteZero:
       case CombatMarkerType.payback:
       case CombatMarkerType.creeping:
@@ -219,6 +233,9 @@ enum CombatMarkerType {
         CombatMarkerType.nextMove: 'Next move',
         CombatMarkerType.castHits: 'Hits taken',
         CombatMarkerType.pixieLight: 'Pixie light',
+        CombatMarkerType.stuck: 'Stuck',
+        CombatMarkerType.cauldron: 'Cauldron',
+        CombatMarkerType.cauldronMark: 'Spilled',
       }[this]!;
 }
 

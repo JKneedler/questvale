@@ -22,6 +22,7 @@ const arcaneSwatchColor = Color(0xffB98CFF);
 const thawedColor = Color(0xffA8D8FF);
 // Dormant Toxin: a darker Poison green than Poison itself.
 const dormantToxinColor = Color(0xff5E9E1F);
+const mudColor = Color(0xff8A6A44);
 
 // What [type] does, in a line or two.
 String statusDescription(StatusEffectType type) => _statusDescriptions[type]!;
@@ -158,6 +159,12 @@ const _markerDescriptions = {
   CombatMarkerType.nextMove: 'Its next move.',
   CombatMarkerType.castHits: 'Your casts that hit it since its last attack.',
   CombatMarkerType.pixieLight: 'Takes 50% less damage while a pixie lives.',
+  CombatMarkerType.stuck:
+      'Stuck in the mud: Slowed until its first attack, which lunges out at +50%.',
+  CombatMarkerType.cauldron:
+      'Ingredients in her cauldron. Witch\'s Brew deals 6 more and Poisons you 1 more stack for each. Every 10% of her health you take spills one.',
+  CombatMarkerType.cauldronMark:
+      'How much of her health has spilled her cauldron.',
   CombatMarkerType.blessing:
       'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
@@ -261,7 +268,12 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.breaksFired:
     case CombatMarkerType.nextMove:
     case CombatMarkerType.castHits:
+    case CombatMarkerType.cauldronMark:
       return null;
+    case CombatMarkerType.stuck:
+      return mudColor;
+    case CombatMarkerType.cauldron:
+      return dormantToxinColor;
     case CombatMarkerType.blessing:
     case CombatMarkerType.pixieLight:
       return GOLD_COLOR;

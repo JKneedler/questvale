@@ -334,11 +334,11 @@ class EnemyAttackSchedulingService {
     for (final enemy in enemies) {
       final timer = attackTimersByEnemyId[enemy.id];
       if (timer == null || enemy.currentHealth <= 0) continue;
-      final base = enemyDataFor(enemy)
-          ?.attacks
-          .firstWhereOrNull((a) => a.name == timer.payload);
+      final data = enemyDataFor(enemy);
+      final base =
+          data?.attacks.firstWhereOrNull((a) => a.name == timer.payload);
       if (base == null) continue;
-      final attack = await withEnrage(enemy.id, base);
+      final attack = await withEnrage(enemy.id, base, data: data);
       figures[enemy.id] = DamageFormula.reducedAttack(
           attack.damage,
           await attackDamageReduction(
@@ -369,11 +369,11 @@ class EnemyAttackSchedulingService {
     for (final enemy in enemies) {
       final timer = attackTimersByEnemyId[enemy.id];
       if (timer == null || enemy.currentHealth <= 0) continue;
-      final base = enemyDataFor(enemy)
-          ?.attacks
-          .firstWhereOrNull((a) => a.name == timer.payload);
+      final data = enemyDataFor(enemy);
+      final base =
+          data?.attacks.firstWhereOrNull((a) => a.name == timer.payload);
       if (base == null) continue;
-      final attack = await withEnrage(enemy.id, base);
+      final attack = await withEnrage(enemy.id, base, data: data);
       final preview = await hooks.resourcePreviewForAttack(
           combatService.statusEffectService, characterId, attack.damage,
           attackerId: enemy.id);
@@ -506,6 +506,8 @@ class EnemyAttackSchedulingService {
     Random? random,
   }) async {
     final statuses = combatService.statusEffectService;
+    // Its first attack frees a Stuck enemy (Sucking mud).
+    await ZoneModifiers.endStuck(statuses, enemy.id);
     await statuses.onEnemyAttacked(enemy.id);
     if (attack != null) {
       await statuses.spendMarker(enemy.id, CombatMarkerType.enraged);
@@ -513,6 +515,8 @@ class EnemyAttackSchedulingService {
       await _applySelfEffects(attack, enemy, enemyData, encounter,
           random ?? Random(), from ?? Clock.now(),
           enemyDataFor: enemyDataFor);
+      final after = BossTraits.afterAttackHooks[enemyData.traitId];
+      if (after != null) await after(this, enemy, enemyData, attack);
     }
     return scheduleNextMove(
       enemy: enemy,
@@ -548,8 +552,16 @@ class EnemyAttackSchedulingService {
 
   // [attack] as [enemyId] would land it now: an Enrage adds its % to the
   // hit (vault: Combat Overview, "Attack effects").
-  Future<EnemyAttackData> withEnrage(
-      String enemyId, EnemyAttackData attack) async {
+  //
+  // Before the Enrage: the enemy's trait may reshape it (the Bog Hag's
+  // Witch's Brew reads her Cauldron; needs [data]), and a Stuck enemy's
+  // first attack lunges out of the mud at +50% (Sucking mud).
+  Future<EnemyAttackData> withEnrage(String enemyId, EnemyAttackData attack,
+      {EnemyData? data}) async {
+    final shaper = BossTraits.attackShapers[data?.traitId];
+    if (shaper != null) attack = await shaper(this, enemyId, data!, attack);
+    attack = await ZoneModifiers.lunge(
+        combatService.statusEffectService, enemyId, attack);
     final marker = await combatService.statusEffectService
         .getMarker(enemyId, CombatMarkerType.enraged);
     final percent = int.tryParse(marker?.refId ?? '') ?? 0;
@@ -712,6 +724,11 @@ class EnemyAttackSchedulingService {
     for (final type in cleansable) {
       if (left <= 0) return;
       if (!await statuses.has(enemyId, type)) continue;
+      // Stuck is the mud's, not a status you applied.
+      if (type == StatusEffectType.slow &&
+          await ZoneModifiers.isStuckSlow(statuses, enemyId)) {
+        continue;
+      }
       await statuses.removeEffect(enemyId, type, now: at);
       left--;
     }
@@ -813,7 +830,7 @@ class EnemyAttackSchedulingService {
         await NotificationService().cancelEnemyAttackWarning(timer.id);
         continue;
       }
-      final attack = await withEnrage(enemy.id, base);
+      final attack = await withEnrage(enemy.id, base, data: enemyData);
       final predicted = predictedIncomingDamage(
         attack: attack,
         damageReduction: await attackDamageReduction(
@@ -1132,7 +1149,8 @@ class EnemyAttackSchedulingService {
           enemyData.attacks.firstWhere(
             (a) => a.name == due.payload,
             orElse: () => enemyData.attacks.first,
-          ));
+          ),
+          data: enemyData);
 
       // An Opening lasts until the enemy's next attack, however that
       // attack turns out. It's cleared before the outcome so a hit can

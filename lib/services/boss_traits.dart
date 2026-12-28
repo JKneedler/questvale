@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_break.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
@@ -43,6 +45,21 @@ typedef CastHitHook = Future<void> Function(BossTraitContext context);
 // enemy with the trait; returns whether it changed anything shown.
 typedef FightHook = Future<bool> Function(BossTraitContext context);
 
+// The attack as the enemy would land it now (the Bog Hag's Witch's Brew
+// reads her Cauldron). Used for the hit, the nameplate and warnings.
+typedef AttackShaper = Future<EnemyAttackData> Function(
+    EnemyAttackSchedulingService engine,
+    String enemyId,
+    EnemyData enemyData,
+    EnemyAttackData attack);
+
+// After the enemy's attack, however it turned out.
+typedef AfterAttackHook = Future<void> Function(
+    EnemyAttackSchedulingService engine,
+    Enemy enemy,
+    EnemyData enemyData,
+    EnemyAttackData attack);
+
 // Boss and mini-boss traits that the attack-effect kit can't say (vault:
 // Zone Design, "Engine Hooks"): each is code keyed by the name zone data
 // gives it. Filled in zone by zone (C8).
@@ -51,6 +68,7 @@ class BossTraits {
   static final Map<String, BreakHook> breakHooks = {
     ..._oldTuskBreaks,
     'callTheGlade': _callTheGlade,
+    'boilOver': _boilOver,
   };
 
   // An enemy's trait reacting to a cast hit, by its trait id.
@@ -61,6 +79,15 @@ class BossTraits {
   // An enemy's standing trait, kept in step with the fight, by trait id.
   static final Map<String, FightHook> fightHooks = {
     'pixieLight': _pixieLight,
+    'cauldron': _spillCauldron,
+  };
+
+  static final Map<String, AttackShaper> attackShapers = {
+    'cauldron': _witchsBrew,
+  };
+
+  static final Map<String, AfterAttackHook> afterAttackHooks = {
+    'cauldron': _stirCauldron,
   };
 }
 
@@ -133,4 +160,104 @@ Future<void> _callTheGlade(
     await context.engine.healSide(context.enemy, context.encounter,
         callTheGladeHeal, context.enemyDataFor);
   }
+}
+
+// The Bog Hag (Ashfen Marsh): Cauldron. Each of her attacks but Witch's
+// Brew drops one ingredient in (up to 4); every 10% of her max health she
+// loses spills one, from any damage; Witch's Brew deals 6 + 6 per
+// ingredient, Poisons you 1 stack per ingredient (4 per stack over 8h) and
+// empties it. Boil Over (her 50% break) adds 2.
+const witchsBrew = "Witch's Brew";
+const brewBase = 6;
+const brewPerIngredient = 6;
+const brewPoisonPerStack = 4.0;
+const brewPoisonHours = 8.0;
+
+Future<int> cauldronIngredients(
+        EnemyAttackSchedulingService engine, String enemyId) async =>
+    (await engine.combatService.statusEffectService
+            .getMarker(enemyId, CombatMarkerType.cauldron))
+        ?.stacks ??
+    0;
+
+Future<void> _setIngredients(
+    EnemyAttackSchedulingService engine, String enemyId, int count) async {
+  final statuses = engine.combatService.statusEffectService;
+  final capped = min(count, CombatMarkerType.cauldron.maxStacks);
+  if (capped <= 0) {
+    await statuses.clearMarker(enemyId, CombatMarkerType.cauldron);
+  } else {
+    await statuses.setMarker(enemyId, CombatMarkerType.cauldron,
+        stacks: capped);
+  }
+}
+
+// Spills one ingredient for each new tenth of her max health lost since
+// the last look. Healing back lowers the mark, so losing it again spills
+// again. Returns whether any spilled.
+Future<bool> syncCauldron(EnemyAttackSchedulingService engine, Enemy enemy,
+    EnemyData enemyData) async {
+  final statuses = engine.combatService.statusEffectService;
+  final current =
+      (await engine.combatService.enemyRepository.getEnemyById(enemy.id))
+          .currentHealth;
+  final max = enemyData.health;
+  if (max <= 0) return false;
+  final tenths = (((max - current) * 10) ~/ max).clamp(0, 10).toInt();
+  final mark = int.tryParse(
+          (await statuses.getMarker(enemy.id, CombatMarkerType.cauldronMark))
+                  ?.refId ??
+              '') ??
+      0;
+  if (tenths != mark) {
+    await statuses.setMarker(enemy.id, CombatMarkerType.cauldronMark,
+        refId: '$tenths');
+  }
+  if (tenths <= mark) return false;
+  final held = await cauldronIngredients(engine, enemy.id);
+  if (held <= 0) return false;
+  await _setIngredients(engine, enemy.id, held - (tenths - mark));
+  return true;
+}
+
+Future<bool> _spillCauldron(BossTraitContext context) =>
+    syncCauldron(context.engine, context.enemy, context.enemyData);
+
+Future<EnemyAttackData> _witchsBrew(EnemyAttackSchedulingService engine,
+    String enemyId, EnemyData enemyData, EnemyAttackData attack) async {
+  if (attack.name != witchsBrew) return attack;
+  final held = await cauldronIngredients(engine, enemyId);
+  return attack.copyWith(
+    damage: brewBase + brewPerIngredient * held,
+    effects: [
+      if (held > 0)
+        EnemyAttackEffect(
+            kind: EnemyAttackEffectKind.poison,
+            stacks: held,
+            total: brewPoisonPerStack * held,
+            hours: brewPoisonHours),
+    ],
+  );
+}
+
+Future<void> _stirCauldron(EnemyAttackSchedulingService engine, Enemy enemy,
+    EnemyData enemyData, EnemyAttackData attack) async {
+  await syncCauldron(engine, enemy, enemyData);
+  if (attack.name == witchsBrew) {
+    await _setIngredients(engine, enemy.id, 0);
+  } else {
+    await _setIngredients(
+        engine, enemy.id, await cauldronIngredients(engine, enemy.id) + 1);
+  }
+}
+
+const boilOverIngredients = 2;
+
+Future<void> _boilOver(BossTraitContext context, EnemyBreak enemyBreak) async {
+  await syncCauldron(context.engine, context.enemy, context.enemyData);
+  await _setIngredients(
+      context.engine,
+      context.enemy.id,
+      await cauldronIngredients(context.engine, context.enemy.id) +
+          boilOverIngredients);
 }

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:questvale/combat_events/combat_event_repository.dart';
 import 'package:questvale/combat_events/combat_events.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/services/zone_modifiers.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
@@ -158,6 +159,12 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         );
       }
     }
+    // The zone's opening state (Sucking mud: every enemy starts Stuck).
+    await ZoneModifiers.onFightStart(
+        questZone.modifier?.id,
+        enemyAttackSchedulingService.combatService.statusEffectService,
+        newEncounter.enemies,
+        newEncounter.id);
     return newEncounter;
   }
 
