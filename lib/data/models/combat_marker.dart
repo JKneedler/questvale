@@ -180,7 +180,18 @@ enum CombatMarkerType {
   // Reflected damage its next attack adds (First Plate Falls; stacks).
   mirrorCharge,
   // Its next attacks (stacks) strip your whole Shield (Heart Exposed).
-  stripping;
+  stripping,
+  // Snowstorm's zone clock, on the player (Frostbound Expanse, appended
+  // by C8): refId = "{clock start ms};{storms counted}". Lasts the quest.
+  // Bookkeeping.
+  snowstorm,
+  // The Pale Stalker's Snow Veil: the next cast on it does nothing.
+  veil,
+  // Rimefrost on the player (the Rimewyrm): stacks, up to 5, each making
+  // skill cooldowns 10% slower.
+  rimefrost,
+  // The Rimewyrm has had its opening Rime Shell. Bookkeeping.
+  rimeShell;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -189,7 +200,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.plague ||
       this == CombatMarkerType.blessing ||
       this == CombatMarkerType.rockfall ||
-      this == CombatMarkerType.tide;
+      this == CombatMarkerType.tide ||
+      this == CombatMarkerType.snowstorm;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -246,6 +258,8 @@ enum CombatMarkerType {
         return 3;
       case CombatMarkerType.stripping:
         return 2;
+      case CombatMarkerType.rimefrost:
+        return 5;
       case CombatMarkerType.mirrored:
       case CombatMarkerType.mirrorCharge:
         return 1 << 30;
@@ -310,6 +324,10 @@ enum CombatMarkerType {
         CombatMarkerType.mirrored: 'Reflected',
         CombatMarkerType.mirrorCharge: 'Mirror charge',
         CombatMarkerType.stripping: 'Shield breaker',
+        CombatMarkerType.snowstorm: 'Snowstorm',
+        CombatMarkerType.veil: 'Snow Veil',
+        CombatMarkerType.rimefrost: 'Rimefrost',
+        CombatMarkerType.rimeShell: 'Rime Shell',
       }[this]!;
 }
 

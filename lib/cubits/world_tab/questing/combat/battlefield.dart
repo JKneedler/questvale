@@ -342,6 +342,16 @@ class _BattlefieldState extends State<Battlefield> {
                         name: tide.high ? 'High tide' : 'Low tide',
                         next: tide.turnsAt);
                   }
+                  // The Snowstorm (Frostbound): blowing, or when it's next.
+                  final storm = zone.modifier!.id == ZoneModifiers.snowstorm
+                      ? ZoneModifiers.stormOf(
+                          combatState.playerMarkers, Clock.now())
+                      : null;
+                  if (storm != null) {
+                    return _ModifierChip(
+                        name: storm.blowing ? 'Snowstorm' : 'Next snowstorm',
+                        next: storm.changesAt);
+                  }
                   return _ModifierChip(
                       name: zone.modifier!.name,
                       // Rockfall's clock (Cragspire).

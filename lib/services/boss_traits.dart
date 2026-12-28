@@ -67,8 +67,13 @@ class CastHitSize {
   final int raw;
   final int landed;
   final DamageType damageType;
+  // Who cast it (the Rimewyrm's melt thaws the caster).
+  final String? casterId;
   const CastHitSize(
-      {required this.raw, required this.landed, required this.damageType});
+      {required this.raw,
+      required this.landed,
+      required this.damageType,
+      this.casterId});
 }
 
 // An enemy's defenses as its trait has them now.
@@ -158,21 +163,25 @@ class BossTraits {
     'stoneSkin': _wearStoneSkin,
     'temper': _ventOnFreeze,
     'regrowingArms': _submerge,
+    'rimefrost': _openingRimeShell,
   };
 
   static final Map<String, DefenseShaper> defenseShapers = {
     'stoneSkin': _stoneSkinDefenses,
     'temper': _shellDefenses,
     'blackMirror': _exposedHeart,
+    'rimefrost': _rimeShellDefenses,
   };
 
   static final Map<String, CastHitSizeHook> castHitSizeHooks = {
     'stoneSkin': _chipStoneSkin,
     'temper': _ventOnHit,
+    'rimefrost': _meltRimefrost,
   };
 
   static final Map<String, HitPlayerHook> hitPlayerHooks = {
     'packStone': _packStone,
+    'rimefrost': _frostOnHit,
   };
 
   static final Map<String, AttackShaper> attackShapers = {
@@ -766,4 +775,60 @@ Future<void> _afterMirrorAttack(
   final statuses = context.engine.combatService.statusEffectService;
   await statuses.clearMarker(context.enemy.id, CombatMarkerType.mirrorCharge);
   await statuses.spendMarker(context.enemy.id, CombatMarkerType.stripping);
+}
+
+// The Rimewyrm (Frostbound Expanse): Rimefrost. Each of its hits that
+// lands on you adds 1 Rimefrost (StatusEffectService.addRimefrost: up to
+// 5, 10% slower cooldowns each, multiplying with Slow, never below ×0.25).
+// Each Fire cast hit on it, or any cast hit of 10% of its max health or
+// more after resist, melts 1 (one per hit). It opens each fight in its
+// Rime Shell (a Shield of 60 for 8h), and is Ice-immune while any Shield
+// holds (otherwise its data's Ice +50%).
+const rimeShellAmount = 60;
+const rimeShellHours = Duration(hours: 8);
+const rimefrostMeltShare = 0.10;
+
+Future<bool> _openingRimeShell(BossTraitContext context) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  final id = context.enemy.id;
+  if (await statuses.hasMarker(id, CombatMarkerType.rimeShell)) return false;
+  await statuses.setMarker(id, CombatMarkerType.rimeShell);
+  await statuses.applyShield(
+      targetId: id,
+      encounterId: context.encounter.id,
+      magnitude: rimeShellAmount,
+      duration: rimeShellHours,
+      maxMagnitude: context.enemyData.health,
+      now: context.at);
+  return true;
+}
+
+Future<EnemyData> _rimeShellDefenses(
+    StatusEffectService statuses, String enemyId, EnemyData data) async {
+  final shield = await statuses.statusEffectRepository
+      .getInstance(enemyId, StatusEffectType.shield);
+  if ((shield?.magnitude ?? 0) <= 0) return data;
+  return data.copyWith(resists: {...data.resists, DamageType.ice: 1.0});
+}
+
+Future<void> _frostOnHit(
+    EnemyAttackSchedulingService engine,
+    Enemy enemy,
+    EnemyData enemyData,
+    Encounter encounter,
+    EnemyData? Function(Enemy enemy) enemyDataFor) async {
+  final characterId = engine.characterId;
+  if (characterId == null) return;
+  await engine.combatService.statusEffectService.addRimefrost(characterId, 1);
+}
+
+Future<void> _meltRimefrost(StatusEffectService statuses, Enemy enemy,
+    EnemyData data, CastHitSize hit) async {
+  final casterId = hit.casterId;
+  if (casterId == null) return;
+  if (hit.damageType != DamageType.fire &&
+      hit.landed < data.health * rimefrostMeltShare) {
+    return;
+  }
+  await statuses.addRimefrost(casterId, -1);
 }

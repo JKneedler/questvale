@@ -33,10 +33,23 @@ enum EnemyAttackEffectKind {
   strip,
   // The hit skips the player's Shield (Armor, resist, damage reduction
   // and Block still apply; the Shield stays).
-  ignoreShield;
+  ignoreShield,
+  // The enemy vanishes into the snow: the next cast on it does nothing at
+  // all (the Pale Stalker's Snow Veil).
+  veil,
+  // Puts `stacks` Rimefrost on the player (the Rimewyrm), with the hit.
+  rimefrost,
+  // Every skill on cooldown gets `hours` more cooldown left (Avalanche),
+  // with the hit.
+  bury;
 
   bool get onPlayer =>
-      this == burn || this == poison || this == slow || this == weakness;
+      this == burn ||
+      this == poison ||
+      this == slow ||
+      this == weakness ||
+      this == rimefrost ||
+      this == bury;
 }
 
 class EnemyAttackEffect {
@@ -183,6 +196,9 @@ class EnemyAttackEffect {
         return 'Enrages: +${(strength * 100).round()}% damage for $attacks '
             '${attacks == 1 ? 'attack' : 'attacks'}$chancePart';
       case EnemyAttackEffectKind.heal:
+        if (healTarget == 'mostHurt') {
+          return 'Heals its most-hurt ally ${(strength * 100).round()}% of its health$chancePart';
+        }
         final who = healTarget == 'self'
             ? 'itself'
             : healTarget == 'boss'
@@ -204,6 +220,12 @@ class EnemyAttackEffect {
             : 'Strips ${(strength * 100).round()}% of your Shield before the hit';
       case EnemyAttackEffectKind.ignoreShield:
         return 'Ignores your Shield';
+      case EnemyAttackEffectKind.veil:
+        return 'Vanishes: your next cast on it does nothing';
+      case EnemyAttackEffectKind.rimefrost:
+        return 'Puts $stacks Rimefrost on you';
+      case EnemyAttackEffectKind.bury:
+        return 'Every skill on cooldown gets $h more';
     }
   }
 

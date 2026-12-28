@@ -732,8 +732,11 @@ class EnemyAttackSchedulingService {
         case EnemyAttackEffectKind.heal:
           if (enemyDataFor != null) {
             await healSide(enemy, encounter, effect.amount, enemyDataFor,
-                target: effect.healTarget);
+                target: effect.healTarget, share: effect.strength);
           }
+          break;
+        case EnemyAttackEffectKind.veil:
+          await statuses.setMarker(enemy.id, CombatMarkerType.veil);
           break;
         case EnemyAttackEffectKind.summon:
           if (enemyDataFor != null && effect.enemy != null) {
@@ -845,19 +848,40 @@ class EnemyAttackSchedulingService {
   // its max health. A modifier may block it (Living wood).
   Future<void> healSide(Enemy healer, Encounter encounter, int amount,
       EnemyData? Function(Enemy enemy) enemyDataFor,
-      {String target = 'all'}) async {
-    if (amount <= 0) return;
+      {String target = 'all', double share = 0}) async {
+    if (amount <= 0 && share <= 0) return;
     final repository = combatService.enemyRepository;
-    for (final ally in await repository.getEnemiesByEncounterId(encounter.id)) {
+    final fight = await repository.getEnemiesByEncounterId(encounter.id);
+    // "mostHurt": the other living enemy missing the most of its health
+    // (by share), healed [share] of its max health (the Yeti's Mend).
+    Enemy? mostHurt;
+    if (target == 'mostHurt') {
+      var lowest = 1.0;
+      for (final ally in fight) {
+        final data = enemyDataFor(ally);
+        if (ally.id == healer.id || ally.currentHealth <= 0 || data == null) {
+          continue;
+        }
+        final left = ally.currentHealth / data.health;
+        if (left < lowest) {
+          lowest = left;
+          mostHurt = ally;
+        }
+      }
+      if (mostHurt == null) return;
+    }
+    for (final ally in fight) {
       final data = enemyDataFor(ally);
       if (ally.currentHealth <= 0 || data == null) continue;
+      if (target == 'mostHurt' && ally.id != mostHurt!.id) continue;
       if (target == 'self' && ally.id != healer.id) continue;
       if (target == 'boss' && data.role != EnemyRole.boss) continue;
       if (!await ZoneModifiers.canHeal(
           zoneModifierId, combatService.statusEffectService, ally.id)) {
         continue;
       }
-      final healed = min(data.health, ally.currentHealth + amount);
+      final gain = share > 0 ? roundHalfToEven(data.health * share) : amount;
+      final healed = min(data.health, ally.currentHealth + gain);
       if (healed <= ally.currentHealth) continue;
       await repository.updateEnemy(ally.copyWith(currentHealth: healed));
       CombatEvents.record(CombatEventKind.heal,
@@ -974,6 +998,12 @@ class EnemyAttackSchedulingService {
               duration: effect.duration,
               durationMultiplier: tenacity,
               now: now);
+          break;
+        case EnemyAttackEffectKind.rimefrost:
+          await statuses.addRimefrost(characterId, effect.stacks, now: now);
+          break;
+        case EnemyAttackEffectKind.bury:
+          await statuses.buryCooldowns(characterId, effect.duration, now: now);
           break;
         case EnemyAttackEffectKind.weakness:
           await statuses.applyWeakness(
@@ -1181,6 +1211,12 @@ class EnemyAttackSchedulingService {
         encounter.id,
         characterId,
         at)) {
+      changed = true;
+    }
+
+    // A snowstorm blowing Slows the player, once per storm (Frostbound).
+    if (await ZoneModifiers.keepSnowstorm(
+        this.zoneModifierId, statuses, characterId, encounter.id, at)) {
       changed = true;
     }
 

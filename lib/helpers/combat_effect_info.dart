@@ -189,6 +189,12 @@ const _markerDescriptions = {
       'Its next attack adds everything it has reflected.',
   CombatMarkerType.stripping:
       'Its next attacks (the number shown) strip your whole Shield before they land.',
+  CombatMarkerType.snowstorm: 'When the next snowstorm blows.',
+  CombatMarkerType.veil:
+      'Hidden in the snow: your next cast on it does nothing at all, then the veil lifts.',
+  CombatMarkerType.rimefrost:
+      'Each Rimefrost makes your skill cooldowns 10% slower, on top of any Slow (never below a quarter speed). Fire hits or any hit of 10% of its health on the wyrm melt one.',
+  CombatMarkerType.rimeShell: 'It has had its Rime Shell.',
   CombatMarkerType.temper:
       'Each Temper makes its hits 25% harder. An Ice hit or any hit of 20 or more vents 1; a Freeze vents all. Meltdown spends it.',
   CombatMarkerType.blessing:
@@ -303,7 +309,13 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.regrowth:
     case CombatMarkerType.lastHitType:
     case CombatMarkerType.mirrored:
+    case CombatMarkerType.snowstorm:
+    case CombatMarkerType.rimeShell:
       return null;
+    case CombatMarkerType.veil:
+      return windColor;
+    case CombatMarkerType.rimefrost:
+      return thawedColor;
     case CombatMarkerType.resonance:
       return crystalColor;
     case CombatMarkerType.mirrorCharge:

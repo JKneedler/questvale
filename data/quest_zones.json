@@ -3176,7 +3176,372 @@
     "completionExp": 3974,
     "completionMinUpgradeMaterials": 13,
     "completionMaxUpgradeMaterials": 13,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "rime-sprite",
+        "questZoneId": 9,
+        "name": "Rime Sprite",
+        "rarity": 0,
+        "enemyType": 7,
+        "job": "fodder",
+        "experience": 31,
+        "health": 39,
+        "minGold": 8,
+        "maxGold": 12,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "ice": 0.5,
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Frost Nip",
+            "damage": 9,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.077
+          }
+        ]
+      },
+      {
+        "id": "tundra-mammoth",
+        "questZoneId": 9,
+        "name": "Tundra Mammoth",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "bruiser",
+        "experience": 80,
+        "health": 99,
+        "minGold": 19,
+        "maxGold": 33,
+        "spawnRate": 0.15,
+        "armor": 80,
+        "resists": {
+          "ice": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Tusk Sweep",
+            "damage": 15,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1956
+          }
+        ]
+      },
+      {
+        "id": "frost-wraith",
+        "questZoneId": 9,
+        "name": "Frost Wraith",
+        "rarity": 0,
+        "enemyType": 6,
+        "job": "lesson",
+        "experience": 53,
+        "health": 66,
+        "minGold": 13,
+        "maxGold": 21,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {
+          "ice": 1.0,
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Wraith Touch",
+            "damage": 10,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "slow",
+                "chance": 0.25,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1304
+          }
+        ]
+      },
+      {
+        "id": "icebound-reaver",
+        "questZoneId": 9,
+        "name": "Icebound Reaver",
+        "rarity": 0,
+        "enemyType": 0,
+        "job": "skirmisher",
+        "experience": 43,
+        "health": 53,
+        "minGold": 10,
+        "maxGold": 18,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Frozen Axe",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1047
+          }
+        ]
+      },
+      {
+        "id": "yeti-elder",
+        "questZoneId": 9,
+        "name": "Yeti Elder",
+        "rarity": 1,
+        "enemyType": 5,
+        "job": "support",
+        "experience": 60,
+        "health": 74,
+        "minGold": 14,
+        "maxGold": 25,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {
+          "ice": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Club",
+            "damage": 13,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          },
+          {
+            "name": "Mend",
+            "damage": 5,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "heal",
+                "target": "mostHurt",
+                "strength": 0.25
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1827
+          }
+        ]
+      },
+      {
+        "id": "the-pale-stalker",
+        "questZoneId": 9,
+        "name": "The Pale Stalker",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "miniBoss",
+        "experience": 405,
+        "health": 500,
+        "minGold": 98,
+        "maxGold": 164,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "ice": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Claw",
+            "damage": 36,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Pounce",
+            "damage": 20,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 4.0
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Snow Veil",
+            "damage": 12,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "veil"
+              }
+            ]
+          },
+          {
+            "name": "Call the Litter",
+            "damage": 12,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "rime-sprite",
+                "count": 2
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "rimewyrm",
+        "questZoneId": 9,
+        "name": "Rimewyrm",
+        "rarity": 0,
+        "enemyType": 12,
+        "role": "boss",
+        "experience": 810,
+        "health": 880,
+        "minGold": 197,
+        "maxGold": 328,
+        "spawnRate": 0.0,
+        "armor": 100,
+        "resists": {
+          "ice": 0.5
+        },
+        "trait": {
+          "id": "rimefrost",
+          "name": "Rimefrost",
+          "description": "Each of its hits that lands puts 1 Rimefrost on you (max 5): your cooldowns 10% slower each, on top of any Slow. A Fire cast hit on it, or any cast hit of 10% of its health, melts 1. Starts in a Rime Shell (Shield 60), Ice-immune while any Shield holds."
+        },
+        "breaks": [
+          {
+            "at": 0.66,
+            "name": "Rime Shell Regrows",
+            "nextMove": "Glacial Breath",
+            "description": "Its Rime Shell returns (Shield 60 for 8h): Ice-immune again while it holds. Its next attack is Glacial Breath.",
+            "effects": [
+              {
+                "type": "shield",
+                "amount": 60,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "at": 0.33,
+            "name": "Heart of Winter",
+            "description": "Puts 2 Rimefrost on you and Enrages: +50% to its next 2 attacks.",
+            "effects": [
+              {
+                "type": "rimefrost",
+                "stacks": 2
+              },
+              {
+                "type": "enrage",
+                "strength": 0.5,
+                "attacks": 2
+              }
+            ]
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Frost Fang",
+            "damage": 52,
+            "damageType": 2,
+            "cooldown": 7.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Glacial Breath",
+            "damage": 28,
+            "damageType": 2,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 4.0
+              }
+            ]
+          },
+          {
+            "name": "Tail Crash",
+            "damage": 36,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "rimefrost",
+                "stacks": 1
+              }
+            ]
+          },
+          {
+            "name": "Avalanche",
+            "damage": 100,
+            "damageType": 2,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "bury",
+                "hours": 2.0
+              }
+            ]
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "snowstorm",
+      "name": "Snowstorm",
+      "description": "Every 6h a snowstorm blows for 2h (the first 3h in): you are Slowed for it, but your Fire cast hits deal 50% more and Burns you apply tick 50% harder."
+    }
   },
   {
     "id": "tomb-of-whispers",
