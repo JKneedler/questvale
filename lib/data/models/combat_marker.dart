@@ -103,7 +103,13 @@ enum CombatMarkerType {
   // An enemy's recent attacks, most recent first, as names joined by
   // EnemyMoveHistory.separator in refId (appended by C6): the move gap
   // reads it. Bookkeeping, never shown.
-  moveHistory;
+  moveHistory,
+  // The fraction of a point an enemy DoT's ticks have built up on the
+  // player and not yet dealt, per DoT, in refId ("burn=0.25;poison=0.5")
+  // (appended by C8): enemy DoTs are a total over a duration, with no
+  // minimum-1 tick (vault: Combat Formulas, "Enemy DoT riders").
+  // Bookkeeping, never shown.
+  dotCarry;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -190,6 +196,7 @@ enum CombatMarkerType {
         CombatMarkerType.plague: 'Plague',
         CombatMarkerType.plagued: 'Plagued',
         CombatMarkerType.blessing: 'Blessed',
+        CombatMarkerType.dotCarry: 'Carried damage',
       }[this]!;
 }
 

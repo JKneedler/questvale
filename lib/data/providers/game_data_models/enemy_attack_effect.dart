@@ -35,8 +35,14 @@ class EnemyAttackEffect {
   final double hours;
   // Burn/Poison: stacks added.
   final int stacks;
-  // Burn/Poison: damage per stack per tick. Shield: how much it absorbs.
+  // Shield: how much it absorbs. Heal: how much. Burn/Poison (legacy):
+  // damage per stack per tick, when [total] isn't given.
   final int amount;
+  // Burn/Poison: the whole DoT's damage over [hours], all stacks together
+  // (vault: Combat Formulas, "Enemy DoT riders": "Poison, 1 stack: 4 over
+  // 8h"). Spread over its 30-minute ticks, fractions carried. 0 = use
+  // [amount] per stack per tick.
+  final double total;
   // Weakness, as a fraction: resist points ÷ 100 for Fire/Poison (0.25 =
   // −25), or the share of Armor for Physical (Sunder). Enrage: the +%
   // damage (0.5 = +50%).
@@ -56,6 +62,7 @@ class EnemyAttackEffect {
     this.hours = 0,
     this.stacks = 1,
     this.amount = 0,
+    this.total = 0,
     this.strength = 0,
     this.damageType,
     this.attacks = 0,
@@ -66,6 +73,16 @@ class EnemyAttackEffect {
   Duration get duration =>
       Duration(milliseconds: (hours * Duration.millisecondsPerHour).round());
 
+  // Burn/Poison: each stack's damage per tick, before the player's
+  // resist: [total] spread over the ticks in [hours] (one every
+  // [tickInterval]), or the legacy [amount].
+  double tickDamagePerStack(Duration tickInterval) {
+    if (total <= 0) return amount.toDouble();
+    final ticks = duration.inMilliseconds / tickInterval.inMilliseconds;
+    if (ticks <= 0 || stacks <= 0) return 0;
+    return total / stacks / ticks;
+  }
+
   factory EnemyAttackEffect.fromJson(Map<String, dynamic> json) =>
       EnemyAttackEffect(
         kind: EnemyAttackEffectKind.values.byName(json['type'] as String),
@@ -73,6 +90,7 @@ class EnemyAttackEffect {
         hours: (json['hours'] as num?)?.toDouble() ?? 0,
         stacks: (json['stacks'] as int?) ?? 1,
         amount: (json['amount'] as int?) ?? 0,
+        total: (json['total'] as num?)?.toDouble() ?? 0,
         strength: (json['strength'] as num?)?.toDouble() ?? 0,
         damageType: json['damageType'] == null
             ? null
@@ -89,6 +107,7 @@ class EnemyAttackEffect {
         hours: hours,
         stacks: stacks,
         amount: (amount * factor).round(),
+        total: total * factor,
         strength: strength,
         damageType: damageType,
         attacks: attacks,
@@ -102,9 +121,9 @@ class EnemyAttackEffect {
     final chancePart = chance < 1 ? ' (${(chance * 100).round()}%)' : '';
     switch (kind) {
       case EnemyAttackEffectKind.burn:
-        return 'Burns you: $stacks ${stacks == 1 ? 'stack' : 'stacks'}, $h$chancePart';
+        return 'Burns you: ${_dotPart(h)}$chancePart';
       case EnemyAttackEffectKind.poison:
-        return 'Poisons you: $stacks ${stacks == 1 ? 'stack' : 'stacks'}, $h$chancePart';
+        return 'Poisons you: ${_dotPart(h)}$chancePart';
       case EnemyAttackEffectKind.slow:
         return 'Slows your cooldowns for $h$chancePart';
       case EnemyAttackEffectKind.weakness:
@@ -125,6 +144,14 @@ class EnemyAttackEffect {
       case EnemyAttackEffectKind.cleanse:
         return 'Shakes off ${count == 1 ? 'one of your statuses' : '$count of your statuses'}$chancePart';
     }
+  }
+
+  // "1 stack, 4 over 8h", or "2 stacks, 6h" for a legacy DoT.
+  String _dotPart(String h) {
+    final stackPart = '$stacks ${stacks == 1 ? 'stack' : 'stacks'}';
+    if (total <= 0) return '$stackPart, $h';
+    final t = total == total.roundToDouble() ? '${total.round()}' : '$total';
+    return '$stackPart, $t over $h';
   }
 
   static String _hours(double hours) {

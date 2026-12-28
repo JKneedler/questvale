@@ -178,7 +178,8 @@ class CombatCubit extends Cubit<CombatState> {
     final skillCooldowns = await scheduledTimerRepository
         .getSkillCooldownsForCharacter(character.id);
 
-    final enemies = encounter.enemies;
+    // One per battlefield place: a summon stands where an enemy fell.
+    final enemies = battlefieldEnemies(encounter.enemies);
     final nextAttackDamage =
         await enemyAttackSchedulingService.nextAttackFigures(
       attackTimersByEnemyId: reconciliation.attackTimersByEnemyId,

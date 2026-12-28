@@ -80,3 +80,21 @@ class Enemy {
     );
   }
 }
+
+// The enemies a fight shows, one per battlefield place, in place order:
+// the living enemy there, or else the one that fell there last (a summon
+// takes a fallen enemy's place, vault: Combat Overview, "Attack effects").
+// The fallen it replaced stay in the encounter, so their rewards still pay.
+List<Enemy> battlefieldEnemies(Iterable<Enemy> enemies) {
+  final byPosition = <int, Enemy>{};
+  for (final enemy in enemies) {
+    final shown = byPosition[enemy.position];
+    if (shown == null ||
+        (enemy.currentHealth > 0 && shown.currentHealth <= 0) ||
+        (shown.currentHealth <= 0 && enemy.isSummoned && !shown.isSummoned)) {
+      byPosition[enemy.position] = enemy;
+    }
+  }
+  final positions = byPosition.keys.toList()..sort();
+  return [for (final p in positions) byPosition[p]!];
+}

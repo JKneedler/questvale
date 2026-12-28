@@ -385,6 +385,45 @@ void main() {
       expect((await engine.withEnrage(brute.id, plain)).damage, 10);
     });
 
+    test('Enrage covers an Ultimate too', () async {
+      await statuses.setMarker(brute.id, CombatMarkerType.enraged,
+          stacks: 2, refId: '50');
+      final ultimate =
+          _attack('Stampede', damage: 16).copyWith(isUltimate: true, gap: 3);
+      expect((await engine.withEnrage(brute.id, ultimate)).damage, 24);
+    });
+
+    test('an enemy DoT is a total over its duration, fractions carried',
+        () async {
+      // Poison, 1 stack: 4 over 8h = 16 ticks of 0.25.
+      await attackNow(_data([
+        _attack('Bite', damage: 1, effects: const [
+          EnemyAttackEffect(
+              kind: EnemyAttackEffectKind.poison, total: 4, hours: 8),
+        ])
+      ]));
+      final poison = await statuses.statusEffectRepository
+          .getInstance(player.id, StatusEffectType.poison);
+      expect(poison!.magnitude, closeTo(0.25, 1e-9));
+      final before =
+          (await CharacterRepository(db: db).getCharacterById(player.id))
+              .currentHealth;
+      // Each 30-minute tick builds a quarter; every fourth lands 1.
+      final start = Clock.now();
+      for (var tick = 1; tick <= 16; tick++) {
+        await statuses.reconcile(
+            encounter: encounter(),
+            enemyDataFor: (_) => null,
+            characterId: player.id,
+            playerCombatStats: stats(),
+            now: start.add(Duration(minutes: 30 * tick, seconds: 1)));
+      }
+      final after =
+          (await CharacterRepository(db: db).getCharacterById(player.id))
+              .currentHealth;
+      expect(before - after, 4);
+    });
+
     test('an enraged hit lands harder', () async {
       await statuses.setMarker(brute.id, CombatMarkerType.enraged,
           stacks: 1, refId: '100');
@@ -470,11 +509,41 @@ void main() {
             await ScheduledTimerRepository(db: db)
                 .getTimerForOwner(add.id, ScheduledTimerKind.enemyMove),
             isNotNull);
-        // Two more would make 5: only one comes.
+        // The fight is full (3 living): no more come.
         await act(_data([_attack('Swipe')]), effect);
         present = await EnemyRepository(db: db).getEnemiesByEncounterId('enc');
         expect(
             present, hasLength(EnemyAttackSchedulingService.maxEnemiesInFight));
+      });
+
+      test('a summon takes a fallen enemy\'s place; only the living count',
+          () async {
+        final repository = EnemyRepository(db: db);
+        // A full fight of 3 with the middle one fallen.
+        await repository.insertEnemy(const Enemy(
+            id: 'r1',
+            enemyDataId: 'rat',
+            encounterId: 'enc',
+            currentHealth: 0,
+            position: 1));
+        await repository.insertEnemy(const Enemy(
+            id: 'r2',
+            enemyDataId: 'rat',
+            encounterId: 'enc',
+            currentHealth: 10,
+            position: 2));
+        await act(
+            _data([_attack('Swipe')]),
+            const EnemyAttackEffect(
+                kind: EnemyAttackEffectKind.summon, enemy: 'rat', count: 2));
+        final present = await repository.getEnemiesByEncounterId('enc');
+        // One came, into the fallen rat's place; the fallen one stays (it
+        // still pays), but the battlefield shows the add.
+        expect(present, hasLength(4));
+        final add = present.firstWhere((e) => e.isSummoned);
+        expect(add.position, 1);
+        final shown = battlefieldEnemies(present);
+        expect(shown.map((e) => e.id), ['b1', add.id, 'r2']);
       });
 
       test('a reconcile shows the summoned add\'s attack timer', () async {

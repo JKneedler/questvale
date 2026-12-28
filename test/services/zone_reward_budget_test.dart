@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/data/providers/game_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/run_shape.dart';
 import 'package:questvale/services/zone_reward_budget.dart';
 
@@ -74,6 +76,76 @@ void main() {
       final twoFloors = fieldlands.copyWith(minFloors: 2, maxFloors: 2);
       expect(ZoneRewardBudget.expectedApPerRun(twoFloors),
           closeTo((1 + 9 * 0.75 + 2 + 4) * 2.5, 1e-9));
+    });
+
+    test('boss rooms weigh more each tier (B11)', () {
+      const mini = [2, 2.5, 3, 3.5, 4, 4.5];
+      for (var tier = 1; tier <= 6; tier++) {
+        expect(ZoneRewardBudget.miniBossRoomWeight(tier), mini[tier - 1]);
+        expect(ZoneRewardBudget.bossRoomWeight(tier), 2 * mini[tier - 1]);
+      }
+      // Heart of the Abyss: about 150 AP a run.
+      final heart = _shippedZones().last;
+      expect(ZoneRewardBudget.expectedApPerRun(heart), closeTo(152.5, 0.1));
+      // Tier I is unchanged.
+      expect(ZoneRewardBudget.expectedApPerRun(_shippedZones()[1]),
+          closeTo(28.6, 0.1));
+    });
+
+    group('rewards follow health', () {
+      EnemyData enemy(String id, int health, double spawn,
+              {Rarity rarity = Rarity.common,
+              EnemyRole role = EnemyRole.normal}) =>
+          EnemyData(
+              id: id,
+              name: id,
+              rarity: rarity,
+              enemyType: EnemyType.beast,
+              experience: 0,
+              health: health,
+              minGold: 0,
+              maxGold: 0,
+              spawnRate: spawn,
+              role: role,
+              attacks: const [],
+              drops: const []);
+      final fieldlands = _shippedZones().first.copyWith(enemies: [
+        enemy('a', 10, 1),
+        enemy('b', 20, 1),
+        enemy('boss', 80, 0, role: EnemyRole.boss),
+      ]);
+
+      test('a fight is the spawn-weighted enemy × 2 enemies', () {
+        expect(ZoneRewardBudget.enemiesPerFight, 2);
+        expect(ZoneRewardBudget.averageFightHealth(fieldlands), 30);
+      });
+
+      test('every point of health pays the same, the boss on its weight', () {
+        // 8 fights' worth of rooms (4 fights + a boss weighing 4) × 30.
+        expect(ZoneRewardBudget.expectedEnemyHealthPerRun(fieldlands),
+            closeTo(240, 1e-9));
+        // 160 enemy exp over 240 health.
+        expect(ZoneRewardBudget.expPerHealth(1, fieldlands),
+            closeTo(160 / 240, 1e-9));
+        // Enemy gold less the chests' (0.6 chests × 9.15).
+        expect(ZoneRewardBudget.goldPerHealth(1, fieldlands),
+            closeTo((6 * 20 * (1 - 50 / 90) - 0.6 * 9.15) / 240, 1e-9));
+        final boss = fieldlands.boss!;
+        expect(ZoneRewardBudget.paidHealth(fieldlands, boss), 120);
+        expect(ZoneRewardBudget.expFor(1, fieldlands, boss), closeTo(80, 1e-9));
+      });
+
+      test('gear chance is 1% per Fieldlands health, ×1.25 Uncommon', () {
+        expect(ZoneRewardBudget.gearChanceFor(1, enemy('x', 13, 1)),
+            closeTo(0.13, 1e-9));
+        expect(
+            ZoneRewardBudget.gearChanceFor(
+                1, enemy('x', 10, 1, rarity: Rarity.uncommon)),
+            closeTo(0.125, 1e-9));
+        // Zone 3's step is 1.5: 15 health is 10 in Fieldlands terms.
+        expect(ZoneRewardBudget.gearChanceFor(3, enemy('x', 15, 1)),
+            closeTo(0.10, 1e-9));
+      });
     });
 
     test('the budget plans for bosses a zone hasn\'t got yet', () {
