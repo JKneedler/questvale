@@ -27,6 +27,7 @@ import 'package:questvale/services/rage_service.dart';
 import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/services/reaction_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.dart';
 import 'package:questvale/services/zone_modifiers.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -1316,6 +1317,10 @@ class CombatService {
     String? actorId,
     int? eventDetail,
   }) async {
+    // A cast hit on a Submerged Kraken.
+    if (source == DamageSource.cast) {
+      damage = await statusEffectService.castTakenBy(enemy.id, damage);
+    }
     // Retaliation and redirects on an off-balance enemy (Howling wind).
     if (cause == CombatEventCause.retaliation ||
         source == DamageSource.redirected) {
@@ -1412,13 +1417,42 @@ class CombatService {
       blocked: random.nextDouble() < playerCombatStats.blockChance,
       reflection: playerCombatStats.damageReflection,
     );
+    // A strip takes Shield off before the hit lands, only when it lands
+    // (not on a Block): removed, not absorbed, and a stance that needs the
+    // Shield (Braced) ends with it (vault: Combat Overview, strip rule).
+    final strip = attack.effects
+        .where((e) => e.kind == EnemyAttackEffectKind.strip)
+        .fold<double>(0, (m, e) => max(m, e.strength));
+    if (strip > 0 && !hit.blocked) {
+      final held = (await statusEffectService.statusEffectRepository
+                  .getInstance(character.id, StatusEffectType.shield))
+              ?.magnitude
+              .round() ??
+          0;
+      if (held > 0) {
+        await statusEffectService.stripShield(
+            character.id, strip >= 1 ? held : roundHalfToEven(held * strip));
+        final left = await statusEffectService.statusEffectRepository
+            .getInstance(character.id, StatusEffectType.shield);
+        if (left == null &&
+            await statusEffectService.has(
+                character.id, StatusEffectType.braced)) {
+          await statusEffectService.removeEffect(
+              character.id, StatusEffectType.braced);
+        }
+      }
+    }
     final shieldBefore = (await statusEffectService.statusEffectRepository
                 .getInstance(character.id, StatusEffectType.shield))
             ?.magnitude
             .round() ??
         0;
-    final mitigatedDamage =
-        await statusEffectService.absorbDamage(character.id, hit.toShield);
+    // A hit that ignores the Shield skips that step; the Shield stays.
+    final ignoresShield =
+        attack.effects.any((e) => e.kind == EnemyAttackEffectKind.ignoreShield);
+    final mitigatedDamage = ignoresShield
+        ? hit.toShield
+        : await statusEffectService.absorbDamage(character.id, hit.toShield);
     final shieldAbsorbed = hit.toShield - mitigatedDamage;
     final newHealth = (character.currentHealth - mitigatedDamage)
         .clamp(0, playerCombatStats.maxHealth)

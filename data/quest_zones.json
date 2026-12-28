@@ -2395,7 +2395,391 @@
     "completionExp": 1793,
     "completionMinUpgradeMaterials": 9,
     "completionMaxUpgradeMaterials": 9,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "wreck-gull",
+        "questZoneId": 7,
+        "name": "Wreck Gull",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "fodder",
+        "experience": 21,
+        "health": 26,
+        "minGold": 5,
+        "maxGold": 8,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Peck",
+            "damage": 6,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.077
+          }
+        ]
+      },
+      {
+        "id": "reef-troll",
+        "questZoneId": 7,
+        "name": "Reef Troll",
+        "rarity": 0,
+        "enemyType": 13,
+        "job": "bruiser",
+        "experience": 53,
+        "health": 66,
+        "minGold": 13,
+        "maxGold": 21,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {
+          "ice": 0.5,
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Coral Club",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1956
+          }
+        ]
+      },
+      {
+        "id": "shellcracker-crab",
+        "questZoneId": 7,
+        "name": "Shellcracker Crab",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "lesson",
+        "experience": 36,
+        "health": 44,
+        "minGold": 9,
+        "maxGold": 14,
+        "spawnRate": 0.25,
+        "armor": 60,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Pry",
+            "damage": 7,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "strip",
+                "strength": 0.5
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1304
+          }
+        ]
+      },
+      {
+        "id": "drowned-deckhand",
+        "questZoneId": 7,
+        "name": "Drowned Deckhand",
+        "rarity": 0,
+        "enemyType": 2,
+        "job": "caster",
+        "experience": 28,
+        "health": 35,
+        "minGold": 7,
+        "maxGold": 11,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {
+          "poison": 1.0,
+          "ice": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Brine Grasp",
+            "damage": 6,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "ignoreShield"
+              },
+              {
+                "type": "slow",
+                "chance": 0.25,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1037
+          }
+        ]
+      },
+      {
+        "id": "siren",
+        "questZoneId": 7,
+        "name": "Siren",
+        "rarity": 1,
+        "enemyType": 6,
+        "job": "support",
+        "experience": 40,
+        "health": 49,
+        "minGold": 9,
+        "maxGold": 16,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Keening",
+            "damage": 7,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0
+          },
+          {
+            "name": "Song of Wrath",
+            "damage": 3,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "enrage",
+                "strength": 0.5,
+                "attacks": 1,
+                "target": "others"
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1815
+          }
+        ]
+      },
+      {
+        "id": "captain-brine",
+        "questZoneId": 7,
+        "name": "Captain Brine",
+        "rarity": 0,
+        "enemyType": 2,
+        "role": "miniBoss",
+        "experience": 236,
+        "health": 290,
+        "minGold": 57,
+        "maxGold": 94,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {
+          "poison": 1.0
+        },
+        "attacks": [
+          {
+            "name": "Cutlass",
+            "damage": 24,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Boarding Hook",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "strip",
+                "strength": 1
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Keelhaul",
+            "damage": 12,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "ignoreShield"
+              },
+              {
+                "type": "slow",
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "the-kraken",
+        "questZoneId": 7,
+        "name": "The Kraken",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "boss",
+        "experience": 472,
+        "health": 300,
+        "minGold": 113,
+        "maxGold": 189,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "regrowingArms",
+          "name": "Regrowing Arms",
+          "description": "Submerged while a tentacle lives: takes 50% less from your cast hits. A cut tentacle regrows after its next attack unless the tide is low (at most 2 a fight)."
+        },
+        "companions": [
+          "kraken-tentacle",
+          "kraken-tentacle"
+        ],
+        "breaks": [
+          {
+            "at": 0.66,
+            "name": "Ink Cloud",
+            "description": "Slows your cooldowns for 4h and Shields every enemy 25.",
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 4.0
+              },
+              {
+                "type": "shield",
+                "amount": 25,
+                "hours": 9.0,
+                "target": "all"
+              }
+            ]
+          },
+          {
+            "at": 0.33,
+            "name": "The Deep Rises",
+            "hook": "deepRises",
+            "nextMove": "Maelstrom",
+            "description": "Both tentacles regrow at full health (not at low tide), and its next move is Maelstrom."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Crushing Coil",
+            "damage": 22,
+            "damageType": 0,
+            "cooldown": 9.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Tidal Slam",
+            "damage": 12,
+            "damageType": 2,
+            "cooldown": 9.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "strip",
+                "strength": 1
+              }
+            ]
+          },
+          {
+            "name": "Pull Under",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 9.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "ignoreShield"
+              },
+              {
+                "type": "slow",
+                "hours": 4.0
+              }
+            ]
+          },
+          {
+            "name": "Maelstrom",
+            "damage": 45,
+            "damageType": 2,
+            "cooldown": 9.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "ignoreShield"
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "kraken-tentacle",
+        "questZoneId": 7,
+        "name": "Kraken Tentacle",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "companion",
+        "experience": 0,
+        "health": 70,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Lash",
+            "damage": 5,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "tide",
+      "name": "Tide",
+      "description": "The tide turns every 6h, starting high. At high tide every enemy holds a Shield of 25% of its max health until the turn; at low tide every enemy is Exposed."
+    }
   },
   {
     "id": "obsidian-depths",

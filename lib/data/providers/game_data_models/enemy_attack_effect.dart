@@ -26,7 +26,14 @@ enum EnemyAttackEffectKind {
   // the enemy's own next attack ("target": "self", applied once it's
   // armed), or every living zone enemy `enemy`'s. Never later than it
   // was; a pull clears Stagger; a Frozen enemy isn't pulled.
-  pull;
+  pull,
+  // Strips `strength` of the player's Shield (0.5 half, rounded half to
+  // even; 1 the whole) before the hit lands, only when it lands (C8,
+  // Shattered Coast). Removed, not absorbed.
+  strip,
+  // The hit skips the player's Shield (Armor, resist, damage reduction
+  // and Block still apply; the Shield stays).
+  ignoreShield;
 
   bool get onPlayer =>
       this == burn || this == poison || this == slow || this == weakness;
@@ -169,6 +176,10 @@ class EnemyAttackEffect {
             condition == 'playerBurning' ? ' if you\'re already Burning' : '';
         return 'Shields $shielded for $amount, $h$when$chancePart';
       case EnemyAttackEffectKind.enrage:
+        if (target == 'others') {
+          return 'Enrages every other enemy: +${(strength * 100).round()}% '
+              'damage for $attacks ${attacks == 1 ? 'attack' : 'attacks'}$chancePart';
+        }
         return 'Enrages: +${(strength * 100).round()}% damage for $attacks '
             '${attacks == 1 ? 'attack' : 'attacks'}$chancePart';
       case EnemyAttackEffectKind.heal:
@@ -187,6 +198,12 @@ class EnemyAttackEffect {
         final whose =
             target == 'self' ? 'its next attack' : 'its allies\' next attacks';
         return 'Pulls $whose to land in $h$chancePart';
+      case EnemyAttackEffectKind.strip:
+        return strength >= 1
+            ? 'Strips your whole Shield before the hit'
+            : 'Strips ${(strength * 100).round()}% of your Shield before the hit';
+      case EnemyAttackEffectKind.ignoreShield:
+        return 'Ignores your Shield';
     }
   }
 

@@ -1454,6 +1454,11 @@ class StatusEffectService {
 
     final resolved =
         resolveShieldAbsorption(instance.magnitude.round(), incomingDamage);
+    // On the Coast a hit eats an enemy's tide Shield first.
+    if (zoneModifierId == ZoneModifiers.tide) {
+      await ZoneModifiers.tideShieldHit(
+          this, targetId, incomingDamage - resolved.remainingDamage);
+    }
     if (resolved.remainingShield <= 0) {
       await statusEffectRepository.deleteInstance(
           targetId, StatusEffectType.shield);
@@ -1741,6 +1746,46 @@ class StatusEffectService {
     final multiplier = await damageTakenMultiplier(targetId);
     if (multiplier == 1 || damage <= 0) return damage;
     return DamageFormula.roundHit(damage * multiplier);
+  }
+
+  // [damage] of a cast hit on [targetId], after a cast-only damage-taken
+  // multiplier: the Kraken's Submerged (−50% while a tentacle, the
+  // marker's refId, lives; checked live). Ticks, retaliation and
+  // redirects don't go through this.
+  Future<int> castTakenBy(String targetId, int damage) async {
+    if (damage <= 0) return damage;
+    final submerged = await getMarker(targetId, CombatMarkerType.submerged);
+    if (submerged == null) return damage;
+    final target = await enemyRepository.getEnemyById(targetId);
+    final fight =
+        await enemyRepository.getEnemiesByEncounterId(target.encounterId);
+    final under = fight.any((e) =>
+        e.id != targetId &&
+        e.currentHealth > 0 &&
+        e.enemyDataId == submerged.refId);
+    return under ? DamageFormula.roundHit(damage * 0.5) : damage;
+  }
+
+  // Takes up to [amount] off [targetId]'s Shield without it absorbing
+  // anything (a strip, or the tide going out); a Shield brought to 0 ends.
+  // Returns how much went.
+  Future<int> stripShield(String targetId, int amount) async {
+    if (amount <= 0) return 0;
+    final instance = await statusEffectRepository.getInstance(
+        targetId, StatusEffectType.shield);
+    final held = instance?.magnitude.round() ?? 0;
+    if (instance == null || held <= 0) return 0;
+    final removed = min(amount, held);
+    if (removed >= held) {
+      await statusEffectRepository.deleteInstance(
+          targetId, StatusEffectType.shield);
+      await scheduledTimerRepository.deleteTimersByOwnerId(
+          timerOwnerId(targetId, StatusEffectType.shield));
+    } else {
+      await statusEffectRepository.upsertInstance(
+          instance.copyWith(magnitude: (held - removed).toDouble()));
+    }
+    return removed;
   }
 
   Future<bool> isFrozen(String targetId) async =>

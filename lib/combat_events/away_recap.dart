@@ -232,6 +232,9 @@ bool _markerShown(int? index) {
     CombatMarkerType.rockfall,
     CombatMarkerType.fallen,
     CombatMarkerType.summons,
+    CombatMarkerType.tide,
+    CombatMarkerType.tideMark,
+    CombatMarkerType.regrowth,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

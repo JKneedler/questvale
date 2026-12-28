@@ -81,6 +81,9 @@ class EnemyAttackSchedulingService {
   // The fight's zone modifier (ZoneModifiers), set by reconcile and
   // resolveFightRules; null outside a zone with one.
   String? zoneModifierId;
+  // The fight's player, for zone clocks read by traits (the Kraken checks
+  // the Tide); set by reconcile and resolveFightRules.
+  String? characterId;
 
   // Optional class hook deciding each attack's outcome (see
   // EnemyAttackDecider). Null: every attack hits.
@@ -558,7 +561,20 @@ class EnemyAttackSchedulingService {
           random ?? Random(), from ?? Clock.now(),
           enemyDataFor: enemyDataFor, conditions: conditions);
       final after = BossTraits.afterAttackHooks[enemyData.traitId];
-      if (after != null) await after(this, enemy, enemyData, attack);
+      if (after != null) {
+        await after(
+            BossTraitContext(
+                engine: this,
+                enemy: enemy,
+                enemyData: enemyData,
+                encounter: encounter,
+                enemies: await combatService.enemyRepository
+                    .getEnemiesByEncounterId(encounter.id),
+                enemyDataFor: enemyDataFor ?? combatService.enemyDataFor,
+                random: random ?? Random(),
+                at: from ?? Clock.now()),
+            attack);
+      }
     }
     final next = await scheduleNextMove(
       enemy: enemy,
@@ -693,9 +709,20 @@ class EnemyAttackSchedulingService {
           break;
         case EnemyAttackEffectKind.enrage:
           if (effect.attacks <= 0 || effect.strength <= 0) break;
-          await statuses.setMarker(enemy.id, CombatMarkerType.enraged,
-              stacks: effect.attacks,
-              refId: '${(effect.strength * 100).round()}');
+          // Itself, or ("others") every other living enemy (the Siren's
+          // Song of Wrath).
+          final enraged = effect.target == 'others'
+              ? [
+                  for (final ally in await combatService.enemyRepository
+                      .getEnemiesByEncounterId(encounter.id))
+                    if (ally.id != enemy.id && ally.currentHealth > 0) ally.id
+                ]
+              : [enemy.id];
+          for (final id in enraged) {
+            await statuses.setMarker(id, CombatMarkerType.enraged,
+                stacks: effect.attacks,
+                refId: '${(effect.strength * 100).round()}');
+          }
           break;
         case EnemyAttackEffectKind.heal:
           if (enemyDataFor != null) {
@@ -1103,6 +1130,7 @@ class EnemyAttackSchedulingService {
       this.zoneModifierId = zoneModifierId;
       combatService.statusEffectService.zoneModifierId = zoneModifierId;
     }
+    this.characterId = characterId;
     final at = now ?? Clock.now();
     final rolls = random ?? Random();
     final statuses = combatService.statusEffectService;
@@ -1136,6 +1164,19 @@ class EnemyAttackSchedulingService {
             at: at);
         changed = true;
       }
+    }
+
+    // The tide's due for every living enemy, once per tide (Shattered
+    // Coast).
+    if (await ZoneModifiers.keepTide(
+        this.zoneModifierId,
+        statuses,
+        await repository.getEnemiesByEncounterId(encounter.id),
+        enemyDataFor,
+        encounter.id,
+        characterId,
+        at)) {
+      changed = true;
     }
 
     // Each death, answered once by the living whose traits react to it
@@ -1282,6 +1323,7 @@ class EnemyAttackSchedulingService {
       this.zoneModifierId = zoneModifierId;
       combatService.statusEffectService.zoneModifierId = zoneModifierId;
     }
+    characterId = character.id;
     final enemiesById = {for (final e in encounter.enemies) e.id: e};
     // getTimersByEncounterId returns every kind sharing this encounter,
     // not just enemyMove (skillCooldown/statusEffect* timers are stored the

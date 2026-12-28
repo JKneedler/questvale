@@ -5,6 +5,7 @@ import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/damage_formula.dart';
@@ -124,6 +125,9 @@ class ZoneModifiers {
     if (modifierId == rockfall && characterId != null) {
       await _startRockfall(statuses, characterId, at);
     }
+    if (modifierId == tide && characterId != null) {
+      await _startTide(statuses, characterId, at);
+    }
     if (modifierId != suckingMud) return;
     for (final enemy in enemies) {
       if (enemy.currentHealth <= 0) continue;
@@ -213,4 +217,137 @@ class ZoneModifiers {
     }
     return DamageFormula.roundHit(damage * offBalanceTaken);
   }
+
+  // Shattered Coast: Tide. The tide turns every 6h, starting at high tide
+  // with the quest's first fight and running between fights. At high tide
+  // every enemy holds a tide Shield of 25% of its max health until the
+  // turn (one that arrives mid-tide gets it too); the tide Shield never
+  // stacks, and what's left of it goes out at the turn. At low tide every
+  // enemy is Exposed until the turn. Kept in step on each fight-rules pass
+  // ([keepTide]), so it lands when the fight is next looked at.
+  static const tide = 'tide';
+  static const tideTurns = Duration(hours: 6);
+  static const tideShieldShare = 0.25;
+
+  static Future<void> _startTide(
+      StatusEffectService statuses, String characterId, DateTime at) async {
+    if (await statuses.hasMarker(characterId, CombatMarkerType.tide)) return;
+    await statuses.setMarker(characterId, CombatMarkerType.tide,
+        refId: '${at.millisecondsSinceEpoch}');
+  }
+
+  // The tide at [at] from its clock marker; null before it starts.
+  static TideState? tideFrom(CombatMarker? marker, DateTime at) {
+    final start = int.tryParse(marker?.refId ?? '');
+    if (start == null) return null;
+    final phase =
+        max(0, (at.millisecondsSinceEpoch - start) ~/ tideTurns.inMilliseconds);
+    final since = DateTime.fromMillisecondsSinceEpoch(
+        start + phase * tideTurns.inMilliseconds);
+    return TideState(phase: phase, since: since, turnsAt: since.add(tideTurns));
+  }
+
+  // The tide from the player's markers (the modifier chip).
+  static TideState? tideOf(Iterable<CombatMarker> playerMarkers, DateTime at) =>
+      tideFrom(
+          playerMarkers
+              .firstWhereOrNull((m) => m.markerType == CombatMarkerType.tide),
+          at);
+
+  // Whether the tide is out for [characterId] at [at] (never outside the
+  // Coast).
+  static Future<bool> isLowTide(String? modifierId,
+      StatusEffectService statuses, String? characterId, DateTime at) async {
+    if (modifierId != tide || characterId == null) return false;
+    final state = tideFrom(
+        await statuses.getMarker(characterId, CombatMarkerType.tide), at);
+    return state != null && !state.high;
+  }
+
+  // Gives every living enemy the current tide's due, once per tide: the
+  // tide Shield's leftover goes out, then high tide Shields it 25% of its
+  // max health and low tide Exposes it, both until the turn. Returns
+  // whether anything changed.
+  static Future<bool> keepTide(
+      String? modifierId,
+      StatusEffectService statuses,
+      List<Enemy> enemies,
+      EnemyData? Function(Enemy enemy) enemyDataFor,
+      String encounterId,
+      String characterId,
+      DateTime at) async {
+    if (modifierId != tide) return false;
+    final state = tideFrom(
+        await statuses.getMarker(characterId, CombatMarkerType.tide), at);
+    if (state == null) return false;
+    var changed = false;
+    for (final enemy in enemies) {
+      final data = enemyDataFor(enemy);
+      if (data == null || enemy.currentHealth <= 0) continue;
+      final mark =
+          (await statuses.getMarker(enemy.id, CombatMarkerType.tideMark))
+              ?.refId
+              ?.split(';');
+      final markedPhase = int.tryParse(mark?.first ?? '');
+      if (markedPhase == state.phase) continue;
+      // What's left of the last tide Shield goes out with it (a hit eats
+      // the tide's share first).
+      final leftover =
+          mark == null || mark.length < 2 ? 0 : int.tryParse(mark[1]) ?? 0;
+      await statuses.stripShield(enemy.id, leftover);
+      final untilTurn = state.turnsAt.difference(at);
+      var given = 0;
+      if (state.high) {
+        given = DamageFormula.roundHit(data.health * tideShieldShare);
+        final timer = await statuses.scheduledTimerRepository.getTimerForOwner(
+            StatusEffectService.timerOwnerId(enemy.id, StatusEffectType.shield),
+            ScheduledTimerKind.statusEffectExpiry);
+        final held = timer?.remainingAt(at) ?? Duration.zero;
+        await statuses.applyShield(
+            targetId: enemy.id,
+            encounterId: encounterId,
+            magnitude: given,
+            // Never cuts short a Shield the enemy already had.
+            duration: held > untilTurn ? held : untilTurn,
+            maxMagnitude: data.health,
+            now: at);
+      } else {
+        await statuses.applyExposed(
+            targetId: enemy.id,
+            encounterId: encounterId,
+            duration: untilTurn,
+            now: at);
+      }
+      await statuses.setMarker(enemy.id, CombatMarkerType.tideMark,
+          refId: '${state.phase};$given');
+      changed = true;
+    }
+    return changed;
+  }
+
+  // The tide's share of [enemyId]'s Shield after [absorbed] of a hit went
+  // into it: the tide part goes first.
+  static Future<void> tideShieldHit(
+      StatusEffectService statuses, String enemyId, int absorbed) async {
+    if (absorbed <= 0) return;
+    final mark = (await statuses.getMarker(enemyId, CombatMarkerType.tideMark))
+        ?.refId
+        ?.split(';');
+    if (mark == null || mark.length < 2) return;
+    final given = int.tryParse(mark[1]) ?? 0;
+    if (given <= 0) return;
+    await statuses.setMarker(enemyId, CombatMarkerType.tideMark,
+        refId: '${mark[0]};${max(0, given - absorbed)}');
+  }
+}
+
+// The tide at a moment: which turn it is (even = high), when it came in,
+// and when it turns.
+class TideState {
+  final int phase;
+  final DateTime since;
+  final DateTime turnsAt;
+  const TideState(
+      {required this.phase, required this.since, required this.turnsAt});
+  bool get high => phase.isEven;
 }
