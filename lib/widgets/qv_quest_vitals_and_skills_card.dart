@@ -4,7 +4,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:questvale/widgets/qv_shield_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
@@ -14,6 +13,7 @@ import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encoun
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/widgets/qv_rage_bar.dart';
+import 'package:questvale/widgets/qv_mote_bar.dart';
 import 'package:questvale/widgets/qv_shadow_bar.dart';
 import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
@@ -168,27 +168,11 @@ class _NormalContent extends StatelessWidget {
     // pips, a counter — has room without re-laying out the panel.
     Widget? resource;
     if (character.characterClass == CharacterClass.mage && motes != null) {
-      resource = Row(
-        children: [
-          for (int i = 0; i < MageMotes.capForLevel(character.level); i++)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                // The same bar as on the to-do page's status card: a
-                // recessed track with a full or empty fill.
-                child: QvBar(
-                  currentValue: i < motes.fireMotes + motes.iceMotes ? 1 : 0,
-                  maxValue: 1,
-                  resource: i < motes.fireMotes
-                      ? QvBarResource.fire
-                      : QvBarResource.ice,
-                  insetBackgroundType: troughType,
-                  height: 22,
-                  child: const SizedBox.shrink(),
-                ),
-              ),
-            ),
-        ],
+      resource = QvMoteBar(
+        motes: motes,
+        cap: MageMotes.capForLevel(character.level),
+        height: 22,
+        insetBackgroundType: troughType,
       );
     }
     final rage = playerState.warriorRage;
@@ -243,9 +227,7 @@ class _NormalContent extends StatelessWidget {
               compact: true,
               padding: EdgeInsets.fromLTRB(10, 4, 10, 4 + depth),
               child: Text(
-                freeCasting
-                    ? 'Free casting'
-                    : '${character.actionPoints}/${context.read<GameData>().balance.apHoldingHardCap} AP',
+                freeCasting ? 'Free casting' : '${character.actionPoints} AP',
                 style: QvType.body
                     .copyWith(color: colorScheme.onPrimary, height: 1),
               ),
