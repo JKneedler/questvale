@@ -9,6 +9,7 @@ import 'package:questvale/data/providers/game_data_models/enemy_break.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
+import 'package:questvale/services/status_effect_service.dart';
 
 // What a boss-specific rule gets to work with when it fires.
 class BossTraitContext {
@@ -53,6 +54,20 @@ typedef AttackShaper = Future<EnemyAttackData> Function(
     EnemyData enemyData,
     EnemyAttackData attack);
 
+// A cast hit's raw size on the enemy (after crit, before Armor and
+// resists), before it lands.
+typedef CastHitSizeHook = Future<void> Function(
+    StatusEffectService statuses, Enemy enemy, EnemyData enemyData, int raw);
+
+// After the enemy's attack landed on the player (not missed, redirected
+// or Blocked).
+typedef HitPlayerHook = Future<void> Function(
+    EnemyAttackSchedulingService engine,
+    Enemy enemy,
+    EnemyData enemyData,
+    Encounter encounter,
+    EnemyData? Function(Enemy enemy) enemyDataFor);
+
 // After the enemy's attack, however it turned out.
 typedef AfterAttackHook = Future<void> Function(
     EnemyAttackSchedulingService engine,
@@ -69,6 +84,7 @@ class BossTraits {
     ..._oldTuskBreaks,
     'callTheGlade': _callTheGlade,
     'boilOver': _boilOver,
+    'crack': _crack,
   };
 
   // An enemy's trait reacting to a cast hit, by its trait id.
@@ -80,6 +96,15 @@ class BossTraits {
   static final Map<String, FightHook> fightHooks = {
     'pixieLight': _pixieLight,
     'cauldron': _spillCauldron,
+    'stoneSkin': _wearStoneSkin,
+  };
+
+  static final Map<String, CastHitSizeHook> castHitSizeHooks = {
+    'stoneSkin': _chipStoneSkin,
+  };
+
+  static final Map<String, HitPlayerHook> hitPlayerHooks = {
+    'packStone': _packStone,
   };
 
   static final Map<String, AttackShaper> attackShapers = {
@@ -261,3 +286,63 @@ Future<void> _boilOver(BossTraitContext context, EnemyBreak enemyBreak) async {
       await cauldronIngredients(context.engine, context.enemy.id) +
           boilOverIngredients);
 }
+
+// Granitemaw (Cragspire Foothills): Stone skin. It starts at its data's
+// Armor (40); each of your cast hits of 20+ raw damage chips 5 off (down to
+// 0); each slinger hit that lands on you packs 5 back on (up to its
+// data's). Crack, its 50% break, drops it to 0 for the rest of the fight.
+const stoneSkinChipAt = 20;
+const stoneSkinStep = 5;
+
+Future<int> _skin(
+        StatusEffectService statuses, Enemy enemy, EnemyData data) async =>
+    (await statuses.liveArmor(enemy.id, data)).round();
+
+Future<void> _setSkin(StatusEffectService statuses, Enemy enemy, int armor) =>
+    statuses.setMarker(enemy.id, CombatMarkerType.stoneSkin, refId: '$armor');
+
+// Shown from the start of the fight.
+Future<bool> _wearStoneSkin(BossTraitContext context) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  if (await statuses.hasMarker(context.enemy.id, CombatMarkerType.stoneSkin)) {
+    return false;
+  }
+  await _setSkin(statuses, context.enemy, context.enemyData.armor);
+  return true;
+}
+
+// Crack has fired: nothing packs it back on.
+Future<bool> _cracked(StatusEffectService statuses, String enemyId) async =>
+    ((await statuses.getMarker(enemyId, CombatMarkerType.breaksFired))
+            ?.stacks ??
+        0) >
+    0;
+
+Future<void> _chipStoneSkin(
+    StatusEffectService statuses, Enemy enemy, EnemyData data, int raw) async {
+  if (raw < stoneSkinChipAt) return;
+  final armor = await _skin(statuses, enemy, data);
+  if (armor <= 0) return;
+  await _setSkin(statuses, enemy, max(0, armor - stoneSkinStep));
+}
+
+Future<void> _packStone(
+    EnemyAttackSchedulingService engine,
+    Enemy slinger,
+    EnemyData slingerData,
+    Encounter encounter,
+    EnemyData? Function(Enemy enemy) enemyDataFor) async {
+  final statuses = engine.combatService.statusEffectService;
+  for (final ally in await engine.combatService.enemyRepository
+      .getEnemiesByEncounterId(encounter.id)) {
+    final data = enemyDataFor(ally);
+    if (data == null || data.traitId != 'stoneSkin') continue;
+    if (ally.currentHealth <= 0 || await _cracked(statuses, ally.id)) continue;
+    final armor = await _skin(statuses, ally, data);
+    await _setSkin(statuses, ally, min(data.armor, armor + stoneSkinStep));
+  }
+}
+
+Future<void> _crack(BossTraitContext context, EnemyBreak enemyBreak) =>
+    _setSkin(
+        context.engine.combatService.statusEffectService, context.enemy, 0);

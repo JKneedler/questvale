@@ -1294,7 +1294,337 @@
     "completionExp": 508,
     "completionMinUpgradeMaterials": 5,
     "completionMaxUpgradeMaterials": 6,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "scree-kobold",
+        "questZoneId": 4,
+        "name": "Scree Kobold",
+        "rarity": 0,
+        "enemyType": 0,
+        "job": "fodder",
+        "experience": 12,
+        "health": 14,
+        "minGold": 3,
+        "maxGold": 4,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Pick",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0762
+          }
+        ]
+      },
+      {
+        "id": "crag-ogre",
+        "questZoneId": 4,
+        "name": "Crag Ogre",
+        "rarity": 0,
+        "enemyType": 13,
+        "job": "bruiser",
+        "experience": 31,
+        "health": 36,
+        "minGold": 7,
+        "maxGold": 12,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Boulder Fist",
+            "damage": 6,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.196
+          }
+        ]
+      },
+      {
+        "id": "shale-golem",
+        "questZoneId": 4,
+        "name": "Shale Golem",
+        "rarity": 0,
+        "enemyType": 11,
+        "job": "lesson",
+        "experience": 21,
+        "health": 24,
+        "minGold": 5,
+        "maxGold": 8,
+        "spawnRate": 0.25,
+        "armor": 36,
+        "resists": {
+          "ice": 0.5
+        },
+        "attacks": [
+          {
+            "name": "Slab",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1306
+          }
+        ]
+      },
+      {
+        "id": "ridge-harpy",
+        "questZoneId": 4,
+        "name": "Ridge Harpy",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "caster",
+        "experience": 16,
+        "health": 19,
+        "minGold": 4,
+        "maxGold": 6,
+        "spawnRate": 0.2,
+        "armor": 0,
+        "resists": {
+          "ice": 0.5,
+          "fire": -0.5
+        },
+        "attacks": [
+          {
+            "name": "Icy Shriek",
+            "damage": 3,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "slow",
+                "chance": 0.25,
+                "hours": 2.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1034
+          }
+        ]
+      },
+      {
+        "id": "cliff-ram",
+        "questZoneId": 4,
+        "name": "Cliff Ram",
+        "rarity": 1,
+        "enemyType": 5,
+        "job": "glassCannon",
+        "experience": 15,
+        "health": 18,
+        "minGold": 4,
+        "maxGold": 6,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Headbutt",
+            "damage": 7,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1225
+          }
+        ]
+      },
+      {
+        "id": "skyrend",
+        "questZoneId": 4,
+        "name": "Skyrend",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "miniBoss",
+        "experience": 92,
+        "health": 107,
+        "minGold": 21,
+        "maxGold": 36,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Talon Rake",
+            "damage": 12,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Stoop",
+            "damage": 6,
+            "damageType": 2,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "enrage",
+                "strength": 1.0,
+                "attacks": 1
+              },
+              {
+                "type": "pull",
+                "target": "self",
+                "hours": 1.0
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "granitemaw",
+        "questZoneId": 4,
+        "name": "Granitemaw",
+        "rarity": 0,
+        "enemyType": 13,
+        "role": "boss",
+        "experience": 184,
+        "health": 150,
+        "minGold": 43,
+        "maxGold": 71,
+        "spawnRate": 0.0,
+        "armor": 40,
+        "resists": {},
+        "trait": {
+          "id": "stoneSkin",
+          "name": "Stone skin",
+          "description": "Starts with Armor 40. Each of your cast hits of 20 or more raw damage chips 5 off; each slinger hit that lands on you packs 5 back on."
+        },
+        "companions": [
+          "giantkin-slinger",
+          "giantkin-slinger"
+        ],
+        "breaks": [
+          {
+            "at": 0.5,
+            "name": "Crack",
+            "hook": "crack",
+            "description": "Its Stone skin shatters: Armor 0 for the rest of the fight, and it Enrages, +50% to its next 2 attacks.",
+            "effects": [
+              {
+                "type": "enrage",
+                "strength": 0.5,
+                "attacks": 2
+              }
+            ]
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Club Smash",
+            "damage": 14,
+            "damageType": 0,
+            "cooldown": 10.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Stomp",
+            "damage": 8,
+            "damageType": 0,
+            "cooldown": 10.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 4.0
+              }
+            ]
+          },
+          {
+            "name": "Rally",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 10.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "pull",
+                "enemy": "giantkin-slinger",
+                "hours": 0.1667
+              }
+            ]
+          },
+          {
+            "name": "Landslide",
+            "damage": 26,
+            "damageType": 0,
+            "cooldown": 10.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "giantkin-slinger",
+        "questZoneId": 4,
+        "name": "Giantkin Slinger",
+        "rarity": 0,
+        "enemyType": 13,
+        "role": "companion",
+        "experience": 0,
+        "health": 32,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "packStone",
+          "name": "Pack stone",
+          "description": "Each of its hits that lands on you packs 5 Armor back onto Granitemaw's Stone skin."
+        },
+        "attacks": [
+          {
+            "name": "Sling Stone",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 3.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "rockfall",
+      "name": "Rockfall",
+      "description": "Every 6h rocks fall: you take 7 Physical, and every Staggered or Frozen enemy takes 10% of its max health (5% for a boss or mini-boss)."
+    }
   },
   {
     "id": "ember-caverns",

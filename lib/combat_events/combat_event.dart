@@ -81,6 +81,9 @@ enum CombatEventCause {
   selfDamage,
   // A last stand (Unyielding, Undying Rage).
   lastStand,
+  // A zone's own event (Cragspire's Rockfall; detail unused). Not an
+  // enemy attack. Appended by C8.
+  zoneEvent,
 }
 
 // A class resource a resource event moved. Stored by index: only append.

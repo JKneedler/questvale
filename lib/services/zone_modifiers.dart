@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
@@ -27,6 +30,67 @@ class ZoneModifiers {
         !await statuses.has(enemyId, StatusEffectType.poison);
   }
 
+  // Cragspire Foothills: Rockfall. Every 6h rocks fall: you take 7
+  // Physical (Armor applies; never Blocked) and every Staggered or Frozen
+  // enemy takes 10% of its max health (5% for a boss or mini-boss). The
+  // clock starts with the quest's first fight and runs between fights, but
+  // rocks fall only in one: at most one fall per reconcile, after the
+  // enemies' attacks. Not an enemy attack (no Rage, Openings, retaliation,
+  // tricks or lifesteal; it doesn't chip Stone skin).
+  static const rockfall = 'rockfall';
+  static const rockfallEvery = Duration(hours: 6);
+  static const rockfallDamage = 7;
+  static const rockfallShare = 0.10;
+  static const rockfallBossShare = 0.05;
+
+  static List<int>? _clock(CombatMarker? marker) {
+    final parts = marker?.refId?.split(';');
+    if (parts == null || parts.length != 2) return null;
+    final start = int.tryParse(parts[0]);
+    final falls = int.tryParse(parts[1]);
+    if (start == null || falls == null) return null;
+    return [start, falls];
+  }
+
+  static int _fallsBy(int startMs, DateTime at) => max(
+      0, (at.millisecondsSinceEpoch - startMs) ~/ rockfallEvery.inMilliseconds);
+
+  // Starts the clock on the quest's first fight; a later fight counts the
+  // falls that came due between fights as passed (they fell on no one).
+  static Future<void> _startRockfall(
+      StatusEffectService statuses, String characterId, DateTime at) async {
+    final clock = _clock(
+        await statuses.getMarker(characterId, CombatMarkerType.rockfall));
+    final start = clock?[0] ?? at.millisecondsSinceEpoch;
+    await statuses.setMarker(characterId, CombatMarkerType.rockfall,
+        refId: '$start;${_fallsBy(start, at)}');
+  }
+
+  // When rocks fall now, if they're due: the latest fall time not yet
+  // counted (several missed collapse into one). Counts it.
+  static Future<DateTime?> dueRockfall(
+      StatusEffectService statuses, String characterId, DateTime now) async {
+    final clock = _clock(
+        await statuses.getMarker(characterId, CombatMarkerType.rockfall));
+    if (clock == null) return null;
+    final falls = _fallsBy(clock[0], now);
+    if (falls <= clock[1]) return null;
+    await statuses.setMarker(characterId, CombatMarkerType.rockfall,
+        refId: '${clock[0]};$falls');
+    return DateTime.fromMillisecondsSinceEpoch(
+        clock[0] + falls * rockfallEvery.inMilliseconds);
+  }
+
+  // When the next rocks fall (the modifier chip's countdown), from the
+  // player's markers; null before the clock starts.
+  static DateTime? nextRockfall(Iterable<CombatMarker> playerMarkers) {
+    final clock = _clock(playerMarkers
+        .firstWhereOrNull((m) => m.markerType == CombatMarkerType.rockfall));
+    if (clock == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(
+        clock[0] + (clock[1] + 1) * rockfallEvery.inMilliseconds);
+  }
+
   // Ashfen Marsh: Sucking mud. Every enemy present when the fight starts
   // is Stuck: Slowed (charged) until its first attack, which lunges out at
   // +50%. Summons aren't Stuck; a Freeze overrides the Slow as usual and
@@ -40,9 +104,12 @@ class ZoneModifiers {
   // attacks are armed, so the Slow slows them).
   static Future<void> onFightStart(String? modifierId,
       StatusEffectService statuses, List<Enemy> enemies, String encounterId,
-      {DateTime? now}) async {
-    if (modifierId != suckingMud) return;
+      {String? characterId, DateTime? now}) async {
     final at = now ?? Clock.now();
+    if (modifierId == rockfall && characterId != null) {
+      await _startRockfall(statuses, characterId, at);
+    }
+    if (modifierId != suckingMud) return;
     for (final enemy in enemies) {
       if (enemy.currentHealth <= 0) continue;
       await statuses.applySlow(

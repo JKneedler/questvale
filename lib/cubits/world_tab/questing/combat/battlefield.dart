@@ -29,10 +29,11 @@ import 'package:questvale/cubits/world_tab/questing/combat/combat_log_sheet.dart
 import 'package:questvale/cubits/world_tab/questing/combat/away_recap_sheet.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/widgets/qv_shield_bar.dart';
-import 'package:questvale/cubits/world_tab/questing/combat/player_effects.dart';
 import 'package:questvale/helpers/data_formatters.dart';
-import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/services/zone_modifiers.dart';
+import 'package:questvale/cubits/world_tab/questing/combat/player_effects.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/data/skills/dormant_toxin.dart';
 
 /// The battlefield: the player on the left, enemies down the
@@ -329,7 +330,12 @@ class _BattlefieldState extends State<Battlefield> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () =>
                     showMessageToast(context, zone.modifier!.description),
-                child: QvInfoChip(raised: true, label: zone.modifier!.name),
+                child: _ModifierChip(
+                    name: zone.modifier!.name,
+                    // Rockfall's clock (Cragspire).
+                    next: zone.modifier!.id == ZoneModifiers.rockfall
+                        ? ZoneModifiers.nextRockfall(combatState.playerMarkers)
+                        : null),
               ),
             ),
           // The combat log, a playtest tool (developer mode; see
@@ -864,5 +870,46 @@ class _ShockPopState extends State<_ShockPop>
         ),
       ),
     );
+  }
+}
+
+// The zone modifier's chip, with a countdown when the modifier runs on a
+// clock (Rockfall: "Rockfall · 03:20").
+class _ModifierChip extends StatefulWidget {
+  final String name;
+  final DateTime? next;
+
+  const _ModifierChip({required this.name, this.next});
+
+  @override
+  State<_ModifierChip> createState() => _ModifierChipState();
+}
+
+class _ModifierChipState extends State<_ModifierChip> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && widget.next != null) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final next = widget.next;
+    if (next == null) return QvInfoChip(raised: true, label: widget.name);
+    final left = next.difference(Clock.now());
+    return QvInfoChip(
+        raised: true,
+        label: '${widget.name} · '
+            '${DataFormatters.formatCountdown(left.isNegative ? Duration.zero : left)}');
   }
 }

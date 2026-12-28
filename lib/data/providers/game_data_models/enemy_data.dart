@@ -16,6 +16,11 @@ enum EnemyType {
   elemental,
   mechanical,
   plant,
+  // Appended by C8 for B11's zones (stored by index: only append).
+  aberration,
+  construct,
+  dragon,
+  giant,
 }
 
 // An enemy's role in its zone (vault: Combat Overview, Attack Cadence and

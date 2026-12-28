@@ -226,6 +226,23 @@ class EnemyAttackSchedulingService {
     );
   }
 
+  // A pull that makes the attack land within [within] of [now] on the
+  // wall clock (B11's timer pulls: Rally, Stoop). Null when it already
+  // would, or the timer is stopped (Frozen). Pure.
+  static ScheduledTimer? pulledWithin(
+      ScheduledTimer timer, DateTime now, Duration within) {
+    if (timer.currentRate <= 0) return null;
+    final closed =
+        recomputeSegment(timer: timer, newRate: timer.currentRate, at: now);
+    final target = (within.inMilliseconds * timer.currentRate).round();
+    if (closed.remainingWorkMs <= target) return null;
+    return recomputeSegment(
+      timer: closed.copyWith(remainingWorkMs: target),
+      newRate: timer.currentRate,
+      at: now,
+    );
+  }
+
   // Push back: adds [delay] to the time the attack still needs, at the
   // timer's current rate (a Slowed enemy's push lasts longer on the wall
   // clock; a Frozen one banks it for after the Freeze). Pure.
@@ -457,6 +474,22 @@ class EnemyAttackSchedulingService {
     return true;
   }
 
+  // Pulls [enemyId]'s next attack to land within [within] (an enemy's own
+  // pull effect). A pull clears Stagger. Returns the moved timer, or null.
+  Future<ScheduledTimer?> pullWithin(String enemyId, Duration within,
+      {DateTime? now}) async {
+    final timer = await scheduledTimerRepository.getTimerForOwner(
+        enemyId, ScheduledTimerKind.enemyMove);
+    if (timer == null) return null;
+    final pulled = pulledWithin(timer, now ?? Clock.now(), within);
+    if (pulled == null) return null;
+    await scheduledTimerRepository.updateTimer(pulled);
+    await combatService.statusEffectService
+        .clearMarker(enemyId, CombatMarkerType.staggered);
+    await NotificationService().cancelEnemyAttackWarning(timer.id);
+    return pulled;
+  }
+
   // Push [enemyId]'s next attack back by [delay]: once per attack (B10) —
   // it leaves the enemy Staggered until it attacks, and a Staggered enemy
   // can't be pushed again. Returns whether it landed.
@@ -518,13 +551,22 @@ class EnemyAttackSchedulingService {
       final after = BossTraits.afterAttackHooks[enemyData.traitId];
       if (after != null) await after(this, enemy, enemyData, attack);
     }
-    return scheduleNextMove(
+    final next = await scheduleNextMove(
       enemy: enemy,
       enemyData: enemyData,
       encounter: encounter,
       from: from,
       random: random,
     );
+    // A pull on itself (Skyrend's Stoop) moves the attack just armed.
+    final selfPull = attack?.effects.firstWhereOrNull(
+        (e) => e.kind == EnemyAttackEffectKind.pull && e.target == 'self');
+    if (selfPull != null) {
+      return await pullWithin(enemy.id, selfPull.duration,
+              now: from ?? Clock.now()) ??
+          next;
+    }
+    return next;
   }
 
   // [enemyId]'s last attacks, most recent first (the moveHistory marker).
@@ -647,10 +689,83 @@ class EnemyAttackSchedulingService {
             await _cleanse(enemy.id, effect.count, at);
           }
           break;
+        case EnemyAttackEffectKind.pull:
+          if (effect.target == 'self') break;
+          for (final ally in await combatService.enemyRepository
+              .getEnemiesByEncounterId(encounter.id)) {
+            if (ally.id == enemy.id || ally.currentHealth <= 0) continue;
+            if (effect.enemy != null && ally.enemyDataId != effect.enemy) {
+              continue;
+            }
+            if (await statuses.isFrozen(ally.id)) continue;
+            await pullWithin(ally.id, effect.duration, now: at);
+          }
+          break;
         default:
           break;
       }
     }
+  }
+
+  // Falling rocks: 7 Physical on the player through Armor and Shield (no
+  // Block, no damage-reduction pool: not an enemy's attack), and a share of
+  // max health on every Staggered or Frozen enemy. Returns the player.
+  Future<Character> _landRockfall(
+      Character character,
+      PlayerCombatStats playerCombatStats,
+      Encounter encounter,
+      EnemyData? Function(Enemy enemy) enemyDataFor,
+      int zoneTier) async {
+    final statuses = combatService.statusEffectService;
+    final armor = StatusEffectService.effectiveArmor(playerCombatStats.armor,
+        await statuses.weaknessAmount(character.id, DamageType.physical));
+    final hit = DamageFormula.roundHit(DamageFormula.mitigate(
+        ZoneModifiers.rockfallDamage.toDouble(), DamageType.physical,
+        armor: armor, resist: 0, zoneTier: zoneTier));
+    final throughShield = await statuses.absorbDamage(character.id, hit);
+    final health = max(0, character.currentHealth - throughShield);
+    final hurt = character.copyWith(currentHealth: health);
+    await combatService.characterRepository.updateCharacter(hurt);
+    CombatEvents.damage(
+        cause: CombatEventCause.zoneEvent,
+        targetId: character.id,
+        amount: character.currentHealth - health,
+        absorbed: hit - throughShield,
+        damageType: DamageType.physical,
+        killed: health <= 0);
+    for (final enemy in await combatService.enemyRepository
+        .getEnemiesByEncounterId(encounter.id)) {
+      final data = enemyDataFor(enemy);
+      if (data == null || enemy.currentHealth <= 0) continue;
+      if (!await statuses.hasMarker(enemy.id, CombatMarkerType.staggered) &&
+          !await statuses.isFrozen(enemy.id)) {
+        continue;
+      }
+      final share = data.role.isBoss
+          ? ZoneModifiers.rockfallBossShare
+          : ZoneModifiers.rockfallShare;
+      final damage = await statuses.absorbDamage(
+          enemy.id,
+          await statuses.takenBy(
+              enemy.id, DamageFormula.roundHit(data.health * share)));
+      final resolved = CombatService.resolveDamageAgainstEnemy(damage, enemy);
+      await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
+      CombatEvents.damage(
+          cause: CombatEventCause.zoneEvent,
+          targetId: enemy.id,
+          amount: resolved.result.damageDone,
+          damageType: DamageType.physical,
+          killed: resolved.result.didKill);
+      if (resolved.result.didKill) {
+        final timer = await scheduledTimerRepository.getTimerForOwner(
+            enemy.id, ScheduledTimerKind.enemyMove);
+        if (timer != null) {
+          await NotificationService().cancelEnemyAttackWarning(timer.id);
+        }
+        await scheduledTimerRepository.deleteTimersByOwnerId(enemy.id);
+      }
+    }
+    return hurt;
   }
 
   // [amount] of health for [target] ("all": every living enemy in the
@@ -1223,6 +1338,11 @@ class EnemyAttackSchedulingService {
       totalDamageDealt += damageResult.damageDealt;
       // The attack's statuses on the player ride on the hit: a Block
       // stops the whole hit, statuses included.
+      // A trait on a hit that landed (a Giantkin Slinger packs Stone skin).
+      final onHit = BossTraits.hitPlayerHooks[enemyData.traitId];
+      if (!damageResult.blocked && onHit != null) {
+        await onHit(this, enemy, enemyData, encounter, enemyDataFor);
+      }
       if (!damageResult.blocked && currentCharacter.currentHealth > 0) {
         await applyPlayerEffects(
             attack: attack,
@@ -1325,6 +1445,20 @@ class EnemyAttackSchedulingService {
         random: random,
       );
       timers = [...timers, nextTimer];
+    }
+
+    // Rockfall (Cragspire): after the enemies' attacks, at most one fall.
+    if (this.zoneModifierId == ZoneModifiers.rockfall &&
+        currentCharacter.currentHealth > 0) {
+      final fell = await ZoneModifiers.dueRockfall(
+          combatService.statusEffectService, currentCharacter.id, now);
+      if (fell != null) {
+        CombatEvents.eventTime = fell.isAfter(now) ? now : fell;
+        final before = currentCharacter.currentHealth;
+        currentCharacter = await _landRockfall(currentCharacter,
+            playerCombatStats, encounter, enemyDataFor, zoneTier);
+        totalDamageDealt += before - currentCharacter.currentHealth;
+      }
     }
 
     CombatEvents.eventTime = null;

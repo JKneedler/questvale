@@ -302,6 +302,9 @@ String markerChipLabel(CombatMarker marker) {
     final trick = RogueTrick.fromStacks(marker.stacks);
     return trick == null ? type.label : '${type.label}: ${trick.label}';
   }
+  if (type == CombatMarkerType.stoneSkin) {
+    return '${type.label}: Armor ${marker.refId ?? 0}';
+  }
   if (type == CombatMarkerType.challengerMark) {
     return '${type.label} +${marker.stacks}%';
   }

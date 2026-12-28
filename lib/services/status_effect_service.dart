@@ -1078,7 +1078,7 @@ class StatusEffectService {
     final damage = DamageFormula.landHit(
       raw,
       damageType,
-      targetArmor: effectiveArmor((enemyData?.armor ?? 0).toDouble(),
+      targetArmor: effectiveArmor(await liveArmor(enemy.id, enemyData),
           await weaknessAmount(enemy.id, DamageType.physical)),
       targetResist: effectiveResist(enemyData?.resistFor(damageType) ?? 0,
           await weaknessAmount(enemy.id, damageType),
@@ -1675,6 +1675,21 @@ class StatusEffectService {
 
   // Whether [targetId] is Frozen right now (takes 25% less damage, attack
   // timer halted).
+  // An enemy's Armor now: its data's, unless a trait has changed it
+  // (Granitemaw's Stone skin keeps its current Armor in a marker).
+  Future<double> liveArmor(String enemyId, EnemyData? data) async {
+    final skin = await getMarker(enemyId, CombatMarkerType.stoneSkin);
+    final live = int.tryParse(skin?.refId ?? '');
+    return (live ?? data?.armor ?? 0).toDouble();
+  }
+
+  // [data] with its live Armor, for the pure hit maths.
+  Future<EnemyData?> withLiveArmor(String enemyId, EnemyData? data) async {
+    if (data == null) return null;
+    final armor = (await liveArmor(enemyId, data)).round();
+    return armor == data.armor ? data : data.copyWith(armor: armor);
+  }
+
   // An enemy's damage-taken multiplier beyond Freeze (a damage-taken rule
   // like Freeze's, not the damage-reduction pool): the Crystal Spriggan's
   // Pixie light (×0.5 while a pixie lives; the pixieLight marker).
@@ -1862,7 +1877,7 @@ class StatusEffectService {
     final tickDamage = DamageFormula.landHit(
       instance.magnitude * instance.stacks * (1 + bonus),
       damageType,
-      targetArmor: effectiveArmor((enemyData?.armor ?? 0).toDouble(),
+      targetArmor: effectiveArmor(await liveArmor(targetId, enemyData),
           await weaknessAmount(targetId, DamageType.physical)),
       targetResist: effectiveResist(enemyData?.resistFor(damageType) ?? 0,
           await weaknessAmount(targetId, damageType),
