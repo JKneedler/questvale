@@ -269,6 +269,9 @@ class CombatService {
     ClassCombatHooks hooks = ClassCombatHooks.none,
   }) async {
     final skillData = skill.data;
+    // Kingsguard (the Eclipsed King): a guard takes a single-target cast
+    // hit aimed at him, before anything resolves.
+    targets = await _intercepted(skillData, targets);
     final apCost = skillData.apCost ?? 0;
     // Developer free casting skips only the AP; Mastery still counts the
     // skill's real cost below (vault: Account Page, "Character setup and
@@ -1412,6 +1415,23 @@ class CombatService {
         actorId: attackerId);
   }
 
+  // [targets] after interception: a single-target cast hit aimed at an
+  // enemy whose trait intercepts (BossTraits.interceptors) goes to its
+  // interceptor instead. Not a redirect.
+  Future<List<Enemy>> _intercepted(
+      SkillData skillData, List<Enemy> targets) async {
+    if (skillData.targetingType != SkillTargetingType.singleEnemy ||
+        skillData.damageEffect == null ||
+        targets.length != 1) {
+      return targets;
+    }
+    final data = enemyDataFor(targets.first);
+    final intercept = BossTraits.interceptors[data?.traitId];
+    if (intercept == null || data == null) return targets;
+    final guard = await intercept(statusEffectService, targets.first, data);
+    return guard == null ? targets : [guard];
+  }
+
   // What shrinks the caster's own hits right now (step 0): effects on the
   // caster and on its target, pooled and capped at 75%.
   Future<double> _casterDamageReduction(String targetId) async {
@@ -1493,6 +1513,14 @@ class CombatService {
       Character character, int amount, int maxHealth,
       {CombatEventCause cause = CombatEventCause.lifesteal,
       String? skillId}) async {
+    // Eclipse (the Citadel) +50%, then the Inquisitor's Condemn halves it.
+    final condemned = StatusEffectService.timedMarkerActive(
+        await statusEffectService.getMarker(
+            character.id, CombatMarkerType.condemned),
+        Clock.now());
+    amount = roundHalfToEven(amount *
+        ZoneModifiers.healMultiplier(statusEffectService.zoneModifierId) *
+        (condemned ? 0.5 : 1));
     final heal = DamageFormula.lifestealHeal(
       damageDone: amount,
       lifeSteal: 1,

@@ -242,6 +242,7 @@ bool _markerShown(int? index) {
     CombatMarkerType.returned,
     CombatMarkerType.grave,
     CombatMarkerType.raises,
+    CombatMarkerType.knelt,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

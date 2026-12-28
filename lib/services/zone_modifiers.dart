@@ -499,6 +499,16 @@ class ZoneModifiers {
   // The zone's bonus to redirected enemy attacks (a +% added to gear's).
   static double redirectBonus(String? zoneModifierId) =>
       zoneModifierId == mindlessDead ? mindlessRedirect : 0;
+
+  // Eclipsed Citadel's Eclipse (B11): every heal is +50%, the player's
+  // and the enemies' alike (enemy heal effects; lifesteal, skill heals
+  // and the Health Flask). Shields and Shield refills aren't heals.
+  // Applied when the heal resolves, rounded half to even.
+  static const eclipse = 'eclipse';
+  static const eclipseHeal = 1.5;
+
+  static double healMultiplier(String? zoneModifierId) =>
+      zoneModifierId == eclipse ? eclipseHeal : 1;
 }
 
 // The tide at a moment: which turn it is (even = high), when it came in,

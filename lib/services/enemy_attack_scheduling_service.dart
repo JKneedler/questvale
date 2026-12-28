@@ -328,6 +328,10 @@ class EnemyAttackSchedulingService {
                 .isNotEmpty ||
             (await statuses.idsWith(livingEnemyIds, StatusEffectType.freeze))
                 .isNotEmpty);
+    // Total Eclipse: the player's cap drops to 50% while it lasts.
+    final darkened = StatusEffectService.timedMarkerActive(
+        await statuses.getMarker(defenderId, CombatMarkerType.eclipsed),
+        Clock.now());
     return DamageFormula.pooledDamageReduction([
       ...await statuses.damageReductionSources(
           attackerId: attackerId,
@@ -335,7 +339,7 @@ class EnemyAttackSchedulingService {
           venomPotency: venomPotency),
       if (controlled) controlledReduction,
       ...await hooks.playerDamageReductionSources(statuses),
-    ], cap: cap);
+    ], cap: darkened ? min(cap, totalEclipseCap) : cap);
   }
 
   // The number each enemy's nameplate shows for its next attack: the
@@ -667,6 +671,9 @@ class EnemyAttackSchedulingService {
   }
 
   // The player's statuses a boss's cleanse removes, first to last.
+  // Total Eclipse's damage-reduction cap on the player.
+  static const totalEclipseCap = 0.5;
+
   static const cleansable = [
     StatusEffectType.burn,
     StatusEffectType.poison,
@@ -693,21 +700,33 @@ class EnemyAttackSchedulingService {
       }
       switch (effect.kind) {
         case EnemyAttackEffectKind.shield:
-          // Every living enemy ("all", the Kiln Keeper's Stoke), or itself.
-          final shielded = effect.shieldTarget == 'all'
-              ? [
+          // Every living enemy ("all", the Kiln Keeper's Stoke), every
+          // other one ("others", Close Ranks), or itself; only zone enemy
+          // `enemy` if given (The Oath's Kingsguard). With `strength`, each
+          // gets that share of its own max health.
+          final shielded = effect.shieldTarget == 'self'
+              ? [enemy]
+              : [
                   for (final ally in await combatService.enemyRepository
                       .getEnemiesByEncounterId(encounter.id))
-                    if (ally.currentHealth > 0) ally
-                ]
-              : [enemy];
+                    if (ally.currentHealth > 0 &&
+                        (effect.shieldTarget != 'others' ||
+                            ally.id != enemy.id) &&
+                        (effect.enemy == null ||
+                            ally.enemyDataId == effect.enemy))
+                      ally
+                ];
           for (final ally in shielded) {
             final allyData =
                 ally.id == enemy.id ? enemyData : enemyDataFor?.call(ally);
+            final size = effect.strength > 0
+                ? roundHalfToEven(
+                    (allyData?.health ?? enemyData.health) * effect.strength)
+                : effect.amount;
             await statuses.applyShield(
                 targetId: ally.id,
                 encounterId: encounter.id,
-                magnitude: effect.amount,
+                magnitude: size,
                 duration: effect.duration,
                 maxMagnitude: allyData?.health ?? enemyData.health,
                 now: at);
@@ -776,7 +795,10 @@ class EnemyAttackSchedulingService {
           }
           break;
         case EnemyAttackEffectKind.cleanse:
-          if (enemyData.role.isBoss) {
+          if (!enemyData.role.isBoss) break;
+          if (effect.target == 'everything') {
+            await _purge(enemy.id, at);
+          } else {
             await _cleanse(enemy.id, effect.count, at);
           }
           break;
@@ -876,7 +898,12 @@ class EnemyAttackSchedulingService {
       var lowest = 1.0;
       for (final ally in fight) {
         final data = enemyDataFor(ally);
-        if (ally.id == healer.id || ally.currentHealth <= 0 || data == null) {
+        // Never a boss or mini-boss (the Witness's priest never heals the
+        // Inquisitor).
+        if (ally.id == healer.id ||
+            ally.currentHealth <= 0 ||
+            data == null ||
+            data.role.isBoss) {
           continue;
         }
         final left = ally.currentHealth / data.health;
@@ -897,7 +924,9 @@ class EnemyAttackSchedulingService {
           zoneModifierId, combatService.statusEffectService, ally.id)) {
         continue;
       }
-      final gain = share > 0 ? roundHalfToEven(data.health * share) : amount;
+      // Eclipse (the Citadel): every heal +50%.
+      final gain = roundHalfToEven((share > 0 ? data.health * share : amount) *
+          ZoneModifiers.healMultiplier(zoneModifierId));
       final healed = min(data.health, ally.currentHealth + gain);
       if (healed <= ally.currentHealth) continue;
       await repository.updateEnemy(ally.copyWith(currentHealth: healed));
@@ -1054,6 +1083,42 @@ class EnemyAttackSchedulingService {
     return raised;
   }
 
+  // The player's markers on an enemy that a Purge removes: everything a
+  // build prepares on it (Openings, tricks, toxins, marks, stances' marks).
+  static const purgeableMarkers = [
+    CombatMarkerType.open,
+    CombatMarkerType.rigged,
+    CombatMarkerType.staggered,
+    CombatMarkerType.dormantToxin,
+    CombatMarkerType.lingeringCold,
+    CombatMarkerType.absoluteZero,
+    CombatMarkerType.goaded,
+    CombatMarkerType.challengerMark,
+    CombatMarkerType.deadline,
+    CombatMarkerType.turncoat,
+    CombatMarkerType.deadfall,
+    CombatMarkerType.festering,
+    CombatMarkerType.creeping,
+    CombatMarkerType.neurotoxin,
+    CombatMarkerType.deathMark,
+  ];
+
+  // The Inquisitor's Purge: every one of the player's statuses (Freeze
+  // too, a plain removal) and markers on [enemyId].
+  Future<void> _purge(String enemyId, DateTime at) async {
+    final statuses = combatService.statusEffectService;
+    for (final type in [...cleansable, StatusEffectType.freeze]) {
+      if (!await statuses.has(enemyId, type)) continue;
+      if (type == StatusEffectType.slow &&
+          await ZoneModifiers.isStuckSlow(statuses, enemyId)) {
+        continue;
+      }
+      await statuses.removeEffect(enemyId, type, now: at);
+    }
+    await statuses.combatMarkerRepository
+        .deleteMarkersForOwnerOf(enemyId, purgeableMarkers);
+  }
+
   // Removes up to [count] of the player's statuses from [enemyId], in
   // cleansable order.
   Future<void> _cleanse(String enemyId, int count, DateTime at) async {
@@ -1128,6 +1193,16 @@ class EnemyAttackSchedulingService {
           break;
         case EnemyAttackEffectKind.bury:
           await statuses.buryCooldowns(characterId, effect.duration, now: now);
+          break;
+        case EnemyAttackEffectKind.condemn:
+        case EnemyAttackEffectKind.darken:
+          await statuses.setMarker(
+              characterId,
+              effect.kind == EnemyAttackEffectKind.condemn
+                  ? CombatMarkerType.condemned
+                  : CombatMarkerType.eclipsed,
+              stacks: max(1, effect.hours.round()),
+              setAt: now ?? Clock.now());
           break;
         case EnemyAttackEffectKind.weakness:
           await statuses.applyWeakness(
