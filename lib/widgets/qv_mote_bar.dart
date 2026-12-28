@@ -39,17 +39,19 @@ class QvMoteBar extends StatelessWidget {
         child: LayoutBuilder(builder: (context, constraints) {
           final width = constraints.maxWidth;
           final slot = cap > 0 ? width / cap : width;
+          // A fill is the whole bar's shape in its colour, cut to its
+          // slots: only the bar's own ends are rounded, and the edges
+          // between slots are square.
           Widget fill(double left, int count, QvBarResource resource) =>
-              Positioned(
-                left: left,
-                top: 0,
-                bottom: 0,
-                width: slot * count,
-                child: CustomPaint(
-                  painter: QvPixelBoxPainter(
-                    style: style,
-                    colors: resource.colors,
-                    compact: true,
+              Positioned.fill(
+                child: ClipRect(
+                  clipper: _SpanClipper(left, left + slot * count),
+                  child: CustomPaint(
+                    painter: QvPixelBoxPainter(
+                      style: style,
+                      colors: resource.colors,
+                      compact: true,
+                    ),
                   ),
                 ),
               );
@@ -72,4 +74,18 @@ class QvMoteBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SpanClipper extends CustomClipper<Rect> {
+  final double left;
+  final double right;
+
+  const _SpanClipper(this.left, this.right);
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(left, 0, right.clamp(left, size.width), size.height);
+
+  @override
+  bool shouldReclip(_SpanClipper old) => old.left != left || old.right != right;
 }
