@@ -133,7 +133,10 @@ class PlayerEffectsSection extends StatelessWidget {
           time: _left(playerMarkerEnd(marker), now),
           color: markerSwatchColor(marker.markerType),
           title: marker.markerType.label,
-          description: markerDescription(marker.markerType),
+          // A trick on you waits for the first attacker, not "its" attack.
+          description: marker.markerType == CombatMarkerType.rigged
+              ? playerRiggedDescription(marker)
+              : markerDescription(marker.markerType),
         ),
     ];
     final fromEnemies = [

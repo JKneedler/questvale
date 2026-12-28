@@ -47,6 +47,17 @@ void main() {
     });
   });
 
+  test('a trick on the Rogue waits for the first attacker', () {
+    for (final trick in RogueTrick.values) {
+      final text = playerRiggedDescription(CombatMarker(
+          ownerId: 'c',
+          markerType: CombatMarkerType.rigged,
+          stacks: trick.code));
+      expect(text, startsWith('The first enemy to attack you'));
+      expect(text, isNot(contains('its next attack')));
+    }
+  });
+
   group('player status labels', () {
     test('Shadowstep says which of its parts are left', () {
       expect(

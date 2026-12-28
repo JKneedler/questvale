@@ -159,6 +159,26 @@ const _rogueBuffs = {
   StatusEffectType.puppetMaster,
 };
 
+// A trick the Rogue rigged on themselves (Master of Tricks): it waits for
+// the first enemy to attack the Rogue, not for the rigged one's attack.
+String playerRiggedDescription(CombatMarker marker) {
+  const first = 'The first enemy to attack you';
+  switch (RogueTrick.fromStacks(marker.stacks)) {
+    case RogueTrick.tripwire:
+      return '$first hits at half damage and takes Physical damage. Springing it refills Shadow.';
+    case RogueTrick.snare:
+      return '$first hits at 75% and is Exposed for 8h. Springing it refills Shadow.';
+    case RogueTrick.mirror:
+      return "$first has its attack turned onto another enemy instead, refilling Shadow. With no other enemy left, it fizzles and the hit lands on you.";
+    case RogueTrick.backfire:
+      return '$first hits itself instead, at full size. Springing it refills Shadow.';
+    case RogueTrick.smokeBomb:
+      return '$first hits at half damage. Springing it refills Shadow.';
+    case null:
+      return 'A trick waits on you and springs on the first enemy to attack you, refilling Shadow.';
+  }
+}
+
 // The swatch colour for [type]: its element's, else its class's.
 Color statusSwatchColor(StatusEffectType type) {
   final element = type.color;
