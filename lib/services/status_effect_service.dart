@@ -1107,8 +1107,15 @@ class StatusEffectService {
       armorPenetration: penetration,
       resistPenetration: penetration,
     );
-    final afterShield =
-        await absorbDamage(enemy.id, await takenBy(enemy.id, damage));
+    final afterShield = await absorbDamage(
+        enemy.id,
+        await takenBy(
+            enemy.id,
+            // Retaliation on an off-balance enemy (Howling wind).
+            cause == CombatEventCause.retaliation
+                ? await ZoneModifiers.offBalanceDamage(
+                    zoneModifierId, this, enemy.id, damage)
+                : damage));
     final resolved =
         CombatService.resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);

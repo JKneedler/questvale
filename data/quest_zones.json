@@ -2001,7 +2001,384 @@
     "completionExp": 1316,
     "completionMinUpgradeMaterials": 10,
     "completionMaxUpgradeMaterials": 10,
-    "enemies": []
+    "enemies": [
+      {
+        "id": "steppe-jackal",
+        "questZoneId": 6,
+        "name": "Steppe Jackal",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "fodder",
+        "experience": 17,
+        "health": 21,
+        "minGold": 4,
+        "maxGold": 7,
+        "spawnRate": 0.3,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "pack",
+          "name": "Pack",
+          "description": "When another Pack enemy falls, its next attack lunges: it lands within 15 minutes at +50%."
+        },
+        "attacks": [
+          {
+            "name": "Nip",
+            "damage": 5,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.0762
+          }
+        ]
+      },
+      {
+        "id": "thunder-bison",
+        "questZoneId": 6,
+        "name": "Thunder Bison",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "bruiser",
+        "experience": 44,
+        "health": 54,
+        "minGold": 10,
+        "maxGold": 18,
+        "spawnRate": 0.15,
+        "armor": 90,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Trample",
+            "damage": 7,
+            "damageType": 0,
+            "cooldown": 2.5,
+            "weight": 1.0
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.196
+          }
+        ]
+      },
+      {
+        "id": "dire-wolf",
+        "questZoneId": 6,
+        "name": "Dire Wolf",
+        "rarity": 0,
+        "enemyType": 5,
+        "job": "lesson",
+        "experience": 29,
+        "health": 36,
+        "minGold": 7,
+        "maxGold": 12,
+        "spawnRate": 0.25,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "pack",
+          "name": "Pack",
+          "description": "When another Pack enemy falls, its next attack lunges: it lands within 15 minutes at +50%."
+        },
+        "attacks": [
+          {
+            "name": "Rend",
+            "damage": 7,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 0,
+                "strength": 0.25,
+                "hours": 6.0,
+                "chance": 0.25
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1306
+          }
+        ]
+      },
+      {
+        "id": "nomad-skirmisher",
+        "questZoneId": 6,
+        "name": "Nomad Skirmisher",
+        "rarity": 0,
+        "enemyType": 0,
+        "job": "skirmisher",
+        "experience": 24,
+        "health": 29,
+        "minGold": 6,
+        "maxGold": 9,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Saber Pass",
+            "damage": 5,
+            "damageType": 0,
+            "cooldown": 2.0,
+            "weight": 1.0,
+            "effects": [
+              {
+                "type": "poison",
+                "chance": 0.25,
+                "stacks": 1,
+                "total": 6,
+                "hours": 6.0
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1052
+          }
+        ]
+      },
+      {
+        "id": "wind-shaman",
+        "questZoneId": 6,
+        "name": "Wind Shaman",
+        "rarity": 1,
+        "enemyType": 0,
+        "job": "support",
+        "experience": 33,
+        "health": 40,
+        "minGold": 8,
+        "maxGold": 13,
+        "spawnRate": 0.15,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Gust",
+            "damage": 6,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 1.0
+          },
+          {
+            "name": "Call the Pack",
+            "damage": 3,
+            "damageType": 2,
+            "cooldown": 2.5,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "steppe-jackal",
+                "count": 1
+              }
+            ]
+          }
+        ],
+        "drops": [
+          {
+            "kind": 1,
+            "dropChance": 0.1814
+          }
+        ]
+      },
+      {
+        "id": "khara-the-outrider",
+        "questZoneId": 6,
+        "name": "Khara the Outrider",
+        "rarity": 0,
+        "enemyType": 0,
+        "role": "miniBoss",
+        "experience": 165,
+        "health": 203,
+        "minGold": 39,
+        "maxGold": 66,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "pack",
+          "name": "Pack",
+          "description": "When another Pack enemy falls, its next attack lunges: it lands within 15 minutes at +50%."
+        },
+        "attacks": [
+          {
+            "name": "Saber",
+            "damage": 18,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Ride Down",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 0,
+                "strength": 0.3,
+                "hours": 6.0
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "name": "Rally the Band",
+            "damage": 5,
+            "damageType": 0,
+            "cooldown": 5.0,
+            "weight": 0.5,
+            "gap": 2,
+            "opens": true,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "steppe-jackal",
+                "count": 2
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "greymane",
+        "questZoneId": 6,
+        "name": "Greymane",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "boss",
+        "experience": 331,
+        "health": 200,
+        "minGold": 78,
+        "maxGold": 131,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "trait": {
+          "id": "alphasFury",
+          "name": "Alpha's Fury",
+          "description": "Each living kin gives it +25% damage. When a kin falls, it howls up another after the move it is showing (at most 2 a fight)."
+        },
+        "companions": [
+          "greymanes-kin",
+          "greymanes-kin"
+        ],
+        "breaks": [
+          {
+            "at": 0.5,
+            "name": "The Hunt Begins",
+            "hook": "huntBegins",
+            "description": "Its and every living kin's next attack land within 10 minutes."
+          }
+        ],
+        "attacks": [
+          {
+            "name": "Maul",
+            "damage": 10,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 1.0
+          },
+          {
+            "name": "Hamstring",
+            "damage": 5,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 1,
+            "effects": [
+              {
+                "type": "slow",
+                "hours": 4.0
+              }
+            ]
+          },
+          {
+            "name": "Howl",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "greymanes-kin",
+                "count": 1,
+                "limit": 2
+              }
+            ]
+          },
+          {
+            "name": "Savage Rend",
+            "damage": 22,
+            "damageType": 0,
+            "cooldown": 7.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 0,
+                "strength": 0.3,
+                "hours": 8.0
+              }
+            ]
+          }
+        ],
+        "drops": []
+      },
+      {
+        "id": "greymanes-kin",
+        "questZoneId": 6,
+        "name": "Greymane's Kin",
+        "rarity": 0,
+        "enemyType": 5,
+        "role": "companion",
+        "experience": 0,
+        "health": 70,
+        "minGold": 0,
+        "maxGold": 0,
+        "spawnRate": 0.0,
+        "armor": 0,
+        "resists": {},
+        "attacks": [
+          {
+            "name": "Bite",
+            "damage": 4,
+            "damageType": 0,
+            "cooldown": 3.0,
+            "weight": 1.0
+          }
+        ],
+        "drops": []
+      }
+    ],
+    "modifier": {
+      "id": "howling-wind",
+      "name": "Howling wind",
+      "description": "Enemies attack 25% more often. An enemy that hits you is off balance until its next attack: your retaliation, reflection and redirects against it deal 25% more."
+    }
   },
   {
     "id": "shattered-coast",

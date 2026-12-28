@@ -230,6 +230,8 @@ bool _markerShown(int? index) {
     CombatMarkerType.castHits,
     CombatMarkerType.cauldronMark,
     CombatMarkerType.rockfall,
+    CombatMarkerType.fallen,
+    CombatMarkerType.summons,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

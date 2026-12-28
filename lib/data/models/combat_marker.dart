@@ -144,7 +144,17 @@ enum CombatMarkerType {
   rockfall,
   // Forgeheart's Temper (appended by C8): stacks, up to 3; each makes its
   // hits +25%.
-  temper;
+  temper,
+  // Howling wind (Howling Steppe, appended by C8): the enemy hit you and
+  // is off balance until its next attack; retaliation, reflection and
+  // redirects against it deal +25%.
+  offBalance,
+  // On a fallen enemy once its death has been answered (Pack lunges,
+  // Alpha's Fury; appended by C8). Bookkeeping.
+  fallen,
+  // How many enemies this one has summoned this fight (a summon's limit;
+  // appended by C8). Bookkeeping.
+  summons;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -198,6 +208,7 @@ enum CombatMarkerType {
       case CombatMarkerType.enraged:
       case CombatMarkerType.breaksFired:
       case CombatMarkerType.castHits:
+      case CombatMarkerType.summons:
         return 100;
       case CombatMarkerType.cauldron:
         return 4;
@@ -252,6 +263,9 @@ enum CombatMarkerType {
         CombatMarkerType.stoneSkin: 'Stone skin',
         CombatMarkerType.rockfall: 'Rockfall',
         CombatMarkerType.temper: 'Temper',
+        CombatMarkerType.offBalance: 'Off balance',
+        CombatMarkerType.fallen: 'Fallen',
+        CombatMarkerType.summons: 'Summoned',
       }[this]!;
 }
 

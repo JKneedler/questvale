@@ -74,6 +74,10 @@ class EnemyAttackEffect {
   // (Cinderback's Eruption: you were already Burning). Null: always.
   final String? condition;
 
+  // Summon: the most this enemy may call in one fight, all its summons
+  // counted (Greymane's Howl: 2). 0: no limit beyond the fight's cap.
+  final int limit;
+
   const EnemyAttackEffect({
     required this.kind,
     this.chance = 1,
@@ -88,6 +92,7 @@ class EnemyAttackEffect {
     this.count = 1,
     this.target,
     this.condition,
+    this.limit = 0,
   });
 
   Duration get duration =>
@@ -120,6 +125,7 @@ class EnemyAttackEffect {
         count: (json['count'] as int?) ?? 1,
         target: json['target'] as String?,
         condition: json['if'] as String?,
+        limit: (json['limit'] as int?) ?? 0,
       );
 
   // An Elite's copy: tick damage, Shield and heals grow with its hits.
@@ -137,6 +143,7 @@ class EnemyAttackEffect {
         count: count,
         target: target,
         condition: condition,
+        limit: limit,
       );
 
   // One short line for the enemy sheet ("Poisons you: 2 stacks, 6h").
@@ -172,7 +179,8 @@ class EnemyAttackEffect {
                 : 'every enemy';
         return 'Heals $who for $amount$chancePart';
       case EnemyAttackEffectKind.summon:
-        return 'Calls ${count == 1 ? 'an ally' : '$count allies'} into the fight$chancePart';
+        final most = limit > 0 ? ' (at most $limit a fight)' : '';
+        return 'Calls ${count == 1 ? 'an ally' : '$count allies'} into the fight$most$chancePart';
       case EnemyAttackEffectKind.cleanse:
         return 'Shakes off ${count == 1 ? 'one of your statuses' : '$count of your statuses'}$chancePart';
       case EnemyAttackEffectKind.pull:
