@@ -12,6 +12,7 @@ import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
 import 'package:questvale/cubits/world_tab/world_cubit.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/quest.dart';
+import 'package:questvale/data/models/shrine_blessing.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_quest_vitals_and_skills_card.dart';
@@ -58,6 +59,55 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
     context.read<QuestEncounterCubit>().completeEncounter();
   }
 
+  // The same one-tap guard for a Shrine's blessing and a Campfire's rest.
+  void _takeRoom(Encounter encounter, Future<void> Function() take) {
+    if (_openingEncounterId == encounter.id) return;
+    _openingEncounterId = encounter.id;
+    take();
+  }
+
+  // The bottom panel's offer while a chest, Shrine or Campfire waits on the
+  // player; null in a fight or once the room is done.
+  QuestRoomAction? _roomAction(QuestEncounterState state) {
+    final encounter = state.encounter;
+    if (encounter == null ||
+        state.questStatus != QuestStatus.encounterInProgress) {
+      return null;
+    }
+    final cubit = context.read<QuestEncounterCubit>();
+    final type = encounter.encounterType;
+    if (type.isChestEncounter()) {
+      return QuestRoomAction(title: 'You found a chest', choices: [
+        QuestRoomChoice('Open chest', onTap: () => _openChest(encounter)),
+      ]);
+    }
+    if (type.isShrineEncounter()) {
+      return QuestRoomAction(
+        title: 'A shrine',
+        subtitle:
+            'Choose a blessing for your next ${ShrineBlessing.fights} fights.',
+        choices: [
+          for (final blessing in ShrineBlessing.offerFor(encounter.id))
+            QuestRoomChoice(blessing.label,
+                detail: blessing.effect,
+                onTap: () => _takeRoom(
+                    encounter, () => cubit.receiveBlessing(blessing))),
+        ],
+      );
+    }
+    if (type.isCampfireEncounter()) {
+      return QuestRoomAction(
+        title: 'A campfire',
+        subtitle: 'Heal half your health and ready every cooldown.',
+        choices: [
+          QuestRoomChoice('Rest',
+              onTap: () => _takeRoom(encounter, cubit.restAtCampfire)),
+        ],
+      );
+    }
+    return null;
+  }
+
   // The scene above the bottom panel. Chest scenes keep one key from
   // closed to open, so the lid lifts in place instead of swapping pages.
   Widget _getScene(QuestEncounterState questState) {
@@ -83,6 +133,11 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
         onOpen: () => _openChest(encounter),
       );
     }
+    if (encounter.encounterType.isShrineEncounter() ||
+        encounter.encounterType.isCampfireEncounter()) {
+      return RoomScene(
+          key: ValueKey('room-${encounter.id}'), type: encounter.encounterType);
+    }
     if (completed) {
       return VictoryScene(key: ValueKey('victory-${encounter.id}'));
     }
@@ -106,6 +161,15 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
     }
     if (state.questStatus == QuestStatus.encounterCompleted &&
         encounter != null) {
+      if (encounter.encounterType.isShrineEncounter() ||
+          encounter.encounterType.isCampfireEncounter()) {
+        return QuestRoomDonePanel(
+          key: ValueKey('room-done-${encounter.id}'),
+          encounter: encounter,
+          isLastEncounter: state.quest.curFloor >= state.quest.numFloors &&
+              state.quest.curEncounterNum >= state.quest.numEncountersCurFloor,
+        );
+      }
       return QuestRewardsPanel(
         key: ValueKey('rewards-${encounter.id}'),
         encounter: encounter,
@@ -156,17 +220,7 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
                   (questState.encounter?.encounterType.isCombatEncounter() ??
                       false);
 
-          // Same shape as isLiveCombat, for the chest-encounter equivalent of
-          // that state — used to feed QuestVitalsAndSkillsCard's own
-          // chestRarity/onOpenChest below (see its doc comment on those).
-          final isChestEncounter = questState.questStatus ==
-                  QuestStatus.encounterInProgress &&
-              (questState.encounter?.encounterType.isChestEncounter() ?? false);
-          final chestRarity = isChestEncounter
-              ? (questState.encounter?.chestRarity ?? Rarity.common)
-              : null;
-          final onOpenChest =
-              isChestEncounter ? () => _openChest(questState.encounter!) : null;
+          final roomAction = _roomAction(questState);
 
           final playerState = context.watch<PlayerCubit>().state;
           final character = playerState.character;
@@ -199,8 +253,7 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
                       mageMotes: playerState.mageMotes,
                       playerSkills: playerSkills,
                       combatState: null,
-                      chestRarity: chestRarity,
-                      onOpenChest: onOpenChest,
+                      roomAction: roomAction,
                     );
 
           Widget body = MultiBlocListener(

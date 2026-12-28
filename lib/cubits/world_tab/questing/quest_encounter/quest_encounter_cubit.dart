@@ -1,9 +1,13 @@
+import 'dart:math';
+
 import 'package:questvale/combat_events/combat_event_repository.dart';
 import 'package:questvale/combat_events/combat_events.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
+import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/shrine_blessing.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -70,13 +74,17 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   }
 
   Future<void> loadQuest() async {
-    final quest = await questRepository.getQuest(state.quest.characterId);
+    var quest = await questRepository.getQuest(state.quest.characterId);
     if (quest == null) {
       throw Exception('Quest not found');
     }
     var encounter = await encounterRepository.getEncounterByQuestId(quest.id);
     if (quest.completedAt == null) {
-      encounter ??= await _generateEncounter();
+      if (encounter == null) {
+        encounter = await _generateEncounter();
+        // Generating can mark the floor's Shrine or Campfire as used.
+        quest = await questRepository.getQuest(quest.characterId) ?? quest;
+      }
       await _syncSkillCooldowns(quest.characterId, encounter);
     }
     if (quest.completedAt != null) {
@@ -121,6 +129,9 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         fixedEnemyIds:
             questZone.isDev ? await devRepository.getTrainingSetup() : null);
     await encounterRepository.insertEncounter(newEncounter);
+    // A Shrine or Campfire uses up its floor's one.
+    final noted = QuestService.noteRoom(quest, newEncounter.encounterType);
+    if (noted != quest) await questRepository.updateQuest(noted);
     // A Player Ambush: every running skill cooldown ends as the fight
     // starts (vault: Quests/Overview, "Player Ambush").
     if (newEncounter.encounterType == EncounterType.playerAmbush) {
@@ -153,13 +164,27 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final encounter = state.encounter;
     if (encounter == null) return;
     // A second tap (or a reload mid-way) mustn't pay the encounter twice.
-    if (await encounterRepository
-            .getEncounterRewardByEncounterId(encounter.id) ==
-        null) {
+    // Shrines and Campfires pay nothing; their effect is taken by
+    // receiveBlessing / restAtCampfire.
+    final pays = encounter.encounterType.isCombatEncounter() ||
+        encounter.encounterType.isChestEncounter();
+    if (pays &&
+        await encounterRepository
+                .getEncounterRewardByEncounterId(encounter.id) ==
+            null) {
       final character =
           await characterRepository.getCharacterById(quest.characterId);
+      final isFight = encounter.encounterType.isCombatEncounter();
       await _payReward(questService.generateEncounterReward(
-          character, encounter, quest, questZone));
+          character, encounter, quest, questZone,
+          extraGain: isFight
+              ? await statusEffectService.blessingFightGain(quest.characterId)
+              : 0));
+      // A won fight counts down the Shrine's blessing (once: guarded by
+      // the reward above).
+      if (isFight) {
+        await statusEffectService.countDownBlessing(quest.characterId);
+      }
     }
     await encounterRepository
         .updateEncounter(encounter.copyWith(completedAt: Clock.now()));
@@ -167,6 +192,45 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     // Feedback, "Combat Events").
     await _endCombatEvents(quest.characterId);
     loadQuest();
+  }
+
+  // A Shrine: take [blessing] for the next fights, and the room is done
+  // (vault: Quests/Overview, "Shrine Room").
+  Future<void> receiveBlessing(ShrineBlessing blessing) async {
+    final encounter = state.encounter;
+    if (encounter == null ||
+        !encounter.encounterType.isShrineEncounter() ||
+        encounter.completedAt != null) {
+      return;
+    }
+    await statusEffectService.bless(state.quest.characterId, blessing);
+    await completeEncounter();
+  }
+
+  // A Campfire: heal half of max health and end every running cooldown;
+  // the flask refills here too once flasks exist (C3). Then the room is
+  // done (vault: Quests/Overview, "Campfire").
+  static const double campfireHeal = 0.5;
+
+  // Health after resting: half of max health back, never past it.
+  static int campfireHealth(int current, int maxHealth) =>
+      min(maxHealth, current + (maxHealth * campfireHeal).round());
+
+  Future<void> restAtCampfire() async {
+    final encounter = state.encounter;
+    if (encounter == null ||
+        !encounter.encounterType.isCampfireEncounter() ||
+        encounter.completedAt != null) {
+      return;
+    }
+    final characterId = state.quest.characterId;
+    final character = await characterRepository.getCharacterById(characterId);
+    final maxHealth = _combatStatsFor(character).maxHealth;
+    await characterRepository.updateCharacter(character.copyWith(
+        currentHealth: campfireHealth(character.currentHealth, maxHealth)));
+    await skillCooldownService.clearAll(characterId);
+    // C3: refill the Health Flask here.
+    await completeEncounter();
   }
 
   // Records a reward and puts it on the character: exp (with level-ups),
@@ -207,6 +271,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     await _cleanEncounter();
     await _endCombatEvents(quest.characterId);
     if (QuestService.isOnLastEncounter(quest)) {
+      await statusEffectService.clearQuestMarkers(quest.characterId);
       await skillCooldownService.clearAll(quest.characterId);
       await _resetClassResource(quest.characterId);
       await _payCompletionBonus(quest);
@@ -269,9 +334,11 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
     if (encounter != null) {
       await statusEffectService.clearEncounterEffects(
-          encounter, quest.characterId);
+          encounter, quest.characterId,
+          endingQuest: true);
       await _clearEncounterTimers(encounter.id);
     }
+    await statusEffectService.clearQuestMarkers(quest.characterId);
     await questRepository.updateQuest(
         quest.copyWith(completedAt: Clock.now(), endReason: reason));
     await loadQuest();
@@ -289,15 +356,16 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   // what the rest of the app considers "full" for this character.
   Future<void> _healToFull(String characterId) async {
     final character = await characterRepository.getCharacterById(characterId);
-    final playerCombatStats = PlayerCombatStats(
-      playerLevel: character.level,
-      characterClass: character.characterClass,
-      equipments: character.equippedEquipmentList,
-      passiveModifiers: skillService.passiveModifiersFor(character),
-    );
-    await characterRepository.updateCharacter(
-        character.copyWith(currentHealth: playerCombatStats.maxHealth));
+    await characterRepository.updateCharacter(character.copyWith(
+        currentHealth: _combatStatsFor(character).maxHealth));
   }
+
+  PlayerCombatStats _combatStatsFor(Character character) => PlayerCombatStats(
+        playerLevel: character.level,
+        characterClass: character.characterClass,
+        equipments: character.equippedEquipmentList,
+        passiveModifiers: skillService.passiveModifiersFor(character),
+      );
 
   // Class resources last the quest and reset when it ends, however it ends
   // (vault: Skills Overview, Class Resources): the Mage's bank empties,
@@ -333,6 +401,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     await skillCooldownService.clearAll(quest.characterId);
     await _resetClassResource(quest.characterId);
     await questRepository.deleteQuest(quest);
+    await statusEffectService.clearQuestMarkers(quest.characterId);
     final encounter = await encounterRepository.getEncounterByQuestId(quest.id);
     await encounterRepository.deleteEncounterRewardsByQuestId(quest.id);
     if (encounter != null) {

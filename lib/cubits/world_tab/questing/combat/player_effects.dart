@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/shrine_blessing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -75,6 +76,10 @@ String playerStatusLabel(StatusEffectInstance effect) {
 // A marker on the player: "Payback 120", "Rigged: Tripwire", "Plague".
 String playerMarkerLabel(CombatMarker marker) {
   switch (marker.markerType) {
+    case CombatMarkerType.blessing:
+      final blessing = ShrineBlessing.byName(marker.refId);
+      return '${blessing?.label ?? 'Blessed'}: ${blessing?.effect ?? ''}, '
+          '${marker.stacks} ${marker.stacks == 1 ? 'fight' : 'fights'} left';
     case CombatMarkerType.payback:
       return 'Payback ${marker.stacks} banked';
     case CombatMarkerType.relentless:

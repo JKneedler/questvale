@@ -368,7 +368,10 @@ class CombatService {
       final timer = buildCooldownTimer(
         character: character,
         skillData: skillData,
-        cooldownMultiplier: playerCombatStats.cooldownMultiplier,
+        // A Shrine's Haste adds to gear's reduction, under the same cap.
+        cooldownMultiplier: DamageFormula.cooldownMultiplier(playerCombatStats
+                .statModifierStats.cooldownReductionPercentage +
+            await statusEffectService.blessingCooldownReduction(character.id)),
         encounterId: encounterId,
         now: now,
         id: existingCooldown?.id ?? const Uuid().v4(),

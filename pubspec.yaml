@@ -83,6 +83,7 @@ flutter:
     - images/backgrounds/
     - images/equipment/
     - images/skills/
+    - images/rooms/
     - fonts/
     - data/
 

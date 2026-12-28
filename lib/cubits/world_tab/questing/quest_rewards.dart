@@ -16,6 +16,8 @@ import 'package:questvale/cubits/world_tab/questing/quest_loot_rows.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
 import 'package:questvale/data/models/quest.dart';
+import 'package:questvale/data/models/shrine_blessing.dart';
+import 'package:questvale/services/status_effect_service.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/leveling_service.dart';
@@ -133,6 +135,149 @@ class ChestScene extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A Shrine or Campfire standing across from the player, its name on a
+/// chip under it (vault: Quests/Overview, "Shrine Room" and "Campfire").
+/// Placeholder pixel art until QUES-15.
+class RoomScene extends StatelessWidget {
+  final EncounterType type;
+
+  const RoomScene({super.key, required this.type});
+
+  static const double _size = 112;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    const style = QvPixelStyle.standard;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final depth = ((style.lip + style.shadow) * style.px).toDouble();
+    final isShrine = type.isShrineEncounter();
+    return Row(
+      children: [
+        const Expanded(child: Center(child: QuestPlayerSprite())),
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  isShrine
+                      ? 'images/rooms/shrine.png'
+                      : 'images/rooms/campfire.png',
+                  filterQuality: FilterQuality.none,
+                  width: _size,
+                  height: _size,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(height: 4),
+                QvPixelBox(
+                  style: style.withRadius(5),
+                  colors: theme.surfaceColors,
+                  compact: true,
+                  padding: EdgeInsets.fromLTRB(10, 6, 11, 6 + depth),
+                  child: Text(type.label,
+                      style: QvType.body
+                          .copyWith(color: colorScheme.onSurface, height: 1)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// After a Shrine or Campfire: what it did, in one muted line, and the way
+/// on. Shrines and Campfires pay nothing, so there's no reward to show.
+class QuestRoomDonePanel extends StatefulWidget {
+  final Encounter encounter;
+  final bool isLastEncounter;
+
+  const QuestRoomDonePanel({
+    super.key,
+    required this.encounter,
+    required this.isLastEncounter,
+  });
+
+  @override
+  State<QuestRoomDonePanel> createState() => _QuestRoomDonePanelState();
+}
+
+class _QuestRoomDonePanelState extends State<QuestRoomDonePanel> {
+  ShrineBlessing? _blessing;
+  bool _leaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.encounter.encounterType.isShrineEncounter()) _load();
+  }
+
+  Future<void> _load() async {
+    final characterId =
+        context.read<QuestEncounterCubit>().state.quest.characterId;
+    final blessing = await StatusEffectService(db: context.read<Database>())
+        .blessingOf(characterId);
+    if (mounted) setState(() => _blessing = blessing);
+  }
+
+  Future<void> _next() async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    await context.read<QuestEncounterCubit>().nextEncounter();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isShrine = widget.encounter.encounterType.isShrineEncounter();
+    final blessing = _blessing;
+    final title = isShrine
+        ? (blessing == null ? 'Blessed' : 'Blessed: ${blessing.label}')
+        : 'Rested';
+    final line = isShrine
+        ? (blessing == null
+            ? ''
+            : '${blessing.effect} for your next ${ShrineBlessing.fights} fights.')
+        : 'Healed half your health. Every cooldown is ready.';
+    return _RiseIn(
+      child: QvBackground(
+        width: double.infinity,
+        type: QvBackgroundType.surfaceNoBottom,
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title,
+                style: QvType.title
+                    .copyWith(color: colorScheme.onSurface, height: 1)),
+            const SizedBox(height: 6),
+            Text(line,
+                style: QvType.body.copyWith(
+                    color: colorScheme.onSurface.withValues(alpha: 0.6),
+                    height: 1.1)),
+            const SizedBox(height: 12),
+            QvButton(
+              width: double.infinity,
+              height: 56,
+              buttonColor: ButtonColor.primary,
+              darkened: _leaving,
+              onTap: _leaving ? null : _next,
+              child: Center(
+                child: Text(
+                    widget.isLastEncounter ? 'Finish quest' : 'Next encounter',
+                    style: QvType.title.copyWith(color: colorScheme.onPrimary)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

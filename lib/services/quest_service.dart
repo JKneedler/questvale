@@ -16,6 +16,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/reward_service.dart';
 import 'package:questvale/services/run_shape.dart';
+import 'package:questvale/services/status_effect_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -40,6 +41,12 @@ class QuestService {
   // fight. The first room is always a fight, so a quest can't be entered
   // and fled just to farm chests.
   static const double chestChance = 0.15;
+
+  // Chance a room after the first (not a boss room) is a Shrine or a
+  // Campfire, at most one of each per floor; a capped roll becomes a fight
+  // (vault: Quests/Overview, "Room odds", decided 2026-12-28, C6).
+  static const double shrineChance = 0.05;
+  static const double campfireChance = 0.05;
 
   // Chance a fight that isn't a boss room is an ambush, either way (vault:
   // Quests/Overview, "Ambush odds", decided 2026-12-28, C6). The quest's
@@ -81,6 +88,9 @@ class QuestService {
     } catch (e) {
       return false;
     }
+    // Quest-long markers (a blessing, Plague) from a quest that ended some
+    // other way don't carry in.
+    await StatusEffectService(db: db).clearQuestMarkers(character.id);
     // Cooldowns are cleared whenever a quest ends; clearing them at the
     // start too means nothing left over from an older build (or a quest
     // cancelled some other way) can carry into this one.
@@ -160,10 +170,30 @@ class QuestService {
   EncounterType rollEncounterType(Quest quest, QuestZone questZone) {
     final bossRoom = bossRoomFor(quest, questZone);
     if (bossRoom != null) return bossRoom;
-    if (!isFirstEncounter(quest) && random.nextDouble() < chestChance) {
-      return EncounterType.chest;
+    if (!isFirstEncounter(quest)) {
+      final roll = random.nextDouble();
+      if (roll < chestChance) return EncounterType.chest;
+      if (roll < chestChance + shrineChance) {
+        if (quest.shrineFloor != quest.curFloor) return EncounterType.shrine;
+      } else if (roll < chestChance + shrineChance + campfireChance) {
+        if (quest.campfireFloor != quest.curFloor) {
+          return EncounterType.campfire;
+        }
+      }
     }
     return rollFightType();
+  }
+
+  // [quest] once [type]'s room has been made: a Shrine or Campfire marks
+  // its floor as used.
+  static Quest noteRoom(Quest quest, EncounterType type) {
+    if (type == EncounterType.shrine) {
+      return quest.copyWith(shrineFloor: quest.curFloor);
+    }
+    if (type == EncounterType.campfire) {
+      return quest.copyWith(campfireFloor: quest.curFloor);
+    }
+    return quest;
   }
 
   // A fight is a Player Ambush, an Enemy Ambush or a plain fight.
@@ -235,6 +265,15 @@ class QuestService {
     final encounterType = fixed.isNotEmpty
         ? EncounterType.genericCombat
         : rollEncounterType(quest, questZone);
+    if (encounterType.isShrineEncounter() ||
+        encounterType.isCampfireEncounter()) {
+      return Encounter(
+        id: encounterId,
+        encounterType: encounterType,
+        questId: quest.id,
+        createdAt: Clock.now(),
+      );
+    }
     if (encounterType.isChestEncounter()) {
       return Encounter(
         id: encounterId,
@@ -291,8 +330,10 @@ class QuestService {
   // exp, gold and drop table; a chest pays its gold and one item of its
   // rarity; a boss room adds its guaranteed item. Gear is made at the
   // zone's tier.
+  // [extraGain] adds to gear's Exp Gain and Gold Gain (a Shrine's Fortune).
   EncounterReward generateEncounterReward(Character character,
-      Encounter encounter, Quest quest, QuestZone questZone) {
+      Encounter encounter, Quest quest, QuestZone questZone,
+      {double extraGain = 0}) {
     final RolledReward rolled;
     if (encounter.encounterType.isChestEncounter()) {
       rolled = rewardService.rollChest(encounter.chestRarity ?? Rarity.common);
@@ -312,7 +353,8 @@ class QuestService {
               gearRarities: [...fight.gearRarities, _weighted(bossItem)],
             );
     }
-    return _toReward(rolled, character, encounter.id, quest, questZone);
+    return _toReward(rolled, character, encounter.id, quest, questZone,
+        extraGain: extraGain);
   }
 
   // The completion bonus, paid only when the last room is cleared.
@@ -322,14 +364,15 @@ class QuestService {
           EncounterReward.completionEncounterId(quest.id), quest, questZone);
 
   EncounterReward _toReward(RolledReward rolled, Character character,
-      String encounterId, Quest quest, QuestZone questZone) {
+      String encounterId, Quest quest, QuestZone questZone,
+      {double extraGain = 0}) {
     // Exp Gain and Gold Gain from worn gear (no passive grants either).
     final gains = PlayerStatModifierStats.fromStatModifiers(
         character.equippedEquipmentList);
     rolled = RewardService.applyGainModifiers(
       rolled,
-      expMultiplier: 1 + gains.expGainMultiplier,
-      goldMultiplier: 1 + gains.goldGainMultiplier,
+      expMultiplier: 1 + gains.expGainMultiplier + extraGain,
+      goldMultiplier: 1 + gains.goldGainMultiplier + extraGain,
     );
     return EncounterReward(
       id: Uuid().v4(),
