@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 
 class QuestZone {
@@ -60,6 +61,17 @@ class QuestZone {
         for (final e in enemies)
           if (e.role != EnemyRole.miniBoss && e.role != EnemyRole.boss) e,
       ];
+
+  // [enemy]'s data as it fights: its zone entry, scaled up if it spawned as
+  // an Elite. Every lookup of a live enemy's data goes through here so
+  // health, hits, timers and rewards all see the same numbers.
+  EnemyData? dataFor(Enemy enemy) {
+    final data = enemies.firstWhereOrNull((d) => d.id == enemy.enemyDataId);
+    if (data == null || !enemy.isElite) return data;
+    return _eliteData.putIfAbsent(data.id, data.asElite);
+  }
+
+  final Map<String, EnemyData> _eliteData = {};
 
   // The zone's mini-boss and final boss: entries in its enemy list tagged
   // "role": "miniBoss" / "boss" (one of each; null until the zone has one).

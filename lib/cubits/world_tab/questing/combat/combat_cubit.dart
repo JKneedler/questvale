@@ -107,8 +107,7 @@ class CombatCubit extends Cubit<CombatState> {
       encounter: encounter,
       character: character,
       playerCombatStats: playerCombatStats,
-      enemyDataFor: (enemy) => questZone.enemies
-          .firstWhereOrNull((data) => data.id == enemy.enemyDataId),
+      enemyDataFor: questZone.dataFor,
       zoneTier: questZone.tier,
       hooks: hooks,
     );
@@ -444,10 +443,7 @@ class CombatCubit extends Cubit<CombatState> {
     final enemy =
         (enemies ?? state.enemies).firstWhereOrNull((e) => e.id == id);
     if (enemy == null) return 'Enemy';
-    return questZone.enemies
-            .firstWhereOrNull((data) => data.id == enemy.enemyDataId)
-            ?.name ??
-        'Enemy';
+    return questZone.dataFor(enemy)?.name ?? 'Enemy';
   }
 
   /// Live events the battlefield played as numbers: the recap won't

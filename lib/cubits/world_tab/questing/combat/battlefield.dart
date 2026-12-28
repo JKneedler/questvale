@@ -19,6 +19,7 @@ import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/combat_effect_info.dart';
 import 'package:questvale/combat_events/combat_log.dart';
@@ -133,15 +134,15 @@ class _BattlefieldState extends State<Battlefield> {
   }
 
   // Choosing a target while a skill is open, otherwise the enemy's sheet.
-  void _onEnemyTap(BuildContext context, CombatState state, int index,
-      List<EnemyData> zoneEnemies) {
+  void _onEnemyTap(
+      BuildContext context, CombatState state, int index, QuestZone zone) {
     final enemy = state.enemies[index];
     if (enemy.currentHealth <= 0) return;
     if (state.status == CombatStatus.targetingSkill) {
       context.read<CombatCubit>().targetEnemy(index);
     } else if (state.status == CombatStatus.idle) {
-      showCombatEnemySheet(context, enemy,
-          zoneEnemies.firstWhere((d) => d.id == enemy.enemyDataId));
+      final data = zone.dataFor(enemy);
+      if (data != null) showCombatEnemySheet(context, enemy, data);
     }
   }
 
@@ -242,9 +243,8 @@ class _BattlefieldState extends State<Battlefield> {
                                   spriteKey:
                                       _enemyKey(combatState.enemies[i].id),
                                   enemy: combatState.enemies[i],
-                                  enemyData: zone.enemies.firstWhere((d) =>
-                                      d.id ==
-                                      combatState.enemies[i].enemyDataId),
+                                  enemyData:
+                                      zone.dataFor(combatState.enemies[i])!,
                                   attackTimer: combatState
                                       .attackTimerFor(combatState.enemies[i]),
                                   nextAttackDamage:
@@ -262,7 +262,7 @@ class _BattlefieldState extends State<Battlefield> {
                                   shockSerial: combatState
                                       .shockSerials[combatState.enemies[i].id],
                                   onTap: () => _onEnemyTap(
-                                      context, combatState, i, zone.enemies),
+                                      context, combatState, i, zone),
                                   isTargeted: combatState.status ==
                                           CombatStatus.targetingSkill &&
                                       (combatState.target.getEnemyIndex() ==
@@ -542,6 +542,13 @@ class _Nameplate extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // An Elite, mini-boss or boss says so above its bar.
+          if (enemyData.role.label != null) ...[
+            Text(enemyData.role.label!,
+                style: QvType.small
+                    .copyWith(color: colorScheme.primary, height: 1)),
+            const SizedBox(height: 5),
+          ],
           Row(
             children: [
               Expanded(

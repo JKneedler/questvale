@@ -29,7 +29,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 34;
+  static const version = 35;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -311,6 +311,20 @@ class QuestvaleDB {
       // Combat feedback (QUES-35): one fight's combat events.
       await migrateCombatEvents(db);
     }
+    if (oldVersion < 35) {
+      // New encounter types (C6): an enemy can spawn as an Elite.
+      await migrateEliteEnemies(db);
+    }
+  }
+
+  // Version 35 (C6). Checks first, so running it twice is harmless.
+  static Future<void> migrateEliteEnemies(DatabaseExecutor db) async {
+    const t = Enemy.enemyTableName;
+    const column = Enemy.isEliteColumnName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    if (columns.any((c) => c['name'] == column)) return;
+    await db.execute(
+        'ALTER TABLE $t ADD COLUMN $column INTEGER NOT NULL DEFAULT 0');
   }
 
   // Version 34 (QUES-35). IF NOT EXISTS, so running it twice is harmless.

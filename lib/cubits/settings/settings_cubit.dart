@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:collection/collection.dart';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -369,8 +367,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     if (encounter == null || encounter.completedAt != null) return 0;
     var reset = 0;
     for (final enemy in encounter.enemies) {
-      final data =
-          zone.enemies.firstWhereOrNull((e) => e.id == enemy.enemyDataId);
+      final data = zone.dataFor(enemy);
       if (data == null || enemy.currentHealth <= 0) continue;
       await encounterRepository.enemyRepository
           .updateEnemy(enemy.copyWith(currentHealth: data.health));

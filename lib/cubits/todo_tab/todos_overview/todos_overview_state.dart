@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/data/models/character.dart';
@@ -167,8 +166,7 @@ class TodosOverviewState extends Equatable {
       activeEncounter!.completedAt == null &&
       activeEncounter!.encounterType.isCombatEncounter();
 
-  EnemyData? enemyDataFor(Enemy enemy) => activeQuestZone?.enemies
-      .firstWhereOrNull((data) => data.id == enemy.enemyDataId);
+  EnemyData? enemyDataFor(Enemy enemy) => activeQuestZone?.dataFor(enemy);
 
   ScheduledTimer? attackTimerFor(Enemy enemy) => enemyAttackTimers[enemy.id];
 
