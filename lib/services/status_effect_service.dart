@@ -862,7 +862,26 @@ class StatusEffectService {
     }
 
     await _setRate(
-        targetId, affectedTimerKind, await _strongestRateFor(targetId), at);
+        targetId,
+        affectedTimerKind,
+        affectedTimerKind == ScheduledTimerKind.skillCooldown
+            ? await cooldownRate(targetId)
+            : await _strongestRateFor(targetId),
+        at);
+  }
+
+  // How fast [characterId]'s skill cooldowns run: half speed while an
+  // enemy has Slowed them (C6), else full.
+  Future<double> cooldownRate(String characterId) async =>
+      await has(characterId, StatusEffectType.slow) ? slowRateMultiplier : 1.0;
+
+  // A Slow or Freeze changed on [targetId]: its attack timer (an enemy)
+  // or its skill cooldowns (the player) take the rate now in force.
+  Future<void> _restoreRates(String targetId, DateTime at) async {
+    await _setRate(targetId, ScheduledTimerKind.enemyMove,
+        await _strongestRateFor(targetId), at);
+    await _setRate(targetId, ScheduledTimerKind.skillCooldown,
+        await cooldownRate(targetId), at);
   }
 
   // The rate the target's strongest active rate modifier sets right now.
@@ -1251,8 +1270,7 @@ class StatusEffectService {
     }
     if (effectType == StatusEffectType.slow ||
         effectType == StatusEffectType.freeze) {
-      await _setRate(targetId, ScheduledTimerKind.enemyMove,
-          await _strongestRateFor(targetId), now ?? Clock.now());
+      await _restoreRates(targetId, now ?? Clock.now());
     }
   }
 
@@ -1427,6 +1445,19 @@ class StatusEffectService {
   // active.
   Future<void> _setRate(String targetId, ScheduledTimerKind kind, double rate,
       DateTime at) async {
+    if (kind == ScheduledTimerKind.skillCooldown) {
+      // The player's cooldowns: every running one (paused ones, outside a
+      // fight, pick the rate up when they resume).
+      final cooldowns = await scheduledTimerRepository
+          .getSkillCooldownsForCharacter(targetId);
+      for (final timer in cooldowns.values) {
+        if (timer.isPaused) continue;
+        await scheduledTimerRepository.updateTimer(
+            EnemyAttackSchedulingService.recomputeSegment(
+                timer: timer, newRate: rate, at: at));
+      }
+      return;
+    }
     final timer =
         await scheduledTimerRepository.getTimerForOwner(targetId, kind);
     if (timer == null) return;
@@ -1914,8 +1945,7 @@ class StatusEffectService {
     } else if (effectType == StatusEffectType.slow) {
       // Back to whatever the strongest remaining modifier sets (B10:
       // Freeze overrides Slow), or full speed if none is left.
-      await _setRate(targetId, ScheduledTimerKind.enemyMove,
-          await _strongestRateFor(targetId), at);
+      await _restoreRates(targetId, at);
     } else if (effectType.isSelfBuff) {
       return hooks.onSelfBuffEnded(this,
           ownerId: targetId,

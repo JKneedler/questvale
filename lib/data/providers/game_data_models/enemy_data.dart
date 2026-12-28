@@ -112,6 +112,10 @@ class EnemyData {
             attack.copyWith(
               damage: (attack.damage * eliteHitMultiplier).round(),
               cooldown: attack.cooldown * eliteCooldownMultiplier,
+              effects: [
+                for (final effect in attack.effects)
+                  effect.scaled(eliteHitMultiplier),
+              ],
             ),
         ],
         drops: [

@@ -126,7 +126,7 @@ class PlayerEffectsSection extends StatelessWidget {
           glow: effect.isCharged,
           dim: effect.effectType.chargeable && !effect.isCharged,
           title: effect.effectType.label,
-          description: statusDescription(effect.effectType),
+          description: playerStatusDescription(effect.effectType),
         );
 
     final yours = <EffectChipItem>[

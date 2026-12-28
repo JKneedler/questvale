@@ -113,7 +113,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final inFight = encounter.completedAt == null &&
         encounter.encounterType.isCombatEncounter();
     if (inFight) {
-      await skillCooldownService.resumeAll(characterId);
+      await skillCooldownService.resumeAll(characterId,
+          rate: await statusEffectService.cooldownRate(characterId));
     } else {
       await skillCooldownService.pauseAll(characterId);
     }

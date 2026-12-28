@@ -219,6 +219,7 @@ bool _markerShown(int? index) {
     CombatMarkerType.creeping,
     CombatMarkerType.rearmed,
     CombatMarkerType.plagued,
+    CombatMarkerType.moveHistory,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

@@ -92,24 +92,27 @@ class ScheduledTimer {
   bool isDueAt(DateTime now) => remainingAt(now) == Duration.zero;
 
   // Closes the running segment at `now` and opens a paused one. Already
-  // paused → unchanged.
+  // paused → unchanged. What's left is kept as work, so a Slowed cooldown
+  // (rate 0.5) keeps the work it has left, not its longer wall time.
   ScheduledTimer pausedAt(DateTime now) {
     if (isPaused) return this;
     return copyWith(
-      remainingWorkMs: remainingAt(now).inMilliseconds,
+      remainingWorkMs: (remainingAt(now).inMilliseconds * currentRate).round(),
       segmentStartedAt: now,
       currentRate: 0,
       nextTriggerAt: pausedDeadline,
     );
   }
 
-  // Opens a new segment at rate 1 from `now`. Already running → unchanged.
-  ScheduledTimer resumedAt(DateTime now) {
+  // Opens a new segment at [rate] (1, or 0.5 while the player is Slowed)
+  // from `now`. Already running → unchanged.
+  ScheduledTimer resumedAt(DateTime now, {double rate = 1.0}) {
     if (!isPaused) return this;
     return copyWith(
       segmentStartedAt: now,
-      currentRate: 1.0,
-      nextTriggerAt: now.add(Duration(milliseconds: remainingWorkMs)),
+      currentRate: rate,
+      nextTriggerAt:
+          now.add(Duration(milliseconds: (remainingWorkMs / rate).round())),
     );
   }
 

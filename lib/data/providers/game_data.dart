@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:questvale/data/providers/game_data_models/balance_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
 import 'package:questvale/data/providers/game_data_models/material_data.dart';
@@ -148,6 +149,11 @@ class GameData {
       cooldown: json['cooldown'] as double,
       weight: json['weight'] as double,
       isUltimate: (json['ultimate'] as bool?) ?? false,
+      gap: (json['gap'] as int?) ?? 0,
+      effects: [
+        for (final effect in (json['effects'] as List<dynamic>?) ?? const [])
+          EnemyAttackEffect.fromJson(effect as Map<String, dynamic>),
+      ],
     );
   }
 

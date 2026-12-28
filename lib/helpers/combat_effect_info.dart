@@ -26,6 +26,21 @@ const dormantToxinColor = Color(0xff5E9E1F);
 // What [type] does, in a line or two.
 String statusDescription(StatusEffectType type) => _statusDescriptions[type]!;
 
+// What [type] does when an enemy has put it on the player, where that
+// reads differently from the enemy-side text.
+String playerStatusDescription(StatusEffectType type) {
+  switch (type) {
+    case StatusEffectType.slow:
+      return 'Your skill cooldowns run at half speed while it lasts.';
+    case StatusEffectType.burn:
+      return 'Fire damage to you every 30 min for each stack. Up to 10 stacks; all wear off together.';
+    case StatusEffectType.poison:
+      return 'Poison damage to you every 30 min for each stack, and each stack makes your hits 2% weaker.';
+    default:
+      return statusDescription(type);
+  }
+}
+
 const _statusDescriptions = {
   StatusEffectType.burn:
       'Fire damage every 30 min for each stack. Up to 10 stacks; all wear off together. Charged Burn can fuel a Thermal Shock.',
@@ -135,6 +150,9 @@ const _markerDescriptions = {
   CombatMarkerType.plague:
       'Enemies of this quest enter later fights at max Poison while it lasts.',
   CombatMarkerType.plagued: 'It has already had its Plague.',
+  CombatMarkerType.enraged:
+      'Its hits deal the extra % shown, for the number of its attacks shown.',
+  CombatMarkerType.moveHistory: 'Its recent attacks.',
   CombatMarkerType.blessing:
       'A Shrine\'s blessing: it lasts the number of fights shown, counting down as each is won, and ends with the quest.',
 };
@@ -233,9 +251,12 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.creeping:
     case CombatMarkerType.rearmed:
     case CombatMarkerType.plagued:
+    case CombatMarkerType.moveHistory:
       return null;
     case CombatMarkerType.blessing:
       return GOLD_COLOR;
+    case CombatMarkerType.enraged:
+      return HEALTH_COLOR;
   }
 }
 

@@ -172,9 +172,19 @@ class _LiveEnemyStatusState extends State<_LiveEnemyStatus> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(attack.name,
-                      style:
-                          QvType.body.copyWith(color: colorScheme.onSurface)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(attack.name,
+                          style: QvType.body
+                              .copyWith(color: colorScheme.onSurface)),
+                      // What it does besides the hit (C6).
+                      for (final effect in attack.effects)
+                        Text(effect.summary,
+                            style: QvType.small
+                                .copyWith(color: muted, height: 1.1)),
+                    ],
+                  ),
                 ),
                 QvInfoChip(
                   raised: true,
@@ -269,6 +279,10 @@ String markerChipLabel(CombatMarker marker) {
   }
   if (type == CombatMarkerType.deathMark) {
     return '${type.label}: next ambush hits as a Death Mark';
+  }
+  if (type == CombatMarkerType.enraged) {
+    return '${type.label} +${marker.refId ?? 0}%, ${marker.stacks} '
+        '${marker.stacks == 1 ? 'attack' : 'attacks'}';
   }
   if (type == CombatMarkerType.neurotoxin) {
     return '${type.label}: next attack −${marker.stacks}%';
