@@ -72,6 +72,7 @@ class EnemyRepository {
       position: map[Enemy.positionColumnName] as int,
       isElite: (map[Enemy.isEliteColumnName] as int? ?? 0) == 1,
       isSummoned: (map[Enemy.isSummonedColumnName] as int? ?? 0) == 1,
+      returnCount: map[Enemy.returnCountColumnName] as int? ?? 0,
     );
   }
 }

@@ -103,7 +103,7 @@ class CombatCubit extends Cubit<CombatState> {
     );
     final hooks =
         playerCubit.skillService.combatHooksFor(character, playerCombatStats);
-    final reconciliation = await enemyAttackSchedulingService.reconcile(
+    var reconciliation = await enemyAttackSchedulingService.reconcile(
       encounter: encounter,
       character: character,
       playerCombatStats: playerCombatStats,
@@ -135,6 +135,31 @@ class CombatCubit extends Cubit<CombatState> {
           reconciledCharacter,
           statusResult.lifestealHeal,
           playerCombatStats.maxHealth);
+    }
+    // Breaks and a boss's death (B11), after whatever just changed health.
+    if (await enemyAttackSchedulingService.resolveFightRules(
+      encounter: encounter,
+      characterId: character.id,
+      playerCombatStats: playerCombatStats,
+      enemyDataFor: combatService.enemyDataFor,
+    )) {
+      // A break may have changed a move or ended the fight.
+      final living = {
+        for (final e
+            in await enemyRepository.getEnemiesByEncounterId(encounterId))
+          if (e.currentHealth > 0) e.id,
+      };
+      reconciliation = ReconciliationResult(
+        character: reconciliation.character,
+        totalDamageDealt: reconciliation.totalDamageDealt,
+        attackTimersByEnemyId: {
+          for (final t in await scheduledTimerRepository
+              .getTimersByEncounterId(encounterId))
+            if (t.kind == ScheduledTimerKind.enemyMove &&
+                living.contains(t.ownerId))
+              t.ownerId: t,
+        },
+      );
     }
     encounter = await encounterRepository.getEncounterById(encounterId);
     await playerCubit.loadCharacter();

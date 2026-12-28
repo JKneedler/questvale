@@ -249,13 +249,13 @@ class _ZoneCard extends StatelessWidget {
                 const SizedBox(width: 4),
               ],
             ),
-            if (!locked && zone.enemies.isNotEmpty) ...[
+            if (!locked && zone.shownEnemies.isNotEmpty) ...[
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: Row(
                   children: [
-                    for (final enemy in zone.enemies.take(6))
+                    for (final enemy in zone.shownEnemies.take(6))
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: SizedBox(
@@ -307,7 +307,7 @@ class _ZoneDetail extends StatelessWidget {
 
     final String? blocked = level < zone.requiredLevel
         ? 'Opens at level ${zone.requiredLevel}. You are level $level.'
-        : zone.enemies.isEmpty
+        : zone.shownEnemies.isEmpty
             ? 'Nothing to fight here yet.'
             : null;
 
@@ -421,6 +421,19 @@ class _ZoneDetail extends StatelessWidget {
                           chip(encounters),
                         ],
                       ),
+                      // The zone's modifier, on every room (B11).
+                      if (zone.modifier != null) ...[
+                        const SizedBox(height: 12),
+                        Text('Modifier',
+                            style:
+                                QvType.small.copyWith(color: muted, height: 1)),
+                        const SizedBox(height: 6),
+                        chip(zone.modifier!.name),
+                        const SizedBox(height: 6),
+                        Text(zone.modifier!.description,
+                            style: QvType.small
+                                .copyWith(color: muted, height: 1.1)),
+                      ],
                       // The completion bonus only, paid for a full clear;
                       // enemy rewards come on top and aren't counted here.
                       // One label covers the row so each chip stays short.
@@ -461,7 +474,7 @@ class _ZoneDetail extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (zone.enemies.isEmpty)
+                if (zone.shownEnemies.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
                     child: Text('Nothing is known about this zone yet.',
@@ -485,9 +498,9 @@ class _ZoneDetail extends StatelessWidget {
                 ],
                 if (zone.isDev && zone.scriptedRooms.isEmpty)
                   TrainingSetup(zone: zone)
-                else if (zone.enemies.isNotEmpty) ...[
+                else if (zone.shownEnemies.isNotEmpty) ...[
                   sectionLabel('Enemies and what they drop'),
-                  for (final enemy in zone.enemies)
+                  for (final enemy in zone.shownEnemies)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: _EnemyRow(enemy: enemy),

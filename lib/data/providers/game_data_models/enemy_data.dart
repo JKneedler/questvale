@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_break.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_drop_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 
@@ -25,7 +26,10 @@ enum EnemyRole {
   normal,
   elite,
   miniBoss,
-  boss;
+  boss,
+  // A final boss's companion (B11): designed for its boss, there from the
+  // room's start, inside the room's health budget; pays nothing.
+  companion;
 
   bool get isEliteOrBoss => this != EnemyRole.normal;
 
@@ -43,6 +47,8 @@ enum EnemyRole {
         return 'Mini-boss';
       case EnemyRole.boss:
         return 'Boss';
+      case EnemyRole.companion:
+        return 'Companion';
     }
   }
 }
@@ -66,6 +72,25 @@ class EnemyData {
   final EnemyRole role;
   final List<EnemyAttackData> attacks;
   final List<EnemyDropData> drops;
+  // A final boss's companions, by zone enemy id, there from the room's
+  // start (up to 2; B11).
+  final List<String> companions;
+  // A final boss's breaks, highest first (EnemyBreak).
+  final List<EnemyBreak> breaks;
+  // A mini-boss's return specials, in order (vault: Quests/Overview,
+  // "Mini-Boss"): the nth return adds the first n to its moves.
+  final List<EnemyAttackData> returns;
+  // Its nth return's opening move, if that return fixes one ("returns
+  // open with Ride Down"), by the return's index; read from a return
+  // attack's "opens": true.
+  final Set<int> returnOpeners;
+  // An old placeholder kept only so a saved quest that holds it still
+  // loads: never spawned, never shown, never counted in a budget.
+  final bool retired;
+  // A boss's signature trait, for the enemy sheet (its rule is code in
+  // BossTraits).
+  final String? traitName;
+  final String? traitDescription;
 
   const EnemyData({
     required this.id,
@@ -82,7 +107,59 @@ class EnemyData {
     this.role = EnemyRole.normal,
     required this.attacks,
     required this.drops,
+    this.companions = const [],
+    this.breaks = const [],
+    this.returns = const [],
+    this.returnOpeners = const {},
+    this.retired = false,
+    this.traitName,
+    this.traitDescription,
   });
+
+  // This mini-boss on its [returnCount]th return: its first [returnCount]
+  // return specials join its moves.
+  EnemyData withReturns(int returnCount) {
+    final n = returnCount.clamp(0, returns.length);
+    if (n == 0) return this;
+    return copyWith(attacks: [...attacks, ...returns.take(n)]);
+  }
+
+  // The move it opens a fight with, if its current return fixes one.
+  String? openingMoveFor(int returnCount) {
+    final n = returnCount.clamp(0, returns.length);
+    if (n == 0 || !returnOpeners.contains(n - 1)) return null;
+    return returns[n - 1].name;
+  }
+
+  EnemyData copyWith({
+    int? health,
+    int? armor,
+    Map<DamageType, double>? resists,
+    List<EnemyAttackData>? attacks,
+  }) =>
+      EnemyData(
+        id: id,
+        name: name,
+        rarity: rarity,
+        enemyType: enemyType,
+        experience: experience,
+        health: health ?? this.health,
+        minGold: minGold,
+        maxGold: maxGold,
+        spawnRate: spawnRate,
+        armor: armor ?? this.armor,
+        resists: resists ?? this.resists,
+        role: role,
+        attacks: attacks ?? this.attacks,
+        drops: drops,
+        companions: companions,
+        breaks: breaks,
+        returns: returns,
+        returnOpeners: returnOpeners,
+        retired: retired,
+        traitName: traitName,
+        traitDescription: traitDescription,
+      );
 
   // An Elite is a normal enemy powered up when it spawns (vault: Quests/
   // Overview, "Elites"; decided 2026-12-28, C6): ×2.5 health, hits ×2 on a

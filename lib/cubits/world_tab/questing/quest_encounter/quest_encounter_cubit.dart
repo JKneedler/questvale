@@ -153,6 +153,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
           enemyData: enemyData,
           encounter: newEncounter,
           lands: lands,
+          // A returning mini-boss may open with a fixed move.
+          move: enemyData.openingMoveFor(enemy.returnCount),
         );
       }
     }

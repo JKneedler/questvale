@@ -8,6 +8,7 @@ class Enemy {
   static const String positionColumnName = 'position';
   static const String isEliteColumnName = 'isElite';
   static const String isSummonedColumnName = 'isSummoned';
+  static const String returnCountColumnName = 'returnCount';
 
   static const createTableSQL = '''
     CREATE TABLE $enemyTableName (
@@ -17,7 +18,8 @@ class Enemy {
       $currentHealthColumnName INTEGER NOT NULL,
       $positionColumnName INTEGER NOT NULL,
       $isEliteColumnName INTEGER NOT NULL DEFAULT 0,
-      $isSummonedColumnName INTEGER NOT NULL DEFAULT 0
+      $isSummonedColumnName INTEGER NOT NULL DEFAULT 0,
+      $returnCountColumnName INTEGER NOT NULL DEFAULT 0
     );
   ''';
 
@@ -33,6 +35,10 @@ class Enemy {
   // Called into the fight by another enemy's summon (C6): it pays no exp,
   // gold or drops, so a summoner can't be farmed.
   final bool isSummoned;
+  // A mini-boss met again in the same run (C8; vault: Quests/Overview,
+  // "Mini-Boss"): how many times before this room it was met. Each return
+  // adds the next special of its EnemyData.returns (QuestZone.dataFor).
+  final int returnCount;
 
   const Enemy(
       {required this.id,
@@ -41,7 +47,8 @@ class Enemy {
       required this.currentHealth,
       required this.position,
       this.isElite = false,
-      this.isSummoned = false});
+      this.isSummoned = false,
+      this.returnCount = 0});
 
   Map<String, Object?> toMap() {
     return {
@@ -52,12 +59,13 @@ class Enemy {
       positionColumnName: position,
       isEliteColumnName: isElite ? 1 : 0,
       isSummonedColumnName: isSummoned ? 1 : 0,
+      returnCountColumnName: returnCount,
     };
   }
 
   @override
   String toString() {
-    return 'Enemy(id: $id, enemyDataId: $enemyDataId, encounterId: $encounterId, currentHealth: $currentHealth, position: $position, isElite: $isElite, isSummoned: $isSummoned)';
+    return 'Enemy(id: $id, enemyDataId: $enemyDataId, encounterId: $encounterId, currentHealth: $currentHealth, position: $position, isElite: $isElite, isSummoned: $isSummoned, returnCount: $returnCount)';
   }
 
   Enemy copyWith({
@@ -68,6 +76,7 @@ class Enemy {
     int? position,
     bool? isElite,
     bool? isSummoned,
+    int? returnCount,
   }) {
     return Enemy(
       id: id ?? this.id,
@@ -77,6 +86,7 @@ class Enemy {
       position: position ?? this.position,
       isElite: isElite ?? this.isElite,
       isSummoned: isSummoned ?? this.isSummoned,
+      returnCount: returnCount ?? this.returnCount,
     );
   }
 }

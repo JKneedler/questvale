@@ -41,6 +41,8 @@ enum CombatEventKind {
   reaction,
   // A redirect had nowhere to go (Mirror with no other enemy alive).
   fizzled,
+  // A boss's break fired (appended by C8): actor = the boss.
+  breakFired,
 }
 
 // Where a damage or heal event came from, for the recap's split. Stored by

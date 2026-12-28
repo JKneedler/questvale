@@ -68,6 +68,8 @@ String combatLogLine(
           '${e.has(CombatEventFlag.fizzled) ? 'bank full' : '+1 $element mote'}';
     case CombatEventKind.fizzled:
       return 'A redirect had nowhere to go';
+    case CombatEventKind.breakFired:
+      return '${name(e.actorId)} broke';
   }
 }
 
