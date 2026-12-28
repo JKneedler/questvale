@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/services/run_shape.dart';
 import 'package:questvale/services/zone_reward_budget.dart';
 
 List<QuestZone> _shippedZones() => GameData.fromJson(
@@ -59,13 +60,31 @@ void main() {
       }
     });
 
-    test('Fieldlands anchors the shares at its 15-AP run', () {
+    test('a run\'s AP weighs its rooms by kind', () {
+      // Fieldlands: 6 rooms on one floor. The first is a fight, the last
+      // the boss (4 rooms' worth), and the 4 between are chests 15% of the
+      // time: (1 + 4 × 0.85 + 4) × 2.5 = 21 AP.
       final fieldlands = _shippedZones().first;
-      expect(ZoneRewardBudget.expectedApPerRun(fieldlands),
-          ZoneRewardBudget.fieldlandsApPerRun);
-      expect(fieldlands.completionExp, 120);
-      expect(fieldlands.completionMinGold, 40);
-      expect(fieldlands.completionMaxGold, 60);
+      expect(ZoneRewardBudget.expectedApPerRun(fieldlands), closeTo(21, 1e-9));
+      expect(fieldlands.completionExp, 168);
+      expect(fieldlands.completionMinGold, 56);
+      expect(fieldlands.completionMaxGold, 84);
+      // Two floors add a mini-boss room (2 rooms' worth) at the first
+      // floor's end.
+      final twoFloors = fieldlands.copyWith(minFloors: 2, maxFloors: 2);
+      expect(ZoneRewardBudget.expectedApPerRun(twoFloors),
+          closeTo((1 + 9 * 0.85 + 2 + 4) * 2.5, 1e-9));
+    });
+
+    test('the budget plans for bosses a zone hasn\'t got yet', () {
+      // Verdant Hollow has no enemies yet; its budget still counts its
+      // mini-boss and boss, so writing them won't move it.
+      final hollow = _shippedZones()[1];
+      expect(hollow.boss, isNull);
+      final shape = RunShape.expected(hollow, assumeBosses: true);
+      expect(shape.bossRooms, 1);
+      expect(shape.miniBossRooms, 0.5);
+      expect(RunShape.expected(hollow).bossRooms, 0);
     });
 
     test('enemies pay the run budget the completion bonus leaves', () {

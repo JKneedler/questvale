@@ -11,6 +11,8 @@ import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/services/reward_service.dart';
+import 'package:questvale/services/zone_reward_budget.dart';
+import 'package:questvale/data/providers/game_data.dart';
 
 // Hands out a fixed sequence of nextDouble and nextInt values (repeating the
 // last), so each roll can be steered.
@@ -204,45 +206,20 @@ void main() {
   });
 
   // The shipped data: Fieldlands should pay about its budget of 16 exp and
-  // 6 gold per AP over a ~15 AP run (vault: Level Base Values).
-  test('Fieldlands pays about 240 exp and 90 gold a run', () {
-    final materials = {
-      for (final json
-          in jsonDecode(File('data/materials.json').readAsStringSync()) as List)
-        (json['id'] as String): MaterialData.fromJson(json),
-    };
-    final zones =
-        jsonDecode(File('data/quest_zones.json').readAsStringSync()) as List;
-    final fieldlands = zones.firstWhere((z) => z['id'] == 'fieldlands');
-    final enemies = [
-      for (final e in fieldlands['enemies'] as List)
-        _enemy(
-          rarity: Rarity.values[e['rarity'] as int],
-          experience: e['experience'] as int,
-          minGold: e['minGold'] as int,
-          maxGold: e['maxGold'] as int,
-          spawnRate: (e['spawnRate'] as num).toDouble(),
-          drops: [
-            for (final d in e['drops'] as List)
-              d['kind'] == DropKind.gear.index
-                  ? EnemyDropData.gear(
-                      dropChance: (d['dropChance'] as num).toDouble())
-                  : EnemyDropData.material(
-                      material: materials[d['materialId']]!,
-                      quantityMin: d['quantityMin'] as int,
-                      quantityMax: d['quantityMax'] as int,
-                      dropChance: (d['dropChance'] as num).toDouble()),
-          ],
-        ),
-    ];
-    final zone = _zone(enemies: enemies).copyWith(
-      completionExp: fieldlands['completionExp'] as int,
-      completionMinGold: fieldlands['completionMinGold'] as int,
-      completionMaxGold: fieldlands['completionMaxGold'] as int,
-    );
-    final expected = QuestService.expectedRun(zone);
-    expect(expected.xp, closeTo(240, 15));
-    expect(expected.gold, closeTo(90, 8));
-    expect(expected.items, closeTo(2.4, 0.2));
+  // 6 gold per AP over its ~21 AP run, boss included (vault: Level Base
+  // Values; Combat Formulas, AP per Run).
+  test('Fieldlands pays about its budget per AP', () {
+    final fieldlands = GameData.fromJson(
+      materialsJson:
+          jsonDecode(File('data/materials.json').readAsStringSync()) as List,
+      questZonesJson:
+          jsonDecode(File('data/quest_zones.json').readAsStringSync()) as List,
+    ).questZones.first;
+    final ap = ZoneRewardBudget.expectedApPerRun(fieldlands);
+    final expected = QuestService.expectedRun(fieldlands);
+    expect(expected.xp / ap, closeTo(16, 1.6));
+    expect(expected.gold / ap, closeTo(6, 0.6));
+    // 8.8 enemies' gear chances, the boss's guaranteed item and 0.6 chests.
+    expect(expected.items, closeTo(3.1, 0.2));
   });
 }

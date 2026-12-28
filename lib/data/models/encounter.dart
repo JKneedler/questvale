@@ -11,6 +11,29 @@ enum EncounterType {
   shrine,
   campfire;
 
+  // What the quest's progress chip calls the room ("Fight 2 / 7").
+  // Ambushes are fights; the chip under the scene says which kind.
+  String get label {
+    switch (this) {
+      case genericCombat:
+      case playerAmbush:
+      case enemyAmbush:
+        return 'Fight';
+      case miniBoss:
+        return 'Mini-boss';
+      case finalBoss:
+        return 'Boss';
+      case chest:
+        return 'Chest';
+      case shrine:
+        return 'Shrine';
+      case campfire:
+        return 'Campfire';
+    }
+  }
+
+  bool get isBossEncounter => this == miniBoss || this == finalBoss;
+
   bool isCombatEncounter() {
     return [
       genericCombat,

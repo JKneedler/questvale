@@ -42,9 +42,12 @@ class _ScriptedRandom implements Random {
 QuestService _service(Random random) =>
     QuestService(db: _UnusedDatabase(), random: random);
 
-EnemyData _enemyData(String id, double spawnRate) => EnemyData(
+EnemyData _enemyData(String id, double spawnRate,
+        {EnemyRole role = EnemyRole.normal}) =>
+    EnemyData(
       id: id,
       name: id,
+      role: role,
       rarity: Rarity.common,
       enemyType: EnemyType.beast,
       experience: 1,
@@ -111,21 +114,90 @@ void main() {
   group('rollEncounterType', () {
     test('the first room of a quest is always a fight', () {
       final service = _service(_ScriptedRandom([0.0]));
-      expect(service.rollEncounterType(_quest()), EncounterType.genericCombat);
+      expect(service.rollEncounterType(_quest(), _zone()),
+          EncounterType.genericCombat);
     });
 
     test('later rooms are a chest under the chest chance', () {
       final quest = _quest(curEncounterNum: 2);
-      expect(_service(_ScriptedRandom([0.14])).rollEncounterType(quest),
+      expect(
+          _service(_ScriptedRandom([0.14])).rollEncounterType(quest, _zone()),
           EncounterType.chest);
-      expect(_service(_ScriptedRandom([0.15])).rollEncounterType(quest),
+      expect(
+          _service(_ScriptedRandom([0.15])).rollEncounterType(quest, _zone()),
           EncounterType.genericCombat);
     });
 
     test('the first room of a later floor can be a chest', () {
       final quest = _quest(numFloors: 2, curFloor: 2, curEncounterNum: 1);
-      expect(_service(_ScriptedRandom([0.0])).rollEncounterType(quest),
+      expect(_service(_ScriptedRandom([0.0])).rollEncounterType(quest, _zone()),
           EncounterType.chest);
+    });
+  });
+
+  group('boss rooms', () {
+    final withBosses = _zone(minFloors: 2, maxFloors: 2, enemies: [
+      _enemyData('rat', 1),
+      _enemyData('sapling', 0, role: EnemyRole.miniBoss),
+      _enemyData('spriggan', 0, role: EnemyRole.boss),
+    ]);
+
+    test('a floor\'s last room is its mini-boss, the last floor\'s the boss',
+        () {
+      final service = _service(_ScriptedRandom([0.0]));
+      expect(
+          service.rollEncounterType(
+              _quest(numFloors: 2, curEncounterNum: 5), withBosses),
+          EncounterType.miniBoss);
+      expect(
+          service.rollEncounterType(
+              _quest(numFloors: 2, curFloor: 2, curEncounterNum: 5),
+              withBosses),
+          EncounterType.finalBoss);
+      // Rooms before the last still roll (0.0 is a chest).
+      expect(
+          service.rollEncounterType(
+              _quest(numFloors: 2, curEncounterNum: 4), withBosses),
+          EncounterType.chest);
+    });
+
+    test('a single-floor zone gets only its final boss', () {
+      expect(
+          _service(_ScriptedRandom([0.0]))
+              .rollEncounterType(_quest(curEncounterNum: 5), withBosses),
+          EncounterType.finalBoss);
+    });
+
+    test('a zone without that boss rolls the room as usual', () {
+      expect(
+          _service(_ScriptedRandom([0.0]))
+              .rollEncounterType(_quest(curEncounterNum: 5), _zone()),
+          EncounterType.chest);
+    });
+
+    test('a boss room holds its boss alone; fights never pick a boss',
+        () async {
+      final boss = await _service(_ScriptedRandom([0.0])).generateEncounter(
+          _quest(numFloors: 2, curEncounterNum: 5), withBosses);
+      expect(boss.encounterType, EncounterType.miniBoss);
+      expect(boss.enemies.map((e) => e.enemyDataId), ['sapling']);
+      // 0.99 → 3 enemies, each pick at 0.99: only the rat can come.
+      final fight = await _service(_ScriptedRandom([0.99]))
+          .generateEncounter(_quest(), withBosses);
+      expect(fight.enemies.map((e) => e.enemyDataId), ['rat', 'rat', 'rat']);
+    });
+
+    test('the boss\'s guaranteed item is a step up on the chest table', () {
+      expect(QuestService.bossItemTableFor(EncounterType.miniBoss),
+          QuestService.chestRarityWeights);
+      expect(QuestService.bossItemTableFor(EncounterType.finalBoss), {
+        Rarity.uncommon: 50,
+        Rarity.rare: 30,
+        Rarity.epic: 15,
+        Rarity.legendary: 5,
+      });
+      expect(
+          QuestService.bossItemTableFor(EncounterType.genericCombat), isNull);
     });
   });
 

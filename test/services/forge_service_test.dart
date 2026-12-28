@@ -51,20 +51,22 @@ void main() {
   });
 
   group('questGold (Q)', () {
-    test('Tier I is one Fieldlands run, rounded to 10: about 90', () {
+    test('Tier I is 15 AP of Fieldlands gold, rounded to 10: about 90', () {
       final fieldlands =
           data.questZones.firstWhere((z) => z.id == 'fieldlands');
-      final run = QuestService.expectedRun(fieldlands).gold;
+      final per15 = QuestService.expectedRun(fieldlands).gold /
+          ZoneRewardBudget.expectedApPerRun(fieldlands) *
+          15;
       final q = ForgeService.questGold(1, data.questZones);
       expect(q % ForgeService.questGoldRounding, 0);
-      expect(q, closeTo(run, ForgeService.questGoldRounding / 2));
+      expect(q, closeTo(per15, ForgeService.questGoldRounding / 2));
       expect(q, 90);
     });
 
     test('a tier with no content scales the last one by ×1.5 per tier', () {
       // Every shipped zone is Tier I, so Tier II and III have no runs.
-      expect(ForgeService.questGold(2, data.questZones), 130); // 88.6 × 1.5
-      expect(ForgeService.questGold(3, data.questZones), 200); // 88.6 × 2.25
+      expect(ForgeService.questGold(2, data.questZones), 130); // 85.6 × 1.5
+      expect(ForgeService.questGold(3, data.questZones), 190); // 85.6 × 2.25
     });
 
     test('Q is gold per 15 AP, so a longer run doesn\'t raise it', () {
@@ -155,12 +157,13 @@ void main() {
       expect(zones.last.completionMaterialId, 'shadow-shard');
     });
 
-    test('Fieldlands\' completion bonus pays 2 Copper Shards', () {
+    test('Fieldlands\' completion bonus pays 3 Copper Shards', () {
+      // 2 per 15 AP over its ~21 AP run (2.8).
       final fieldlands =
           data.questZones.firstWhere((z) => z.id == 'fieldlands');
       expect(fieldlands.completionMaterialId, 'copper-shard');
-      expect(fieldlands.completionMinMaterials, 2);
-      expect(fieldlands.completionMaxMaterials, 2);
+      expect(fieldlands.completionMinMaterials, 3);
+      expect(fieldlands.completionMaxMaterials, 3);
     });
 
     // Shards are budgeted per AP like gold (vault: Quests/Overview): 2 per
