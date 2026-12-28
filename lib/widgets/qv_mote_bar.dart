@@ -59,15 +59,32 @@ class QvMoteBar extends StatelessWidget {
             children: [
               if (fire > 0) fill(0, fire, QvBarResource.fire),
               if (ice > 0) fill(slot * fire, ice, QvBarResource.ice),
-              // The gaps that split the bar into slots, with each slot's
-              // corners beside a gap bevelled by one art pixel.
+              // A shading line inside each banked mote along the edges
+              // that meet a gap, in the mote's dark shade, so its colour
+              // steps down into the gap rather than cutting hard to it.
+              for (var i = 0; i < fire + ice; i++) ...[
+                if (i > 0)
+                  _edgeShade(
+                      slot * i + 1,
+                      style.px,
+                      (i < fire ? QvBarResource.fire : QvBarResource.ice)
+                          .colors
+                          .dark),
+                if (i < cap - 1)
+                  _edgeShade(
+                      slot * (i + 1) - 1 - style.px,
+                      style.px,
+                      (i < fire ? QvBarResource.fire : QvBarResource.ice)
+                          .colors
+                          .dark),
+              ],
+              // The gaps that split the bar into slots.
               if (cap > 1)
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _SlotGapPainter(
                       count: cap,
                       color: trough.dark,
-                      artPixel: style.px.toDouble(),
                     ),
                   ),
                 ),
@@ -79,16 +96,23 @@ class QvMoteBar extends StatelessWidget {
   }
 }
 
-// The gaps between mote slots: a 2px bar per gap, with a two-step stair
-// notched off both neighbouring slots at the top and bottom, so each
-// slot's edges beside a gap read as a small stepped bevel (not rounded).
+// One shading column, [width] wide at [left], over a mote's fill. It
+// stops one art pixel ([width]) short of the top and bottom, so the
+// fill's own outline rows stay unbroken.
+Widget _edgeShade(double left, double width, Color color) => Positioned(
+      left: left,
+      top: width,
+      bottom: width,
+      width: width,
+      child: ColoredBox(color: color),
+    );
+
+// The gaps between mote slots: a 2px bar per gap.
 class _SlotGapPainter extends CustomPainter {
   final int count;
   final Color color;
-  final double artPixel;
 
-  const _SlotGapPainter(
-      {required this.count, required this.color, required this.artPixel});
+  const _SlotGapPainter({required this.count, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -96,29 +120,16 @@ class _SlotGapPainter extends CustomPainter {
       ..color = color
       ..isAntiAlias = false;
     final slot = size.width / count;
-    final px = artPixel;
     for (var i = 1; i < count; i++) {
       final x = slot * i;
       // The gap itself.
       canvas.drawRect(Rect.fromLTRB(x - 1, 0, x + 1, size.height), paint);
-      // The bevels: a two-step stair on each side, top and bottom — two
-      // art pixels off the outer row, one off the next.
-      for (var step = 0; step < 2; step++) {
-        final reach = px * (2 - step);
-        final top = px * step;
-        canvas.drawRect(
-            Rect.fromLTRB(x - 1 - reach, top, x + 1 + reach, top + px), paint);
-        canvas.drawRect(
-            Rect.fromLTRB(x - 1 - reach, size.height - top - px, x + 1 + reach,
-                size.height - top),
-            paint);
-      }
     }
   }
 
   @override
   bool shouldRepaint(_SlotGapPainter old) =>
-      old.count != count || old.color != color || old.artPixel != artPixel;
+      old.count != count || old.color != color;
 }
 
 class _SpanClipper extends CustomClipper<Rect> {
