@@ -89,6 +89,17 @@ typedef HitPlayerHook = Future<void> Function(
 typedef AfterAttackHook = Future<void> Function(
     BossTraitContext context, EnemyAttackData attack);
 
+// How a reflective enemy throws a cast hit back: [share] of the part
+// above [above] of its max health.
+class ReflectShare {
+  final double share;
+  final double above;
+  const ReflectShare(this.share, this.above);
+}
+
+typedef Reflector = Future<ReflectShare?> Function(
+    StatusEffectService statuses, Enemy enemy, EnemyData enemyData);
+
 // Another enemy in the fight just fell ([fallen]); returns whether it
 // changed anything shown.
 typedef AllyDeathHook = Future<bool> Function(
@@ -107,7 +118,33 @@ class BossTraits {
     'shellCracks': _shellCracks,
     'huntBegins': _huntBegins,
     'deepRises': _deepRises,
+    'firstPlateFalls': _firstPlateFalls,
+    'heartExposed': _heartExposed,
   };
+
+  // A reflective enemy's reflection now, by trait id (null: none).
+  static final Map<String, Reflector> reflectors = {
+    'reflective': (_, __, ___) async => reflective,
+    'facets': _facets,
+    'blackMirror': _blackMirror,
+  };
+
+  static Future<ReflectShare?> reflectionFor(
+      StatusEffectService statuses, Enemy enemy, EnemyData data) async {
+    final reflector = reflectors[data.traitId];
+    return reflector == null ? null : reflector(statuses, enemy, data);
+  }
+
+  // After a reflection: the Colossus keeps count of what it threw back.
+  static Future<void> noteReflected(StatusEffectService statuses, Enemy enemy,
+      EnemyData data, int amount) async {
+    if (data.traitId != 'blackMirror' || amount <= 0) return;
+    final held = (await statuses.getMarker(enemy.id, CombatMarkerType.mirrored))
+            ?.stacks ??
+        0;
+    await statuses.setMarker(enemy.id, CombatMarkerType.mirrored,
+        stacks: held + amount);
+  }
 
   // An enemy's trait reacting to a cast hit, by its trait id.
   static final Map<String, CastHitHook> castHitHooks = {
@@ -126,6 +163,7 @@ class BossTraits {
   static final Map<String, DefenseShaper> defenseShapers = {
     'stoneSkin': _stoneSkinDefenses,
     'temper': _shellDefenses,
+    'blackMirror': _exposedHeart,
   };
 
   static final Map<String, CastHitSizeHook> castHitSizeHooks = {
@@ -141,6 +179,7 @@ class BossTraits {
     'cauldron': _witchsBrew,
     'temper': _tempered,
     'alphasFury': _alphasFury,
+    'blackMirror': _mirrorAttack,
   };
 
   // An enemy's trait answering another's death, by trait id
@@ -155,6 +194,7 @@ class BossTraits {
     'cauldron': _stirCauldron,
     'temper': _stokeTemper,
     'regrowingArms': _regrowArms,
+    'blackMirror': _afterMirrorAttack,
   };
 }
 
@@ -645,4 +685,85 @@ Future<void> _deepRises(BossTraitContext context, EnemyBreak enemyBreak) async {
   // Whatever was waiting to regrow has.
   await engine.combatService.statusEffectService
       .clearMarker(context.enemy.id, CombatMarkerType.regrowth);
+}
+
+// Obsidian Depths: reflection. The Prism Sentinel is Reflective (30% of
+// the part of a cast hit above 25% of its max health); Geodeheart is too
+// while its Facet Shield holds (its only Shield); the Obsidian Colossus's
+// Black Mirror reflects 30% above 10%, 15% after its first break and
+// nothing after its second. CombatService._reflect lands it.
+const reflective = ReflectShare(0.30, 0.25);
+const blackMirrorShares = [0.30, 0.15];
+const blackMirrorAbove = 0.10;
+
+Future<ReflectShare?> _facets(
+    StatusEffectService statuses, Enemy enemy, EnemyData data) async {
+  final shield = await statuses.statusEffectRepository
+      .getInstance(enemy.id, StatusEffectType.shield);
+  return (shield?.magnitude ?? 0) > 0 ? reflective : null;
+}
+
+Future<int> _platesFallen(StatusEffectService statuses, String enemyId) async =>
+    (await statuses.getMarker(enemyId, CombatMarkerType.breaksFired))?.stacks ??
+    0;
+
+Future<ReflectShare?> _blackMirror(
+    StatusEffectService statuses, Enemy enemy, EnemyData data) async {
+  final fallen = await _platesFallen(statuses, enemy.id);
+  if (fallen >= blackMirrorShares.length) return null;
+  return ReflectShare(blackMirrorShares[fallen], blackMirrorAbove);
+}
+
+// First Plate Falls: its next attack adds everything it has reflected so
+// far (the break's own effects Shield it 40).
+Future<void> _firstPlateFalls(
+    BossTraitContext context, EnemyBreak enemyBreak) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  final reflected =
+      (await statuses.getMarker(context.enemy.id, CombatMarkerType.mirrored))
+              ?.stacks ??
+          0;
+  if (reflected <= 0) return;
+  await statuses.setMarker(context.enemy.id, CombatMarkerType.mirrorCharge,
+      stacks: reflected);
+}
+
+// Heart Exposed: its Armor halves (the defense shaper) and its next 2
+// attacks strip your whole Shield.
+const heartExposedStrips = 2;
+
+Future<void> _heartExposed(
+    BossTraitContext context, EnemyBreak enemyBreak) async {
+  await context.engine.combatService.statusEffectService.setMarker(
+      context.enemy.id, CombatMarkerType.stripping,
+      stacks: heartExposedStrips);
+}
+
+Future<EnemyData> _exposedHeart(
+    StatusEffectService statuses, String enemyId, EnemyData data) async {
+  if (await _platesFallen(statuses, enemyId) < 2) return data;
+  return data.copyWith(armor: data.armor ~/ 2);
+}
+
+Future<EnemyAttackData> _mirrorAttack(EnemyAttackSchedulingService engine,
+    String enemyId, EnemyData data, EnemyAttackData attack) async {
+  final statuses = engine.combatService.statusEffectService;
+  final charge =
+      (await statuses.getMarker(enemyId, CombatMarkerType.mirrorCharge))
+              ?.stacks ??
+          0;
+  final strips = await statuses.hasMarker(enemyId, CombatMarkerType.stripping);
+  if (charge <= 0 && !strips) return attack;
+  return attack.copyWith(damage: attack.damage + charge, effects: [
+    ...attack.effects,
+    if (strips)
+      const EnemyAttackEffect(kind: EnemyAttackEffectKind.strip, strength: 1),
+  ]);
+}
+
+Future<void> _afterMirrorAttack(
+    BossTraitContext context, EnemyAttackData attack) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  await statuses.clearMarker(context.enemy.id, CombatMarkerType.mirrorCharge);
+  await statuses.spendMarker(context.enemy.id, CombatMarkerType.stripping);
 }

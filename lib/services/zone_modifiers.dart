@@ -339,6 +339,49 @@ class ZoneModifiers {
     await statuses.setMarker(enemyId, CombatMarkerType.tideMark,
         refId: '${mark[0]};${max(0, given - absorbed)}');
   }
+
+  // Obsidian Depths: Resonance. An elemental cast hit (Fire, Ice, Poison)
+  // of the same type as the last cast hit on that enemy adds 1 Resonance
+  // (max 3); each makes its next attack +15% (added to any Enrage), and
+  // that attack spends them. A cast hit of a different type than the last
+  // (Physical included) deals +25%, a line in the player's +% pool. The
+  // first cast hit on an enemy only records its type. Ticks and
+  // self-firing damage neither set nor read it.
+  static const resonance = 'resonance';
+  static const resonanceSwitch = 0.25;
+  static const resonancePercent = 15;
+
+  // Records [type] as the last cast hit on [enemyId] and returns the hit's
+  // +% line (the switch bonus, or 0).
+  static Future<double> resonate(String? modifierId,
+      StatusEffectService statuses, String enemyId, DamageType type) async {
+    if (modifierId != resonance) return 0;
+    final last = int.tryParse(
+        (await statuses.getMarker(enemyId, CombatMarkerType.lastHitType))
+                ?.refId ??
+            '');
+    await statuses.setMarker(enemyId, CombatMarkerType.lastHitType,
+        refId: '${type.index}');
+    if (last == null) return 0;
+    if (last != type.index) return resonanceSwitch;
+    if (type == DamageType.physical) return 0;
+    final held = (await statuses.getMarker(enemyId, CombatMarkerType.resonance))
+            ?.stacks ??
+        0;
+    await statuses.setMarker(enemyId, CombatMarkerType.resonance,
+        stacks: min(CombatMarkerType.resonance.maxStacks, held + 1));
+    return 0;
+  }
+
+  // The % [enemyId]'s next attack gains from its Resonance.
+  static Future<int> resonanceBonus(
+      String? modifierId, StatusEffectService statuses, String enemyId) async {
+    if (modifierId != resonance) return 0;
+    final held = (await statuses.getMarker(enemyId, CombatMarkerType.resonance))
+            ?.stacks ??
+        0;
+    return held * resonancePercent;
+  }
 }
 
 // The tide at a moment: which turn it is (even = high), when it came in,

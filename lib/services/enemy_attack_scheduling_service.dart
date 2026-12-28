@@ -631,8 +631,13 @@ class EnemyAttackSchedulingService {
         combatService.statusEffectService, enemyId, attack);
     final marker = await combatService.statusEffectService
         .getMarker(enemyId, CombatMarkerType.enraged);
-    final percent = int.tryParse(marker?.refId ?? '') ?? 0;
-    if (marker == null || marker.stacks <= 0 || percent <= 0) return attack;
+    final enraged = int.tryParse(marker?.refId ?? '') ?? 0;
+    // Resonance adds to the Enrage rather than multiplying it.
+    final percent =
+        (marker == null || marker.stacks <= 0 || enraged <= 0 ? 0 : enraged) +
+            await ZoneModifiers.resonanceBonus(
+                zoneModifierId, combatService.statusEffectService, enemyId);
+    if (percent <= 0) return attack;
     return attack.copyWith(
         damage: (attack.damage * (100 + percent) / 100).round());
   }
