@@ -8,6 +8,7 @@ import 'package:questvale/cubits/world_tab/town/forging/forge/forge_state.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/widgets/qv_equipment_item.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -65,8 +66,12 @@ class _ForgeViewState extends State<ForgeView> {
     await _loadGear();
     if (!mounted) return;
     final after = forgeCubit.state.selectedEquipment;
+    final cls = playerCubit.state.character?.characterClass;
     String? result;
-    if (after != null && after.rarity != before.rarity) {
+    if (after != null && cls != null && after.tier != before.tier) {
+      result = 'Now Tier ${Equipment.tierNumeral(after.tier)}'
+          '  ·  ${after.itemName(after.type, cls)}';
+    } else if (after != null && after.rarity != before.rarity) {
       final oldIds = before.statModifiers.map((m) => m.id).toSet();
       final added =
           after.statModifiers.where((m) => !oldIds.contains(m.id)).toList();
@@ -228,10 +233,22 @@ class _ForgeViewState extends State<ForgeView> {
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final gold = context.watch<PlayerCubit>().state.character?.gold ?? 0;
     final forgeState = context.watch<ForgeCubit>().state;
-    final maxed = equipment.rarity == Rarity.legendary;
+    final cls = context.watch<PlayerCubit>().state.character?.characterClass ??
+        CharacterClass.mage;
+    final action = forgeState.action;
+    final maxed = forgeState.atCeiling;
     final cost = forgeState.cost;
     final held = forgeState.materialHeld;
-    final next = maxed ? null : Rarity.values[equipment.rarity.index + 1];
+
+    Widget plainChip(String label) => QvPixelBox(
+          style: style.withRadius(5),
+          colors: theme.surfaceContainerColors,
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(10, 6, 11, 8),
+          child: Text(label,
+              style: QvType.body
+                  .copyWith(color: colorScheme.onSurface, height: 1)),
+        );
 
     Widget rarityChip(Rarity rarity) => QvPixelBox(
           style: style.withRadius(5),
@@ -263,6 +280,9 @@ class _ForgeViewState extends State<ForgeView> {
     switch (forgeState.blockFor(gold)) {
       case ForgeBlock.alreadyLegendary:
         blocked = 'Already Legendary';
+        break;
+      case ForgeBlock.highestTier:
+        blocked = 'Highest tier';
         break;
       case ForgeBlock.notEnoughMaterials:
         blocked = 'Needs ${cost!.materialCount} $materialName — you have $held';
@@ -337,6 +357,21 @@ class _ForgeViewState extends State<ForgeView> {
               padding: const EdgeInsets.only(bottom: 12),
               children: [
                 QvEquipmentItem(equipment: equipment, showName: true),
+                const SizedBox(height: 12),
+                QvSegmentedControl<ForgeAction>(
+                  insetType: QvInsetBackgroundType.surface,
+                  itemSize: 44,
+                  highlightWidthFraction: 0.94,
+                  items: const [
+                    QvSegmentedControlItem(
+                        value: ForgeAction.rarity, label: 'Rarity'),
+                    QvSegmentedControlItem(
+                        value: ForgeAction.tier, label: 'Tier'),
+                  ],
+                  selectedValue: action,
+                  onChanged: (action) =>
+                      context.read<ForgeCubit>().selectAction(action),
+                ),
                 if (_result != null) ...[
                   const SizedBox(height: 8),
                   well(Row(
@@ -362,29 +397,9 @@ class _ForgeViewState extends State<ForgeView> {
                     child: Text('Forging will',
                         style: QvType.body.copyWith(color: muted)),
                   ),
-                  well(Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          rarityChip(equipment.rarity),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: QvIcon(QvIcons.arrowRight,
-                                size: 16, color: muted),
-                          ),
-                          rarityChip(next!),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text('Add 1 new random modifier',
-                          style: QvType.body
-                              .copyWith(color: colorScheme.onSurface)),
-                      const SizedBox(height: 4),
-                      Text('This can\'t be undone.',
-                          style: QvType.small.copyWith(color: muted)),
-                    ],
-                  )),
+                  well(action == ForgeAction.rarity
+                      ? _rarityOutcome(context, equipment, rarityChip)
+                      : _tierOutcome(context, equipment, cls, plainChip)),
                   if (cost != null) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
@@ -450,6 +465,81 @@ class _ForgeViewState extends State<ForgeView> {
                   style: QvType.title.copyWith(color: colorScheme.onPrimary)),
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _outcomeArrow(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: QvIcon(QvIcons.arrowRight,
+            size: 16,
+            color:
+                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
+      );
+
+  // Raise Rarity's "Forging will": current → next rarity, one new
+  // modifier.
+  Widget _rarityOutcome(BuildContext context, Equipment equipment,
+      Widget Function(Rarity) rarityChip) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            rarityChip(equipment.rarity),
+            _outcomeArrow(context),
+            rarityChip(Rarity.values[equipment.rarity.index + 1]),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text('Add 1 new random modifier',
+            style: QvType.body.copyWith(color: colorScheme.onSurface)),
+        const SizedBox(height: 4),
+        Text('This can\'t be undone.',
+            style: QvType.small.copyWith(color: muted)),
+      ],
+    );
+  }
+
+  // Raise Tier's "Forging will": current → next tier, the new name, the
+  // base stats' old → new values, and every modifier growing.
+  Widget _tierOutcome(BuildContext context, Equipment equipment,
+      CharacterClass cls, Widget Function(String) chip) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final raised = EquipmentService.raisedTier(equipment);
+    final body = QvType.body.copyWith(color: colorScheme.onSurface);
+    Widget change(String label, int from, int to) => Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text('$label $from → $to', style: body),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            chip('Tier ${Equipment.tierNumeral(equipment.tier)}'),
+            _outcomeArrow(context),
+            chip('Tier ${Equipment.tierNumeral(raised.tier)}'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child:
+              Text('Becomes ${raised.itemName(raised.type, cls)}', style: body),
+        ),
+        if (equipment.attackPower > 0)
+          change('Attack', equipment.attackPower, raised.attackPower),
+        if (equipment.armorValue > 0)
+          change('Armor', equipment.armorValue, raised.armorValue),
+        Text('Every modifier gets stronger. Keeps all modifiers.',
+            style: body.copyWith(height: 1.1)),
+        const SizedBox(height: 4),
+        Text('This can\'t be undone.',
+            style: QvType.small.copyWith(color: muted)),
       ],
     );
   }

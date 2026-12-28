@@ -160,7 +160,7 @@ void main() {
 
     test('selects attack power via the damage data\'s declared damage type',
         () {
-      final stats = _statsWithAttackPowerTier(2); // baseAttackPower = 8
+      final stats = _statsWithAttackPower(8); // baseAttackPower = 8
       final physical = CombatService.computeHitDamage(
           DamageData(
               damageMultiplier: 1.0, damageType: SkillDamageType.physical),
@@ -188,7 +188,7 @@ void main() {
     });
 
     test('goes through the enemy\'s resist %, crit and Freeze', () {
-      final stats = _statsWithAttackPowerTier(2); // baseAttackPower = 8
+      final stats = _statsWithAttackPower(8); // baseAttackPower = 8
       const viper = EnemyData(
         id: 'viper',
         name: 'Viper',
@@ -295,3 +295,22 @@ PlayerCombatStats _statsWithAttackPowerTier(int tier,
       characterClass: CharacterClass.mage,
       equipments: [equipment]);
 }
+
+// A weapon whose own base Attack is [attack], with no modifiers, so the
+// hit math below doesn't depend on the modifier tier curve.
+PlayerCombatStats _statsWithAttackPower(int attack) => PlayerCombatStats(
+        playerLevel: 1,
+        characterClass: CharacterClass.mage,
+        equipments: [
+          Equipment(
+            id: 'weapon-1',
+            characterId: 'character-1',
+            rarity: Rarity.common,
+            type: EquipmentType.wandAndFocus,
+            tier: 1,
+            attackPower: attack,
+            damageType: DamageType.physical,
+            armorValue: 0,
+            statModifiers: const [],
+          ),
+        ]);

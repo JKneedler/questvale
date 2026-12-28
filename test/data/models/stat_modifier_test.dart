@@ -192,7 +192,8 @@ void main() {
           location: StatModifierLocation.equipment,
           type: StatModifierType.critChance);
       expect(modifier.valueString(1), '+3% Crit Chance');
-      expect(modifier.valueString(2), '+6% Crit Chance');
+      // Percentage curve: 3% × (1 + 0.5) = 4.5%, shown rounded.
+      expect(modifier.valueString(3), '+6% Crit Chance');
       const cooldown = StatModifier(
           id: 'c',
           location: StatModifierLocation.equipment,
@@ -209,7 +210,8 @@ void main() {
       final stats = PlayerStatModifierStats.fromStatModifiers([
         _item(EquipmentType.ring, tier: 3, mods: [StatModifierType.critDamage])
       ]);
-      expect(stats.additionalCritDamagePercentage, closeTo(0.3, 1e-9));
+      // 10% × (1 + 2 × 0.5) on the percentage curve.
+      expect(stats.additionalCritDamagePercentage, closeTo(0.2, 1e-9));
     });
 
     test('Fire & Ice Damage % adds to both elements', () {

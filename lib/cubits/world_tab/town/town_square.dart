@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:questvale/widgets/qv_equipment_art.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/game_icons.dart';
@@ -516,6 +517,7 @@ class _EquipmentCard extends StatelessWidget {
               label: label,
               emptyIcon: emptyIcon,
               iconPath: equipment?.iconPath(cls),
+              fallbackIconPath: equipment?.iconPathAt(cls, 1),
               rarity: equipment?.rarity,
               onTap: () => showEquipmentSlotSheet(context,
                   slot: slot, label: label, ringSlot: ringSlot),
@@ -579,6 +581,7 @@ class _EquipmentSlotBox extends StatelessWidget {
   final String label;
   final QvIconData emptyIcon;
   final String? iconPath;
+  final String? fallbackIconPath;
   final Rarity? rarity;
   final bool dimmed;
   final VoidCallback onTap;
@@ -590,6 +593,7 @@ class _EquipmentSlotBox extends StatelessWidget {
     required this.emptyIcon,
     required this.onTap,
     this.iconPath,
+    this.fallbackIconPath,
     this.rarity,
     this.dimmed = false,
   });
@@ -606,13 +610,7 @@ class _EquipmentSlotBox extends StatelessWidget {
         rarityColors: rarity!.pixelColors,
         bgColor: theme.wellColors.main,
         padding: const EdgeInsets.all(10),
-        child: Image.asset(
-          iconPath!,
-          width: double.infinity,
-          height: double.infinity,
-          filterQuality: FilterQuality.none,
-          fit: BoxFit.contain,
-        ),
+        child: QvEquipmentArt(path: iconPath!, fallbackPath: fallbackIconPath),
       );
     } else {
       // The wide pair has room for its name beside the icon; the rest put it

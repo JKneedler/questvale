@@ -28,6 +28,15 @@ class ForgeCost {
 /// Forge prices (vault: Equipment/Forge, "Cost to Forge"). Pure, so it's
 /// unit testable without a database.
 class ForgeService {
+  // The highest gear tier (vault: Tiers, six tiers). Raise Tier stops here.
+  static const int maxTier = 6;
+
+  // Raise Tier's base price before the rarity multiplier (vault:
+  // Equipment/Forge, "Raise Tier"): 6 Q and 10 materials of the target
+  // tier.
+  static const int raiseTierQuests = 6;
+  static const int raiseTierMaterials = 10;
+
   // Q is rounded to this, so prices read as round numbers (90, 180, …).
   static const int questGoldRounding = 10;
 
@@ -80,6 +89,25 @@ class ForgeService {
       material:
           materials.firstWhereOrNull((m) => m.upgradeTier == equipment.tier),
       materialCount: materialCount,
+    );
+  }
+
+  /// Raise Tier for [equipment]: 6 Q at the target tier plus 10 of the
+  /// target tier's material, both times the rarity's multiplier (×1, ×1.5,
+  /// ×2, ×3, ×4). Null at the highest tier.
+  static ForgeCost? raiseTierCost(
+    Equipment equipment, {
+    required List<QuestZone> zones,
+    required List<MaterialData> materials,
+  }) {
+    if (equipment.tier >= maxTier) return null;
+    final target = equipment.tier + 1;
+    final multiplier = equipment.rarity.raiseTierMultiplier;
+    final q = questGold(target, zones);
+    return ForgeCost(
+      gold: (raiseTierQuests * multiplier * q).round(),
+      material: materials.firstWhereOrNull((m) => m.upgradeTier == target),
+      materialCount: (raiseTierMaterials * multiplier).round(),
     );
   }
 }
