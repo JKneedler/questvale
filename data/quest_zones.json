@@ -284,6 +284,56 @@
                 "attacks": 2
               }
             ]
+          },
+          {
+            "name": "Stampede",
+            "damage": 20,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.5,
+            "gap": 3,
+            "ultimate": true,
+            "effects": [
+              {
+                "type": "weakness",
+                "damageType": 0,
+                "strength": 0.25,
+                "hours": 8.0
+              }
+            ]
+          },
+          {
+            "name": "Squeal",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.4,
+            "gap": 3,
+            "effects": [
+              {
+                "type": "summon",
+                "enemy": "field-rat",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "name": "Wallow",
+            "damage": 3,
+            "damageType": 0,
+            "cooldown": 8.0,
+            "weight": 0.4,
+            "gap": 2,
+            "effects": [
+              {
+                "type": "heal",
+                "amount": 15
+              },
+              {
+                "type": "cleanse",
+                "count": 1
+              }
+            ]
           }
         ],
         "drops": []

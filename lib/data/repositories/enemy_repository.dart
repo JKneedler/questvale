@@ -71,6 +71,7 @@ class EnemyRepository {
       currentHealth: map[Enemy.currentHealthColumnName] as int,
       position: map[Enemy.positionColumnName] as int,
       isElite: (map[Enemy.isEliteColumnName] as int? ?? 0) == 1,
+      isSummoned: (map[Enemy.isSummonedColumnName] as int? ?? 0) == 1,
     );
   }
 }

@@ -35,6 +35,8 @@ String combatLogLine(
           : e.cause == CombatEventCause.lastStand
               ? 'last stand'
               : skill ?? 'heal';
+      // An enemy healing its side (C6).
+      if (!onYou) return '${name(e.targetId)} +${e.amount} health';
       return '+${e.amount} health ($from)';
     case CombatEventKind.miss:
       return '${name(e.actorId)} missed you';

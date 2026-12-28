@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/encounter.dart';
+import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
@@ -351,5 +352,34 @@ void main() {
       expect(await service.beginQuestGeneration(_character(level: 4), zone),
           isFalse);
     });
+  });
+
+  test('a summoned add pays nothing', () {
+    Enemy rat(String id, {bool summoned = false}) => Enemy(
+        id: id,
+        enemyDataId: 'rat',
+        encounterId: 'enc',
+        currentHealth: 0,
+        position: 0,
+        isSummoned: summoned);
+    Encounter fight(List<Enemy> enemies) => Encounter(
+        id: 'enc',
+        encounterType: EncounterType.genericCombat,
+        questId: 'quest',
+        enemies: enemies,
+        createdAt: DateTime(2026));
+    final service = _service(_ScriptedRandom([0.999]));
+    expect(
+        service
+            .generateEncounterReward(
+                _character(), fight([rat('a')]), _quest(), _zone())
+            .xp,
+        1);
+    expect(
+        service
+            .generateEncounterReward(_character(),
+                fight([rat('a'), rat('b', summoned: true)]), _quest(), _zone())
+            .xp,
+        1);
   });
 }

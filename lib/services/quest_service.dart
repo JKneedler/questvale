@@ -339,8 +339,10 @@ class QuestService {
       rolled = rewardService.rollChest(encounter.chestRarity ?? Rarity.common);
     } else {
       final enemies = [
+        // A summoned add pays nothing.
         for (final enemy in encounter.enemies)
-          if (questZone.dataFor(enemy) != null) questZone.dataFor(enemy)!,
+          if (!enemy.isSummoned && questZone.dataFor(enemy) != null)
+            questZone.dataFor(enemy)!,
       ];
       final fight = rewardService.rollFight(enemies);
       final bossItem = bossItemTableFor(encounter.encounterType);
