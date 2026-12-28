@@ -154,7 +154,20 @@ enum CombatMarkerType {
   fallen,
   // How many enemies this one has summoned this fight (a summon's limit;
   // appended by C8). Bookkeeping.
-  summons;
+  summons,
+  // Tide's zone clock, on the player (Shattered Coast, appended by C8):
+  // refId = the clock's start in ms (high tide first). Lasts the quest.
+  // Bookkeeping.
+  tide,
+  // On an enemy: the tide phase it last got its due for, and the tide
+  // Shield it was given then, in refId "{phase};{amount}". Bookkeeping.
+  tideMark,
+  // The Kraken is Submerged while a tentacle lives: −50% from cast hits.
+  // refId = the companion's zone id, checked live.
+  submerged,
+  // Tentacles waiting to regrow after the Kraken's next attack (stacks).
+  // Bookkeeping.
+  regrowth;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -162,7 +175,8 @@ enum CombatMarkerType {
   bool get outlivesFight =>
       this == CombatMarkerType.plague ||
       this == CombatMarkerType.blessing ||
-      this == CombatMarkerType.rockfall;
+      this == CombatMarkerType.rockfall ||
+      this == CombatMarkerType.tide;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -209,6 +223,7 @@ enum CombatMarkerType {
       case CombatMarkerType.breaksFired:
       case CombatMarkerType.castHits:
       case CombatMarkerType.summons:
+      case CombatMarkerType.regrowth:
         return 100;
       case CombatMarkerType.cauldron:
         return 4;
@@ -266,6 +281,10 @@ enum CombatMarkerType {
         CombatMarkerType.offBalance: 'Off balance',
         CombatMarkerType.fallen: 'Fallen',
         CombatMarkerType.summons: 'Summoned',
+        CombatMarkerType.tide: 'Tide',
+        CombatMarkerType.tideMark: 'Tide',
+        CombatMarkerType.submerged: 'Submerged',
+        CombatMarkerType.regrowth: 'Regrowing',
       }[this]!;
 }
 

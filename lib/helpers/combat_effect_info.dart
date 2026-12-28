@@ -174,6 +174,11 @@ const _markerDescriptions = {
       'It hit you and is off balance until its next attack: retaliation, reflection and redirects against it deal 25% more.',
   CombatMarkerType.fallen: 'It has fallen.',
   CombatMarkerType.summons: 'How many allies it has called this fight.',
+  CombatMarkerType.tide: 'When the tide turns.',
+  CombatMarkerType.tideMark: 'What the tide has done to it.',
+  CombatMarkerType.submerged:
+      'Submerged: takes 50% less from your cast hits while a tentacle lives. Ticks, retaliation and redirects hit in full.',
+  CombatMarkerType.regrowth: 'Arms waiting to regrow.',
   CombatMarkerType.temper:
       'Each Temper makes its hits 25% harder. An Ice hit or any hit of 20 or more vents 1; a Freeze vents all. Meltdown spends it.',
   CombatMarkerType.blessing:
@@ -283,7 +288,12 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.rockfall:
     case CombatMarkerType.fallen:
     case CombatMarkerType.summons:
+    case CombatMarkerType.tide:
+    case CombatMarkerType.tideMark:
+    case CombatMarkerType.regrowth:
       return null;
+    case CombatMarkerType.submerged:
+      return thawedColor;
     case CombatMarkerType.offBalance:
       return windColor;
     case CombatMarkerType.stoneSkin:

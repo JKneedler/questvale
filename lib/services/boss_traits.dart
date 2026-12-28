@@ -11,6 +11,7 @@ import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
+import 'package:questvale/services/zone_modifiers.dart';
 
 // What a boss-specific rule gets to work with when it fires.
 class BossTraitContext {
@@ -83,12 +84,10 @@ typedef HitPlayerHook = Future<void> Function(
     Encounter encounter,
     EnemyData? Function(Enemy enemy) enemyDataFor);
 
-// After the enemy's attack, however it turned out.
+// After the enemy's attack, however it turned out (its context's [at] is
+// when the attack landed).
 typedef AfterAttackHook = Future<void> Function(
-    EnemyAttackSchedulingService engine,
-    Enemy enemy,
-    EnemyData enemyData,
-    EnemyAttackData attack);
+    BossTraitContext context, EnemyAttackData attack);
 
 // Another enemy in the fight just fell ([fallen]); returns whether it
 // changed anything shown.
@@ -107,6 +106,7 @@ class BossTraits {
     'crack': _crack,
     'shellCracks': _shellCracks,
     'huntBegins': _huntBegins,
+    'deepRises': _deepRises,
   };
 
   // An enemy's trait reacting to a cast hit, by its trait id.
@@ -120,6 +120,7 @@ class BossTraits {
     'cauldron': _spillCauldron,
     'stoneSkin': _wearStoneSkin,
     'temper': _ventOnFreeze,
+    'regrowingArms': _submerge,
   };
 
   static final Map<String, DefenseShaper> defenseShapers = {
@@ -147,11 +148,13 @@ class BossTraits {
   static final Map<String, AllyDeathHook> allyDeathHooks = {
     'pack': _packLunge,
     'alphasFury': _howlUpKin,
+    'regrowingArms': _armFalls,
   };
 
   static final Map<String, AfterAttackHook> afterAttackHooks = {
     'cauldron': _stirCauldron,
     'temper': _stokeTemper,
+    'regrowingArms': _regrowArms,
   };
 }
 
@@ -304,9 +307,11 @@ Future<EnemyAttackData> _witchsBrew(EnemyAttackSchedulingService engine,
   );
 }
 
-Future<void> _stirCauldron(EnemyAttackSchedulingService engine, Enemy enemy,
-    EnemyData enemyData, EnemyAttackData attack) async {
-  await syncCauldron(engine, enemy, enemyData);
+Future<void> _stirCauldron(
+    BossTraitContext context, EnemyAttackData attack) async {
+  final engine = context.engine;
+  final enemy = context.enemy;
+  await syncCauldron(engine, enemy, context.enemyData);
   if (attack.name == witchsBrew) {
     await _setIngredients(engine, enemy.id, 0);
   } else {
@@ -441,11 +446,12 @@ Future<EnemyAttackData> _tempered(EnemyAttackSchedulingService engine,
       damage: roundHalfToEven(attack.damage * (1 + temperHitBonus * temper)));
 }
 
-Future<void> _stokeTemper(EnemyAttackSchedulingService engine, Enemy enemy,
-    EnemyData enemyData, EnemyAttackData attack) async {
-  final statuses = engine.combatService.statusEffectService;
-  await _setTemper(statuses, enemy.id,
-      attack.name == meltdown ? 0 : await temperOf(statuses, enemy.id) + 1);
+Future<void> _stokeTemper(
+    BossTraitContext context, EnemyAttackData attack) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  final id = context.enemy.id;
+  await _setTemper(statuses, id,
+      attack.name == meltdown ? 0 : await temperOf(statuses, id) + 1);
 }
 
 Future<void> _ventOnHit(StatusEffectService statuses, Enemy enemy,
@@ -541,4 +547,102 @@ Future<void> _huntBegins(
     }
     await context.engine.pullWithin(enemy.id, huntWithin, now: context.at);
   }
+}
+
+// The Kraken (Shattered Coast): Regrowing Arms. While any tentacle (its
+// companion) lives it is Submerged: −50% from cast hits
+// (StatusEffectService.castTakenBy checks live; this keeps the marker in
+// step). A fallen tentacle regrows into its place after the Kraken's next
+// attack, unless the tide is low when that attack lands; at most 2
+// regrowths a fight (the summons marker). The Deep Rises (its 33% break)
+// regrows both at once at full health, outside the limit, but not at low
+// tide.
+const maxRegrowths = 2;
+
+String? _arm(EnemyData data) =>
+    data.companions.isEmpty ? null : data.companions.first;
+
+Future<bool> _submerge(BossTraitContext context) async {
+  final arm = _arm(context.enemyData);
+  if (arm == null) return false;
+  final statuses = context.engine.combatService.statusEffectService;
+  final under = context.enemies.any((e) =>
+      e.id != context.enemy.id && e.currentHealth > 0 && e.enemyDataId == arm);
+  final was =
+      await statuses.hasMarker(context.enemy.id, CombatMarkerType.submerged);
+  if (under == was) return false;
+  if (under) {
+    await statuses.setMarker(context.enemy.id, CombatMarkerType.submerged,
+        refId: arm);
+  } else {
+    await statuses.clearMarker(context.enemy.id, CombatMarkerType.submerged);
+  }
+  return true;
+}
+
+Future<bool> _armFalls(BossTraitContext context, Enemy fallen) async {
+  if (fallen.enemyDataId != _arm(context.enemyData)) return false;
+  final statuses = context.engine.combatService.statusEffectService;
+  final pending =
+      (await statuses.getMarker(context.enemy.id, CombatMarkerType.regrowth))
+              ?.stacks ??
+          0;
+  await statuses.setMarker(context.enemy.id, CombatMarkerType.regrowth,
+      stacks: pending + 1);
+  return true;
+}
+
+Future<bool> _lowTide(BossTraitContext context) => ZoneModifiers.isLowTide(
+    context.engine.zoneModifierId,
+    context.engine.combatService.statusEffectService,
+    context.engine.characterId,
+    context.at);
+
+Future<void> _regrowArms(
+    BossTraitContext context, EnemyAttackData attack) async {
+  final arm = _arm(context.enemyData);
+  if (arm == null) return;
+  final statuses = context.engine.combatService.statusEffectService;
+  final id = context.enemy.id;
+  final pending =
+      (await statuses.getMarker(id, CombatMarkerType.regrowth))?.stacks ?? 0;
+  if (pending <= 0) return;
+  await statuses.clearMarker(id, CombatMarkerType.regrowth);
+  // At the ebb the cut arms stay cut.
+  if (await _lowTide(context)) return;
+  final made =
+      (await statuses.getMarker(id, CombatMarkerType.summons))?.stacks ?? 0;
+  final count = min(pending, maxRegrowths - made);
+  if (count <= 0) return;
+  final grown = await context.engine.summon(arm, count, context.encounter,
+      context.enemyDataFor, context.random, context.at);
+  if (grown > 0) {
+    await statuses.setMarker(id, CombatMarkerType.summons,
+        stacks: made + grown);
+  }
+}
+
+Future<void> _deepRises(BossTraitContext context, EnemyBreak enemyBreak) async {
+  final arm = _arm(context.enemyData);
+  if (arm == null || await _lowTide(context)) return;
+  final engine = context.engine;
+  final repository = engine.combatService.enemyRepository;
+  final fight = await repository.getEnemiesByEncounterId(context.encounter.id);
+  var living = 0;
+  for (final e in fight) {
+    if (e.enemyDataId != arm || e.currentHealth <= 0) continue;
+    living++;
+    final data = context.enemyDataFor(e);
+    if (data != null && e.currentHealth < data.health) {
+      await repository.updateEnemy(e.copyWith(currentHealth: data.health));
+    }
+  }
+  final missing = context.enemyData.companions.length - living;
+  if (missing > 0) {
+    await engine.summon(arm, missing, context.encounter, context.enemyDataFor,
+        context.random, context.at);
+  }
+  // Whatever was waiting to regrow has.
+  await engine.combatService.statusEffectService
+      .clearMarker(context.enemy.id, CombatMarkerType.regrowth);
 }

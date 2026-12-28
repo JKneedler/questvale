@@ -330,12 +330,26 @@ class _BattlefieldState extends State<Battlefield> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () =>
                     showMessageToast(context, zone.modifier!.description),
-                child: _ModifierChip(
-                    name: zone.modifier!.name,
-                    // Rockfall's clock (Cragspire).
-                    next: zone.modifier!.id == ZoneModifiers.rockfall
-                        ? ZoneModifiers.nextRockfall(combatState.playerMarkers)
-                        : null),
+                child: Builder(builder: (context) {
+                  // The Tide (Shattered Coast): which tide, and when it
+                  // turns.
+                  final tide = zone.modifier!.id == ZoneModifiers.tide
+                      ? ZoneModifiers.tideOf(
+                          combatState.playerMarkers, Clock.now())
+                      : null;
+                  if (tide != null) {
+                    return _ModifierChip(
+                        name: tide.high ? 'High tide' : 'Low tide',
+                        next: tide.turnsAt);
+                  }
+                  return _ModifierChip(
+                      name: zone.modifier!.name,
+                      // Rockfall's clock (Cragspire).
+                      next: zone.modifier!.id == ZoneModifiers.rockfall
+                          ? ZoneModifiers.nextRockfall(
+                              combatState.playerMarkers)
+                          : null);
+                }),
               ),
             ),
           // The combat log, a playtest tool (developer mode; see
