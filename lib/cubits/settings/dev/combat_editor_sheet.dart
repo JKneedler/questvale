@@ -23,12 +23,16 @@ import 'package:questvale/services/combat_editor_service.dart';
 import 'package:questvale/services/time_skip_service.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:provider/provider.dart';
+import 'package:questvale/cubits/world_tab/town/skill_slot_sheet.dart';
+import 'package:questvale/data/providers/game_data.dart';
 
 /// Opens the developer combat editor over the current fight.
 Future<void> showCombatEditorSheet(BuildContext context) {
   final db = context.read<Database>();
   final combatCubit = context.read<CombatCubit>();
   final playerCubit = context.read<PlayerCubit>();
+  final gameData = context.read<GameData>();
   return showDevSheet(
     context,
     MultiBlocProvider(
@@ -36,9 +40,17 @@ Future<void> showCombatEditorSheet(BuildContext context) {
         BlocProvider.value(value: combatCubit),
         BlocProvider.value(value: playerCubit),
       ],
-      child: CombatEditorSheet(
-        service: CombatEditorService(db: db),
-        timeSkipService: TimeSkipService(db: db),
+      // The sheet opens above the game's providers; the skill slot picker
+      // it opens needs these.
+      child: Provider<Database>.value(
+        value: db,
+        child: Provider<GameData>.value(
+          value: gameData,
+          child: CombatEditorSheet(
+            service: CombatEditorService(db: db),
+            timeSkipService: TimeSkipService(db: db),
+          ),
+        ),
       ),
     ),
   );
@@ -54,7 +66,6 @@ enum _Segment { you, enemies, time }
 class CombatEditorSheet extends StatefulWidget {
   final CombatEditorService service;
   final TimeSkipService timeSkipService;
-
   const CombatEditorSheet(
       {super.key, required this.service, required this.timeSkipService});
 
@@ -239,6 +250,8 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
           ]),
         ],
         const DevLabel('Skills'),
+        _skillSlots(player),
+        const SizedBox(height: 8),
         QvButton(
           width: double.infinity,
           height: 48,
@@ -520,6 +533,48 @@ class _CombatEditorSheetState extends State<CombatEditorSheet> {
         return 0;
     }
   }
+
+  // The five skill slots; tapping one opens Town Square's slot picker, so
+  // skills can be swapped mid-fight without fleeing. The skill bar below
+  // the sheet follows, since assigning reloads PlayerCubit.
+  Widget _skillSlots(PlayerState player) {
+    final skills = player.playerSkills;
+    final slots = [
+      skills?.activeSkillSlot1,
+      skills?.activeSkillSlot2,
+      skills?.activeSkillSlot3,
+      skills?.activeSkillSlot4,
+      skills?.activeSkillSlot5,
+    ];
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return DevWell(children: [
+      for (var i = 0; i < slots.length; i++)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _busy ? null : () => _pickSkill(i + 1),
+          child: _row(
+            'Slot ${i + 1}',
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(slots[i]?.data.name ?? 'Empty',
+                    style: QvType.body.copyWith(
+                        color:
+                            slots[i] == null ? muted : colorScheme.onSurface)),
+                const SizedBox(width: 8),
+                QvIcon(QvIcons.chevronRight, size: 12, color: muted),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ),
+        ),
+    ]);
+  }
+
+  // Town Square's slot picker, opened over this sheet.
+  Future<void> _pickSkill(int slotNumber) =>
+      showSkillSlotSheet(context, slotNumber: slotNumber);
 
   Widget _row(String label, Widget trailing) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 4, 0),
