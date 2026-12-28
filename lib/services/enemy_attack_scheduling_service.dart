@@ -429,13 +429,21 @@ class EnemyAttackSchedulingService {
     final chosen = forced ??
         selectMove(enemyData.attacks, random ?? Random(),
             recent: await recentMoves(enemy.id));
+    // A zone may quicken every base timer (Howling wind, ×0.8).
+    final quicken = ZoneModifiers.timerMultiplier(zoneModifierId);
     final timer = buildInitialTimer(
       enemy: enemy,
       encounterId: encounter.id,
       move: chosen,
       now: from ?? Clock.now(),
       id: Uuid().v4(),
-      lands: lands,
+      lands: lands ??
+          (quicken == 1
+              ? null
+              : Duration(
+                  milliseconds:
+                      (chosen.cooldown * quicken * Duration.millisecondsPerHour)
+                          .round())),
     );
     final existing = await scheduledTimerRepository.getTimerForOwner(
         enemy.id, ScheduledTimerKind.enemyMove);
@@ -697,8 +705,23 @@ class EnemyAttackSchedulingService {
           break;
         case EnemyAttackEffectKind.summon:
           if (enemyDataFor != null && effect.enemy != null) {
-            await summon(effect.enemy!, effect.count, encounter, enemyDataFor,
-                random, at);
+            // A limit counts every summon this enemy has made this fight
+            // (Greymane's Howl: 2).
+            final made = effect.limit > 0
+                ? (await statuses.getMarker(enemy.id, CombatMarkerType.summons))
+                        ?.stacks ??
+                    0
+                : 0;
+            final count = effect.limit > 0
+                ? min(effect.count, effect.limit - made)
+                : effect.count;
+            if (count <= 0) break;
+            final called = await summon(
+                effect.enemy!, count, encounter, enemyDataFor, random, at);
+            if (effect.limit > 0 && called > 0) {
+              await statuses.setMarker(enemy.id, CombatMarkerType.summons,
+                  stacks: made + called);
+            }
           }
           break;
         case EnemyAttackEffectKind.cleanse:
@@ -814,7 +837,7 @@ class EnemyAttackSchedulingService {
 
   // [count] of the zone's [enemyDataId] join the fight, each with its own
   // first attack armed from [at]. Never past maxEnemiesInFight.
-  Future<void> summon(
+  Future<int> summon(
       String enemyDataId,
       int count,
       Encounter encounter,
@@ -822,10 +845,11 @@ class EnemyAttackSchedulingService {
       Random random,
       DateTime at) async {
     final repository = combatService.enemyRepository;
+    var called = 0;
     for (var i = 0; i < count; i++) {
       final present = await repository.getEnemiesByEncounterId(encounter.id);
       final position = freePosition(present);
-      if (position == null) return;
+      if (position == null) return called;
       final probe = Enemy(
           id: const Uuid().v4(),
           enemyDataId: enemyDataId,
@@ -834,9 +858,10 @@ class EnemyAttackSchedulingService {
           position: position,
           isSummoned: true);
       final data = enemyDataFor(probe);
-      if (data == null) return;
+      if (data == null) return called;
       final add = probe.copyWith(currentHealth: data.health);
       await repository.insertEnemy(add);
+      called++;
       if (data.attacks.isNotEmpty) {
         await scheduleNextMove(
             enemy: add,
@@ -846,6 +871,7 @@ class EnemyAttackSchedulingService {
             random: random);
       }
     }
+    return called;
   }
 
   // Removes up to [count] of the player's statuses from [enemyId], in
@@ -1112,6 +1138,41 @@ class EnemyAttackSchedulingService {
       }
     }
 
+    // Each death, answered once by the living whose traits react to it
+    // (Pack lunges, Alpha's Fury). Only in fights that have such a trait.
+    enemies = await repository.getEnemiesByEncounterId(encounter.id);
+    if (enemies.any((e) =>
+        BossTraits.allyDeathHooks.containsKey(enemyDataFor(e)?.traitId))) {
+      for (final fallen in enemies) {
+        if (fallen.currentHealth > 0 ||
+            await statuses.hasMarker(fallen.id, CombatMarkerType.fallen)) {
+          continue;
+        }
+        await statuses.setMarker(fallen.id, CombatMarkerType.fallen);
+        for (final ally
+            in await repository.getEnemiesByEncounterId(encounter.id)) {
+          final data = enemyDataFor(ally);
+          final hook = BossTraits.allyDeathHooks[data?.traitId];
+          if (hook == null || data == null || ally.currentHealth <= 0) {
+            continue;
+          }
+          if (await hook(
+              BossTraitContext(
+                  engine: this,
+                  enemy: ally,
+                  enemyData: data,
+                  encounter: encounter,
+                  enemies: enemies,
+                  enemyDataFor: enemyDataFor,
+                  random: rolls,
+                  at: at),
+              fallen)) {
+            changed = true;
+          }
+        }
+      }
+    }
+
     enemies = await repository.getEnemiesByEncounterId(encounter.id);
     for (final enemy in enemies) {
       final data = enemyDataFor(enemy);
@@ -1314,6 +1375,11 @@ class EnemyAttackSchedulingService {
               attack: attack,
               enemies: enemiesById.values.toList(),
               encounterId: encounter.id);
+      // Its attack puts an off-balance enemy back on its feet (Howling
+      // wind). After the decision, so a Backfire still finds it off
+      // balance from its last hit.
+      await ZoneModifiers.clearOffBalance(
+          zoneModifierId, combatService.statusEffectService, enemy.id);
       if (outcome == EnemyAttackOutcome.missed) {
         CombatEvents.record(CombatEventKind.miss,
             actorId: enemy.id,
@@ -1371,6 +1437,12 @@ class EnemyAttackSchedulingService {
       // stops the whole hit, statuses included.
       // A trait on a hit that landed (a Giantkin Slinger packs Stone skin).
       final onHit = BossTraits.hitPlayerHooks[enemyData.traitId];
+      // A hit that landed leaves it off balance (Howling wind), before
+      // the retaliation and reflection below.
+      if (!damageResult.blocked) {
+        await ZoneModifiers.markOffBalance(
+            zoneModifierId, combatService.statusEffectService, enemy.id);
+      }
       if (!damageResult.blocked && onHit != null) {
         await onHit(this, enemy, enemyData, encounter, enemyDataFor);
       }
@@ -1426,8 +1498,13 @@ class EnemyAttackSchedulingService {
       // next move.
       if (damageResult.reflectedDamage > 0) {
         final resolved = CombatService.resolveDamageAgainstEnemy(
-            await combatService.statusEffectService
-                .takenBy(enemy.id, damageResult.reflectedDamage),
+            await combatService.statusEffectService.takenBy(
+                enemy.id,
+                await ZoneModifiers.offBalanceDamage(
+                    zoneModifierId,
+                    combatService.statusEffectService,
+                    enemy.id,
+                    damageResult.reflectedDamage)),
             enemy);
         await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
         enemiesById[enemy.id] = resolved.updatedEnemy;

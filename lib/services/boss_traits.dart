@@ -90,6 +90,11 @@ typedef AfterAttackHook = Future<void> Function(
     EnemyData enemyData,
     EnemyAttackData attack);
 
+// Another enemy in the fight just fell ([fallen]); returns whether it
+// changed anything shown.
+typedef AllyDeathHook = Future<bool> Function(
+    BossTraitContext context, Enemy fallen);
+
 // Boss and mini-boss traits that the attack-effect kit can't say (vault:
 // Zone Design, "Engine Hooks"): each is code keyed by the name zone data
 // gives it. Filled in zone by zone (C8).
@@ -101,6 +106,7 @@ class BossTraits {
     'boilOver': _boilOver,
     'crack': _crack,
     'shellCracks': _shellCracks,
+    'huntBegins': _huntBegins,
   };
 
   // An enemy's trait reacting to a cast hit, by its trait id.
@@ -133,6 +139,14 @@ class BossTraits {
   static final Map<String, AttackShaper> attackShapers = {
     'cauldron': _witchsBrew,
     'temper': _tempered,
+    'alphasFury': _alphasFury,
+  };
+
+  // An enemy's trait answering another's death, by trait id
+  // (resolveFightRules, once per death).
+  static final Map<String, AllyDeathHook> allyDeathHooks = {
+    'pack': _packLunge,
+    'alphasFury': _howlUpKin,
   };
 
   static final Map<String, AfterAttackHook> afterAttackHooks = {
@@ -462,4 +476,69 @@ Future<EnemyData> _shellDefenses(
   if (!await _cracked(statuses, enemyId)) return data;
   return data
       .copyWith(resists: {...data.resists, DamageType.fire: crackedFireResist});
+}
+
+// Howling Steppe: Pack (Steppe Jackal, Dire Wolf, Khara). When another
+// Pack enemy in the fight falls, this one lunges: its next attack is
+// pulled to land within 15 minutes, at +50% (a one-attack Enrage).
+const pack = 'pack';
+const packLungeWithin = Duration(minutes: 15);
+const packLungeEnrage = 50;
+
+Future<bool> _packLunge(BossTraitContext context, Enemy fallen) async {
+  if (context.enemyDataFor(fallen)?.traitId != pack) return false;
+  final statuses = context.engine.combatService.statusEffectService;
+  await context.engine
+      .pullWithin(context.enemy.id, packLungeWithin, now: context.at);
+  await statuses.setMarker(context.enemy.id, CombatMarkerType.enraged,
+      stacks: 1, refId: '$packLungeEnrage');
+  return true;
+}
+
+// Greymane (Howling Steppe): Alpha's Fury. Each living kin (its
+// companions) gives it +25% damage; when one falls it queues Howl after
+// the move it's already showing (never over it). Howl's summon is
+// limited to 2 a fight in its data.
+const alphaPerKin = 0.25;
+const howl = 'Howl';
+
+Future<EnemyAttackData> _alphasFury(EnemyAttackSchedulingService engine,
+    String enemyId, EnemyData data, EnemyAttackData attack) async {
+  final repository = engine.combatService.enemyRepository;
+  final enemy = await repository.getEnemyById(enemyId);
+  final kin = (await repository.getEnemiesByEncounterId(enemy.encounterId))
+      .where((e) =>
+          e.id != enemyId &&
+          e.currentHealth > 0 &&
+          data.companions.contains(e.enemyDataId))
+      .length;
+  if (kin == 0) return attack;
+  return attack.copyWith(
+      damage: roundHalfToEven(attack.damage * (1 + alphaPerKin * kin)));
+}
+
+Future<bool> _howlUpKin(BossTraitContext context, Enemy fallen) async {
+  if (!context.enemyData.companions.contains(fallen.enemyDataId)) {
+    return false;
+  }
+  await context.engine.combatService.statusEffectService
+      .setMarker(context.enemy.id, CombatMarkerType.nextMove, refId: howl);
+  return true;
+}
+
+// Greymane's break, The Hunt Begins: its and every living kin's next
+// attack land within 10 minutes (the pack lunges together).
+const huntWithin = Duration(minutes: 10);
+
+Future<void> _huntBegins(
+    BossTraitContext context, EnemyBreak enemyBreak) async {
+  for (final enemy in await context.engine.combatService.enemyRepository
+      .getEnemiesByEncounterId(context.encounter.id)) {
+    if (enemy.currentHealth <= 0) continue;
+    if (enemy.id != context.enemy.id &&
+        !context.enemyData.companions.contains(enemy.enemyDataId)) {
+      continue;
+    }
+    await context.engine.pullWithin(enemy.id, huntWithin, now: context.at);
+  }
 }

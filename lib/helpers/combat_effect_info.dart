@@ -23,6 +23,8 @@ const thawedColor = Color(0xffA8D8FF);
 // Dormant Toxin: a darker Poison green than Poison itself.
 const dormantToxinColor = Color(0xff5E9E1F);
 const mudColor = Color(0xff8A6A44);
+// Howling wind's off balance.
+const windColor = Color(0xffA9BCCB);
 
 // What [type] does, in a line or two.
 String statusDescription(StatusEffectType type) => _statusDescriptions[type]!;
@@ -168,6 +170,10 @@ const _markerDescriptions = {
   CombatMarkerType.stoneSkin:
       'Its current Armor. Each of your hits of 20 or more chips 5 off; each slinger hit on you packs 5 back on. It cracks at 50%.',
   CombatMarkerType.rockfall: 'When the next rocks fall.',
+  CombatMarkerType.offBalance:
+      'It hit you and is off balance until its next attack: retaliation, reflection and redirects against it deal 25% more.',
+  CombatMarkerType.fallen: 'It has fallen.',
+  CombatMarkerType.summons: 'How many allies it has called this fight.',
   CombatMarkerType.temper:
       'Each Temper makes its hits 25% harder. An Ice hit or any hit of 20 or more vents 1; a Freeze vents all. Meltdown spends it.',
   CombatMarkerType.blessing:
@@ -275,7 +281,11 @@ Color? markerSwatchColor(CombatMarkerType type) {
     case CombatMarkerType.castHits:
     case CombatMarkerType.cauldronMark:
     case CombatMarkerType.rockfall:
+    case CombatMarkerType.fallen:
+    case CombatMarkerType.summons:
       return null;
+    case CombatMarkerType.offBalance:
+      return windColor;
     case CombatMarkerType.stoneSkin:
       return mudColor;
     case CombatMarkerType.temper:

@@ -176,4 +176,41 @@ class ZoneModifiers {
     }
     await statuses.clearMarker(enemyId, CombatMarkerType.stuck);
   }
+
+  // Howling Steppe: Howling wind. Every enemy base timer ×0.8 (before
+  // Slow, Freeze and an Elite's ×2), and an enemy that hits you is off
+  // balance until its next attack: retaliation, reflection and redirects
+  // against it deal +25%. Cast hits get nothing.
+  static const howlingWind = 'howling-wind';
+  static const howlingTimer = 0.8;
+  static const offBalanceTaken = 1.25;
+
+  // What a move's base timer is multiplied by here.
+  static double timerMultiplier(String? modifierId) =>
+      modifierId == howlingWind ? howlingTimer : 1.0;
+
+  // The enemy's attack landed on you (not Blocked): it's off balance.
+  static Future<void> markOffBalance(
+      String? modifierId, StatusEffectService statuses, String enemyId) async {
+    if (modifierId != howlingWind) return;
+    await statuses.setMarker(enemyId, CombatMarkerType.offBalance);
+  }
+
+  // Its next attack, however it turns out, puts it back on its feet.
+  static Future<void> clearOffBalance(
+      String? modifierId, StatusEffectService statuses, String enemyId) async {
+    if (modifierId != howlingWind) return;
+    await statuses.clearMarker(enemyId, CombatMarkerType.offBalance);
+  }
+
+  // [damage] of retaliation, reflection or a redirect against [enemyId]:
+  // +25% while it's off balance.
+  static Future<int> offBalanceDamage(String? modifierId,
+      StatusEffectService statuses, String enemyId, int damage) async {
+    if (modifierId != howlingWind || damage <= 0) return damage;
+    if (!await statuses.hasMarker(enemyId, CombatMarkerType.offBalance)) {
+      return damage;
+    }
+    return DamageFormula.roundHit(damage * offBalanceTaken);
+  }
 }

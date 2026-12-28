@@ -27,6 +27,7 @@ import 'package:questvale/services/rage_service.dart';
 import 'package:questvale/services/shadow_service.dart';
 import 'package:questvale/services/reaction_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
+import 'package:questvale/services/zone_modifiers.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
@@ -1315,6 +1316,15 @@ class CombatService {
     String? actorId,
     int? eventDetail,
   }) async {
+    // Retaliation and redirects on an off-balance enemy (Howling wind).
+    if (cause == CombatEventCause.retaliation ||
+        source == DamageSource.redirected) {
+      damage = await ZoneModifiers.offBalanceDamage(
+          statusEffectService.zoneModifierId,
+          statusEffectService,
+          enemy.id,
+          damage);
+    }
     final afterShield = await statusEffectService.absorbDamage(
         enemy.id, await statusEffectService.takenBy(enemy.id, damage));
     final resolved = resolveDamageAgainstEnemy(afterShield, enemy);

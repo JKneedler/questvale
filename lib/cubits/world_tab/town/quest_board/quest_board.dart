@@ -20,8 +20,6 @@ import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 String _capitalized(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-String _slug(String s) => s.toLowerCase().replaceAll(' ', '-');
-
 String _range(int min, int max) => min == max ? '$min' : '$min-$max';
 
 /// Each zone's own colour (the middle value of its row in the vault's
@@ -129,7 +127,8 @@ class _EnemyArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'images/enemies/${_slug(enemy.name)}.png',
+      // By id, like combat (a name may hold an apostrophe).
+      'images/enemies/${enemy.id.toLowerCase()}.png',
       width: double.infinity,
       height: double.infinity,
       fit: BoxFit.contain,

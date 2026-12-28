@@ -61,7 +61,10 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     enemyRepository = EnemyRepository(db: db);
     characterRepository = CharacterRepository(db: db);
     questService = QuestService(db: db);
-    enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db);
+    enemyAttackSchedulingService = EnemyAttackSchedulingService(db: db)
+      ..zoneModifierId = questZone.modifier?.id;
+    enemyAttackSchedulingService.combatService.statusEffectService
+        .zoneModifierId = questZone.modifier?.id;
     skillService = SkillService(gameData: gameData);
     statusEffectService = StatusEffectService(db: db);
     skillCooldownService = SkillCooldownService(db: db);
