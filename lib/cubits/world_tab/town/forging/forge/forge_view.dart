@@ -372,6 +372,11 @@ class _ForgeViewState extends State<ForgeView> {
                   onChanged: (action) =>
                       context.read<ForgeCubit>().selectAction(action),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                  child: Text(_actionExplainer(action),
+                      style: QvType.small.copyWith(color: muted, height: 1.2)),
+                ),
                 if (_result != null) ...[
                   const SizedBox(height: 8),
                   well(Row(
@@ -467,6 +472,22 @@ class _ForgeViewState extends State<ForgeView> {
           ),
       ],
     );
+  }
+
+  // What the chosen action does, in a sentence or two, for players who
+  // haven't forged before.
+  static String _actionExplainer(ForgeAction action) {
+    switch (action) {
+      case ForgeAction.rarity:
+        return 'Rarity sets how many modifiers an item has. Each step adds '
+            'one random modifier, valued at the item\'s tier. Legendary is '
+            'the highest.';
+      case ForgeAction.tier:
+        return 'Tier sets how strong an item is. Raising it makes its base '
+            'stat and every modifier stronger, and it keeps everything it '
+            'has. It costs the next tier\'s shards, which drop in that '
+            'tier\'s zones.';
+    }
   }
 
   Widget _outcomeArrow(BuildContext context) => Padding(
