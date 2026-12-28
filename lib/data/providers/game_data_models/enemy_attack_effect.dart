@@ -55,6 +55,9 @@ class EnemyAttackEffect {
   final String? enemy;
   // Summon: how many come; Cleanse: how many statuses go.
   final int count;
+  // Heal: who it heals: every living enemy ("all", the default), only the
+  // healer ("self"), or the fight's final boss ("boss").
+  final String target;
 
   const EnemyAttackEffect({
     required this.kind,
@@ -68,6 +71,7 @@ class EnemyAttackEffect {
     this.attacks = 0,
     this.enemy,
     this.count = 1,
+    this.target = 'all',
   });
 
   Duration get duration =>
@@ -98,6 +102,7 @@ class EnemyAttackEffect {
         attacks: (json['attacks'] as int?) ?? 0,
         enemy: json['enemy'] as String?,
         count: (json['count'] as int?) ?? 1,
+        target: (json['target'] as String?) ?? 'all',
       );
 
   // An Elite's copy: tick damage, Shield and heals grow with its hits.
@@ -113,6 +118,7 @@ class EnemyAttackEffect {
         attacks: attacks,
         enemy: enemy,
         count: count,
+        target: target,
       );
 
   // One short line for the enemy sheet ("Poisons you: 2 stacks, 6h").
@@ -138,7 +144,12 @@ class EnemyAttackEffect {
         return 'Enrages: +${(strength * 100).round()}% damage for $attacks '
             '${attacks == 1 ? 'attack' : 'attacks'}$chancePart';
       case EnemyAttackEffectKind.heal:
-        return 'Heals every enemy for $amount$chancePart';
+        final who = target == 'self'
+            ? 'itself'
+            : target == 'boss'
+                ? 'its boss'
+                : 'every enemy';
+        return 'Heals $who for $amount$chancePart';
       case EnemyAttackEffectKind.summon:
         return 'Calls ${count == 1 ? 'an ally' : '$count allies'} into the fight$chancePart';
       case EnemyAttackEffectKind.cleanse:

@@ -22,6 +22,7 @@ import 'package:questvale/services/damage_formula.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/status_effect_service.dart';
+import 'package:questvale/services/zone_modifiers.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -77,6 +78,10 @@ class EnemyAttackSchedulingService {
   static const pullForwardFloor = Duration(minutes: 5);
 
   final Database db;
+  // The fight's zone modifier (ZoneModifiers), set by reconcile and
+  // resolveFightRules; null outside a zone with one.
+  String? zoneModifierId;
+
   // Optional class hook deciding each attack's outcome (see
   // EnemyAttackDecider). Null: every attack hits.
   final EnemyAttackDecider? decideAttack;
@@ -615,12 +620,13 @@ class EnemyAttackSchedulingService {
           break;
         case EnemyAttackEffectKind.heal:
           if (enemyDataFor != null) {
-            await _healSide(enemy, encounter, effect.amount, enemyDataFor);
+            await healSide(enemy, encounter, effect.amount, enemyDataFor,
+                target: effect.target);
           }
           break;
         case EnemyAttackEffectKind.summon:
           if (enemyDataFor != null && effect.enemy != null) {
-            await _summon(effect.enemy!, effect.count, encounter, enemyDataFor,
+            await summon(effect.enemy!, effect.count, encounter, enemyDataFor,
                 random, at);
           }
           break;
@@ -635,14 +641,23 @@ class EnemyAttackSchedulingService {
     }
   }
 
-  // Every living enemy in the fight heals [amount], up to its max health.
-  Future<void> _healSide(Enemy healer, Encounter encounter, int amount,
-      EnemyData? Function(Enemy enemy) enemyDataFor) async {
+  // [amount] of health for [target] ("all": every living enemy in the
+  // fight; "self": the healer; "boss": the fight's final boss), each up to
+  // its max health. A modifier may block it (Living wood).
+  Future<void> healSide(Enemy healer, Encounter encounter, int amount,
+      EnemyData? Function(Enemy enemy) enemyDataFor,
+      {String target = 'all'}) async {
     if (amount <= 0) return;
     final repository = combatService.enemyRepository;
     for (final ally in await repository.getEnemiesByEncounterId(encounter.id)) {
       final data = enemyDataFor(ally);
       if (ally.currentHealth <= 0 || data == null) continue;
+      if (target == 'self' && ally.id != healer.id) continue;
+      if (target == 'boss' && data.role != EnemyRole.boss) continue;
+      if (!await ZoneModifiers.canHeal(
+          zoneModifierId, combatService.statusEffectService, ally.id)) {
+        continue;
+      }
       final healed = min(data.health, ally.currentHealth + amount);
       if (healed <= ally.currentHealth) continue;
       await repository.updateEnemy(ally.copyWith(currentHealth: healed));
@@ -655,7 +670,7 @@ class EnemyAttackSchedulingService {
 
   // [count] of the zone's [enemyDataId] join the fight, each with its own
   // first attack armed from [at]. Never past maxEnemiesInFight.
-  Future<void> _summon(
+  Future<void> summon(
       String enemyDataId,
       int count,
       Encounter encounter,
@@ -907,7 +922,9 @@ class EnemyAttackSchedulingService {
     required EnemyData? Function(Enemy enemy) enemyDataFor,
     Random? random,
     DateTime? now,
+    String? zoneModifierId,
   }) async {
+    if (zoneModifierId != null) this.zoneModifierId = zoneModifierId;
     final at = now ?? Clock.now();
     final rolls = random ?? Random();
     final statuses = combatService.statusEffectService;
@@ -939,6 +956,24 @@ class EnemyAttackSchedulingService {
             enemyDataFor: enemyDataFor,
             random: rolls,
             at: at);
+        changed = true;
+      }
+    }
+
+    enemies = await repository.getEnemiesByEncounterId(encounter.id);
+    for (final enemy in enemies) {
+      final data = enemyDataFor(enemy);
+      final hook = BossTraits.fightHooks[data?.traitId];
+      if (hook == null || data == null || enemy.currentHealth <= 0) continue;
+      if (await hook(BossTraitContext(
+          engine: this,
+          enemy: enemy,
+          enemyData: data,
+          encounter: encounter,
+          enemies: enemies,
+          enemyDataFor: enemyDataFor,
+          random: rolls,
+          at: at))) {
         changed = true;
       }
     }
@@ -1028,7 +1063,9 @@ class EnemyAttackSchedulingService {
     int zoneTier = 1,
     Random? random,
     ClassCombatHooks hooks = ClassCombatHooks.none,
+    String? zoneModifierId,
   }) async {
+    if (zoneModifierId != null) this.zoneModifierId = zoneModifierId;
     final enemiesById = {for (final e in encounter.enemies) e.id: e};
     // getTimersByEncounterId returns every kind sharing this encounter,
     // not just enemyMove (skillCooldown/statusEffect* timers are stored the
@@ -1220,7 +1257,9 @@ class EnemyAttackSchedulingService {
       // next move.
       if (damageResult.reflectedDamage > 0) {
         final resolved = CombatService.resolveDamageAgainstEnemy(
-            damageResult.reflectedDamage, enemy);
+            await combatService.statusEffectService
+                .takenBy(enemy.id, damageResult.reflectedDamage),
+            enemy);
         await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
         enemiesById[enemy.id] = resolved.updatedEnemy;
         CombatEvents.damage(
@@ -1244,6 +1283,14 @@ class EnemyAttackSchedulingService {
           await scheduledTimerRepository.deleteTimersByOwnerId(due.ownerId);
           continue;
         }
+      }
+
+      // Living wood: a hit that took the player's health heals its
+      // attacker (not one fully absorbed, Blocked, missed or redirected).
+      final healOnHit = ZoneModifiers.healOnHit(this.zoneModifierId);
+      if (healOnHit > 0 && damageResult.damageDealt > 0) {
+        await healSide(enemy, encounter, healOnHit, enemyDataFor,
+            target: 'self');
       }
 
       // Chain from `now`, not the missed deadline — see the reconcile()

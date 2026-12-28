@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -149,14 +150,24 @@ void main() {
     });
 
     test('the budget plans for bosses a zone hasn\'t got yet', () {
-      // Verdant Hollow has no enemies yet; its budget still counts its
-      // mini-boss and boss, so writing them won't move it.
+      // A zone with no enemies yet still counts its mini-boss and boss, so
+      // writing them won't move its budget.
+      final empty = _shippedZones().firstWhereOrNull((z) => z.enemies.isEmpty);
+      if (empty != null) {
+        expect(empty.boss, isNull);
+        final shape = RunShape.expected(empty, assumeBosses: true);
+        expect(shape.bossRooms, 1);
+        expect(shape.miniBossRooms, greaterThan(0));
+        expect(RunShape.expected(empty).bossRooms, 0);
+      }
+      // Verdant Hollow, now built, runs the shape it was budgeted for.
       final hollow = _shippedZones()[1];
-      expect(hollow.boss, isNull);
-      final shape = RunShape.expected(hollow, assumeBosses: true);
-      expect(shape.bossRooms, 1);
-      expect(shape.miniBossRooms, 0.5);
-      expect(RunShape.expected(hollow).bossRooms, 0);
+      expect(hollow.boss, isNotNull);
+      final planned = RunShape.expected(hollow, assumeBosses: true);
+      final built = RunShape.expected(hollow);
+      expect(built.bossRooms, planned.bossRooms);
+      expect(built.miniBossRooms, planned.miniBossRooms);
+      expect(planned.miniBossRooms, 0.5);
     });
 
     test('enemies pay the run budget the completion bonus leaves', () {

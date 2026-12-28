@@ -1284,8 +1284,8 @@ class CombatService {
     String? actorId,
     int? eventDetail,
   }) async {
-    final afterShield =
-        await statusEffectService.absorbDamage(enemy.id, damage);
+    final afterShield = await statusEffectService.absorbDamage(
+        enemy.id, await statusEffectService.takenBy(enemy.id, damage));
     final resolved = resolveDamageAgainstEnemy(afterShield, enemy);
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
     CombatEvents.damage(
