@@ -128,6 +128,9 @@ class ZoneModifiers {
     if (modifierId == tide && characterId != null) {
       await _startTide(statuses, characterId, at);
     }
+    if (modifierId == snowstorm && characterId != null) {
+      await _startSnowstorm(statuses, characterId, at);
+    }
     if (modifierId != suckingMud) return;
     for (final enemy in enemies) {
       if (enemy.currentHealth <= 0) continue;
@@ -382,6 +385,97 @@ class ZoneModifiers {
         0;
     return held * resonancePercent;
   }
+
+  // Frostbound Expanse: Snowstorm. Every 6h, starting 3h into the quest
+  // (its first fight), a snowstorm blows for 2h: the player is Slowed for
+  // it (the usual Slow, applied when the fight is next looked at, for
+  // what's left of the storm), and while it blows the player's Fire cast
+  // hits deal +50% (a +% line) and Burns they apply are sized +50%. The
+  // clock runs between fights; a storm only touches a fight in progress.
+  static const snowstorm = 'snowstorm';
+  static const stormEvery = Duration(hours: 6);
+  static const stormFirst = Duration(hours: 3);
+  static const stormLasts = Duration(hours: 2);
+  static const stormFire = 1.5;
+
+  static Future<void> _startSnowstorm(
+      StatusEffectService statuses, String characterId, DateTime at) async {
+    if (await statuses.hasMarker(characterId, CombatMarkerType.snowstorm)) {
+      return;
+    }
+    await statuses.setMarker(characterId, CombatMarkerType.snowstorm,
+        refId: '${at.millisecondsSinceEpoch};0');
+  }
+
+  // The storm at [at] from its clock marker; null before it starts.
+  static StormState? stormFrom(CombatMarker? marker, DateTime at) {
+    final clock = _clock(marker);
+    if (clock == null) return null;
+    final first = clock[0] + stormFirst.inMilliseconds;
+    final now = at.millisecondsSinceEpoch;
+    if (now < first) {
+      return StormState(
+          index: -1,
+          blowing: false,
+          counted: clock[1],
+          changesAt: DateTime.fromMillisecondsSinceEpoch(first));
+    }
+    final index = (now - first) ~/ stormEvery.inMilliseconds;
+    final start = first + index * stormEvery.inMilliseconds;
+    final blowing = now < start + stormLasts.inMilliseconds;
+    return StormState(
+        index: index,
+        blowing: blowing,
+        counted: clock[1],
+        changesAt: DateTime.fromMillisecondsSinceEpoch(blowing
+            ? start + stormLasts.inMilliseconds
+            : start + stormEvery.inMilliseconds));
+  }
+
+  static StormState? stormOf(
+          Iterable<CombatMarker> playerMarkers, DateTime at) =>
+      stormFrom(
+          playerMarkers.firstWhereOrNull(
+              (m) => m.markerType == CombatMarkerType.snowstorm),
+          at);
+
+  // Whether a snowstorm is blowing for [characterId] at [at].
+  static Future<bool> inSnowstorm(String? modifierId,
+      StatusEffectService statuses, String? characterId, DateTime at) async {
+    if (modifierId != snowstorm || characterId == null) return false;
+    return stormFrom(
+                await statuses.getMarker(
+                    characterId, CombatMarkerType.snowstorm),
+                at)
+            ?.blowing ??
+        false;
+  }
+
+  // A storm blowing that hasn't Slowed the player yet does, for what's
+  // left of it (once per storm). Returns whether it did.
+  static Future<bool> keepSnowstorm(
+      String? modifierId,
+      StatusEffectService statuses,
+      String characterId,
+      String encounterId,
+      DateTime at) async {
+    if (modifierId != snowstorm) return false;
+    final marker =
+        await statuses.getMarker(characterId, CombatMarkerType.snowstorm);
+    final storm = stormFrom(marker, at);
+    if (storm == null || !storm.blowing || storm.index + 1 <= storm.counted) {
+      return false;
+    }
+    await statuses.setMarker(characterId, CombatMarkerType.snowstorm,
+        refId: '${_clock(marker)![0]};${storm.index + 1}');
+    await statuses.applySlow(
+        targetId: characterId,
+        encounterId: encounterId,
+        affectedTimerKind: ScheduledTimerKind.skillCooldown,
+        duration: storm.changesAt.difference(at),
+        now: at);
+    return true;
+  }
 }
 
 // The tide at a moment: which turn it is (even = high), when it came in,
@@ -393,4 +487,19 @@ class TideState {
   const TideState(
       {required this.phase, required this.since, required this.turnsAt});
   bool get high => phase.isEven;
+}
+
+// The snowstorm at a moment: which storm (-1 before the first), whether
+// it's blowing, how many have Slowed the player so far, and when it next
+// starts or stops.
+class StormState {
+  final int index;
+  final bool blowing;
+  final int counted;
+  final DateTime changesAt;
+  const StormState(
+      {required this.index,
+      required this.blowing,
+      required this.counted,
+      required this.changesAt});
 }

@@ -351,8 +351,14 @@ class StatusEffectService {
   // service's reconcile.
   String? zoneModifierId;
 
-  double? _heated(int tickDamage, double? exactTickDamage) {
-    final multiplier = ZoneModifiers.burnTickMultiplier(zoneModifierId);
+  // A snowstorm is blowing over this cast (Frostbound Expanse): the
+  // player's Burns tick +50%. Set by CombatService.castSkill for the cast.
+  bool stormBurn = false;
+
+  double? _heated(int tickDamage, double? exactTickDamage,
+      {bool byPlayer = false}) {
+    final multiplier = ZoneModifiers.burnTickMultiplier(zoneModifierId) *
+        (byPlayer && stormBurn ? ZoneModifiers.stormFire : 1.0);
     if (multiplier == 1) return exactTickDamage;
     return (exactTickDamage ?? tickDamage.toDouble()) * multiplier;
   }
@@ -379,7 +385,9 @@ class StatusEffectService {
         encounterId: encounterId,
         tickDamage: tickDamage,
         // Heat (Ember Caverns): every Burn ticks 50% harder, sized now.
-        exactTickDamage: _heated(tickDamage, exactTickDamage),
+        // A snowstorm sizes the player's Burns +50% (Frostbound).
+        exactTickDamage:
+            _heated(tickDamage, exactTickDamage, byPlayer: !targetIsPlayer),
         applicationDuration: applicationDuration,
         stacks: stacks,
         stackCap: stackCap,
@@ -895,8 +903,59 @@ class StatusEffectService {
 
   // How fast [characterId]'s skill cooldowns run: half speed while an
   // enemy has Slowed them (C6), else full.
-  Future<double> cooldownRate(String characterId) async =>
-      await has(characterId, StatusEffectType.slow) ? slowRateMultiplier : 1.0;
+  // Rimefrost (the Rimewyrm) multiplies with it: each stack 10% slower,
+  // added, and the product never below ×0.25.
+  Future<double> cooldownRate(String characterId) async {
+    final slow = await has(characterId, StatusEffectType.slow)
+        ? slowRateMultiplier
+        : 1.0;
+    final frost =
+        (await getMarker(characterId, CombatMarkerType.rimefrost))?.stacks ?? 0;
+    if (frost <= 0) return slow;
+    return max(rimefrostFloor, slow * (1 - rimefrostPerStack * frost));
+  }
+
+  static const rimefrostPerStack = 0.10;
+  static const rimefrostFloor = 0.25;
+
+  // [delta] Rimefrost on [characterId] (up to 5, down to none), and the
+  // cooldowns take the new rate.
+  Future<void> addRimefrost(String characterId, int delta,
+      {DateTime? now}) async {
+    final held =
+        (await getMarker(characterId, CombatMarkerType.rimefrost))?.stacks ?? 0;
+    final next =
+        (held + delta).clamp(0, CombatMarkerType.rimefrost.maxStacks).toInt();
+    if (next == held) return;
+    if (next == 0) {
+      await clearMarker(characterId, CombatMarkerType.rimefrost);
+    } else {
+      await setMarker(characterId, CombatMarkerType.rimefrost, stacks: next);
+    }
+    await _setRate(characterId, ScheduledTimerKind.skillCooldown,
+        await cooldownRate(characterId), now ?? Clock.now());
+  }
+
+  // Every running skill cooldown of [characterId] gets [extra] more work
+  // left (Avalanche); a Slow then stretches it.
+  Future<void> buryCooldowns(String characterId, Duration extra,
+      {DateTime? now}) async {
+    final at = now ?? Clock.now();
+    final cooldowns = await scheduledTimerRepository
+        .getSkillCooldownsForCharacter(characterId);
+    for (final timer in cooldowns.values) {
+      if (timer.isPaused) continue;
+      final current = EnemyAttackSchedulingService.recomputeSegment(
+          timer: timer, newRate: timer.currentRate, at: at);
+      await scheduledTimerRepository.updateTimer(
+          EnemyAttackSchedulingService.recomputeSegment(
+              timer: current.copyWith(
+                  remainingWorkMs:
+                      current.remainingWorkMs + extra.inMilliseconds),
+              newRate: current.currentRate,
+              at: at));
+    }
+  }
 
   // A Slow or Freeze changed on [targetId]: its attack timer (an enemy)
   // or its skill cooldowns (the player) take the rate now in force.

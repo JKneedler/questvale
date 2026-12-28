@@ -234,6 +234,8 @@ class CombatService {
   // A hybrid cast's Resonance line, decided by its first part (its own
   // parts never switch).
   double? _hybridResonance;
+  // A snowstorm is blowing over this cast (Frostbound Expanse).
+  bool _storm = false;
   // Undying Ascendance (its Mastery): how far reactions may extend the
   // buff in total (zero without the Mastery).
   Duration _undyingCap = Duration.zero;
@@ -441,8 +443,29 @@ class CombatService {
     _ascendShare = await _ascendanceShare(updatedCharacter.id);
     _undyingCap = undyingCapFor(character);
     // Area skills (and any list of targets) only hit enemies still alive.
-    final living = targets.where((e) => e.currentHealth > 0).toList();
-    await skill.execute(this, playerCombatStats, living, context);
+    // A veiled enemy (the Pale Stalker's Snow Veil) takes nothing from this
+    // cast, riders included, and the veil lifts; a cast with no other
+    // target does nothing at all.
+    final living = <Enemy>[];
+    var veiled = false;
+    for (final target in targets.where((e) => e.currentHealth > 0)) {
+      if (await statusEffectService.hasMarker(
+          target.id, CombatMarkerType.veil)) {
+        await statusEffectService.clearMarker(target.id, CombatMarkerType.veil);
+        veiled = true;
+        continue;
+      }
+      living.add(target);
+    }
+    // A snowstorm over this cast (Frostbound): Fire hits and Burns +50%.
+    _storm = await ZoneModifiers.inSnowstorm(statusEffectService.zoneModifierId,
+        statusEffectService, character.id, Clock.now());
+    statusEffectService.stormBurn = _storm;
+    if (living.isNotEmpty || !veiled) {
+      await skill.execute(this, playerCombatStats, living, context);
+    }
+    _storm = false;
+    statusEffectService.stormBurn = false;
     _casterId = null;
     _caster = null;
     _reactionsOn = false;
@@ -847,6 +870,9 @@ class CombatService {
       ...classLines,
       if (blazing > 0) blazing,
       if (resonanceLine > 0) resonanceLine,
+      // Snowstorm: the player's Fire cast hits +50%.
+      if (_storm && castSkill != null && damageType == DamageType.fire)
+        ZoneModifiers.stormFire - 1,
     ];
     final damage = computeHitDamage(
       damageData,
@@ -874,8 +900,15 @@ class CombatService {
         damageReduction: damageReduction,
         extraDamageLines: hitLines);
     if (castSkill != null && onCastHit != null && liveData != null) {
-      await onCastHit(statusEffectService, enemy, liveData,
-          CastHitSize(raw: rawHit(), landed: damage, damageType: damageType));
+      await onCastHit(
+          statusEffectService,
+          enemy,
+          liveData,
+          CastHitSize(
+              raw: rawHit(),
+              landed: damage,
+              damageType: damageType,
+              casterId: _casterId));
     }
     // A reflective enemy, as it stands before this hit (Geodeheart's Facet
     // Shield must hold as the hit arrives).
