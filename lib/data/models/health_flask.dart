@@ -18,6 +18,10 @@ class HealthFlask {
 
   const HealthFlask._(this.tier, this.heal, this.charges);
 
+  /// The flask's 24px art at this tier (QUES-15), following the gear tier
+  /// rule.
+  String get artPath => 'images/potions/health-flask-$tier.png';
+
   static const int maxTier = 6;
 
   static const List<HealthFlask> tiers = [

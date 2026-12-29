@@ -249,7 +249,10 @@ class _LabPageState extends State<LabPage> {
           well(Padding(
             padding: const EdgeInsets.all(12),
             child: Row(children: [
-              QvIcon(GameIcons.potion, size: 32, color: colorScheme.error),
+              QvPixelArt.item(flask.artPath,
+                  orElse: (_) => Center(
+                      child: QvIcon(GameIcons.potion,
+                          size: 32, color: colorScheme.error))),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -461,7 +464,8 @@ class _PotionRow extends StatelessWidget {
   }
 }
 
-/// A potion's icon on a small raised tile in its home zone's colour.
+/// A potion's art at 48pt (QUES-15); until it's drawn, its icon on a small
+/// raised tile [size] points square in its home zone's colour.
 class PotionTile extends StatelessWidget {
   final Potion potion;
   final double size;
@@ -472,21 +476,22 @@ class PotionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     const style = QvPixelStyle.standard;
     final main = zoneColors[potion.zoneId] ?? const Color(0xFF9A9A9A);
-    return SizedBox(
-      width: size,
-      height: size,
-      child: QvPixelBox(
-        style: style.withRadius(4),
-        colors: QvPixelColors(
-          main: main,
-          light: Color.lerp(main, Colors.white, 0.35)!,
-          dark: Color.lerp(main, Colors.black, 0.35)!,
-        ),
-        child: Center(
-          child: QvIcon(GameIcons.potion,
-              size: size * 0.6, color: const Color(0xFF1B1B1E)),
-        ),
-      ),
-    );
+    return QvPixelArt.item(potion.artPath,
+        orElse: (context) => SizedBox(
+              width: size,
+              height: size,
+              child: QvPixelBox(
+                style: style.withRadius(4),
+                colors: QvPixelColors(
+                  main: main,
+                  light: Color.lerp(main, Colors.white, 0.35)!,
+                  dark: Color.lerp(main, Colors.black, 0.35)!,
+                ),
+                child: Center(
+                  child: QvIcon(GameIcons.potion,
+                      size: size * 0.6, color: const Color(0xFF1B1B1E)),
+                ),
+              ),
+            ));
   }
 }

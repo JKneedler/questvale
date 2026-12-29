@@ -1,3 +1,4 @@
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
 import 'package:questvale/widgets/qv_equipment_art.dart';
@@ -702,11 +703,13 @@ class _PotionsCard extends StatelessWidget {
             return Row(
               children: [
                 _Well(
-                  width: 44,
-                  height: 44,
+                  width: 52,
+                  height: 52,
                   child: Center(
-                    child:
-                        QvIcon(GameIcons.potion, size: 32, color: HEALTH_COLOR),
+                    child: QvPixelArt.item(flask.artPath,
+                        orElse: (_) => Center(
+                            child: QvIcon(GameIcons.potion,
+                                size: 32, color: HEALTH_COLOR))),
                   ),
                 ),
                 const SizedBox(width: 12),
