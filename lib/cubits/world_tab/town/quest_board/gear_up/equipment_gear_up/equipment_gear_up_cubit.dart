@@ -79,6 +79,13 @@ class EquipmentGearUpCubit extends Cubit<EquipmentGearUpState> {
     }
   }
 
+  // After a rune moved in or out of a socket: the player's fresh
+  // character (its equipped items carry their runes).
+  void refreshCharacter(Character updated) {
+    character = updated;
+    loadEquippedEquipment();
+  }
+
   void onCancelSelection() {
     emit(state.copyWith(currentState: EquipmentGearUpStates.overview));
   }
