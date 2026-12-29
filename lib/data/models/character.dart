@@ -46,6 +46,11 @@ class Character extends Equatable {
   static const clockOffsetMsColumnName = 'clockOffsetMs';
   static const freeCastingColumnName = 'freeCasting';
   static const noCooldownsColumnName = 'noCooldowns';
+  // The Health Flask's tier, 1–6 (C3, v41). Kept out of the model and
+  // toMap like the dev columns: read and written only through
+  // PotionRepository, so an ordinary character update can't undo an
+  // upgrade.
+  static const flaskTierColumnName = 'flaskTier';
 
   static const createTableSQL = '''
 		CREATE TABLE ${Character.characterTableName}(
@@ -80,7 +85,8 @@ class Character extends Equatable {
       ${Character.isTestColumnName} INTEGER NOT NULL DEFAULT 0,
       ${Character.clockOffsetMsColumnName} INTEGER NOT NULL DEFAULT 0,
       ${Character.freeCastingColumnName} INTEGER NOT NULL DEFAULT 0,
-      ${Character.noCooldownsColumnName} INTEGER NOT NULL DEFAULT 0
+      ${Character.noCooldownsColumnName} INTEGER NOT NULL DEFAULT 0,
+      ${Character.flaskTierColumnName} INTEGER NOT NULL DEFAULT 1
 		);
 	''';
 

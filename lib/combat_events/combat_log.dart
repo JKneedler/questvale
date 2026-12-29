@@ -34,7 +34,9 @@ String combatLogLine(
           ? 'lifesteal'
           : e.cause == CombatEventCause.lastStand
               ? 'last stand'
-              : skill ?? 'heal';
+              : e.cause == CombatEventCause.flask
+                  ? 'Health Flask'
+                  : skill ?? 'heal';
       // An enemy healing its side (C6).
       if (!onYou) return '${name(e.targetId)} +${e.amount} health';
       return '+${e.amount} health ($from)';

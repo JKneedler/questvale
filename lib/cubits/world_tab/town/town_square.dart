@@ -17,6 +17,11 @@ import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_skill_button.dart';
+import 'package:questvale/cubits/world_tab/potions/potions_sheet.dart';
+import 'package:questvale/data/models/health_flask.dart';
+import 'package:questvale/data/repositories/potion_repository.dart';
+import 'package:questvale/helpers/constants.dart';
+import 'package:sqflite/sqflite.dart';
 
 String _capitalized(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -664,37 +669,56 @@ class _EquipmentSlotBox extends StatelessWidget {
   }
 }
 
-/// Potions aren't built yet, so they get one quiet row rather than four
-/// large empty slots.
+/// The Health Flask (vault: Potions/Overview; C3): its tier and charges,
+/// opening the Potions sheet. Misc potions join this card with the Lab.
 class _PotionsCard extends StatelessWidget {
   const _PotionsCard();
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final muted = colorScheme.onSurface.withValues(alpha: 0.45);
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final characterId = context.watch<PlayerCubit>().state.character?.id;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => showComingSoonSheet(context, title: 'Potions'),
+      onTap: () => showPotionsSheet(context),
       child: _Card(
-        child: Row(
-          spacing: 8,
-          children: [
-            for (var i = 0; i < 4; i++)
-              _Well(
-                width: 44,
-                height: 44,
-                child: Center(
-                  child: QvIcon(
-                    GameIcons.potion,
-                    size: 32,
-                    color: colorScheme.onSurface.withValues(alpha: 0.35),
+        child: FutureBuilder<int>(
+          key: ValueKey(characterId),
+          future: characterId == null
+              ? Future.value(1)
+              : PotionRepository(db: context.read<Database>())
+                  .getFlaskTier(characterId),
+          builder: (context, snapshot) {
+            final flask = HealthFlask.ofTier(snapshot.data ?? 1);
+            return Row(
+              children: [
+                _Well(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child:
+                        QvIcon(GameIcons.potion, size: 32, color: HEALTH_COLOR),
                   ),
                 ),
-              ),
-            const Spacer(),
-            Text('Coming soon', style: QvType.body.copyWith(color: muted)),
-          ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Health Flask',
+                          style: QvType.body.copyWith(
+                              color: colorScheme.onSurface, height: 1.1)),
+                      Text(flaskSummary(flask),
+                          style:
+                              QvType.small.copyWith(color: muted, height: 1.1)),
+                    ],
+                  ),
+                ),
+                FlaskCharges(left: flask.charges, of: flask.charges),
+              ],
+            );
+          },
         ),
       ),
     );

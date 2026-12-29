@@ -20,6 +20,10 @@ class Quest extends Equatable {
   static const endReasonColumnName = 'endReason';
   static const shrineFloorColumnName = 'shrineFloor';
   static const campfireFloorColumnName = 'campfireFloor';
+  // Health Flask charges this quest has used (C3, v41). Kept out of the
+  // model and toMap: written only through PotionRepository, so saving a
+  // quest object that was read earlier can't refill the flask.
+  static const flaskChargesUsedColumnName = 'flaskChargesUsed';
 
   static const createTableSQL = '''
     CREATE TABLE ${Quest.questTableName}(
@@ -34,7 +38,8 @@ class Quest extends Equatable {
       ${Quest.completedAtColumnName} INTEGER,
       ${Quest.endReasonColumnName} INTEGER,
       ${Quest.shrineFloorColumnName} INTEGER,
-      ${Quest.campfireFloorColumnName} INTEGER
+      ${Quest.campfireFloorColumnName} INTEGER,
+      ${Quest.flaskChargesUsedColumnName} INTEGER NOT NULL DEFAULT 0
     );
   ''';
 

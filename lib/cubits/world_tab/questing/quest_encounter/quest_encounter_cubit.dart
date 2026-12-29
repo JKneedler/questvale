@@ -20,6 +20,7 @@ import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/material_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
+import 'package:questvale/services/flask_service.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/quest_service.dart';
@@ -45,6 +46,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   late SkillCooldownService skillCooldownService;
   late MaterialRepository materialRepository;
   late DevRepository devRepository;
+  late FlaskService flaskService;
 
   final QuestZone questZone;
 
@@ -70,6 +72,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     skillCooldownService = SkillCooldownService(db: db);
     materialRepository = MaterialRepository(db: db);
     devRepository = DevRepository(db: db);
+    flaskService = FlaskService(db: db, questZone: questZone);
     init();
   }
 
@@ -222,9 +225,9 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     await completeEncounter();
   }
 
-  // A Campfire: heal half of max health and end every running cooldown;
-  // the flask refills here too once flasks exist (C3). Then the room is
-  // done (vault: Quests/Overview, "Campfire").
+  // A Campfire: heal half of max health, end every running cooldown and
+  // refill the Health Flask (misc potions don't refill: one drink per
+  // quest). Then the room is done (vault: Quests/Overview, "Campfire").
   static const double campfireHeal = 0.5;
 
   // Health after resting: half of max health back, never past it.
@@ -244,7 +247,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     await characterRepository.updateCharacter(character.copyWith(
         currentHealth: campfireHealth(character.currentHealth, maxHealth)));
     await skillCooldownService.clearAll(characterId);
-    // C3: refill the Health Flask here.
+    await flaskService.refill(characterId);
     await completeEncounter();
   }
 

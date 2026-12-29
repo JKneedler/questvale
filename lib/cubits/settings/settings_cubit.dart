@@ -33,6 +33,9 @@ import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:questvale/data/models/health_flask.dart';
+import 'package:questvale/data/repositories/potion_repository.dart';
+import 'package:questvale/services/flask_service.dart';
 import 'package:uuid/uuid.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
@@ -255,8 +258,21 @@ class SettingsCubit extends Cubit<SettingsState> {
       actionPoints: gameData.balance.apHoldingHardCap,
       currentHealth: _maxHealthAt(character),
     ));
+    await FlaskService(db: db).refill(character.id);
     emit(state.copyWith(character: updated));
     await playerCubit.loadCharacter();
+  }
+
+  // Developer: the Health Flask's next tier, wrapping VI back to I.
+  // Returns the new tier, or null on a real character.
+  Future<int?> cycleFlaskTier() async {
+    if (!isTestCharacter) return null;
+    final repository = PotionRepository(db: db);
+    final tier = await repository.getFlaskTier(state.character.id);
+    final next = tier >= HealthFlask.maxTier ? 1 : tier + 1;
+    await repository.setFlaskTier(state.character.id, next);
+    navCubit.requestCombatRefresh();
+    return next;
   }
 
   // Developer presets (vault: Account Page, "Presets"): level, skills,

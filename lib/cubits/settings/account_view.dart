@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:questvale/data/models/health_flask.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -190,12 +191,25 @@ class AccountView extends StatelessWidget {
                                 value: cubit, child: const SkillsSheet())),
                       ),
                       _Row(
-                        label: 'Refill AP and health',
+                        label: 'Refill AP, health and flask',
                         value: '${character.actionPoints} AP',
                         onTap: run(
                             cubit.refill,
                             (_, after) =>
-                                'Now ${after.actionPoints} AP and full health'),
+                                'Now ${after.actionPoints} AP, full health and a full flask'),
+                      ),
+                      _Row(
+                        label: 'Health Flask tier',
+                        chevron: true,
+                        onTap: () async {
+                          final tier = await cubit.cycleFlaskTier();
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              tier == null
+                                  ? 'Test characters only'
+                                  : 'Flask now Tier ${HealthFlask.ofTier(tier).tierNumeral}');
+                        },
                       ),
                       _Row(
                         label: 'Free casting',
