@@ -84,6 +84,8 @@ enum CombatEventCause {
   // A zone's own event (Cragspire's Rockfall; detail unused). Not an
   // enemy attack. Appended by C8.
   zoneEvent,
+  // A Health Flask sip (C3). Appended.
+  flask,
 }
 
 // A class resource a resource event moved. Stored by index: only append.

@@ -30,7 +30,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 40;
+  static const version = 41;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -337,6 +337,11 @@ class QuestvaleDB {
       // Rune drops (C5): a rune remembers the quest reward it came from.
       await migrateRuneRewardId(db);
     }
+    if (oldVersion < 41) {
+      // The Health Flask (C3): its tier on the character, its used charges
+      // on the quest.
+      await migrateHealthFlask(db);
+    }
   }
 
   // Version 40 (C5). Adds Runes.rewardId; checks first, so running it twice
@@ -366,6 +371,21 @@ class QuestvaleDB {
     if (columns.any((c) => c['name'] == column)) return;
     await db.execute(
         'ALTER TABLE $t ADD COLUMN $column INTEGER NOT NULL DEFAULT 0');
+  }
+
+  // Version 41 (C3). Adds Characters.flaskTier (default Tier I) and
+  // Quests.flaskChargesUsed (default 0, a full flask), skipping any column
+  // already there, so running it twice is harmless.
+  static Future<void> migrateHealthFlask(DatabaseExecutor db) async {
+    Future<void> add(String table, String column, int value) async {
+      final columns = await db.rawQuery('PRAGMA table_info($table)');
+      if (columns.any((c) => c['name'] == column)) return;
+      await db.execute(
+          'ALTER TABLE $table ADD COLUMN $column INTEGER NOT NULL DEFAULT $value');
+    }
+
+    await add(Character.characterTableName, Character.flaskTierColumnName, 1);
+    await add(Quest.questTableName, Quest.flaskChargesUsedColumnName, 0);
   }
 
   // Version 37 (C6). Adds Enemies.isSummoned; checks first, so running it

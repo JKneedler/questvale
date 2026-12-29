@@ -99,7 +99,8 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
     if (type.isCampfireEncounter()) {
       return QuestRoomAction(
         title: 'A campfire',
-        subtitle: 'Heal half your health and ready every cooldown.',
+        subtitle:
+            'Heal half your health, ready every cooldown and refill your flask.',
         choices: [
           QuestRoomChoice('Rest',
               onTap: () => _takeRoom(encounter, cubit.restAtCampfire)),

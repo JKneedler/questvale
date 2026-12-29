@@ -1,5 +1,6 @@
 import 'package:questvale/data/models/encounter.dart';
 import 'package:flutter/material.dart';
+import 'package:questvale/cubits/world_tab/potions/potions_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -12,7 +13,6 @@ import 'package:questvale/cubits/world_tab/questing/quest_encounter/background_p
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
-import 'package:questvale/cubits/world_tab/town/town_square.dart';
 import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/widgets/qv_quest_vitals_and_skills_card.dart';
 
@@ -177,11 +177,16 @@ class QuestTopBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                 ],
-                iconButton(
-                  GameIcons.potion,
-                  () => showComingSoonSheet(context,
-                      title: 'Potions', icon: GameIcons.potion),
-                ),
+                iconButton(GameIcons.potion, () {
+                  // In a fight, settle anything due before drinking, and
+                  // reload the fight after (its bars show health).
+                  final combat =
+                      isLiveCombat ? context.read<CombatCubit>() : null;
+                  showPotionsSheet(context,
+                      questZone: context.read<QuestEncounterCubit>().questZone,
+                      beforeDrink: combat?.reload,
+                      afterDrink: combat?.reload);
+                }),
                 const SizedBox(width: 8),
                 iconButton(
                   GameIcons.bag,

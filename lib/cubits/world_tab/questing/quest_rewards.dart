@@ -244,7 +244,7 @@ class _QuestRoomDonePanelState extends State<QuestRoomDonePanel> {
         ? (blessing == null
             ? ''
             : '${blessing.effect} for your next ${ShrineBlessing.fights} fights.')
-        : 'Healed half your health. Every cooldown is ready.';
+        : 'Healed half your health. Every cooldown is ready, and your flask is full.';
     return _RiseIn(
       child: QvBackground(
         width: double.infinity,
