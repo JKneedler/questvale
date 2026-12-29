@@ -96,6 +96,7 @@ class QuestRepository {
           : null,
       shrineFloor: map[Quest.shrineFloorColumnName] as int?,
       campfireFloor: map[Quest.campfireFloorColumnName] as int?,
+      merchantFloor: map[Quest.merchantFloorColumnName] as int?,
     );
   }
 }

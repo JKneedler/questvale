@@ -125,9 +125,26 @@ void main() {
           _service(_ScriptedRandom([0.14])).rollEncounterType(quest, _zone()),
           EncounterType.chest);
       expect(
-          _service(_ScriptedRandom([0.25, 0.5]))
+          _service(_ScriptedRandom([0.3, 0.5]))
               .rollEncounterType(quest, _zone()),
           EncounterType.genericCombat);
+    });
+
+    test('a Stranded Merchant follows the Campfire band, one per floor (C4)',
+        () {
+      final quest = _quest(curEncounterNum: 2);
+      expect(
+          _service(_ScriptedRandom([0.26])).rollEncounterType(quest, _zone()),
+          EncounterType.strandedMerchant);
+      final used = quest.copyWith(merchantFloor: 1);
+      expect(
+          _service(_ScriptedRandom([0.26, 0.5]))
+              .rollEncounterType(used, _zone()),
+          EncounterType.genericCombat);
+      expect(
+          QuestService.noteRoom(quest, EncounterType.strandedMerchant)
+              .merchantFloor,
+          quest.curFloor);
     });
 
     test('a Shrine, then a Campfire, follow the chest band, one per floor', () {

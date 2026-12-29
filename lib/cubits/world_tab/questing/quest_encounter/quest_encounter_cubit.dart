@@ -192,8 +192,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     final encounter = state.encounter;
     if (encounter == null) return;
     // A second tap (or a reload mid-way) mustn't pay the encounter twice.
-    // Shrines and Campfires pay nothing; their effect is taken by
-    // receiveBlessing / restAtCampfire.
+    // Shrines, Campfires and Stranded Merchants pay nothing; their effect
+    // is taken by receiveBlessing / restAtCampfire / the Merchant's sheet.
     final pays = encounter.encounterType.isCombatEncounter() ||
         encounter.encounterType.isChestEncounter();
     if (pays &&
@@ -260,6 +260,19 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         currentHealth: campfireHealth(character.currentHealth, maxHealth)));
     await skillCooldownService.clearAll(characterId);
     await flaskService.refill(characterId);
+    await completeEncounter();
+  }
+
+  // A Stranded Merchant: move on. Whatever wasn't bought is gone with it
+  // (vault: Buying & Selling, "Stranded Merchant"). Buying happens in the
+  // Merchant's sheet, through ShopService.
+  Future<void> leaveMerchant() async {
+    final encounter = state.encounter;
+    if (encounter == null ||
+        !encounter.encounterType.isMerchantEncounter() ||
+        encounter.completedAt != null) {
+      return;
+    }
     await completeEncounter();
   }
 

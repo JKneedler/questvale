@@ -65,18 +65,20 @@ void main() {
 
     test('a run\'s AP weighs its rooms by kind', () {
       // Fieldlands: 6 rooms on one floor. The first is a fight, the last
-      // the boss (4 rooms' worth), and the 4 between are a chest, Shrine or
-      // Campfire 25% of the time: (1 + 4 × 0.75 + 4) × 2.5 = 20 AP.
+      // the boss (4 rooms' worth), and the 4 between are a chest, Shrine,
+      // Campfire or Stranded Merchant 27% of the time:
+      // (1 + 4 × 0.73 + 4) × 2.5 = 19.8 AP.
       final fieldlands = _shippedZones().first;
-      expect(ZoneRewardBudget.expectedApPerRun(fieldlands), closeTo(20, 1e-9));
-      expect(fieldlands.completionExp, 160);
+      expect(
+          ZoneRewardBudget.expectedApPerRun(fieldlands), closeTo(19.8, 1e-9));
+      expect(fieldlands.completionExp, 158);
       expect(fieldlands.completionMinGold, 53);
-      expect(fieldlands.completionMaxGold, 80);
+      expect(fieldlands.completionMaxGold, 79);
       // Two floors add a mini-boss room (2 rooms' worth) at the first
       // floor's end.
       final twoFloors = fieldlands.copyWith(minFloors: 2, maxFloors: 2);
       expect(ZoneRewardBudget.expectedApPerRun(twoFloors),
-          closeTo((1 + 9 * 0.75 + 2 + 4) * 2.5, 1e-9));
+          closeTo((1 + 9 * 0.73 + 2 + 4) * 2.5, 1e-9));
     });
 
     test('boss rooms weigh more each tier (B11)', () {
@@ -87,10 +89,10 @@ void main() {
       }
       // Heart of the Abyss: about 150 AP a run.
       final heart = _shippedZones().last;
-      expect(ZoneRewardBudget.expectedApPerRun(heart), closeTo(152.5, 0.1));
-      // Tier I is unchanged.
+      expect(ZoneRewardBudget.expectedApPerRun(heart), closeTo(150.3, 0.1));
+      // Verdant Hollow: about 28 AP.
       expect(ZoneRewardBudget.expectedApPerRun(_shippedZones()[1]),
-          closeTo(28.6, 0.1));
+          closeTo(28.2, 0.1));
     });
 
     group('rewards follow health', () {
@@ -122,15 +124,16 @@ void main() {
       });
 
       test('every point of health pays the same, the boss on its weight', () {
-        // 8 fights' worth of rooms (4 fights + a boss weighing 4) × 30.
+        // 7.92 fights' worth of rooms (3.92 fights + a boss weighing 4)
+        // × 30.
         expect(ZoneRewardBudget.expectedEnemyHealthPerRun(fieldlands),
-            closeTo(240, 1e-9));
-        // 160 enemy exp over 240 health.
+            closeTo(237.6, 1e-9));
+        // 158.4 enemy exp (half of 19.8 AP × 16) over 237.6 health.
         expect(ZoneRewardBudget.expPerHealth(1, fieldlands),
-            closeTo(160 / 240, 1e-9));
+            closeTo(158.4 / 237.6, 1e-9));
         // Enemy gold less the chests' (0.6 chests × 9.15).
         expect(ZoneRewardBudget.goldPerHealth(1, fieldlands),
-            closeTo((6 * 20 * (1 - 50 / 90) - 0.6 * 9.15) / 240, 1e-9));
+            closeTo((6 * 19.8 * (1 - 50 / 90) - 0.6 * 9.15) / 237.6, 1e-9));
         final boss = fieldlands.boss!;
         expect(ZoneRewardBudget.paidHealth(fieldlands, boss), 120);
         expect(ZoneRewardBudget.expFor(1, fieldlands, boss), closeTo(80, 1e-9));

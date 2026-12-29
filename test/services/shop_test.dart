@@ -3,12 +3,15 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/quest.dart';
 import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/data/models/shop_offer.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/questvale_db.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/data/repositories/rune_repository.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -276,12 +279,131 @@ void main() {
       expect((await characters.getCharacterById(characterId)).gold, 0);
     });
 
+    group('the Stranded Merchant', () {
+      Future<Encounter> room(
+          {EncounterType type = EncounterType.strandedMerchant,
+          bool done = false}) async {
+        final encounter = Encounter(
+            id: 'merchant-${type.index}-$done',
+            encounterType: type,
+            questId: 'quest',
+            createdAt: DateTime(2026),
+            completedAt: done ? DateTime(2026) : null);
+        await EncounterRepository(db: db).insertEncounter(encounter);
+        return encounter;
+      }
+
+      test(
+          'sells a Rare and an Epic at the zone tier and a rune at its '
+          'own rarity, the same picks every time', () async {
+        final c = await characters.getCharacterById(characterId);
+        for (var tier = 1; tier <= 6; tier++) {
+          final stock = ShopService.merchantStock(c,
+              encounterId: 'room-$tier', zoneTier: tier);
+          expect(stock.map((o) => o.rarity).toList(), [
+            Rarity.rare,
+            Rarity.epic,
+            [
+              Rarity.common,
+              Rarity.uncommon,
+              Rarity.rare,
+              Rarity.epic,
+              Rarity.legendary,
+              Rarity.legendary
+            ][tier - 1],
+          ]);
+          expect(stock.take(2).every((o) => o.tier == tier), isTrue);
+          expect(stock.last.kind, ShopOfferKind.rune);
+          final again = ShopService.merchantStock(c,
+              encounterId: 'room-$tier', zoneTier: tier);
+          expect([for (final o in again) o.toMap()],
+              [for (final o in stock) o.toMap()]);
+        }
+      });
+
+      test('prices are 25% off the town\'s', () async {
+        final c = await characters.getCharacterById(characterId);
+        final stock =
+            ShopService.merchantStock(c, encounterId: 'x', zoneTier: 3);
+        expect(ShopService.merchantPrice(stock[1], zones),
+            (15 * q(3) * 0.75).round());
+        expect(ShopService.merchantPrice(stock[2], zones),
+            (2 * q(1) * 9 * 0.75).round());
+      });
+
+      test('buying takes the price, gives the item and marks the pick',
+          () async {
+        await setGold(100000);
+        final c = await characters.getCharacterById(characterId);
+        final encounter = await room();
+        final stock = ShopService.merchantStock(c,
+            encounterId: encounter.id, zoneTier: 2);
+        final bought = await shop.buyFromMerchant(c,
+            encounterId: encounter.id, zoneTier: 2, slot: 1, zones: zones);
+        expect(bought, isA<Equipment>());
+        expect((bought as Equipment).rarity, Rarity.epic);
+        expect(bought.statModifiers.map((m) => m.type), stock[1].modifierTypes);
+        expect((await characters.getCharacterById(characterId)).gold,
+            100000 - ShopService.merchantPrice(stock[1], zones));
+        expect(await shop.merchantBought(encounter.id), {1});
+        // Once bought, it's gone.
+        expect(
+            await shop.buyFromMerchant(c,
+                encounterId: encounter.id, zoneTier: 2, slot: 1, zones: zones),
+            isNull);
+        final rune = await shop.buyFromMerchant(c,
+            encounterId: encounter.id, zoneTier: 2, slot: 2, zones: zones);
+        expect((rune as Rune).rarity, Rarity.uncommon);
+        expect(await shop.merchantBought(encounter.id), {1, 2});
+      });
+
+      test(
+          'nothing is sold once the room is done, outside a Merchant room '
+          'or short of gold', () async {
+        await setGold(100000);
+        final c = await characters.getCharacterById(characterId);
+        final done = await room(done: true);
+        final chest = await room(type: EncounterType.chest);
+        for (final id in [done.id, chest.id]) {
+          expect(
+              await shop.buyFromMerchant(c,
+                  encounterId: id, zoneTier: 1, slot: 0, zones: zones),
+              isNull);
+        }
+        await setGold(1);
+        final open = await room();
+        expect(
+            await shop.buyFromMerchant(c,
+                encounterId: open.id, zoneTier: 1, slot: 0, zones: zones),
+            isNull);
+        expect((await characters.getCharacterById(characterId)).gold, 1);
+        expect(await shop.merchantBought(open.id), isEmpty);
+      });
+    });
+
     test('deleting the character deletes its stock', () async {
       final c = await characters.getCharacterById(characterId);
       await shop.stockFor(c, zones: zones);
       await characters.deleteCharacter(characterId);
       expect(await db.query(ShopOffer.tableName), isEmpty);
     });
+  });
+
+  test('migration v45 adds the Merchant columns and can run twice', () async {
+    final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+        options: OpenDatabaseOptions(singleInstance: false));
+    await db.execute('CREATE TABLE Quests(id VARCHAR PRIMARY KEY)');
+    await db.execute('CREATE TABLE Encounters(id VARCHAR PRIMARY KEY)');
+    await QuestvaleDB.migrateStrandedMerchant(db);
+    await QuestvaleDB.migrateStrandedMerchant(db);
+    Future<Set<String>> columns(String t) async =>
+        (await db.rawQuery('PRAGMA table_info($t)'))
+            .map((c) => c['name'] as String)
+            .toSet();
+    expect(await columns('Quests'), contains(Quest.merchantFloorColumnName));
+    expect(await columns('Encounters'),
+        contains(Encounter.merchantBoughtColumnName));
+    await db.close();
   });
 
   test('migration v44 adds the stock table and can run twice', () async {

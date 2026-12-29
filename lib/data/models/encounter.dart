@@ -9,7 +9,9 @@ enum EncounterType {
   enemyAmbush,
   chest,
   shrine,
-  campfire;
+  campfire,
+  // Appended (C4): enum indexes are saved.
+  strandedMerchant;
 
   // What the quest's progress chip calls the room ("Fight 2 / 7"). An
   // ambush names itself there: "First strike" (yours) or "Ambushed".
@@ -31,6 +33,8 @@ enum EncounterType {
         return 'Shrine';
       case campfire:
         return 'Campfire';
+      case strandedMerchant:
+        return 'Merchant';
     }
   }
 
@@ -58,6 +62,15 @@ enum EncounterType {
     return this == campfire;
   }
 
+  bool isMerchantEncounter() {
+    return this == strandedMerchant;
+  }
+
+  // A room that pays nothing and holds no enemies: a Shrine, a Campfire or
+  // a Stranded Merchant.
+  bool get isRestRoom =>
+      this == shrine || this == campfire || this == strandedMerchant;
+
   List<EncounterType> getCombatTypes() {
     return [
       genericCombat,
@@ -69,7 +82,7 @@ enum EncounterType {
   }
 
   List<EncounterType> getSpecialEncounterTypes() {
-    return [chest, shrine, campfire];
+    return [chest, shrine, campfire, strandedMerchant];
   }
 }
 
@@ -82,6 +95,10 @@ class Encounter {
   static const String createdAtColumnName = 'createdAt';
   static const String completedAtColumnName = 'completedAt';
   static const String chestRarityColumnName = 'chestRarity';
+  // A Stranded Merchant's picks already bought, as bits (C4, v45). Kept
+  // out of the model and toMap: written only by ShopService, so saving an
+  // encounter read earlier can't undo a purchase.
+  static const String merchantBoughtColumnName = 'merchantBought';
 
   static const String createTableSQL = '''
     CREATE TABLE $encounterTableName (
@@ -90,7 +107,8 @@ class Encounter {
       $questIdColumnName VARCHAR NOT NULL,
       $createdAtColumnName INTEGER NOT NULL,
       $completedAtColumnName INTEGER,
-      $chestRarityColumnName INTEGER
+      $chestRarityColumnName INTEGER,
+      $merchantBoughtColumnName INTEGER NOT NULL DEFAULT 0
     );
   ''';
 

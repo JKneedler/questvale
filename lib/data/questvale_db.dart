@@ -33,7 +33,7 @@ import 'package:questvale/data/models/quest_potion.dart';
 import 'package:questvale/data/models/shop_offer.dart';
 
 class QuestvaleDB {
-  static const version = 44;
+  static const version = 45;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -361,6 +361,10 @@ class QuestvaleDB {
       // The Town Shop (C4): each character's daily stock.
       await migrateShopStock(db);
     }
+    if (oldVersion < 45) {
+      // The Stranded Merchant (C4): one per floor, and what was bought.
+      await migrateStrandedMerchant(db);
+    }
   }
 
   // Version 40 (C5). Adds Runes.rewardId; checks first, so running it twice
@@ -390,6 +394,21 @@ class QuestvaleDB {
     if (columns.any((c) => c['name'] == column)) return;
     await db.execute(
         'ALTER TABLE $t ADD COLUMN $column INTEGER NOT NULL DEFAULT 0');
+  }
+
+  // Version 45 (C4). Adds Quests.merchantFloor and
+  // Encounters.merchantBought, skipping any column already there, so
+  // running it twice is harmless.
+  static Future<void> migrateStrandedMerchant(DatabaseExecutor db) async {
+    Future<void> add(String table, String column, String type) async {
+      final columns = await db.rawQuery('PRAGMA table_info($table)');
+      if (columns.any((c) => c['name'] == column)) return;
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $type');
+    }
+
+    await add(Quest.questTableName, Quest.merchantFloorColumnName, 'INTEGER');
+    await add(Encounter.encounterTableName, Encounter.merchantBoughtColumnName,
+        'INTEGER NOT NULL DEFAULT 0');
   }
 
   // Version 44 (C4). IF NOT EXISTS, so running it twice is harmless.
