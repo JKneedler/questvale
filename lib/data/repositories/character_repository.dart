@@ -27,6 +27,7 @@ import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:questvale/data/models/character_potion.dart';
 
 class CharacterRepository {
   final Database db;
@@ -215,6 +216,8 @@ class CharacterRepository {
         await deleteWhere(
             Equipment.equipmentTableName, Equipment.characterIdColumnName, me);
         await deleteWhere(Rune.tableName, Rune.characterIdColumnName, me);
+        await deleteWhere(CharacterPotion.tableName,
+            CharacterPotion.characterIdColumnName, me);
 
         // The character's own rows.
         await deleteWhere(CharacterSkill.characterSkillTableName,

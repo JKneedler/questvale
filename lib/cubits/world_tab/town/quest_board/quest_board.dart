@@ -25,7 +25,7 @@ String _range(int min, int max) => min == max ? '$min' : '$min-$max';
 
 /// Each zone's own colour (the middle value of its row in the vault's
 /// Color Palette note), behind its emblem on the board.
-const _zoneColors = <String, Color>{
+const zoneColors = <String, Color>{
   'fieldlands': Color(0xFFC49460),
   'verdant-hollow': Color(0xFF6A9E53),
   'ashfen-marsh': Color(0xFF7E9376),
@@ -98,7 +98,7 @@ class _ZoneEmblem extends StatelessWidget {
   Widget build(BuildContext context) {
     const style = QvPixelStyle.standard;
     final icon = GameIcons.zoneEmblems[zone.id];
-    final main = _zoneColors[zone.id] ?? const Color(0xFF9A9A9A);
+    final main = zoneColors[zone.id] ?? const Color(0xFF9A9A9A);
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
     return SizedBox(
       width: 48,
