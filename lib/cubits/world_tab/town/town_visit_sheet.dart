@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/world_tab/world_cubit.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
+import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
 
 /// The shared "you have arrived" shell for every Town Square destination
 /// (Quest Board, Shop, Guild Hall, Forge, Lab, Runesmith, Reliquary) — see
@@ -23,11 +25,16 @@ class TownVisitSheet extends StatelessWidget {
     required this.icon,
     required this.body,
     this.scrollableBody = false,
+    this.headerArt,
   });
 
   final String title;
   final QvIconData icon;
   final Widget body;
+
+  /// The place's pixel-art header (vault: Bubble Style, "Game Art Scale" →
+  /// Town headers), or null for the plain icon-and-title header.
+  final String? headerArt;
 
   /// See QvDraggableSheet.scrollableBody. Defaults false because every
   /// destination's own content today already manages its own internal
@@ -41,6 +48,7 @@ class TownVisitSheet extends StatelessWidget {
     required QvIconData icon,
     required Widget body,
     bool scrollableBody = false,
+    String? headerArt,
   }) async {
     // WorldCubit is provided *inside* WorldPage, one level further down
     // than PlayerCubit/GameData — showNavAwareModalSheet already re-provides
@@ -52,6 +60,11 @@ class TownVisitSheet extends StatelessWidget {
     // re-provided by value the same way — Quest Board's "Begin Quest" reads
     // it to flip WorldView over to the combat page once a quest is created.
     final worldCubit = context.read<WorldCubit>();
+    // A place whose header isn't drawn yet keeps the plain header. Checked
+    // before opening, since the sheet reserves its header's height.
+    final art =
+        headerArt != null && await assetExists(headerArt) ? headerArt : null;
+    if (!context.mounted) return;
 
     await showNavAwareModalSheet<void>(
       context,
@@ -61,17 +74,33 @@ class TownVisitSheet extends StatelessWidget {
           title: title,
           icon: icon,
           scrollableBody: scrollableBody,
+          headerArt: art,
           body: body,
         ),
       ),
     );
   }
 
+  /// Whether [asset] is in the app's bundle.
+  static Future<bool> assetExists(String asset) async {
+    try {
+      await rootBundle.load(asset);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final art = headerArt;
     return QvDraggableSheet(
-      header: _TownVisitHeader(title: title, icon: icon),
-      headerHeight: _TownVisitHeader.totalHeight,
+      header: art == null
+          ? _TownVisitHeader(title: title, icon: icon)
+          : TownHeaderArt(title: title, asset: art),
+      headerHeight: art == null
+          ? _TownVisitHeader.totalHeight
+          : TownHeaderArt.totalHeight,
       scrollableBody: scrollableBody,
       body: body,
     );
@@ -114,6 +143,81 @@ class _TownVisitHeader extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             const QvSheetCloseButton(size: _height),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A town place's art header (vault: Bubble Style, "Game Art Scale" →
+/// Town headers): 184×48 art at 2pt (96pt), centred and cropped at the
+/// sides on narrow phones. The title sits centred over its plain middle in
+/// a raised box, and the square X sits over its top-right corner.
+class TownHeaderArt extends StatelessWidget {
+  const TownHeaderArt({super.key, required this.title, required this.asset});
+
+  final String title;
+  final String asset;
+
+  /// The art's height on screen: 48px at 2pt.
+  static const double artHeight = 48 * SceneArt.scale;
+  static const double _bottomSpacing = 10;
+  static const double _inset = 6;
+
+  /// Total rendered height, reserved by QvDraggableSheet.
+  static const double totalHeight = artHeight + _bottomSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    const style = QvPixelStyle.standard;
+    final depth = ((style.lip + style.shadow) * style.px).toDouble();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: _bottomSpacing),
+      child: SizedBox(
+        height: artHeight,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: ResolvedAssetImage(
+                  asset: asset,
+                  builder: (context, image) => image == null
+                      ? const SizedBox.shrink()
+                      : OverflowBox(
+                          maxWidth: double.infinity,
+                          child: RawImage(
+                            image: image,
+                            width: image.width * SceneArt.scale,
+                            height: image.height * SceneArt.scale,
+                            fit: BoxFit.fill,
+                            filterQuality: FilterQuality.none,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+            Center(
+              child: QvPixelBox(
+                style: style.withRadius(5),
+                colors: theme.surfaceContainerColors,
+                compact: true,
+                padding: EdgeInsets.fromLTRB(14, 6, 14, 6 + depth),
+                child: Text(
+                  title,
+                  style: QvType.title
+                      .copyWith(color: colorScheme.onSurface, height: 1),
+                ),
+              ),
+            ),
+            const Positioned(
+              top: _inset,
+              right: _inset,
+              child: QvSheetCloseButton(),
+            ),
           ],
         ),
       ),
