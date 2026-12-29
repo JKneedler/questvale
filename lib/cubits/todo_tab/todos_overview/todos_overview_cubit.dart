@@ -10,11 +10,13 @@ import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/models/tag.dart';
 import 'package:questvale/data/providers/game_data.dart';
+import 'package:questvale/data/repositories/status_effect_repository.dart';
 import 'package:questvale/data/repositories/todo_repository.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/widgets/qv_shield_bar.dart';
 import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/ap_reward_service.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
@@ -145,6 +147,11 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         ? await characterRepository.getRogueShadow(character.id)
         : null;
 
+    // The Shield after the reconcile (hits while away may have eaten it).
+    final playerShield = shieldIn(
+        await StatusEffectRepository(db: characterRepository.db)
+            .getInstancesForOwner(character.id));
+
     if (!isClosed) {
       emit(
         TodosOverviewState(
@@ -170,6 +177,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
           enemyAttackTimers: attackTimers,
           skillCooldowns: skillCooldowns,
           lastEnemyDamageTaken: damageTaken,
+          playerShield: playerShield,
         ),
       );
     }

@@ -107,6 +107,9 @@ class TodosOverviewState extends Equatable {
   // "current damage state" so much as an event riding along on this emit.
   final int? lastEnemyDamageTaken;
 
+  // The player's Shield right now (0: none), drawn on the health bars.
+  final int playerShield;
+
   const TodosOverviewState({
     this.character,
     this.characterStats,
@@ -125,6 +128,7 @@ class TodosOverviewState extends Equatable {
     this.enemyAttackTimers = const {},
     this.skillCooldowns = const {},
     this.lastEnemyDamageTaken,
+    this.playerShield = 0,
   });
 
   TodosOverviewState copyWith({
@@ -156,6 +160,7 @@ class TodosOverviewState extends Equatable {
       enemyAttackTimers: enemyAttackTimers,
       skillCooldowns: skillCooldowns,
       lastEnemyDamageTaken: lastEnemyDamageTaken,
+      playerShield: playerShield,
     );
   }
 
@@ -294,5 +299,6 @@ class TodosOverviewState extends Equatable {
         enemyAttackTimers,
         skillCooldowns,
         lastEnemyDamageTaken,
+        playerShield,
       ];
 }

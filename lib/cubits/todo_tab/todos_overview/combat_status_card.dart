@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:questvale/widgets/qv_shield_bar.dart';
 import 'package:questvale/widgets/qv_mote_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/providers/game_data.dart';
@@ -562,13 +563,16 @@ class _Vitals extends StatelessWidget {
           children: [
             Expanded(
               flex: 3,
-              child: QvBar(
-                currentValue: character.currentHealth,
-                maxValue: maxHealth,
-                resource: QvBarResource.health,
+              // The Shield is drawn on the bar (vault: Combat Feedback).
+              child: QvShieldedHealthBar(
+                currentHealth: character.currentHealth,
+                maxHealth: maxHealth,
+                shield: context.watch<TodosOverviewCubit>().state.playerShield,
+                insetBackgroundType: QvInsetBackgroundType.surface,
                 height: _barHeight,
                 child: Text(
-                  '${character.currentHealth} / $maxHealth',
+                  healthWithShield('${character.currentHealth} / $maxHealth',
+                      context.watch<TodosOverviewCubit>().state.playerShield),
                   style: QvType.small.copyWith(
                     color: Colors.white,
                     height: 1,
@@ -657,13 +661,16 @@ class CompactVitalsRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: QvBar(
-              currentValue: character.currentHealth,
-              maxValue: maxHealth,
-              resource: QvBarResource.health,
+            // The Shield is drawn on the bar (vault: Combat Feedback).
+            child: QvShieldedHealthBar(
+              currentHealth: character.currentHealth,
+              maxHealth: maxHealth,
+              shield: context.watch<TodosOverviewCubit>().state.playerShield,
+              insetBackgroundType: QvInsetBackgroundType.surface,
               height: 22,
               child: Text(
-                '${character.currentHealth} / $maxHealth',
+                healthWithShield('${character.currentHealth} / $maxHealth',
+                    context.watch<TodosOverviewCubit>().state.playerShield),
                 style: QvType.small.copyWith(
                   color: Colors.white,
                   height: 1,
