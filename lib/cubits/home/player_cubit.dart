@@ -8,6 +8,7 @@ import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -58,6 +59,8 @@ class PlayerCubit extends Cubit<PlayerState> {
       characterClass: character.characterClass,
       equipments: equipments,
       passiveModifiers: skillService.passiveModifiersFor(character),
+      potionBonuses: await PotionService(db: characterRepository.db)
+          .bonusesFor(character.id),
     );
     // Health can sit above max after max drops (a Health item unequipped,
     // or a change to the max-health formula); bring it back down to max.

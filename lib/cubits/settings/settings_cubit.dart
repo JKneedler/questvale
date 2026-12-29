@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/data/models/potion.dart';
 import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/cubits/home/nav_cubit.dart';
@@ -197,6 +198,19 @@ class SettingsCubit extends Cubit<SettingsState> {
     ]);
     await playerCubit.loadCharacter();
     return ids.length;
+  }
+
+  // Dev: every potion brewed to Lv5 (C3), so the loadout and every
+  // buff can be tested. Slots are kept. Test characters only.
+  Future<bool> maxAllPotions() async {
+    if (!isTestCharacter) return false;
+    final repository = PotionRepository(db: db);
+    for (final potion in Potion.all) {
+      await repository.setPotionLevel(
+          state.character.id, potion.id, Potion.maxLevel);
+    }
+    await playerCubit.loadCharacter();
+    return true;
   }
 
   // Dev: [count] random runes the class can use, each at a random rarity,

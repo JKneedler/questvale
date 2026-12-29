@@ -21,6 +21,7 @@ import 'package:questvale/data/repositories/material_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/flask_service.dart';
+import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/services/quest_service.dart';
@@ -47,6 +48,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
   late MaterialRepository materialRepository;
   late DevRepository devRepository;
   late FlaskService flaskService;
+  late PotionService potionService;
 
   final QuestZone questZone;
 
@@ -73,6 +75,7 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     materialRepository = MaterialRepository(db: db);
     devRepository = DevRepository(db: db);
     flaskService = FlaskService(db: db, questZone: questZone);
+    potionService = PotionService(db: db);
     init();
   }
 
@@ -172,6 +175,13 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         newEncounter.enemies,
         newEncounter.id,
         characterId: quest.characterId);
+    // A running Brine Elixir's Shield comes back as each fight starts.
+    if (newEncounter.encounterType.isCombatEncounter()) {
+      final character =
+          await characterRepository.getCharacterById(quest.characterId);
+      await potionService.onFightStart(quest.characterId, newEncounter.id,
+          shieldCap: _combatStatsFor(character).shieldCap);
+    }
     return newEncounter;
   }
 
@@ -202,6 +212,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
       // the reward above).
       if (isFight) {
         await statusEffectService.countDownBlessing(quest.characterId);
+        // And the running misc potions' buffs (C3).
+        await potionService.countDownFight(quest.characterId);
       }
     }
     await encounterRepository

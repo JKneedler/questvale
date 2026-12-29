@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/player_stat_modifier_stats.dart';
+import 'package:questvale/data/models/quest_potion.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/helpers/constants.dart';
@@ -12,7 +13,10 @@ class PlayerCombatStats {
   late PlayerStatModifierStats statModifierStats;
   final int playerLevel;
   final CharacterClass characterClass;
-  // List<StatusEffect> activeStatusEffects;
+  // The running misc potions' resist, Tenacity and Status Duration
+  // (PotionService.bonusesFor; C3). Their +% damage and damage reduction
+  // are read by StatusEffectService instead, beside the Shrine's.
+  final PotionBonuses potionBonuses;
 
   // passiveModifiers is pre-flattened by the caller (see
   // PlayerCubit.loadCharacter — one BasePassiveSkill.statModifiers(...)
@@ -24,6 +28,7 @@ class PlayerCombatStats {
     required this.characterClass,
     required List<Equipment> equipments,
     List<PassiveStatModifier> passiveModifiers = const [],
+    this.potionBonuses = PotionBonuses.none,
   }) {
     statModifierStats = PlayerStatModifierStats.fromStatModifiers(equipments,
         passiveModifiers: passiveModifiers);
@@ -123,12 +128,18 @@ class PlayerCombatStats {
   // Statuses the player puts on enemies last this much longer (Status
   // Duration gear, B10). Never self-buffs, markers or Shield.
   double get statusDurationMultiplier =>
-      1 + max(0.0, statModifierStats.additionalStatusEffectDurationMultiplier);
+      1 +
+      max(
+          0.0,
+          statModifierStats.additionalStatusEffectDurationMultiplier +
+              potionBonuses.statusDuration);
   // Enemy statuses on the player last this much shorter (Tenacity, B10),
   // capped at 75% shorter so gear never makes the player immune.
   static const tenacityCap = 0.75;
   double get tenacityMultiplier =>
-      1 - statModifierStats.tenacityPercentage.clamp(0.0, tenacityCap);
+      1 -
+      (statModifierStats.tenacityPercentage + potionBonuses.tenacity)
+          .clamp(0.0, tenacityCap);
   // Venom Potency %: grows Poison's weakening of enemy attacks.
   // Venomcraft's +1% per stack joins it as its share of the 2% base (+50%),
   // so the whole weakening is one figure; gear's % doesn't grow that part.
@@ -192,9 +203,12 @@ class PlayerCombatStats {
   // points, taken off before clamping.
   double resistFor(DamageType damageType, {double weakness = 0}) {
     final raw = <DamageType, double>{
-          DamageType.fire: statModifierStats.fireResistPercentage,
-          DamageType.ice: statModifierStats.iceResistPercentage,
-          DamageType.poison: statModifierStats.poisonResistPercentage,
+          DamageType.fire:
+              statModifierStats.fireResistPercentage + potionBonuses.fireResist,
+          DamageType.ice:
+              statModifierStats.iceResistPercentage + potionBonuses.iceResist,
+          DamageType.poison: statModifierStats.poisonResistPercentage +
+              potionBonuses.poisonResist,
         }[damageType] ??
         0;
     return DamageFormula.clampResist(raw - max(0.0, weakness), isPlayer: true);

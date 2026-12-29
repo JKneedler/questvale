@@ -29,9 +29,10 @@ import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:questvale/data/models/character_potion.dart';
+import 'package:questvale/data/models/quest_potion.dart';
 
 class QuestvaleDB {
-  static const version = 42;
+  static const version = 43;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -71,6 +72,7 @@ class QuestvaleDB {
     await db.execute(AppSetting.createTableSQL);
     await db.execute(CombatEvent.createTableSQL);
     await db.execute(CharacterPotion.createTableSQL);
+    await db.execute(QuestPotion.createTableSQL);
   }
 
   static Future<void> upgradeTables(
@@ -349,6 +351,10 @@ class QuestvaleDB {
       // loadout slots.
       await migrateCharacterPotions(db);
     }
+    if (oldVersion < 43) {
+      // Misc potions in play (C3): the potions drunk in each quest.
+      await migrateQuestPotions(db);
+    }
   }
 
   // Version 40 (C5). Adds Runes.rewardId; checks first, so running it twice
@@ -379,6 +385,10 @@ class QuestvaleDB {
     await db.execute(
         'ALTER TABLE $t ADD COLUMN $column INTEGER NOT NULL DEFAULT 0');
   }
+
+  // Version 43 (C3). IF NOT EXISTS, so running it twice is harmless.
+  static Future<void> migrateQuestPotions(DatabaseExecutor db) =>
+      db.execute(QuestPotion.createTableSQL);
 
   // Version 42 (C3). IF NOT EXISTS, so running it twice is harmless.
   static Future<void> migrateCharacterPotions(DatabaseExecutor db) =>
