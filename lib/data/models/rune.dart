@@ -172,6 +172,9 @@ class Rune {
   static const rarityColumnName = 'rarity';
   static const equipmentIdColumnName = 'equipmentId';
   static const socketIndexColumnName = 'socketIndex';
+  // The quest reward it came from (v40), so the reward panel and the quest
+  // summary can show it; null for runes from anywhere else.
+  static const rewardIdColumnName = 'rewardId';
 
   static const createTableSQL = '''
     CREATE TABLE $tableName (
@@ -180,7 +183,8 @@ class Rune {
       $typeColumnName INTEGER NOT NULL,
       $rarityColumnName INTEGER NOT NULL,
       $equipmentIdColumnName VARCHAR,
-      $socketIndexColumnName INTEGER
+      $socketIndexColumnName INTEGER,
+      $rewardIdColumnName VARCHAR
     );
   ''';
 
@@ -190,6 +194,7 @@ class Rune {
   final Rarity rarity;
   final String? equipmentId;
   final int? socketIndex;
+  final String? rewardId;
 
   const Rune({
     required this.id,
@@ -198,6 +203,7 @@ class Rune {
     required this.rarity,
     this.equipmentId,
     this.socketIndex,
+    this.rewardId,
   });
 
   bool get isSocketed => equipmentId != null;
@@ -232,6 +238,7 @@ class Rune {
         rarityColumnName: rarity.index,
         equipmentIdColumnName: equipmentId,
         socketIndexColumnName: socketIndex,
+        rewardIdColumnName: rewardId,
       };
 
   factory Rune.fromMap(Map<String, Object?> map) => Rune(
@@ -241,11 +248,16 @@ class Rune {
         rarity: Rarity.values[map[rarityColumnName] as int],
         equipmentId: map[equipmentIdColumnName] as String?,
         socketIndex: map[socketIndexColumnName] as int?,
+        rewardId: map[rewardIdColumnName] as String?,
       );
 
   // In the bag: not in any socket.
-  Rune unsocketed() =>
-      Rune(id: id, characterId: characterId, type: type, rarity: rarity);
+  Rune unsocketed() => Rune(
+      id: id,
+      characterId: characterId,
+      type: type,
+      rarity: rarity,
+      rewardId: rewardId);
 
   Rune socketedIn(String equipmentId, int socketIndex) => Rune(
         id: id,
@@ -254,6 +266,15 @@ class Rune {
         rarity: rarity,
         equipmentId: equipmentId,
         socketIndex: socketIndex,
+        rewardId: rewardId,
+      );
+
+  Rune fromReward(String rewardId) => Rune(
+        id: id,
+        characterId: characterId,
+        type: type,
+        rarity: rarity,
+        rewardId: rewardId,
       );
 
   // A random rune a [characterClass] can use, from any family, at

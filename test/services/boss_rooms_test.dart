@@ -252,6 +252,10 @@ void main() {
           quest(3),
           zone);
       expect(reward.xp, 50);
+      // The boss's Rune Dust (8 × tier I); no rune on this roll (C5).
+      expect(reward.materialRewards.map((m) => m.materialId), ['rune-dust']);
+      expect(reward.materialRewards.single.quantity, 8);
+      expect(reward.runeRewards, isEmpty);
     });
 
     test('a mini-boss comes back with one more special each floor', () async {

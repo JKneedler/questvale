@@ -5,6 +5,8 @@ import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/material_amount.dart';
+import 'package:questvale/data/models/rune.dart';
+import 'package:questvale/widgets/qv_rune.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/material_data.dart';
 import 'package:questvale/services/leveling_service.dart';
@@ -93,6 +95,33 @@ class QuestLootList extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Runes found (C5): one row each in a well, rarest first.
+class QuestRuneList extends StatelessWidget {
+  final List<Rune> runes;
+
+  const QuestRuneList({super.key, required this.runes});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final sorted = sortedRunes(runes);
+    return QvPixelBox(
+      style: QvPixelStyle.standard.withRadius(5),
+      colors: theme.wellColors,
+      kind: QvPixelBoxKind.inset,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < sorted.length; i++) ...[
+            if (i > 0) const RuneRowDivider(),
+            RuneRow(rune: sorted[i]),
+          ],
+        ],
+      ),
     );
   }
 }

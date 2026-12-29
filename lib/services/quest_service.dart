@@ -15,6 +15,7 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/equipment_service.dart';
+import 'package:questvale/services/rune_service.dart';
 import 'package:questvale/services/reward_service.dart';
 import 'package:questvale/services/run_shape.dart';
 import 'package:questvale/services/status_effect_service.dart';
@@ -392,7 +393,7 @@ class QuestService {
               questZone.dataFor(enemy)!.role != EnemyRole.companion)
             questZone.dataFor(enemy)!,
       ];
-      final fight = rewardService.rollFight(enemies);
+      final fight = rewardService.rollFight(enemies, zoneTier: questZone.tier);
       final bossItem = bossItemTableFor(encounter.encounterType);
       rolled = bossItem == null
           ? fight
@@ -401,6 +402,7 @@ class QuestService {
               gold: fight.gold,
               materials: fight.materials,
               gearRarities: [...fight.gearRarities, _weighted(bossItem)],
+              runeRarities: fight.runeRarities,
             );
     }
     return _toReward(rolled, character, encounter.id, quest, questZone,
@@ -424,8 +426,9 @@ class QuestService {
       expMultiplier: 1 + gains.expGainMultiplier + extraGain,
       goldMultiplier: 1 + gains.goldGainMultiplier + extraGain,
     );
+    final rewardId = Uuid().v4();
     return EncounterReward(
-      id: Uuid().v4(),
+      id: rewardId,
       encounterId: encounterId,
       questId: quest.id,
       xp: rolled.xp,
@@ -436,6 +439,12 @@ class QuestService {
               rarity: rarity, tier: questZone.tier, random: random),
       ],
       materialRewards: rolled.materials,
+      runeRewards: [
+        for (final rarity in rolled.runeRarities)
+          RuneService.generate(character.id, character.characterClass,
+                  rarity: rarity, random: random)
+              .fromReward(rewardId),
+      ],
     );
   }
 

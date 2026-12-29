@@ -1,12 +1,14 @@
 import 'package:equatable/equatable.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/material_amount.dart';
+import 'package:questvale/data/models/rune.dart';
 
 class QuestLootState extends Equatable {
   final int gold;
   final int xp;
   final List<Equipment> equipment;
   final List<MaterialAmount> materials;
+  final List<Rune> runes;
 
   // The completion bonus's share of [gold] and [xp]; 0 until it's paid.
   final int bonusGold;
@@ -17,6 +19,7 @@ class QuestLootState extends Equatable {
     required this.xp,
     required this.equipment,
     this.materials = const [],
+    this.runes = const [],
     this.bonusGold = 0,
     this.bonusXp = 0,
   });
@@ -28,6 +31,7 @@ class QuestLootState extends Equatable {
     int? xp,
     List<Equipment>? equipment,
     List<MaterialAmount>? materials,
+    List<Rune>? runes,
     int? bonusGold,
     int? bonusXp,
   }) {
@@ -36,6 +40,7 @@ class QuestLootState extends Equatable {
       xp: xp ?? this.xp,
       equipment: equipment ?? this.equipment,
       materials: materials ?? this.materials,
+      runes: runes ?? this.runes,
       bonusGold: bonusGold ?? this.bonusGold,
       bonusXp: bonusXp ?? this.bonusXp,
     );
@@ -43,5 +48,5 @@ class QuestLootState extends Equatable {
 
   @override
   List<Object?> get props =>
-      [gold, xp, equipment, materials, bonusGold, bonusXp];
+      [gold, xp, equipment, materials, runes, bonusGold, bonusXp];
 }

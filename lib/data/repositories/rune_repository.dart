@@ -30,6 +30,13 @@ class RuneRepository {
     return [for (final row in rows) Rune.fromMap(row)];
   }
 
+  // The runes a quest reward paid.
+  Future<List<Rune>> getRunesFromReward(String rewardId) async {
+    final rows = await db.query(Rune.tableName,
+        where: '${Rune.rewardIdColumnName} = ?', whereArgs: [rewardId]);
+    return [for (final row in rows) Rune.fromMap(row)];
+  }
+
   Future<void> insertRune(Rune rune) async {
     await db.insert(Rune.tableName, rune.toMap());
   }

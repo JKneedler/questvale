@@ -1,5 +1,6 @@
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/material_amount.dart';
+import 'package:questvale/data/models/rune.dart';
 
 class EncounterReward {
   static const encounterRewardTableName = 'EncounterRewards';
@@ -27,6 +28,8 @@ class EncounterReward {
   final int gold;
   final List<Equipment> equipmentRewards;
   final List<MaterialAmount> materialRewards;
+  // Runes it paid (C5), saved in the Runes table with this reward's id.
+  final List<Rune> runeRewards;
 
   // The completion bonus is stored as a reward like any encounter's, under
   // this made-up encounter id, so the bag and the summary add it in with
@@ -43,6 +46,7 @@ class EncounterReward {
     required this.gold,
     required this.equipmentRewards,
     this.materialRewards = const [],
+    this.runeRewards = const [],
   });
 
   Map<String, Object?> toMap() {
@@ -68,6 +72,7 @@ class EncounterReward {
     int? gold,
     List<Equipment>? equipmentRewards,
     List<MaterialAmount>? materialRewards,
+    List<Rune>? runeRewards,
   }) {
     return EncounterReward(
       id: id ?? this.id,
@@ -77,6 +82,7 @@ class EncounterReward {
       gold: gold ?? this.gold,
       equipmentRewards: equipmentRewards ?? this.equipmentRewards,
       materialRewards: materialRewards ?? this.materialRewards,
+      runeRewards: runeRewards ?? this.runeRewards,
     );
   }
 }

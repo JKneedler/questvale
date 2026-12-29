@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/services/quest_service.dart';
+import 'package:questvale/services/reward_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
@@ -502,7 +503,7 @@ class _ZoneDetail extends StatelessWidget {
                   for (final enemy in zone.shownEnemies)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
-                      child: _EnemyRow(enemy: enemy),
+                      child: _EnemyRow(enemy: enemy, zoneTier: zone.tier),
                     ),
                 ],
               ],
@@ -551,8 +552,9 @@ class _ZoneDetail extends StatelessWidget {
 
 class _EnemyRow extends StatelessWidget {
   final EnemyData enemy;
+  final int zoneTier;
 
-  const _EnemyRow({required this.enemy});
+  const _EnemyRow({required this.enemy, required this.zoneTier});
 
   @override
   Widget build(BuildContext context) {
@@ -613,13 +615,25 @@ class _EnemyRow extends StatelessWidget {
                           : 'Always drops gear',
                       style: QvType.small.copyWith(color: muted, height: 1)),
                 ],
-                if (enemy.drops.isNotEmpty) ...[
+                if (enemy.drops.isNotEmpty ||
+                    RewardService.runeChanceFor(enemy) > 0) ...[
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 12,
                     runSpacing: 4,
                     children: [
                       for (final drop in enemy.drops) _DropLine(drop: drop),
+                      // Runes and Rune Dust (C5).
+                      if (RewardService.runeChanceFor(enemy) > 0)
+                        _RuneDropLine(
+                            label: 'Rune',
+                            value:
+                                '${(RewardService.runeChanceFor(enemy) * 100).round()}%'),
+                      if (RewardService.runeDustFor(enemy, zoneTier) > 0)
+                        _RuneDropLine(
+                            label: 'Rune Dust',
+                            value:
+                                'x${RewardService.runeDustFor(enemy, zoneTier)}'),
                     ],
                   ),
                 ],
@@ -677,6 +691,37 @@ class _DropLine extends StatelessWidget {
         const SizedBox(width: 6),
         Text('${(drop.dropChance * 100).toStringAsFixed(0)}%',
             style: QvType.small.copyWith(color: muted, height: 1)),
+      ],
+    );
+  }
+}
+
+/// A rune or Rune Dust drop on an enemy's row: the rune icon, a name and
+/// a chance or amount.
+class _RuneDropLine extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _RuneDropLine({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 20,
+          height: 20,
+          child: Center(child: QvIcon(GameIcons.rune, size: 16, color: muted)),
+        ),
+        const SizedBox(width: 6),
+        Text(label,
+            style:
+                QvType.small.copyWith(color: colorScheme.onSurface, height: 1)),
+        const SizedBox(width: 6),
+        Text(value, style: QvType.small.copyWith(color: muted, height: 1)),
       ],
     );
   }

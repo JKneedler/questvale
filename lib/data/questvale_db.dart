@@ -30,7 +30,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 39;
+  static const version = 40;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -333,6 +333,21 @@ class QuestvaleDB {
       // Runes (C5): their own table, in the bag or in a socket.
       await migrateRunes(db);
     }
+    if (oldVersion < 40) {
+      // Rune drops (C5): a rune remembers the quest reward it came from.
+      await migrateRuneRewardId(db);
+    }
+  }
+
+  // Version 40 (C5). Adds Runes.rewardId; checks first, so running it twice
+  // is harmless. Runs after migrateRunes, whose table already has it on a
+  // fresh v39 → v40 path through createTableSQL.
+  static Future<void> migrateRuneRewardId(DatabaseExecutor db) async {
+    const t = Rune.tableName;
+    const column = Rune.rewardIdColumnName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    if (columns.any((c) => c['name'] == column)) return;
+    await db.execute('ALTER TABLE $t ADD COLUMN $column VARCHAR');
   }
 
   // Version 39 (C5). Creates the Runes table; IF NOT EXISTS, so running it

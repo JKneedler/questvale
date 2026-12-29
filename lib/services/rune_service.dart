@@ -4,6 +4,7 @@ import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/data/repositories/rune_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/reward_service.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -17,7 +18,7 @@ enum SocketBlock {
 // Runes in the inventory (vault: Runes/Overview, "Rune Services"):
 // socketing and unsocketing at any level, both free.
 class RuneService {
-  static const runeDustId = 'rune-dust';
+  static const runeDustId = RewardService.runeDustId;
 
   final RuneRepository runeRepository;
 

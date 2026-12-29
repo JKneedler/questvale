@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/helpers/game_icons.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 
 // A rune family's colour (vault: Runes/Overview, "Rune Families"): Power
 // red, Vitality green, Focus purple, Fortune orange, Affinity blue.
@@ -103,4 +104,82 @@ class QvRuneSocketLine extends StatelessWidget {
       ),
     );
   }
+}
+
+// Rarest first, then by line, so copies of one rune sit together.
+List<Rune> sortedRunes(List<Rune> runes) => [...runes]..sort((a, b) {
+    final byRarity = b.rarity.index.compareTo(a.rarity.index);
+    if (byRarity != 0) return byRarity;
+    return a.type.displayName.compareTo(b.type.displayName);
+  });
+
+// One rune as a row: its tile, its line, its rarity.
+class RuneRow extends StatelessWidget {
+  final Rune rune;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  const RuneRow({super.key, required this.rune, this.onTap, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              QvRuneTile(family: rune.family),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(rune.valueString,
+                        style: QvType.body.copyWith(
+                            color: colorScheme.onSurface, height: 1.1)),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Container(
+                            width: 6,
+                            height: 6,
+                            color: rune.rarity.pixelColors.main),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${rarityLabel(rune.rarity)} · ${rune.family.displayName}',
+                          style: QvType.small.copyWith(color: muted),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String rarityLabel(Rarity rarity) =>
+    rarity.name[0].toUpperCase() + rarity.name.substring(1);
+
+class RuneRowDivider extends StatelessWidget {
+  const RuneRowDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 2,
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+      );
 }
