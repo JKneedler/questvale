@@ -256,6 +256,18 @@ class AccountView extends StatelessWidget {
                         },
                       ),
                       _Row(
+                        label: 'Add 100 of every herb and part',
+                        onTap: () async {
+                          final kinds = await cubit.addIngredients(100);
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              kinds == null
+                                  ? 'Test characters only'
+                                  : 'Added 100 of each of $kinds ingredients');
+                        },
+                      ),
+                      _Row(
                         label: 'Add 10 random runes',
                         onTap: () async {
                           final added = await cubit.addRandomRunes(10);

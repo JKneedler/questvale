@@ -46,6 +46,9 @@ class QuestZone {
   // Quests/Overview, budgeted per AP like gold). GameData resolves the
   // material from the zone's tier; null when the zone pays none.
   final String? completionMaterialId;
+  // The zone's herb (C3): dropped by its normal enemies and bosses, brewed
+  // into its potion; null in dev zones.
+  final String? herbId;
   final int completionMinMaterials;
   final int completionMaxMaterials;
   final List<EnemyData> enemies;
@@ -77,6 +80,7 @@ class QuestZone {
     required this.completionMaxGold,
     required this.completionExp,
     this.completionMaterialId,
+    this.herbId,
     this.completionMinMaterials = 0,
     this.completionMaxMaterials = 0,
     this.enemies = const [],
@@ -182,6 +186,7 @@ class QuestZone {
       scriptedRooms: scriptedRooms ?? this.scriptedRooms,
       enemiesFrom: enemiesFrom,
       modifier: modifier,
+      herbId: herbId,
     );
   }
 }

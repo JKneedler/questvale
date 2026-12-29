@@ -336,6 +336,20 @@
           {
             "kind": 1,
             "dropChance": 0.08
+          },
+          {
+            "kind": 0,
+            "materialId": "fieldgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "vole-whisker",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -373,6 +387,20 @@
         "drops": [
           {
             "kind": 1,
+            "dropChance": 0.2
+          },
+          {
+            "kind": 0,
+            "materialId": "fieldgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "badger-pelt",
+            "quantityMin": 1,
+            "quantityMax": 1,
             "dropChance": 0.2
           }
         ]
@@ -415,6 +443,20 @@
           {
             "kind": 1,
             "dropChance": 0.13
+          },
+          {
+            "kind": 0,
+            "materialId": "fieldgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "adder-fang",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -452,6 +494,20 @@
           {
             "kind": 1,
             "dropChance": 0.1
+          },
+          {
+            "kind": 0,
+            "materialId": "fieldgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "kestrel-feather",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -484,6 +540,20 @@
           {
             "kind": 1,
             "dropChance": 0.125
+          },
+          {
+            "kind": 0,
+            "materialId": "fieldgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "hornet-stinger",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -585,9 +655,18 @@
             "weight": 0.0
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "fieldgrass",
+            "quantityMin": 4,
+            "quantityMax": 4,
+            "dropChance": 1.0
+          }
+        ]
       }
-    ]
+    ],
+    "herb": "fieldgrass"
   },
   {
     "id": "verdant-hollow",
@@ -634,6 +713,20 @@
           {
             "kind": 1,
             "dropChance": 0.0816
+          },
+          {
+            "kind": 0,
+            "materialId": "glade-moss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "spore-cap",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -664,6 +757,20 @@
           {
             "kind": 1,
             "dropChance": 0.196
+          },
+          {
+            "kind": 0,
+            "materialId": "glade-moss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "bear-claw",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -696,6 +803,20 @@
           {
             "kind": 1,
             "dropChance": 0.1306
+          },
+          {
+            "kind": 0,
+            "materialId": "glade-moss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "moss-shell",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -740,6 +861,20 @@
           {
             "kind": 1,
             "dropChance": 0.1837
+          },
+          {
+            "kind": 0,
+            "materialId": "glade-moss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "dryad-bark",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -781,6 +916,20 @@
           {
             "kind": 1,
             "dropChance": 0.1061
+          },
+          {
+            "kind": 0,
+            "materialId": "glade-moss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "thorn-vine",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -822,7 +971,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "glade-moss",
+            "quantityMin": 2,
+            "quantityMax": 2,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "crystal-spriggan",
@@ -903,7 +1060,15 @@
             "ultimate": true
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "glade-moss",
+            "quantityMin": 4,
+            "quantityMax": 4,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "verdant-pixie",
@@ -950,7 +1115,8 @@
       "id": "living-wood",
       "name": "Living wood",
       "description": "Every enemy hit that damages your health heals the attacker 2. Burning or Poisoned enemies can't be healed by anything."
-    }
+    },
+    "herb": "glade-moss"
   },
   {
     "id": "ashfen-marsh",
@@ -997,6 +1163,20 @@
           {
             "kind": 1,
             "dropChance": 0.08
+          },
+          {
+            "kind": 0,
+            "materialId": "mireleaf",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "leech-sac",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1027,6 +1207,20 @@
           {
             "kind": 1,
             "dropChance": 0.1933
+          },
+          {
+            "kind": 0,
+            "materialId": "mireleaf",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "toad-hide",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1068,6 +1262,20 @@
           {
             "kind": 1,
             "dropChance": 0.1333
+          },
+          {
+            "kind": 0,
+            "materialId": "mireleaf",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "bile-gland",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1105,6 +1313,20 @@
           {
             "kind": 1,
             "dropChance": 0.1067
+          },
+          {
+            "kind": 0,
+            "materialId": "mireleaf",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "heron-plume",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1147,6 +1369,20 @@
           {
             "kind": 1,
             "dropChance": 0.1667
+          },
+          {
+            "kind": 0,
+            "materialId": "mireleaf",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "wisp-ember",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1189,7 +1425,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "mireleaf",
+            "quantityMin": 2,
+            "quantityMax": 3,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "bog-hag",
@@ -1270,14 +1514,23 @@
             "ultimate": true
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "mireleaf",
+            "quantityMin": 5,
+            "quantityMax": 5,
+            "dropChance": 1.0
+          }
+        ]
       }
     ],
     "modifier": {
       "id": "sucking-mud",
       "name": "Sucking mud",
       "description": "Every enemy starts the fight stuck: Slowed until its first attack, which lunges out of the mud at +50%."
-    }
+    },
+    "herb": "mireleaf"
   },
   {
     "id": "cragspire-foothills",
@@ -1322,6 +1575,20 @@
           {
             "kind": 1,
             "dropChance": 0.0762
+          },
+          {
+            "kind": 0,
+            "materialId": "crag-thyme",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "kobold-pick",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1352,6 +1619,20 @@
           {
             "kind": 1,
             "dropChance": 0.196
+          },
+          {
+            "kind": 0,
+            "materialId": "crag-thyme",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "ogre-knuckle",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1384,6 +1665,20 @@
           {
             "kind": 1,
             "dropChance": 0.1306
+          },
+          {
+            "kind": 0,
+            "materialId": "crag-thyme",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "shale-core",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1424,6 +1719,20 @@
           {
             "kind": 1,
             "dropChance": 0.1034
+          },
+          {
+            "kind": 0,
+            "materialId": "crag-thyme",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "harpy-talon",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1454,6 +1763,20 @@
           {
             "kind": 1,
             "dropChance": 0.1225
+          },
+          {
+            "kind": 0,
+            "materialId": "crag-thyme",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "ram-horn",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1500,7 +1823,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "crag-thyme",
+            "quantityMin": 2,
+            "quantityMax": 3,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "granitemaw",
@@ -1587,7 +1918,15 @@
             "ultimate": true
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "crag-thyme",
+            "quantityMin": 5,
+            "quantityMax": 5,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "giantkin-slinger",
@@ -1624,7 +1963,8 @@
       "id": "rockfall",
       "name": "Rockfall",
       "description": "Every 6h rocks fall: you take 7 Physical, and every Staggered or Frozen enemy takes 10% of its max health (5% for a boss or mini-boss)."
-    }
+    },
+    "herb": "crag-thyme"
   },
   {
     "id": "ember-caverns",
@@ -1669,6 +2009,20 @@
           {
             "kind": 1,
             "dropChance": 0.08
+          },
+          {
+            "kind": 0,
+            "materialId": "cinderroot",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "cinder-wing",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1702,6 +2056,20 @@
           {
             "kind": 1,
             "dropChance": 0.1956
+          },
+          {
+            "kind": 0,
+            "materialId": "cinderroot",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "basalt-chunk",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1744,6 +2112,20 @@
           {
             "kind": 1,
             "dropChance": 0.1289
+          },
+          {
+            "kind": 0,
+            "materialId": "cinderroot",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "imp-horn",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1792,6 +2174,20 @@
           {
             "kind": 1,
             "dropChance": 0.1833
+          },
+          {
+            "kind": 0,
+            "materialId": "cinderroot",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "kiln-ash",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1831,6 +2227,20 @@
           {
             "kind": 1,
             "dropChance": 0.1022
+          },
+          {
+            "kind": 0,
+            "materialId": "cinderroot",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "hound-ember",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -1897,7 +2307,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "cinderroot",
+            "quantityMin": 3,
+            "quantityMax": 3,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "forgeheart",
@@ -1977,14 +2395,23 @@
             "ultimate": true
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "cinderroot",
+            "quantityMin": 6,
+            "quantityMax": 6,
+            "dropChance": 1.0
+          }
+        ]
       }
     ],
     "modifier": {
       "id": "heat",
       "name": "Heat",
       "description": "Every Burn ticks 50% harder, yours and the enemies'. A Frozen enemy takes 25% more damage instead of 25% less."
-    }
+    },
+    "herb": "cinderroot"
   },
   {
     "id": "howling-steppe",
@@ -2034,6 +2461,20 @@
           {
             "kind": 1,
             "dropChance": 0.0762
+          },
+          {
+            "kind": 0,
+            "materialId": "windgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "jackal-ear",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2064,6 +2505,20 @@
           {
             "kind": 1,
             "dropChance": 0.196
+          },
+          {
+            "kind": 0,
+            "materialId": "windgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "bison-horn",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2108,6 +2563,20 @@
           {
             "kind": 1,
             "dropChance": 0.1306
+          },
+          {
+            "kind": 0,
+            "materialId": "windgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "dire-wolf-pelt",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2147,6 +2616,20 @@
           {
             "kind": 1,
             "dropChance": 0.1052
+          },
+          {
+            "kind": 0,
+            "materialId": "windgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "nomad-sash",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2192,6 +2675,20 @@
           {
             "kind": 1,
             "dropChance": 0.1814
+          },
+          {
+            "kind": 0,
+            "materialId": "windgrass",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "shamans-rattle",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2257,7 +2754,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "windgrass",
+            "quantityMin": 3,
+            "quantityMax": 3,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "greymane",
@@ -2346,7 +2851,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "windgrass",
+            "quantityMin": 6,
+            "quantityMax": 6,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "greymanes-kin",
@@ -2378,7 +2891,8 @@
       "id": "howling-wind",
       "name": "Howling wind",
       "description": "Enemies attack 25% more often. An enemy that hits you is off balance until its next attack: your retaliation, reflection and redirects against it deal 25% more."
-    }
+    },
+    "herb": "windgrass"
   },
   {
     "id": "shattered-coast",
@@ -2423,6 +2937,20 @@
           {
             "kind": 1,
             "dropChance": 0.077
+          },
+          {
+            "kind": 0,
+            "materialId": "sea-fennel",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "gull-feather",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2456,6 +2984,20 @@
           {
             "kind": 1,
             "dropChance": 0.1956
+          },
+          {
+            "kind": 0,
+            "materialId": "sea-fennel",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "troll-barnacle",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2492,6 +3034,20 @@
           {
             "kind": 1,
             "dropChance": 0.1304
+          },
+          {
+            "kind": 0,
+            "materialId": "sea-fennel",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "crab-claw",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2535,6 +3091,20 @@
           {
             "kind": 1,
             "dropChance": 0.1037
+          },
+          {
+            "kind": 0,
+            "materialId": "sea-fennel",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "drowned-coin",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2581,6 +3151,20 @@
           {
             "kind": 1,
             "dropChance": 0.1815
+          },
+          {
+            "kind": 0,
+            "materialId": "sea-fennel",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "siren-scale",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2642,7 +3226,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "sea-fennel",
+            "quantityMin": 3,
+            "quantityMax": 4,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "the-kraken",
@@ -2747,7 +3339,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "sea-fennel",
+            "quantityMin": 7,
+            "quantityMax": 7,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "kraken-tentacle",
@@ -2779,7 +3379,8 @@
       "id": "tide",
       "name": "Tide",
       "description": "The tide turns every 6h, starting high. At high tide every enemy holds a Shield of 25% of its max health until the turn; at low tide every enemy is Exposed."
-    }
+    },
+    "herb": "sea-fennel"
   },
   {
     "id": "obsidian-depths",
@@ -2824,6 +3425,20 @@
           {
             "kind": 1,
             "dropChance": 0.0774
+          },
+          {
+            "kind": 0,
+            "materialId": "glassbloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "glass-shard",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2856,6 +3471,20 @@
           {
             "kind": 1,
             "dropChance": 0.196
+          },
+          {
+            "kind": 0,
+            "materialId": "glassbloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "obsidian-core",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2891,6 +3520,20 @@
           {
             "kind": 1,
             "dropChance": 0.1306
+          },
+          {
+            "kind": 0,
+            "materialId": "glassbloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "prism-lens",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2932,6 +3575,20 @@
           {
             "kind": 1,
             "dropChance": 0.104
+          },
+          {
+            "kind": 0,
+            "materialId": "glassbloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "acid-gland",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -2962,6 +3619,20 @@
           {
             "kind": 1,
             "dropChance": 0.121
+          },
+          {
+            "kind": 0,
+            "materialId": "glassbloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "shardfang-tooth",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3058,7 +3729,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "glassbloom",
+            "quantityMin": 3,
+            "quantityMax": 4,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "obsidian-colossus",
@@ -3152,14 +3831,23 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "glassbloom",
+            "quantityMin": 7,
+            "quantityMax": 7,
+            "dropChance": 1.0
+          }
+        ]
       }
     ],
     "modifier": {
       "id": "resonance",
       "name": "Resonance",
       "description": "An elemental cast hit of the same type as your last on an enemy adds 1 Resonance (max 3): +15% each to its next attack. A cast hit of a different type deals 25% more."
-    }
+    },
+    "herb": "glassbloom"
   },
   {
     "id": "frostbound-expanse",
@@ -3207,6 +3895,20 @@
           {
             "kind": 1,
             "dropChance": 0.077
+          },
+          {
+            "kind": 0,
+            "materialId": "frostcap",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "rime-dust",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3239,6 +3941,20 @@
           {
             "kind": 1,
             "dropChance": 0.1956
+          },
+          {
+            "kind": 0,
+            "materialId": "frostcap",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "mammoth-ivory",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3279,6 +3995,20 @@
           {
             "kind": 1,
             "dropChance": 0.1304
+          },
+          {
+            "kind": 0,
+            "materialId": "frostcap",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "wraith-shroud",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3309,6 +4039,20 @@
           {
             "kind": 1,
             "dropChance": 0.1047
+          },
+          {
+            "kind": 0,
+            "materialId": "frostcap",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "reavers-torc",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3356,6 +4100,20 @@
           {
             "kind": 1,
             "dropChance": 0.1827
+          },
+          {
+            "kind": 0,
+            "materialId": "frostcap",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "yeti-fur",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3428,7 +4186,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "frostcap",
+            "quantityMin": 4,
+            "quantityMax": 4,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "rimewyrm",
@@ -3534,14 +4300,23 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "frostcap",
+            "quantityMin": 8,
+            "quantityMax": 8,
+            "dropChance": 1.0
+          }
+        ]
       }
     ],
     "modifier": {
       "id": "snowstorm",
       "name": "Snowstorm",
       "description": "Every 6h a snowstorm blows for 2h (the first 3h in): you are Slowed for it, but your Fire cast hits deal 50% more and Burns you apply tick 50% harder."
-    }
+    },
+    "herb": "frostcap"
   },
   {
     "id": "tomb-of-whispers",
@@ -3588,6 +4363,20 @@
           {
             "kind": 1,
             "dropChance": 0.0613
+          },
+          {
+            "kind": 0,
+            "materialId": "gravebloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "rattler-bone",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3621,6 +4410,20 @@
           {
             "kind": 1,
             "dropChance": 0.1564
+          },
+          {
+            "kind": 0,
+            "materialId": "gravebloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "wardens-wrap",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3663,6 +4466,20 @@
           {
             "kind": 1,
             "dropChance": 0.1048
+          },
+          {
+            "kind": 0,
+            "materialId": "gravebloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "shade-wisp",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3704,6 +4521,20 @@
           {
             "kind": 1,
             "dropChance": 0.0823
+          },
+          {
+            "kind": 0,
+            "materialId": "gravebloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "crypt-silk",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3751,6 +4582,20 @@
           {
             "kind": 1,
             "dropChance": 0.1472
+          },
+          {
+            "kind": 0,
+            "materialId": "gravebloom",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "priests-censer",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -3845,7 +4690,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "gravebloom",
+            "quantityMin": 4,
+            "quantityMax": 4,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "the-hollow-lich",
@@ -3963,7 +4816,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "gravebloom",
+            "quantityMin": 8,
+            "quantityMax": 8,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "bone-thrall",
@@ -3997,7 +4858,8 @@
       "id": "mindless-dead",
       "name": "Mindless dead",
       "description": "Every normal enemy that dies rises once, at 25% of its health, with a fresh timer and nothing on it. It pays only the first time. Redirected enemy attacks deal 50% more."
-    }
+    },
+    "herb": "gravebloom"
   },
   {
     "id": "eclipsed-citadel",
@@ -4042,6 +4904,20 @@
           {
             "kind": 1,
             "dropChance": 0.0777
+          },
+          {
+            "kind": 0,
+            "materialId": "nightshade-lily",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "squires-badge",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4072,6 +4948,20 @@
           {
             "kind": 1,
             "dropChance": 0.1949
+          },
+          {
+            "kind": 0,
+            "materialId": "nightshade-lily",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "knights-seal",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4109,6 +4999,20 @@
           {
             "kind": 1,
             "dropChance": 0.1304
+          },
+          {
+            "kind": 0,
+            "materialId": "nightshade-lily",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "priests-halo",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4155,6 +5059,20 @@
           {
             "kind": 1,
             "dropChance": 0.1827
+          },
+          {
+            "kind": 0,
+            "materialId": "nightshade-lily",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "torn-standard",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4185,6 +5103,20 @@
           {
             "kind": 1,
             "dropChance": 0.1218
+          },
+          {
+            "kind": 0,
+            "materialId": "nightshade-lily",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "arbalest-bolt",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4270,7 +5202,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "nightshade-lily",
+            "quantityMin": 4,
+            "quantityMax": 5,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "the-eclipsed-king",
@@ -4371,7 +5311,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "nightshade-lily",
+            "quantityMin": 9,
+            "quantityMax": 9,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "kingsguard",
@@ -4403,7 +5351,8 @@
       "id": "eclipse",
       "name": "Eclipse",
       "description": "Every heal here is 50% bigger, yours and theirs: enemy heals, your lifesteal and heals. Shields aren't heals."
-    }
+    },
+    "herb": "nightshade-lily"
   },
   {
     "id": "heart-of-the-abyss",
@@ -4448,6 +5397,20 @@
           {
             "kind": 1,
             "dropChance": 0.0785
+          },
+          {
+            "kind": 0,
+            "materialId": "voidmoss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "void-ichor",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4481,6 +5444,20 @@
           {
             "kind": 1,
             "dropChance": 0.1946
+          },
+          {
+            "kind": 0,
+            "materialId": "voidmoss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "behemoth-hide",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4519,6 +5496,20 @@
           {
             "kind": 1,
             "dropChance": 0.0914
+          },
+          {
+            "kind": 0,
+            "materialId": "voidmoss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "echo-shard",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4607,6 +5598,20 @@
           {
             "kind": 1,
             "dropChance": 0.1043
+          },
+          {
+            "kind": 0,
+            "materialId": "voidmoss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "dread-lens",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4652,6 +5657,20 @@
           {
             "kind": 1,
             "dropChance": 0.1828
+          },
+          {
+            "kind": 0,
+            "materialId": "voidmoss",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.3
+          },
+          {
+            "kind": 0,
+            "materialId": "callers-horn",
+            "quantityMin": 1,
+            "quantityMax": 1,
+            "dropChance": 0.2
           }
         ]
       },
@@ -4754,7 +5773,15 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "voidmoss",
+            "quantityMin": 4,
+            "quantityMax": 5,
+            "dropChance": 1.0
+          }
+        ]
       },
       {
         "id": "the-heart",
@@ -4851,13 +5878,22 @@
             ]
           }
         ],
-        "drops": []
+        "drops": [
+          {
+            "kind": 0,
+            "materialId": "voidmoss",
+            "quantityMin": 9,
+            "quantityMax": 9,
+            "dropChance": 1.0
+          }
+        ]
       }
     ],
     "modifier": {
       "id": "abyssal-pull",
       "name": "Abyssal pull",
       "description": "Every 12h the abyss pulls: every enemy's next attack lands together, 10 minutes later (never an Ultimate or a Frozen enemy's). For 3h after, every enemy takes 50% more from your casts."
-    }
+    },
+    "herb": "voidmoss"
   }
 ]

@@ -47,13 +47,4 @@ void main() {
       }
     }
   });
-
-  test('designed enemies drop no materials (B11)', () {
-    for (final zone in zones) {
-      for (final enemy in zone.enemies) {
-        expect(enemy.drops.where((d) => d.kind == DropKind.material), isEmpty,
-            reason: '${zone.id} ${enemy.id}');
-      }
-    }
-  });
 }
