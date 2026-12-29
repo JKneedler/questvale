@@ -73,4 +73,115 @@ void main() {
       expect((box.top * 3) % 1, 0);
     });
   });
+
+  group('assignSlots (battlefield layout)', () {
+    const a = SlotEnemy('a');
+    const b = SlotEnemy('b');
+    const c = SlotEnemy('c');
+    const boss = SlotEnemy('boss', isBoss: true);
+
+    test('fills the middle first, then upper, then lower', () {
+      expect(assignSlots([a], {}), {'a': BattleSlot.middle});
+      expect(assignSlots([a, b], {}),
+          {'a': BattleSlot.middle, 'b': BattleSlot.upper});
+      expect(assignSlots([a, b, c], {}), {
+        'a': BattleSlot.middle,
+        'b': BattleSlot.upper,
+        'c': BattleSlot.lower,
+      });
+    });
+
+    test('a lone boss takes the middle', () {
+      expect(assignSlots([boss], {}), {'boss': BattleSlot.middle});
+    });
+
+    test('a boss with company stands at the back, its company guarding', () {
+      expect(assignSlots([a, boss, b], {}), {
+        'boss': BattleSlot.bossBack,
+        'a': BattleSlot.guardUpper,
+        'b': BattleSlot.guardLower,
+      });
+      expect(assignSlots([boss, a], {}),
+          {'boss': BattleSlot.bossBack, 'a': BattleSlot.guardUpper});
+    });
+
+    test('a boss steps up once its company falls', () {
+      final before = assignSlots([a, boss, b], {});
+      expect(assignSlots([boss], before), {'boss': BattleSlot.middle});
+    });
+
+    test('a summon joins a boss alone: the boss steps back', () {
+      final before = assignSlots([boss], {});
+      expect(assignSlots([boss, a], before),
+          {'boss': BattleSlot.bossBack, 'a': BattleSlot.guardUpper});
+    });
+
+    test('survivors keep their place; the middle re-fills when it falls', () {
+      final three = assignSlots([a, b, c], {});
+      // The middle falls: the first in line steps up, the other stays.
+      expect(assignSlots([b, c], three),
+          {'b': BattleSlot.middle, 'c': BattleSlot.lower});
+      // A back enemy falls: nobody moves.
+      expect(assignSlots([a, c], three),
+          {'a': BattleSlot.middle, 'c': BattleSlot.lower});
+      // A summon takes the free slot.
+      expect(
+          assignSlots(
+              [a, c, b], {'a': BattleSlot.middle, 'c': BattleSlot.lower}),
+          {
+            'a': BattleSlot.middle,
+            'c': BattleSlot.lower,
+            'b': BattleSlot.upper
+          });
+    });
+
+    test('guards keep their side as the boss comes and goes', () {
+      final guarded = assignSlots([a, boss, b], {});
+      // The lower guard falls and is summoned back as a new enemy.
+      final next = assignSlots([
+        a,
+        boss,
+        c
+      ], {
+        'a': guarded['a']!,
+        'boss': guarded['boss']!,
+      });
+      expect(next['a'], BattleSlot.guardUpper);
+      expect(next['c'], BattleSlot.guardLower);
+    });
+  });
+
+  group('slot boxes', () {
+    const g = SceneGeometry(Size(402, 600), 3);
+
+    test('every box stays inside the scene\'s width', () {
+      for (final slot in BattleSlot.values) {
+        for (final size in SpriteSize.values) {
+          final box = g.slotBox(slot, size);
+          expect(box.left, greaterThanOrEqualTo(0), reason: '$slot $size');
+          expect(box.right, lessThanOrEqualTo(402), reason: '$slot $size');
+        }
+      }
+    });
+
+    test('the stagger: middle on the ground line, back pair behind it', () {
+      final middle = g.slotBox(BattleSlot.middle, SpriteSize.medium);
+      final upper = g.slotBox(BattleSlot.upper, SpriteSize.medium);
+      final lower = g.slotBox(BattleSlot.lower, SpriteSize.medium);
+      expect(middle.bottom, g.groundY);
+      expect(upper.bottom, lessThan(middle.bottom));
+      expect(lower.bottom, greaterThan(middle.bottom));
+      expect(upper.left, greaterThan(middle.left));
+      expect(lower.left, greaterThan(middle.left));
+    });
+
+    test('a boss at the back is behind its guards, centred between them', () {
+      final upper = g.slotBox(BattleSlot.guardUpper, SpriteSize.medium);
+      final lower = g.slotBox(BattleSlot.guardLower, SpriteSize.medium);
+      final boss = g.slotBox(BattleSlot.bossBack, SpriteSize.boss);
+      expect(boss.center.dx, greaterThan(upper.center.dx));
+      expect(
+          boss.center.dy, closeTo((upper.center.dy + lower.center.dy) / 2, 1));
+    });
+  });
 }
