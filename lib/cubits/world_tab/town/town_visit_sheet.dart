@@ -5,7 +5,7 @@ import 'package:questvale/cubits/world_tab/world_cubit.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 /// The shared "you have arrived" shell for every Town Square destination
-/// (Quest Board, Shop, Guild Hall, Forge, Lab, Gemforge, Reliquary) — see
+/// (Quest Board, Shop, Guild Hall, Forge, Lab, Runesmith, Reliquary) — see
 /// the Combat & Questing Redesign ticket. Replaces the old
 /// TownCubit/TownLocation full-page slide-swap: Town Square is now the
 /// permanent root and every destination opens as a tall modal sheet on top

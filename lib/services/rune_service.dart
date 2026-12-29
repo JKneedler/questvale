@@ -1,6 +1,16 @@
 import 'dart:math';
 
+import 'dart:math' as math;
+
+import 'package:collection/collection.dart';
 import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/material_amount.dart';
+import 'package:questvale/data/models/stat_modifier.dart';
+import 'package:questvale/data/providers/game_data_models/material_data.dart';
+import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/data/repositories/character_repository.dart';
+import 'package:questvale/data/repositories/material_repository.dart';
+import 'package:questvale/services/forge_service.dart';
 import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/data/repositories/rune_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -20,9 +30,119 @@ enum SocketBlock {
 class RuneService {
   static const runeDustId = RewardService.runeDustId;
 
+  final Database db;
   final RuneRepository runeRepository;
 
-  RuneService({required Database db}) : runeRepository = RuneRepository(db: db);
+  RuneService({required this.db}) : runeRepository = RuneRepository(db: db);
+
+  /*
+
+  --------------------------- Runesmith ---------------------------------
+
+  The Runesmith's three services (vault: Runes/Overview, "Rune Services";
+  Runes/Runesmith), with the numbers settled in C5.
+
+  */
+
+  // Fusing: 3 identical runes (same line and rarity) → 1 of the next
+  // rarity, plus 1 Q and 3 shards, both at the target rarity's tier (a
+  // rarity is worth a tier: Uncommon = II … Legendary = V).
+  static const int fuseCount = 3;
+  static const int fuseShards = 3;
+  // Crafting: 10 Rune Dust + 1 Tier I Q → a Common rune of a chosen line.
+  static const int craftDust = 10;
+
+  static ForgeCost? fuseCost(
+    Rarity from, {
+    required List<QuestZone> zones,
+    required List<MaterialData> materials,
+  }) {
+    if (from == Rarity.legendary) return null;
+    final targetTier = Rune.valueTier(Rarity.values[from.index + 1]);
+    return ForgeCost(
+      gold: ForgeService.questGold(targetTier, zones),
+      material: materials.firstWhereOrNull((m) => m.upgradeTier == targetTier),
+      materialCount: fuseShards,
+    );
+  }
+
+  static ForgeCost craftCost({
+    required List<QuestZone> zones,
+    required List<MaterialData> materials,
+  }) =>
+      ForgeCost(
+        gold: ForgeService.questGold(1, zones),
+        material: materials.firstWhereOrNull((m) => m.id == runeDustId),
+        materialCount: craftDust,
+      );
+
+  // Salvage: Common 3, Uncommon 9, Rare 27, Epic 81, Legendary 243 (×3 a
+  // step, in step with fusing).
+  static int salvageDust(Rarity rarity) =>
+      3 * math.pow(3, rarity.index).toInt();
+
+  // Pays [cost] if the character has it all: the material first with a
+  // checked update, then the gold. Returns whether it was paid.
+  Future<bool> _pay(String characterId, ForgeCost cost) async {
+    final material = cost.material;
+    if (material == null) return false;
+    final characterRepository = CharacterRepository(db: db);
+    final character = await characterRepository.getCharacterById(characterId);
+    if (character.gold < cost.gold) return false;
+    final paid = await MaterialRepository(db: db)
+        .spendMaterial(characterId, material.id, cost.materialCount);
+    if (!paid) return false;
+    await characterRepository
+        .updateCharacter(character.copyWith(gold: character.gold - cost.gold));
+    return true;
+  }
+
+  // Fuses [runes] (exactly 3 identical runes from the bag) into one of the
+  // next rarity, if [cost] is paid. Returns the new rune, or null.
+  Future<Rune?> fuse(List<Rune> runes, ForgeCost cost) async {
+    if (runes.length != fuseCount) return null;
+    final first = runes.first;
+    if (first.rarity == Rarity.legendary) return null;
+    if (runes.any((r) => !r.sameKindAs(first) || r.isSocketed)) return null;
+    if (runes.map((r) => r.id).toSet().length != fuseCount) return null;
+    if (!await _pay(first.characterId, cost)) return null;
+    for (final rune in runes) {
+      await runeRepository.deleteRune(rune.id);
+    }
+    final fused = Rune(
+      id: Uuid().v4(),
+      characterId: first.characterId,
+      type: first.type,
+      rarity: Rarity.values[first.rarity.index + 1],
+    );
+    await runeRepository.insertRune(fused);
+    return fused;
+  }
+
+  // Crafts a Common rune of [type] for the character, if [cost] is paid.
+  Future<Rune?> craft(
+      String characterId, StatModifierType type, ForgeCost cost) async {
+    if (RuneFamily.of(type) == null) return null;
+    if (!await _pay(characterId, cost)) return null;
+    final rune = Rune(
+        id: Uuid().v4(),
+        characterId: characterId,
+        type: type,
+        rarity: Rarity.common);
+    await runeRepository.insertRune(rune);
+    return rune;
+  }
+
+  // Destroys a rune from the bag for its Rune Dust. Returns the Dust paid,
+  // or 0 if it's socketed (take it out first).
+  Future<int> salvage(Rune rune) async {
+    if (rune.isSocketed) return 0;
+    final dust = salvageDust(rune.rarity);
+    await runeRepository.deleteRune(rune.id);
+    await MaterialRepository(db: db).addMaterials(rune.characterId,
+        [MaterialAmount(materialId: runeDustId, quantity: dust)]);
+    return dust;
+  }
 
   // A new rune a [characterClass] can use: a random line from its rune
   // pool (class gating, B10) at [rarity]. Pure.
