@@ -9,7 +9,7 @@ import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/settings/dev/combat_editor_sheet.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
-import 'package:questvale/cubits/world_tab/questing/quest_encounter/background_page.dart';
+import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_state.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
@@ -45,11 +45,15 @@ class QuestEncounterLayout extends StatelessWidget {
       value: SystemUiOverlayStyle.dark,
       child: Stack(
         children: [
-          Positioned.fill(
-            child: BackgroundPage(
-              fit: BoxFit.cover,
+          // Anchored to the scene's bottom edge (the panel's top), the same
+          // edge the ground line is measured from.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: QuestVitalsAndSkillsCard.collapsedHeight,
+            child: SceneBackground(
               zoneName: context.read<QuestEncounterCubit>().questZone.name,
-              child: const SizedBox.shrink(),
             ),
           ),
           Positioned(
