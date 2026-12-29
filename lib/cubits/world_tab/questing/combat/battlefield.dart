@@ -12,6 +12,7 @@ import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_rewards.dart';
+import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/enemy.dart';
@@ -136,6 +137,19 @@ class _BattlefieldState extends State<Battlefield> {
     super.dispose();
   }
 
+  // Master of Tricks: aiming a trick, tap yourself; otherwise, when
+  // nothing else is being chosen, the player sheet.
+  void _onPlayerTap(BuildContext context, CombatState combatState) {
+    if (combatState.canAimAtSelf) {
+      context.read<CombatCubit>().targetSelf();
+    } else if (combatState.status == CombatStatus.idle) {
+      showPlayerSheet(context,
+          onYou: BlocProvider.value(
+              value: context.read<CombatCubit>(),
+              child: const PlayerEffectsSection()));
+    }
+  }
+
   // Choosing a target while a skill is open, otherwise the enemy's sheet.
   void _onEnemyTap(
       BuildContext context, CombatState state, int index, QuestZone zone) {
@@ -173,52 +187,68 @@ class _BattlefieldState extends State<Battlefield> {
       child: Stack(
         key: _sceneKey,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Center(
-                  child: GestureDetector(
-                    // Only when nothing else is being chosen.
-                    onTap: () {
-                      // Master of Tricks: aiming a trick, tap yourself.
-                      if (combatState.canAimAtSelf) {
-                        context.read<CombatCubit>().targetSelf();
-                      } else if (combatState.status == CombatStatus.idle) {
-                        showPlayerSheet(context,
-                            onYou: BlocProvider.value(
-                                value: context.read<CombatCubit>(),
-                                child: const PlayerEffectsSection()));
-                      }
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        KeyedSubtree(
-                            key: _playerKey, child: const QuestPlayerSprite()),
-                        if (combatState.canAimAtSelf) ...[
-                          const SizedBox(height: 4),
-                          _AimAtSelfChip(
-                              aimed: combatState.target == SkillTarget.self),
-                        ],
-                        if (_shownStatuses(combatState.playerStatuses)
-                                .isNotEmpty ||
-                            combatState.playerMarkers.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 120),
-                            child: _StatusRow(
-                              statuses:
-                                  _shownStatuses(combatState.playerStatuses),
-                              markers: combatState.playerMarkers,
-                              center: true,
-                            ),
-                          ),
-                        ],
-                      ],
+          Positioned.fill(
+            child: LayoutBuilder(builder: (context, constraints) {
+              final g = SceneGeometry(
+                  constraints.biggest, MediaQuery.of(context).devicePixelRatio);
+              final playerBox = g.playerBox;
+              final hasStatuses =
+                  _shownStatuses(combatState.playerStatuses).isNotEmpty ||
+                      combatState.playerMarkers.isNotEmpty;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fromRect(
+                    rect: playerBox,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      // Only when nothing else is being chosen.
+                      onTap: () => _onPlayerTap(context, combatState),
+                      child: KeyedSubtree(
+                          key: _playerKey, child: const QuestPlayerSprite()),
                     ),
                   ),
-                ),
-              ),
+                  // Under the player's feet: the aim chip and their
+                  // statuses.
+                  if (combatState.canAimAtSelf || hasStatuses)
+                    Positioned(
+                      top: g.groundY + SceneStage.belowGap,
+                      left: playerBox.center.dx - 70,
+                      width: 140,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _onPlayerTap(context, combatState),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (combatState.canAimAtSelf) ...[
+                              _AimAtSelfChip(
+                                  aimed:
+                                      combatState.target == SkillTarget.self),
+                              const SizedBox(height: 4),
+                            ],
+                            if (hasStatuses)
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 120),
+                                child: _StatusRow(
+                                  statuses: _shownStatuses(
+                                      combatState.playerStatuses),
+                                  markers: combatState.playerMarkers,
+                                  center: true,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }),
+          ),
+          Row(
+            children: [
+              const Spacer(),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),

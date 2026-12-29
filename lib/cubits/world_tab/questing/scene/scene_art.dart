@@ -1,0 +1,332 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+
+/// The combat scene's art scale (vault: Bubble Style, "Game Art Scale"):
+/// every sprite and background is drawn at exactly [SceneArt.scale] points
+/// per art pixel, never smoothed and never stretched to fit a box. Boxes
+/// are sized from the art's size class instead.
+class SceneArt {
+  SceneArt._();
+
+  /// Points per art pixel.
+  static const double scale = 2;
+
+  /// Backgrounds are painted this many art pixels wide (220×480).
+  static const double backgroundWidth = 220;
+
+  /// [value] rounded to the nearest whole device pixel.
+  static double snap(double value, double devicePixelRatio) =>
+      (value * devicePixelRatio).roundToDouble() / devicePixelRatio;
+}
+
+/// A sprite's size class: the canvas it's drawn on, in art pixels.
+enum SpriteSize {
+  small(36),
+  medium(48),
+  large(72),
+  boss(96);
+
+  const SpriteSize(this.canvas);
+
+  /// The canvas, in art pixels.
+  final int canvas;
+
+  /// The box on screen, in points.
+  double get points => canvas * SceneArt.scale;
+
+  /// An enemy's class comes from its role alone (decided 2026-12-29,
+  /// QUES-50; vault: App Structure): bosses are Boss, mini-bosses Large,
+  /// everyone else Medium.
+  static SpriteSize forRole(EnemyRole role) {
+    switch (role) {
+      case EnemyRole.boss:
+        return SpriteSize.boss;
+      case EnemyRole.miniBoss:
+        return SpriteSize.large;
+      case EnemyRole.normal:
+      case EnemyRole.elite:
+      case EnemyRole.companion:
+        return SpriteSize.medium;
+    }
+  }
+}
+
+/// How a piece of art [imageWidth]×[imageHeight] pixels is drawn in a box
+/// [box] points square: its size on screen and its filter.
+///
+/// Real art fits its canvas, so it's drawn at exactly [SceneArt.scale]
+/// points per pixel with [FilterQuality.none], feet on the box's bottom
+/// edge. Art bigger than the canvas (today's placeholders, mostly 1024px
+/// pictures) is shrunk to fit the box, smoothed only while shrinking so it
+/// doesn't shimmer.
+class SpriteFit {
+  final Size size;
+  final FilterQuality filterQuality;
+
+  const SpriteFit(this.size, this.filterQuality);
+
+  factory SpriteFit.of(int imageWidth, int imageHeight, SpriteSize sprite) {
+    if (imageWidth <= sprite.canvas && imageHeight <= sprite.canvas) {
+      return SpriteFit(
+          Size(imageWidth * SceneArt.scale, imageHeight * SceneArt.scale),
+          FilterQuality.none);
+    }
+    final box = sprite.points;
+    final s = (box / imageWidth) < (box / imageHeight)
+        ? box / imageWidth
+        : box / imageHeight;
+    return SpriteFit(Size(imageWidth * s, imageHeight * s),
+        s >= 1 ? FilterQuality.none : FilterQuality.medium);
+  }
+}
+
+/// How a background [imageWidth]×[imageHeight] pixels is drawn over a
+/// scene [scene] points in size: at [SceneArt.scale] points per pixel for
+/// 220px-wide art (anchored to the bottom, cropped at the sides), and for
+/// any other size scaled to the same 440pt width, or more if it would leave
+/// the top of the scene bare.
+SpriteFit backgroundFit(int imageWidth, int imageHeight, Size scene) {
+  var s = SceneArt.backgroundWidth * SceneArt.scale / imageWidth;
+  if (imageHeight * s < scene.height) s = scene.height / imageHeight;
+  if (imageWidth * s < scene.width) s = scene.width / imageWidth;
+  return SpriteFit(Size(imageWidth * s, imageHeight * s),
+      s >= 1 ? FilterQuality.none : FilterQuality.medium);
+}
+
+/// Resolves an asset image and hands it to [builder] (null until it has
+/// loaded or if it fails), so art can be sized from its own pixels.
+class ResolvedAssetImage extends StatefulWidget {
+  final String asset;
+  final Widget Function(BuildContext context, ui.Image? image) builder;
+
+  const ResolvedAssetImage(
+      {super.key, required this.asset, required this.builder});
+
+  @override
+  State<ResolvedAssetImage> createState() => _ResolvedAssetImageState();
+}
+
+class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
+  ImageStream? _stream;
+  ImageInfo? _info;
+  late final ImageStreamListener _listener =
+      ImageStreamListener(_onImage, onError: (_, __) {});
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(ResolvedAssetImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asset != widget.asset) _resolve();
+  }
+
+  void _resolve() {
+    final stream = AssetImage(widget.asset)
+        .resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream..addListener(_listener);
+  }
+
+  void _onImage(ImageInfo info, bool synchronousCall) {
+    if (!mounted) {
+      info.dispose();
+      return;
+    }
+    setState(() {
+      _info?.dispose();
+      _info = info;
+    });
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    _info?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _info?.image);
+}
+
+/// A scene sprite in its size class's box, feet on the box's bottom edge,
+/// centred across it. Enemies are drawn facing right and [flip]ped to face
+/// the player.
+class SceneSprite extends StatelessWidget {
+  final String asset;
+  final SpriteSize size;
+  final bool flip;
+
+  const SceneSprite(
+      {super.key, required this.asset, required this.size, this.flip = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final box = size.points;
+    return SizedBox(
+      width: box,
+      height: box,
+      child: ResolvedAssetImage(
+        asset: asset,
+        builder: (context, image) {
+          if (image == null) return const SizedBox.shrink();
+          final fit = SpriteFit.of(image.width, image.height, size);
+          Widget art = RawImage(
+            image: image,
+            width: fit.size.width,
+            height: fit.size.height,
+            fit: BoxFit.fill,
+            filterQuality: fit.filterQuality,
+          );
+          if (flip) {
+            art = Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.diagonal3Values(-1, 1, 1),
+              child: art,
+            );
+          }
+          return Align(alignment: Alignment.bottomCenter, child: art);
+        },
+      ),
+    );
+  }
+}
+
+/// The zone's painted background, anchored to the bottom of the scene and
+/// cropped at the sides (see [backgroundFit]).
+class SceneBackground extends StatelessWidget {
+  final String zoneName;
+
+  const SceneBackground({super.key, required this.zoneName});
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    return ResolvedAssetImage(
+      asset: 'images/backgrounds/${zoneName.toLowerCase()}-encounter.png',
+      builder: (context, image) {
+        if (image == null) return const SizedBox.expand();
+        return LayoutBuilder(builder: (context, constraints) {
+          final scene = constraints.biggest;
+          final fit = backgroundFit(image.width, image.height, scene);
+          return Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned(
+                left: SceneArt.snap((scene.width - fit.size.width) / 2, dpr),
+                bottom: 0,
+                width: fit.size.width,
+                height: fit.size.height,
+                child: RawImage(
+                  image: image,
+                  fit: BoxFit.fill,
+                  filterQuality: fit.filterQuality,
+                ),
+              ),
+            ],
+          );
+        });
+      },
+    );
+  }
+}
+
+/// Where things stand in the scene (vault: Bubble Style, "Battlefield
+/// layout"). Everyone's feet are on one ground line, a fixed distance up
+/// from the scene's bottom edge so it meets the background's ground band
+/// (backgrounds are anchored to the same edge). The player stands on the
+/// left; the middle slot's front edge (enemies face left) is just past the
+/// middle of the scene.
+class SceneGeometry {
+  /// The ground line, in points up from the scene's bottom edge.
+  static const double groundFromBottom = 150;
+
+  /// The player's centre, as a share of the scene's width.
+  static const double playerCentre = 0.17;
+
+  /// The middle slot's front (left) edge, as a share of the width.
+  static const double middleFront = 0.38;
+
+  final Size scene;
+  final double devicePixelRatio;
+
+  const SceneGeometry(this.scene, this.devicePixelRatio);
+
+  double _snap(double v) => SceneArt.snap(v, devicePixelRatio);
+
+  double get groundY => _snap(scene.height - groundFromBottom);
+
+  double get playerCentreX => _snap(scene.width * playerCentre);
+
+  /// A [size] sprite's box with its feet on [feetY], centred on [centreX].
+  Rect boxAt(SpriteSize size, {required double centreX, double? feetY}) {
+    final box = size.points;
+    final feet = feetY ?? groundY;
+    return Rect.fromLTWH(_snap(centreX - box / 2), _snap(feet - box), box, box);
+  }
+
+  /// A [size] sprite's box with its front (left) edge at [frontX].
+  Rect boxFrom(SpriteSize size, {required double frontX, double? feetY}) =>
+      boxAt(size, centreX: frontX + size.points / 2, feetY: feetY);
+
+  Rect get playerBox => boxAt(SpriteSize.medium, centreX: playerCentreX);
+
+  /// The middle slot: a lone enemy, a chest, a Shrine or a Campfire.
+  Rect middleBox(SpriteSize size) =>
+      boxFrom(size, frontX: scene.width * middleFront);
+}
+
+/// A scene with the player on the left and, optionally, one thing in the
+/// middle slot (a chest, a Shrine, a Campfire), both on the ground line,
+/// with a label under each one's feet.
+class SceneStage extends StatelessWidget {
+  final Widget player;
+  final Widget? playerBelow;
+  final SpriteSize objectSize;
+  final Widget? object;
+  final Widget? objectBelow;
+
+  const SceneStage({
+    super.key,
+    required this.player,
+    this.playerBelow,
+    this.objectSize = SpriteSize.medium,
+    this.object,
+    this.objectBelow,
+  });
+
+  /// The gap between the ground line and a label under someone's feet.
+  static const double belowGap = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    return LayoutBuilder(builder: (context, constraints) {
+      final g = SceneGeometry(constraints.biggest, dpr);
+      Widget below(Rect box, Widget child) => Positioned(
+            top: g.groundY + belowGap,
+            left: box.center.dx - 90,
+            width: 180,
+            child: Align(alignment: Alignment.topCenter, child: child),
+          );
+      final objectBox = g.middleBox(objectSize);
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fromRect(rect: g.playerBox, child: player),
+          if (playerBelow != null) below(g.playerBox, playerBelow!),
+          if (object != null)
+            Positioned.fromRect(rect: objectBox, child: object!),
+          if (objectBelow != null) below(objectBox, objectBelow!),
+        ],
+      );
+    });
+  }
+}

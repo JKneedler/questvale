@@ -13,6 +13,7 @@ import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encoun
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot/quest_loot_state.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_loot_rows.dart';
+import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/encounter_reward.dart';
 import 'package:questvale/data/models/quest.dart';
@@ -26,17 +27,14 @@ import 'package:sqflite/sqflite.dart';
 String _capitalized(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
+/// The player's sprite: Medium, 2pt per art pixel (vault: Bubble Style,
+/// "Game Art Scale").
 class QuestPlayerSprite extends StatelessWidget {
   const QuestPlayerSprite({super.key});
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-        'images/characters/mage.png',
-        filterQuality: FilterQuality.none,
-        width: 104,
-        height: 104,
-        fit: BoxFit.contain,
-      );
+  Widget build(BuildContext context) => const SceneSprite(
+      asset: 'images/characters/mage.png', size: SpriteSize.medium);
 }
 
 /// The scene once a fight is won: the player where they stood.
@@ -45,12 +43,7 @@ class VictoryScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      children: [
-        Expanded(child: Center(child: QuestPlayerSprite())),
-        Expanded(child: SizedBox.shrink()),
-      ],
-    );
+    return const SceneStage(player: QuestPlayerSprite());
   }
 }
 
@@ -69,7 +62,9 @@ class ChestScene extends StatelessWidget {
     required this.onOpen,
   });
 
-  static const double _size = 112;
+  // The placeholder is a 16px icon, drawn at 2pt per pixel in the chest's
+  // Small box (vault: Bubble Style, "Small items and scene objects").
+  static const double _size = 16 * SceneArt.scale;
 
   @override
   Widget build(BuildContext context) {
@@ -78,63 +73,55 @@ class ChestScene extends StatelessWidget {
     final theme = context.watch<ThemeCubit>().state.theme;
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
 
-    return Row(
-      children: [
-        const Expanded(child: Center(child: QuestPlayerSprite())),
-        Expanded(
-          child: Center(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: opened ? null : onOpen,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: opened ? 1 : 0),
-                    duration: const Duration(milliseconds: 350),
-                    curve: Curves.easeOutBack,
-                    builder: (context, t, _) => CustomPaint(
-                      painter: _GlowPainter(
-                        color: rarity.pixelColors.light,
-                        // A common chest has none, so any glow means
-                        // something better.
-                        strength: rarity == Rarity.common
-                            ? 0
-                            : 0.7 + 0.3 * t.clamp(0.0, 1.0),
-                      ),
-                      child: SizedBox(
-                        width: _size,
-                        height: _size,
-                        child: _Chest(open: t, size: _size),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  QvPixelBox(
-                    style: style.withRadius(5),
-                    colors: theme.surfaceColors,
-                    compact: true,
-                    padding: EdgeInsets.fromLTRB(10, 6, 11, 6 + depth),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                            width: 8,
-                            height: 8,
-                            color: rarity.pixelColors.main),
-                        const SizedBox(width: 6),
-                        Text(_capitalized(rarity.name),
-                            style: QvType.body.copyWith(
-                                color: colorScheme.onSurface, height: 1)),
-                      ],
-                    ),
-                  ),
-                ],
+    return SceneStage(
+      player: const QuestPlayerSprite(),
+      objectSize: SpriteSize.small,
+      object: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: opened ? null : onOpen,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: opened ? 1 : 0),
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOutBack,
+            builder: (context, t, _) => CustomPaint(
+              painter: _GlowPainter(
+                color: rarity.pixelColors.light,
+                // A common chest has none, so any glow means
+                // something better.
+                strength:
+                    rarity == Rarity.common ? 0 : 0.7 + 0.3 * t.clamp(0.0, 1.0),
+              ),
+              child: SizedBox(
+                width: _size,
+                height: _size,
+                child: _Chest(open: t, size: _size),
               ),
             ),
           ),
         ),
-      ],
+      ),
+      objectBelow: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: opened ? null : onOpen,
+        child: QvPixelBox(
+          style: style.withRadius(5),
+          colors: theme.surfaceColors,
+          compact: true,
+          padding: EdgeInsets.fromLTRB(10, 6, 11, 6 + depth),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 8, height: 8, color: rarity.pixelColors.main),
+              const SizedBox(width: 6),
+              Text(_capitalized(rarity.name),
+                  style: QvType.body
+                      .copyWith(color: colorScheme.onSurface, height: 1)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -147,8 +134,6 @@ class RoomScene extends StatelessWidget {
 
   const RoomScene({super.key, required this.type});
 
-  static const double _size = 112;
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -160,36 +145,21 @@ class RoomScene extends StatelessWidget {
         : type.isMerchantEncounter()
             ? 'images/rooms/merchant.png'
             : 'images/rooms/campfire.png';
-    return Row(
-      children: [
-        const Expanded(child: Center(child: QuestPlayerSprite())),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  image,
-                  filterQuality: FilterQuality.none,
-                  width: _size,
-                  height: _size,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(height: 4),
-                QvPixelBox(
-                  style: style.withRadius(5),
-                  colors: theme.surfaceColors,
-                  compact: true,
-                  padding: EdgeInsets.fromLTRB(10, 6, 11, 6 + depth),
-                  child: Text(type.label,
-                      style: QvType.body
-                          .copyWith(color: colorScheme.onSurface, height: 1)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+    // Shrine and Campfire are Medium scene art; the Merchant stands like
+    // a player character.
+    return SceneStage(
+      player: const QuestPlayerSprite(),
+      objectSize: SpriteSize.medium,
+      object: SceneSprite(asset: image, size: SpriteSize.medium),
+      objectBelow: QvPixelBox(
+        style: style.withRadius(5),
+        colors: theme.surfaceColors,
+        compact: true,
+        padding: EdgeInsets.fromLTRB(10, 6, 11, 6 + depth),
+        child: Text(type.label,
+            style:
+                QvType.body.copyWith(color: colorScheme.onSurface, height: 1)),
+      ),
     );
   }
 }
@@ -348,7 +318,7 @@ class _GlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (strength == 0) return;
-    const block = 8.0;
+    const block = 4.0;
     final center = size.center(Offset.zero);
     final radius = size.width * 0.95;
     final steps = (radius / block).ceil();
