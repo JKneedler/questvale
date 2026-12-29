@@ -150,6 +150,114 @@ class _BattlefieldState extends State<Battlefield> {
     }
   }
 
+  // Each living enemy's slot, kept between builds so a summon or a death
+  // moves as few enemies as possible.
+  Map<String, BattleSlot> _slots = const {};
+  // The last slot each enemy stood in: a fallen enemy fades out there.
+  final Map<String, BattleSlot> _lastSlots = {};
+
+  // How long an enemy takes to walk to a new slot.
+  static const _move = Duration(milliseconds: 450);
+
+  // The nameplate's width, and how far above the sprite's box it sits.
+  static const double _plateWidth = 112;
+  static const double _plateGap = 2;
+
+  // The enemies, placed by slot (vault: Bubble Style, "Battlefield
+  // layout"): sprites from the back of the field to the front, then every
+  // living enemy's nameplate over its head, above all sprites.
+  List<Widget> _enemyLayers(BuildContext context, SceneGeometry g,
+      CombatState state, QuestZone zone) {
+    final enemies = state.enemies;
+    _slots = assignSlots([
+      for (final e in enemies)
+        if (e.currentHealth > 0)
+          SlotEnemy(e.id, isBoss: zone.dataFor(e)?.role.isBoss ?? false),
+    ], _slots);
+    _lastSlots.addAll(_slots);
+
+    final placed = <_PlacedEnemy>[];
+    for (int i = 0; i < enemies.length; i++) {
+      final enemy = enemies[i];
+      final data = zone.dataFor(enemy);
+      final slot = _slots[enemy.id] ?? _lastSlots[enemy.id];
+      if (data == null || slot == null) continue;
+      placed.add(_PlacedEnemy(
+          i, enemy, data, g.slotBox(slot, SpriteSize.forRole(data.role))));
+    }
+    placed.sort((a, b) => a.box.bottom.compareTo(b.box.bottom));
+
+    bool targeted(int i) =>
+        state.status == CombatStatus.targetingSkill &&
+        (state.target.getEnemyIndex() == i ||
+            (state.target == SkillTarget.all &&
+                state.enemies[i].currentHealth > 0));
+
+    final width = g.scene.width;
+    return [
+      for (final p in placed)
+        AnimatedPositioned(
+          key: ValueKey('sprite-${p.enemy.id}'),
+          duration: _move,
+          curve: Curves.easeInOut,
+          left: p.box.left,
+          top: p.box.top,
+          width: p.box.width,
+          height: p.box.height,
+          child: p.enemy.currentHealth <= 0
+              // A fallen enemy fades out where it stood.
+              ? IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.3, end: 0),
+                    duration: const Duration(milliseconds: 900),
+                    builder: (context, opacity, child) =>
+                        Opacity(opacity: opacity, child: child),
+                    child: _EnemySprite(
+                        spriteKey: _enemyKey(p.enemy.id),
+                        enemyData: p.data,
+                        isTargeted: false),
+                  ),
+                )
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _onEnemyTap(context, state, p.index, zone),
+                  child: _EnemySprite(
+                    spriteKey: _enemyKey(p.enemy.id),
+                    enemyData: p.data,
+                    isTargeted: targeted(p.index),
+                    shockSerial: state.shockSerials[p.enemy.id],
+                  ),
+                ),
+        ),
+      for (final p in placed)
+        if (p.enemy.currentHealth > 0)
+          AnimatedPositioned(
+            key: ValueKey('plate-${p.enemy.id}'),
+            duration: _move,
+            curve: Curves.easeInOut,
+            left: (p.box.center.dx - _plateWidth / 2)
+                .clamp(4.0, width - 4 - _plateWidth)
+                .toDouble(),
+            bottom: g.scene.height - p.box.top + _plateGap,
+            width: _plateWidth,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _onEnemyTap(context, state, p.index, zone),
+              child: _Nameplate(
+                enemy: p.enemy,
+                enemyData: p.data,
+                attackTimer: state.attackTimerFor(p.enemy),
+                nextAttackDamage: state.nextAttackDamage[p.enemy.id],
+                resourcePreview: state.nextAttackResource[p.enemy.id],
+                isTargeted: targeted(p.index),
+                statuses: state.enemyStatuses[p.enemy.id] ?? const [],
+                markers: state.enemyMarkers[p.enemy.id] ?? const [],
+              ),
+            ),
+          ),
+    ];
+  }
+
   // Choosing a target while a skill is open, otherwise the enemy's sheet.
   void _onEnemyTap(
       BuildContext context, CombatState state, int index, QuestZone zone) {
@@ -242,79 +350,10 @@ class _BattlefieldState extends State<Battlefield> {
                         ),
                       ),
                     ),
+                  ..._enemyLayers(context, g, combatState, zone),
                 ],
               );
             }),
-          ),
-          Row(
-            children: [
-              const Spacer(),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),
-                  child: LayoutBuilder(builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints:
-                            BoxConstraints(minHeight: constraints.maxHeight),
-                        child: Column(
-                          // Grouped around the middle, level with the
-                          // player, rather than spread over the full height.
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            for (int i = 0; i < combatState.enemies.length; i++)
-                              Padding(
-                                // The middle enemy steps forward a little.
-                                padding: EdgeInsets.only(
-                                    top: i == 0 ? 0 : 12,
-                                    right: combatState.enemies.length == 3 &&
-                                            i == 1
-                                        ? 28
-                                        : 0),
-                                child: _Enemy(
-                                  spriteKey:
-                                      _enemyKey(combatState.enemies[i].id),
-                                  enemy: combatState.enemies[i],
-                                  enemyData:
-                                      zone.dataFor(combatState.enemies[i])!,
-                                  attackTimer: combatState
-                                      .attackTimerFor(combatState.enemies[i]),
-                                  nextAttackDamage:
-                                      combatState.nextAttackDamage[
-                                          combatState.enemies[i].id],
-                                  resourcePreview:
-                                      combatState.nextAttackResource[
-                                          combatState.enemies[i].id],
-                                  statuses: combatState.enemyStatuses[
-                                          combatState.enemies[i].id] ??
-                                      const [],
-                                  markers: combatState.enemyMarkers[
-                                          combatState.enemies[i].id] ??
-                                      const [],
-                                  shockSerial: combatState
-                                      .shockSerials[combatState.enemies[i].id],
-                                  onTap: () => _onEnemyTap(
-                                      context, combatState, i, zone),
-                                  isTargeted: combatState.status ==
-                                          CombatStatus.targetingSkill &&
-                                      (combatState.target.getEnemyIndex() ==
-                                              i ||
-                                          (combatState.target ==
-                                                  SkillTarget.all &&
-                                              combatState.enemies[i]
-                                                      .currentHealth >
-                                                  0)),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-            ],
           ),
           // While the panel shows a detail view, any tap on the battlefield
           // dismisses it.
@@ -436,118 +475,79 @@ class _BattlefieldState extends State<Battlefield> {
   }
 }
 
-class _Enemy extends StatelessWidget {
+class _PlacedEnemy {
+  // Its index in CombatState.enemies (what SkillTarget.enemy1–3 count).
+  final int index;
+  final Enemy enemy;
+  final EnemyData data;
+  final Rect box;
+
+  const _PlacedEnemy(this.index, this.enemy, this.data, this.box);
+}
+
+/// An enemy's sprite in its size class's box, facing the player, with the
+/// target marker in front of it and "Shock!" over its head.
+class _EnemySprite extends StatelessWidget {
   // On the sprite, so floating numbers can find it.
   final Key? spriteKey;
-  final Enemy enemy;
   final EnemyData enemyData;
-  final ScheduledTimer? attackTimer;
-  final int? nextAttackDamage;
-  final int? resourcePreview;
-  final VoidCallback onTap;
   final bool isTargeted;
-  final List<StatusEffectInstance> statuses;
-  final List<CombatMarker> markers;
   final int? shockSerial;
 
-  const _Enemy({
+  const _EnemySprite({
     this.spriteKey,
-    required this.enemy,
     required this.enemyData,
-    required this.attackTimer,
-    this.nextAttackDamage,
-    this.resourcePreview,
-    required this.onTap,
     required this.isTargeted,
-    this.statuses = const [],
-    this.markers = const [],
     this.shockSerial,
   });
-
-  static const double _plateWidth = 116;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final defeated = enemy.currentHealth <= 0;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: SizedBox(
-        width: _plateWidth,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 22,
-                  child: isTargeted
-                      ? QvBlinking(
-                          duration: const Duration(milliseconds: 500),
-                          minOpacity: 0.5,
-                          curve: Curves.bounceInOut,
-                          isBlinking: true,
-                          child: Stack(
-                            children: [
-                              // A hard shadow, so it shows on any scene.
-                              Transform.translate(
-                                offset: const Offset(1, 1),
-                                child: const QvIcon(QvIcons.marker,
-                                    size: 20, color: Colors.black),
-                              ),
-                              QvIcon(QvIcons.marker,
-                                  size: 20, color: colorScheme.primary),
-                            ],
-                          ),
-                        )
-                      : null,
-                ),
-                Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.topCenter,
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
+      children: [
+        KeyedSubtree(
+          key: spriteKey,
+          child: SceneSprite(
+            asset: 'images/enemies/${enemyData.id.toLowerCase()}.png',
+            size: SpriteSize.forRole(enemyData.role),
+            flip: true,
+          ),
+        ),
+        if (isTargeted)
+          Positioned(
+            left: -20,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: QvBlinking(
+                duration: const Duration(milliseconds: 500),
+                minOpacity: 0.5,
+                curve: Curves.bounceInOut,
+                isBlinking: true,
+                child: Stack(
                   children: [
-                    Opacity(
-                      key: spriteKey,
-                      opacity: defeated ? 0.3 : 1,
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.rotationY(3.1415926535),
-                        child: Image.asset(
-                          'images/enemies/${enemyData.id.toLowerCase()}.png',
-                          filterQuality: FilterQuality.none,
-                          width: 64,
-                          height: 64,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
+                    // A hard shadow, so it shows on any scene.
+                    Transform.translate(
+                      offset: const Offset(1, 1),
+                      child: const QvIcon(QvIcons.marker,
+                          size: 20, color: Colors.black),
                     ),
-                    if (shockSerial != null)
-                      Positioned(
-                        top: -6,
-                        child: _ShockPop(key: ValueKey(shockSerial)),
-                      ),
+                    QvIcon(QvIcons.marker,
+                        size: 20, color: colorScheme.primary),
                   ],
                 ),
-                const SizedBox(width: 22),
-              ],
-            ),
-            const SizedBox(height: 2),
-            if (!defeated)
-              _Nameplate(
-                enemy: enemy,
-                enemyData: enemyData,
-                attackTimer: attackTimer,
-                nextAttackDamage: nextAttackDamage,
-                resourcePreview: resourcePreview,
-                isTargeted: isTargeted,
-                statuses: statuses,
-                markers: markers,
               ),
-          ],
-        ),
-      ),
+            ),
+          ),
+        if (shockSerial != null)
+          Positioned(
+            top: -6,
+            child: _ShockPop(key: ValueKey(shockSerial)),
+          ),
+      ],
     );
   }
 }
@@ -624,7 +624,7 @@ class _Nameplate extends StatelessWidget {
               dark: theme.primaryColors.main)
           : theme.surfaceColors,
       compact: true,
-      padding: EdgeInsets.fromLTRB(8, 7, 8, 7 + depth),
+      padding: EdgeInsets.fromLTRB(7, 6, 7, 6 + depth),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

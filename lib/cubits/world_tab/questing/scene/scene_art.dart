@@ -281,6 +281,141 @@ class SceneGeometry {
   /// The middle slot: a lone enemy, a chest, a Shrine or a Campfire.
   Rect middleBox(SpriteSize size) =>
       boxFrom(size, frontX: scene.width * middleFront);
+
+  // The staggered formation's back pair: centred here (a share of the
+  // width), standing this far behind (up) and in front of (down) the
+  // ground line.
+  static const double backCentre = 0.79;
+  static const double upperRise = 80;
+  static const double lowerDrop = 56;
+
+  // A boss's guards: centred here, one above and one below the ground
+  // line, close to the player.
+  static const double guardCentre = 0.46;
+  static const double guardRise = 64;
+  static const double guardDrop = 58;
+
+  /// How much higher than centred between its guards a boss at the back
+  /// stands, to read as further away.
+  static const double bossBackLift = 0;
+
+  /// Space kept clear at the scene's right edge.
+  static const double edge = 8;
+
+  /// Where a [size] enemy stands in [slot].
+  Rect slotBox(BattleSlot slot, SpriteSize size) {
+    final w = scene.width;
+    // Never past the right edge.
+    double centre(double share) {
+      final half = size.points / 2;
+      final c = w * share;
+      return c + half > w - edge ? w - edge - half : c;
+    }
+
+    switch (slot) {
+      case BattleSlot.middle:
+        return middleBox(size);
+      case BattleSlot.upper:
+        return boxAt(size,
+            centreX: centre(backCentre), feetY: groundY - upperRise);
+      case BattleSlot.lower:
+        return boxAt(size,
+            centreX: centre(backCentre), feetY: groundY + lowerDrop);
+      case BattleSlot.guardUpper:
+        return boxAt(size,
+            centreX: centre(guardCentre), feetY: groundY - guardRise);
+      case BattleSlot.guardLower:
+        return boxAt(size,
+            centreX: centre(guardCentre), feetY: groundY + guardDrop);
+      case BattleSlot.bossBack:
+        // Centred between its guards (Medium sprites), at the right edge.
+        final guardHalf = SpriteSize.medium.points / 2;
+        final between = groundY + (guardDrop - guardRise) / 2 - guardHalf;
+        return boxAt(size,
+            centreX: w - edge - size.points / 2,
+            feetY: between + size.points / 2 - bossBackLift);
+    }
+  }
+}
+
+/// Where an enemy stands (vault: Bubble Style, "Battlefield layout").
+/// Normally the middle enemy steps out toward the player and the other two
+/// stand behind it, one [upper] and one [lower]. A boss or mini-boss with
+/// company stands at the back ([bossBack]) with its company as two
+/// [guardUpper] / [guardLower] close to the player.
+enum BattleSlot { middle, upper, lower, guardUpper, guardLower, bossBack }
+
+/// One living enemy, for [assignSlots].
+class SlotEnemy {
+  final String id;
+  final bool isBoss;
+
+  const SlotEnemy(this.id, {this.isBoss = false});
+}
+
+/// Gives each living enemy (in battlefield order) a slot. The middle slot
+/// fills first, then upper, then lower; a boss or mini-boss always takes
+/// the middle, or the back when it has company, and steps up to the middle
+/// once alone. Enemies keep the slot they had in [previous] where they
+/// can, so a summon or a death moves as few as possible.
+Map<String, BattleSlot> assignSlots(
+    List<SlotEnemy> living, Map<String, BattleSlot> previous) {
+  final result = <String, BattleSlot>{};
+  if (living.isEmpty) return result;
+  SlotEnemy? boss;
+  for (final e in living) {
+    if (e.isBoss) {
+      boss = e;
+      break;
+    }
+  }
+  final withCompany = boss != null && living.length > 1;
+
+  // The two side slots for this formation, and where each old slot maps.
+  final sides = withCompany
+      ? const [BattleSlot.guardUpper, BattleSlot.guardLower]
+      : const [BattleSlot.upper, BattleSlot.lower];
+  BattleSlot? side(BattleSlot? old) {
+    switch (old) {
+      case BattleSlot.upper:
+      case BattleSlot.guardUpper:
+        return sides[0];
+      case BattleSlot.lower:
+      case BattleSlot.guardLower:
+        return sides[1];
+      default:
+        return null;
+    }
+  }
+
+  final rest = <SlotEnemy>[];
+  if (boss != null) {
+    result[boss.id] = withCompany ? BattleSlot.bossBack : BattleSlot.middle;
+    rest.addAll(living.where((e) => e.id != boss!.id));
+  } else {
+    // Whoever held the middle keeps it; otherwise the first in line.
+    final holder = living.firstWhere((e) => previous[e.id] == BattleSlot.middle,
+        orElse: () => living.first);
+    result[holder.id] = BattleSlot.middle;
+    rest.addAll(living.where((e) => e.id != holder.id));
+  }
+
+  // Keep a side slot where possible, then fill the free ones in order.
+  final unplaced = <SlotEnemy>[];
+  for (final e in rest) {
+    final kept = side(previous[e.id]);
+    if (kept != null && !result.containsValue(kept)) {
+      result[e.id] = kept;
+    } else {
+      unplaced.add(e);
+    }
+  }
+  for (final e in unplaced) {
+    final free = sides.where((s) => !result.containsValue(s));
+    if (free.isEmpty) break;
+    result[e.id] = free.first;
+  }
+  return result;
 }
 
 /// A scene with the player on the left and, optionally, one thing in the
