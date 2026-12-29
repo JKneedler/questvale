@@ -110,6 +110,15 @@ typedef Reflector = Future<ReflectShare?> Function(
 typedef HealthFloor = Future<int> Function(
     StatusEffectService statuses, Enemy enemy, EnemyData enemyData);
 
+// [amount] of [type] just reached the enemy's health (casts, ticks,
+// self-firing, redirects, retaliation, reflection).
+typedef DamageTakenHook = Future<void> Function(StatusEffectService statuses,
+    Enemy enemy, EnemyData enemyData, DamageType type, int amount);
+
+// The hours its next countdown runs for [attack] (the Heart's Heartbeat).
+typedef TimerShaper = Future<double> Function(StatusEffectService statuses,
+    String enemyId, EnemyData enemyData, EnemyAttackData attack);
+
 // The enemy that takes a single-target cast hit aimed at [target] instead
 // (null: none). Not a redirect: the whole cast resolves against it.
 typedef Interceptor = Future<Enemy?> Function(
@@ -129,6 +138,8 @@ class BossTraits {
     ..._oldTuskBreaks,
     'callTheGlade': _callTheGlade,
     'guardKneels': _guardKneels,
+    'systole': _harden,
+    'diastole': _harden,
     'boilOver': _boilOver,
     'crack': _crack,
     'shellCracks': _shellCracks,
@@ -178,6 +189,16 @@ class BossTraits {
     'deathless': _showDeathless,
   };
 
+  // A tally of what hurt it, by trait id (the Heart's Adaptation).
+  static final Map<String, DamageTakenHook> damageTakenHooks = {
+    'heartbeat': _tallyHeart,
+  };
+
+  // Its countdown's length, by trait id (the Heart's Heartbeat).
+  static final Map<String, TimerShaper> timerShapers = {
+    'heartbeat': _heartbeatTimer,
+  };
+
   // Who takes a single-target cast hit aimed at an enemy, by trait id
   // (the Eclipsed King's Kingsguard).
   static final Map<String, Interceptor> interceptors = {
@@ -194,6 +215,7 @@ class BossTraits {
     'temper': _shellDefenses,
     'blackMirror': _exposedHeart,
     'rimefrost': _rimeShellDefenses,
+    'heartbeat': _hardenedDefenses,
   };
 
   static final Map<String, CastHitSizeHook> castHitSizeHooks = {
@@ -212,6 +234,7 @@ class BossTraits {
     'temper': _tempered,
     'alphasFury': _alphasFury,
     'blackMirror': _mirrorAttack,
+    'heartbeat': _adaptedAttack,
   };
 
   // An enemy's trait answering another's death, by trait id
@@ -227,6 +250,7 @@ class BossTraits {
     'temper': _stokeTemper,
     'regrowingArms': _regrowArms,
     'blackMirror': _afterMirrorAttack,
+    'heartbeat': _beatFaster,
   };
 }
 
@@ -954,4 +978,127 @@ Future<void> _guardKneels(
       duration: const Duration(hours: 8),
       maxMagnitude: context.enemyData.health,
       now: context.at);
+}
+
+// Heart of the Abyss: the Heart's Heartbeat and Adaptation.
+// Heartbeat: each of its attacks takes 1h off its next countdown (8h, 7h,
+// 6h, 5h floor); a break resets the step (not the countdown running).
+const heartbeatFloor = 5.0;
+
+Future<double> _heartbeatTimer(StatusEffectService statuses, String enemyId,
+    EnemyData data, EnemyAttackData attack) async {
+  final steps =
+      (await statuses.getMarker(enemyId, CombatMarkerType.heartbeat))?.stacks ??
+          0;
+  if (steps <= 0) return attack.cooldown;
+  return max(min(heartbeatFloor, attack.cooldown), attack.cooldown - steps);
+}
+
+Future<void> _beatFaster(
+    BossTraitContext context, EnemyAttackData attack) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  final steps =
+      (await statuses.getMarker(context.enemy.id, CombatMarkerType.heartbeat))
+              ?.stacks ??
+          0;
+  await statuses.setMarker(context.enemy.id, CombatMarkerType.heartbeat,
+      stacks: steps + 1);
+}
+
+// Adaptation: a tally of every damage type that reached its health this
+// phase. At each break it hardens against the leader (immune to an
+// element, or Armor 300 against Physical; the second replaces the first),
+// and its Pulse and Arterial Spray take that type.
+const hardenedArmor = 300;
+
+List<int> _tally(CombatMarker? marker) {
+  final parts = (marker?.refId ?? '').split(';');
+  return [
+    for (var i = 0; i < DamageType.values.length; i++)
+      i < parts.length ? int.tryParse(parts[i]) ?? 0 : 0
+  ];
+}
+
+Future<void> _tallyHeart(StatusEffectService statuses, Enemy enemy,
+    EnemyData data, DamageType type, int amount) async {
+  final tally =
+      _tally(await statuses.getMarker(enemy.id, CombatMarkerType.adaptTally));
+  tally[type.index] += amount;
+  await statuses.setMarker(enemy.id, CombatMarkerType.adaptTally,
+      refId: tally.join(';'));
+}
+
+// The type it has hardened against, or null.
+Future<DamageType?> heartHardened(
+    StatusEffectService statuses, String enemyId) async {
+  final marker = await statuses.getMarker(enemyId, CombatMarkerType.adapted);
+  if (marker == null) return null;
+  final index = marker.stacks - 1;
+  return index >= 0 && index < DamageType.values.length
+      ? DamageType.values[index]
+      : null;
+}
+
+// What has hurt it most this phase (Physical when nothing has; ties go to
+// the earlier type).
+DamageType tallyLeader(List<int> tally) {
+  var best = 0;
+  for (var i = 1; i < tally.length; i++) {
+    if (tally[i] > tally[best]) best = i;
+  }
+  return DamageType.values[best];
+}
+
+Future<void> _harden(BossTraitContext context, EnemyBreak enemyBreak) async {
+  final statuses = context.engine.combatService.statusEffectService;
+  final id = context.enemy.id;
+  final leader = tallyLeader(
+      _tally(await statuses.getMarker(id, CombatMarkerType.adaptTally)));
+  await statuses.setMarker(id, CombatMarkerType.adapted,
+      stacks: leader.index + 1);
+  await statuses.clearMarker(id, CombatMarkerType.adaptTally);
+  await statuses.clearMarker(id, CombatMarkerType.heartbeat);
+}
+
+Future<EnemyData> _hardenedDefenses(
+    StatusEffectService statuses, String enemyId, EnemyData data) async {
+  final type = await heartHardened(statuses, enemyId);
+  if (type == null) return data;
+  if (type == DamageType.physical) return data.copyWith(armor: hardenedArmor);
+  return data.copyWith(resists: {...data.resists, type: 1.0});
+}
+
+// Pulse and Arterial Spray take the hardened type; the Spray's rider
+// follows it.
+const pulse = 'Pulse';
+const arterialSpray = 'Arterial Spray';
+
+EnemyAttackEffect sprayRider(DamageType type) {
+  switch (type) {
+    case DamageType.physical:
+      return const EnemyAttackEffect(
+          kind: EnemyAttackEffectKind.weakness,
+          damageType: DamageType.physical,
+          strength: 0.3,
+          hours: 8);
+    case DamageType.fire:
+      return const EnemyAttackEffect(
+          kind: EnemyAttackEffectKind.burn, stacks: 1, total: 40, hours: 4);
+    case DamageType.ice:
+      return const EnemyAttackEffect(
+          kind: EnemyAttackEffectKind.slow, hours: 4);
+    case DamageType.poison:
+      return const EnemyAttackEffect(
+          kind: EnemyAttackEffectKind.poison, stacks: 2, total: 60, hours: 8);
+  }
+}
+
+Future<EnemyAttackData> _adaptedAttack(EnemyAttackSchedulingService engine,
+    String enemyId, EnemyData data, EnemyAttackData attack) async {
+  if (attack.name != pulse && attack.name != arterialSpray) return attack;
+  final type =
+      await heartHardened(engine.combatService.statusEffectService, enemyId) ??
+          DamageType.physical;
+  if (attack.name == pulse) return attack.copyWith(damageType: type);
+  return attack.copyWith(damageType: type, effects: [sprayRider(type)]);
 }

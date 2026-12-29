@@ -182,6 +182,7 @@ class GameData {
           if ((returns[i]['opens'] as bool?) ?? false) i,
       },
       retired: (json['retired'] as bool?) ?? false,
+      splitsInto: json['splitsInto'] as String?,
       traitId: (json['trait'] as Map<String, dynamic>?)?['id'] as String?,
       traitName: (json['trait'] as Map<String, dynamic>?)?['name'] as String?,
       traitDescription:

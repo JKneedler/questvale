@@ -215,7 +215,21 @@ enum CombatMarkerType {
   eclipsed,
   // On the Eclipsed King: his Kingsguard have knelt, so they no longer
   // intercept. Bookkeeping.
-  knelt;
+  knelt,
+  // Heart of the Abyss. The Abyssal pull's zone clock, on the player:
+  // refId = "{clock start ms};{pulls counted}". Lasts the quest.
+  // Bookkeeping.
+  abyss,
+  // A Hollow Echo has split into its fragment. Bookkeeping.
+  split,
+  // The Heart's Heartbeat: stacks = hours its next countdown is shortened
+  // by (up to 3). Bookkeeping.
+  heartbeat,
+  // The Heart's damage tally this phase, by type: refId =
+  // "{physical};{fire};{ice};{poison}". Bookkeeping.
+  adaptTally,
+  // What the Heart has hardened against: stacks = DamageType index + 1.
+  adapted;
 
   // Player markers that last the quest rather than the fight: the room
   // cleanup between encounters keeps them, and they're cleared when the
@@ -225,7 +239,8 @@ enum CombatMarkerType {
       this == CombatMarkerType.blessing ||
       this == CombatMarkerType.rockfall ||
       this == CombatMarkerType.tide ||
-      this == CombatMarkerType.snowstorm;
+      this == CombatMarkerType.snowstorm ||
+      this == CombatMarkerType.abyss;
 
   // Markers a class can spend: they work on the charged idea (present =
   // charged; spending removes one stack).
@@ -285,6 +300,10 @@ enum CombatMarkerType {
         return 3;
       case CombatMarkerType.stripping:
         return 2;
+      case CombatMarkerType.heartbeat:
+        return 3;
+      case CombatMarkerType.adapted:
+        return 4;
       case CombatMarkerType.rimefrost:
         return 5;
       case CombatMarkerType.mirrored:
@@ -363,6 +382,11 @@ enum CombatMarkerType {
         CombatMarkerType.condemned: 'Condemned',
         CombatMarkerType.eclipsed: 'Total Eclipse',
         CombatMarkerType.knelt: 'Knelt',
+        CombatMarkerType.abyss: 'Abyssal pull',
+        CombatMarkerType.split: 'Split',
+        CombatMarkerType.heartbeat: 'Heartbeat',
+        CombatMarkerType.adaptTally: 'Adapting',
+        CombatMarkerType.adapted: 'Hardened',
       }[this]!;
 }
 

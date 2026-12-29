@@ -243,6 +243,10 @@ bool _markerShown(int? index) {
     CombatMarkerType.grave,
     CombatMarkerType.raises,
     CombatMarkerType.knelt,
+    CombatMarkerType.abyss,
+    CombatMarkerType.split,
+    CombatMarkerType.heartbeat,
+    CombatMarkerType.adaptTally,
   };
   return !hidden.contains(CombatMarkerType.values[index]);
 }

@@ -1178,6 +1178,7 @@ class StatusEffectService {
     final resolved = CombatService.resolveDamageAgainstEnemy(afterShield, enemy,
         floor: await healthFloor(enemy, enemyData));
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    await noteDamage(enemy, enemyData, damageType, resolved.result.damageDone);
     CombatEvents.damage(
         cause: cause,
         actorId: CombatEvents.characterId,
@@ -1801,6 +1802,46 @@ class StatusEffectService {
 
   // [damage] landing on [targetId] after its damage-taken multiplier:
   // rounded, at least 1 if any got through.
+  // The Herald's Unmake: [characterId]'s self-buff with the most clock
+  // time left (stances included; buffs with no clock don't count; ties go
+  // to the most recently started) ends as if it ran out: its expiry is due
+  // now, and the next reconcile resolves it (Payback fires). No cooldown
+  // comes back.
+  Future<StatusEffectType?> unmakeSelfBuff(String characterId,
+      {DateTime? now}) async {
+    final at = now ?? Clock.now();
+    ScheduledTimer? latest;
+    StatusEffectType? chosen;
+    for (final effect
+        in await statusEffectRepository.getInstancesForOwner(characterId)) {
+      if (!effect.effectType.isSelfBuff) continue;
+      final expiry = await scheduledTimerRepository.getTimerForOwner(
+          timerOwnerId(characterId, effect.effectType),
+          ScheduledTimerKind.statusEffectExpiry);
+      if (expiry == null || expiry.isPaused) continue;
+      if (latest == null ||
+          expiry.nextTriggerAt.isAfter(latest.nextTriggerAt) ||
+          (expiry.nextTriggerAt == latest.nextTriggerAt &&
+              expiry.segmentStartedAt.isAfter(latest.segmentStartedAt))) {
+        latest = expiry;
+        chosen = effect.effectType;
+      }
+    }
+    if (latest == null) return null;
+    await scheduledTimerRepository.updateTimer(latest.copyWith(
+        remainingWorkMs: 0, segmentStartedAt: at, nextTriggerAt: at));
+    return chosen;
+  }
+
+  // [amount] of [type] just reached [enemy]'s health: its trait may keep
+  // a tally (the Heart's Adaptation).
+  Future<void> noteDamage(
+      Enemy enemy, EnemyData? data, DamageType type, int amount) async {
+    final hook = BossTraits.damageTakenHooks[data?.traitId];
+    if (hook == null || data == null || amount <= 0) return;
+    await hook(this, enemy, data, type, amount);
+  }
+
   // The health [enemy] can't be taken below now (0: none), from its
   // trait's floor (the Hollow Lich's Deathless).
   Future<int> healthFloor(Enemy enemy, EnemyData? data) async {
@@ -2031,6 +2072,7 @@ class StatusEffectService {
         await takenBy(targetId, tickDamage), enemy,
         floor: await healthFloor(enemy, enemyData));
     await enemyRepository.updateEnemy(resolved.updatedEnemy);
+    await noteDamage(enemy, enemyData, damageType, resolved.result.damageDone);
     CombatEvents.damage(
         cause: CombatEventCause.tick,
         actorId: CombatEvents.characterId,

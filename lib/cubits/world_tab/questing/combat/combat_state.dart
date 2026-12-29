@@ -92,6 +92,11 @@ class CombatState extends Equatable {
   // themselves (Master of Tricks) and a live Plague.
   final List<CombatMarker> playerMarkers;
 
+  // The zone's clock markers on the player (Rockfall, the Tide, the
+  // Snowstorm, the Abyssal pull): never shown as swatches, read by the
+  // modifier chip for its countdown.
+  final List<CombatMarker> zoneClocks;
+
   // Whether a single-target trick can be aimed at the player (Master of
   // Tricks): tapping yourself while aiming one.
   final bool canRigSelf;
@@ -135,6 +140,7 @@ class CombatState extends Equatable {
     this.enemyStatuses = const {},
     this.enemyMarkers = const {},
     this.playerMarkers = const [],
+    this.zoneClocks = const [],
     this.canRigSelf = false,
     this.shockSerials = const {},
     this.lastReactions = const [],
@@ -216,6 +222,7 @@ class CombatState extends Equatable {
     Map<String, List<StatusEffectInstance>>? enemyStatuses,
     Map<String, List<CombatMarker>>? enemyMarkers,
     List<CombatMarker>? playerMarkers,
+    List<CombatMarker>? zoneClocks,
     bool? canRigSelf,
     Map<String, int>? shockSerials,
     List<ReactionEvent>? lastReactions,
@@ -239,6 +246,7 @@ class CombatState extends Equatable {
         enemyStatuses: enemyStatuses ?? this.enemyStatuses,
         enemyMarkers: enemyMarkers ?? this.enemyMarkers,
         playerMarkers: playerMarkers ?? this.playerMarkers,
+        zoneClocks: zoneClocks ?? this.zoneClocks,
         canRigSelf: canRigSelf ?? this.canRigSelf,
         shockSerials: shockSerials ?? this.shockSerials,
         lastReactions: lastReactions ?? const [],
@@ -264,6 +272,7 @@ class CombatState extends Equatable {
         enemyStatuses,
         enemyMarkers,
         playerMarkers,
+        zoneClocks,
         canRigSelf,
         shockSerials,
         lastReactions,

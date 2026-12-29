@@ -335,7 +335,7 @@ class _BattlefieldState extends State<Battlefield> {
                   // turns.
                   final tide = zone.modifier!.id == ZoneModifiers.tide
                       ? ZoneModifiers.tideOf(
-                          combatState.playerMarkers, Clock.now())
+                          combatState.zoneClocks, Clock.now())
                       : null;
                   if (tide != null) {
                     return _ModifierChip(
@@ -345,19 +345,30 @@ class _BattlefieldState extends State<Battlefield> {
                   // The Snowstorm (Frostbound): blowing, or when it's next.
                   final storm = zone.modifier!.id == ZoneModifiers.snowstorm
                       ? ZoneModifiers.stormOf(
-                          combatState.playerMarkers, Clock.now())
+                          combatState.zoneClocks, Clock.now())
                       : null;
                   if (storm != null) {
                     return _ModifierChip(
                         name: storm.blowing ? 'Snowstorm' : 'Next snowstorm',
                         next: storm.changesAt);
                   }
+                  // The Abyssal pull (Heart of the Abyss): the open window
+                  // after a pull, or the next pull.
+                  final abyss = zone.modifier!.id == ZoneModifiers.abyssalPull
+                      ? ZoneModifiers.abyssOf(
+                          combatState.zoneClocks, Clock.now())
+                      : null;
+                  if (abyss != null) {
+                    final open = abyss.open(Clock.now());
+                    return _ModifierChip(
+                        name: open ? 'Abyss open' : 'Next pull',
+                        next: open ? abyss.windowEnds : abyss.nextPull);
+                  }
                   return _ModifierChip(
                       name: zone.modifier!.name,
                       // Rockfall's clock (Cragspire).
                       next: zone.modifier!.id == ZoneModifiers.rockfall
-                          ? ZoneModifiers.nextRockfall(
-                              combatState.playerMarkers)
+                          ? ZoneModifiers.nextRockfall(combatState.zoneClocks)
                           : null);
                 }),
               ),

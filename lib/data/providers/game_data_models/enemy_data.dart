@@ -97,6 +97,9 @@ class EnemyData {
   final String? traitId;
   final String? traitName;
   final String? traitDescription;
+  // The zone enemy that takes its place when it dies and pays the rest of
+  // its rewards (the Hollow Echo's fragment; B11).
+  final String? splitsInto;
 
   const EnemyData({
     required this.id,
@@ -121,6 +124,7 @@ class EnemyData {
     this.traitId,
     this.traitName,
     this.traitDescription,
+    this.splitsInto,
   });
 
   // This mini-boss on its [returnCount]th return: its first [returnCount]
@@ -167,6 +171,7 @@ class EnemyData {
         traitId: traitId,
         traitName: traitName,
         traitDescription: traitDescription,
+        splitsInto: splitsInto,
       );
 
   // An Elite is a normal enemy powered up when it spawns (vault: Quests/
@@ -213,6 +218,12 @@ class EnemyData {
               dropChance: min(1.0, drop.dropChance * eliteDropChanceMultiplier),
             ),
         ],
+        // Its trait and split stay its own (the Prism Sentinel's reflection,
+        // the Hollow Echo's split).
+        traitId: traitId,
+        traitName: traitName,
+        traitDescription: traitDescription,
+        splitsInto: splitsInto,
       );
 
   // This enemy's resist % to [damageType], clamped to the enemy range

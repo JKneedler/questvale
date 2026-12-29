@@ -321,7 +321,14 @@ class EnemyAttackSchedulingService {
     double controlledReduction = 0,
     Iterable<String> livingEnemyIds = const [],
     ClassCombatHooks hooks = ClassCombatHooks.none,
+    EnemyAttackData? attack,
   }) async {
+    // Heartstop skips the pool entirely.
+    if (attack != null &&
+        attack.effects
+            .any((e) => e.kind == EnemyAttackEffectKind.ignoreReduction)) {
+      return 0;
+    }
     final statuses = combatService.statusEffectService;
     final controlled = controlledReduction > 0 &&
         ((await statuses.idsWith(livingEnemyIds, StatusEffectType.slow))
@@ -366,6 +373,7 @@ class EnemyAttackSchedulingService {
       figures[enemy.id] = DamageFormula.reducedAttack(
           attack.damage,
           await attackDamageReduction(
+              attack: attack,
               attackerId: enemy.id,
               defenderId: characterId,
               cap: playerCombatStats.damageReductionCap,
@@ -436,7 +444,13 @@ class EnemyAttackSchedulingService {
     final chosen = forced ??
         selectMove(enemyData.attacks, random ?? Random(),
             recent: await recentMoves(enemy.id));
-    // A zone may quicken every base timer (Howling wind, ×0.8).
+    // Its trait may set the countdown (the Heart's Heartbeat), and a zone
+    // may quicken every base timer (Howling wind, ×0.8).
+    final shaper = BossTraits.timerShapers[enemyData.traitId];
+    final hours = shaper == null
+        ? chosen.cooldown
+        : await shaper(
+            combatService.statusEffectService, enemy.id, enemyData, chosen);
     final quicken = ZoneModifiers.timerMultiplier(zoneModifierId);
     final timer = buildInitialTimer(
       enemy: enemy,
@@ -445,12 +459,11 @@ class EnemyAttackSchedulingService {
       now: from ?? Clock.now(),
       id: Uuid().v4(),
       lands: lands ??
-          (quicken == 1
+          (quicken == 1 && hours == chosen.cooldown
               ? null
               : Duration(
-                  milliseconds:
-                      (chosen.cooldown * quicken * Duration.millisecondsPerHour)
-                          .round())),
+                  milliseconds: (hours * quicken * Duration.millisecondsPerHour)
+                      .round())),
     );
     final existing = await scheduledTimerRepository.getTimerForOwner(
         enemy.id, ScheduledTimerKind.enemyMove);
@@ -503,6 +516,71 @@ class EnemyAttackSchedulingService {
         .clearMarker(enemyId, CombatMarkerType.staggered);
     await NotificationService().cancelEnemyAttackWarning(timer.id);
     return pulled;
+  }
+
+  // [enemy]'s fragment [into] stands up in its place (or the first free
+  // one), a paying enemy with its own first attack. Returns whether it did.
+  Future<bool> _split(
+      Enemy enemy,
+      String into,
+      Encounter encounter,
+      EnemyData? Function(Enemy enemy) enemyDataFor,
+      Random random,
+      DateTime at) async {
+    final repository = combatService.enemyRepository;
+    final present = await repository.getEnemiesByEncounterId(encounter.id);
+    final taken = present.any((e) =>
+        e.id != enemy.id &&
+        e.currentHealth > 0 &&
+        e.position == enemy.position);
+    final position = taken ? freePosition(present) : enemy.position;
+    if (position == null) return false;
+    final probe = Enemy(
+        id: const Uuid().v4(),
+        enemyDataId: into,
+        encounterId: encounter.id,
+        currentHealth: 0,
+        position: position);
+    final data = enemyDataFor(probe);
+    if (data == null) return false;
+    final fragment = probe.copyWith(currentHealth: data.health);
+    await repository.insertEnemy(fragment);
+    if (data.attacks.isNotEmpty) {
+      await scheduleNextMove(
+          enemy: fragment,
+          enemyData: data,
+          encounter: encounter,
+          from: at,
+          random: random);
+    }
+    return true;
+  }
+
+  // The Abyssal pull: every living enemy's next attack pulled to land at
+  // [lands] (or at once if that's past), never an Ultimate's and never a
+  // Frozen enemy's. A pull clears Stagger. Returns whether any moved.
+  Future<bool> _abyssPull(
+      Encounter encounter,
+      EnemyData? Function(Enemy enemy) enemyDataFor,
+      DateTime lands,
+      DateTime at) async {
+    final statuses = combatService.statusEffectService;
+    var moved = false;
+    for (final enemy in await combatService.enemyRepository
+        .getEnemiesByEncounterId(encounter.id)) {
+      if (enemy.currentHealth <= 0 || await statuses.isFrozen(enemy.id)) {
+        continue;
+      }
+      final timer = await scheduledTimerRepository.getTimerForOwner(
+          enemy.id, ScheduledTimerKind.enemyMove);
+      final attack = enemyDataFor(enemy)
+          ?.attacks
+          .firstWhereOrNull((a) => a.name == timer?.payload);
+      if (timer == null || attack == null || attack.isUltimate) continue;
+      final within = lands.isAfter(at) ? lands.difference(at) : Duration.zero;
+      if (await pullWithin(enemy.id, within, now: at) != null) moved = true;
+    }
+    return moved;
   }
 
   // Push [enemyId]'s next attack back by [delay]: once per attack (B10) —
@@ -758,6 +836,25 @@ class EnemyAttackSchedulingService {
         case EnemyAttackEffectKind.veil:
           await statuses.setMarker(enemy.id, CombatMarkerType.veil);
           break;
+        case EnemyAttackEffectKind.devour:
+          // Eats a living [effect.enemy] beside it (paying nothing), then
+          // Enrages; with none, just the hit.
+          final meal = (await combatService.enemyRepository
+                  .getEnemiesByEncounterId(encounter.id))
+              .firstWhereOrNull((e) =>
+                  e.id != enemy.id &&
+                  e.currentHealth > 0 &&
+                  e.enemyDataId == effect.enemy);
+          if (meal == null) break;
+          await combatService.enemyRepository
+              .updateEnemy(meal.copyWith(currentHealth: 0));
+          await scheduledTimerRepository.deleteTimersByOwnerId(meal.id);
+          if (effect.attacks > 0 && effect.strength > 0) {
+            await statuses.setMarker(enemy.id, CombatMarkerType.enraged,
+                stacks: effect.attacks,
+                refId: '${(effect.strength * 100).round()}');
+          }
+          break;
         case EnemyAttackEffectKind.summon:
           if (enemyDataFor != null && effect.enemy != null) {
             // A limit counts every summon this enemy has made this fight
@@ -864,6 +961,8 @@ class EnemyAttackSchedulingService {
       final resolved = CombatService.resolveDamageAgainstEnemy(damage, enemy,
           floor: await statuses.healthFloor(enemy, data));
       await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
+      await statuses.noteDamage(
+          enemy, data, DamageType.physical, resolved.result.damageDone);
       CombatEvents.damage(
           cause: CombatEventCause.zoneEvent,
           targetId: enemy.id,
@@ -1194,6 +1293,9 @@ class EnemyAttackSchedulingService {
         case EnemyAttackEffectKind.bury:
           await statuses.buryCooldowns(characterId, effect.duration, now: now);
           break;
+        case EnemyAttackEffectKind.unmake:
+          await statuses.unmakeSelfBuff(characterId, now: now);
+          break;
         case EnemyAttackEffectKind.condemn:
         case EnemyAttackEffectKind.darken:
           await statuses.setMarker(
@@ -1253,6 +1355,7 @@ class EnemyAttackSchedulingService {
       final predicted = predictedIncomingDamage(
         attack: attack,
         damageReduction: await attackDamageReduction(
+            attack: attack,
             attackerId: enemy.id,
             defenderId: character.id,
             cap: playerCombatStats.damageReductionCap,
@@ -1413,10 +1516,41 @@ class EnemyAttackSchedulingService {
       changed = true;
     }
 
+    // The abyss pulls (Heart of the Abyss): every living enemy's next
+    // attack lands 10 minutes after the pull, unless the pull came before
+    // this fight began.
+    final pull = await ZoneModifiers.takePull(
+        this.zoneModifierId, statuses, characterId, at);
+    if (pull != null && !pull.lastPull!.isBefore(encounter.createdAt)) {
+      if (await _abyssPull(encounter, enemyDataFor,
+          pull.lastPull!.add(ZoneModifiers.pullLands), at)) {
+        changed = true;
+      }
+    }
+
     // A snowstorm blowing Slows the player, once per storm (Frostbound).
     if (await ZoneModifiers.keepSnowstorm(
         this.zoneModifierId, statuses, characterId, encounter.id, at)) {
       changed = true;
+    }
+
+    // A fallen Hollow Echo splits: its fragment takes its place, paying
+    // the rest of the Echo's rewards (not a summon). Once per Echo.
+    enemies = await repository.getEnemiesByEncounterId(encounter.id);
+    if (!enemies.any((e) =>
+        e.currentHealth <= 0 && enemyDataFor(e)?.role == EnemyRole.boss)) {
+      for (final enemy in enemies) {
+        final into = enemyDataFor(enemy)?.splitsInto;
+        if (enemy.currentHealth > 0 ||
+            into == null ||
+            await statuses.hasMarker(enemy.id, CombatMarkerType.split)) {
+          continue;
+        }
+        await statuses.setMarker(enemy.id, CombatMarkerType.split);
+        if (await _split(enemy, into, encounter, enemyDataFor, rolls, at)) {
+          changed = true;
+        }
+      }
     }
 
     // When each enemy fell (so a Raise finds the most recently fallen),
@@ -1724,6 +1858,7 @@ class EnemyAttackSchedulingService {
       }
 
       final damageReduction = await attackDamageReduction(
+          attack: attack,
           attackerId: enemy.id,
           defenderId: currentCharacter.id,
           cap: playerCombatStats.damageReductionCap,
@@ -1817,6 +1952,11 @@ class EnemyAttackSchedulingService {
             floor: await combatService.statusEffectService
                 .healthFloor(enemy, enemyDataFor(enemy)));
         await combatService.enemyRepository.updateEnemy(resolved.updatedEnemy);
+        await combatService.statusEffectService.noteDamage(
+            enemy,
+            enemyDataFor(enemy),
+            DamageType.physical,
+            resolved.result.damageDone);
         enemiesById[enemy.id] = resolved.updatedEnemy;
         CombatEvents.damage(
             cause: CombatEventCause.reflection,
