@@ -192,6 +192,90 @@ void main() {
       expect(stock.first.soldOut, isFalse);
     });
 
+    test('selling pays 5% of the buy ladder, runes 5% of Tier I Q x3 a step',
+        () {
+      expect(ShopService.gearSellPrice(Rarity.common, 1, zones),
+          (0.05 * q(1)).round());
+      expect(ShopService.gearSellPrice(Rarity.legendary, 4, zones),
+          (0.05 * 31 * q(4)).round());
+      expect(
+          [for (final r in Rarity.values) ShopService.runeSellPrice(r, zones)],
+          [for (var i = 0; i < 5; i++) (0.05 * q(1) * pow(3, i)).round()]);
+      expect(ShopService.gearSellPrice(Rarity.common, 1, const []), 1);
+    });
+
+    test(
+        'selling bag gear and runes pays their total, keeps worn gear and '
+        'returns socketed runes to the bag', () async {
+      await setGold(0);
+      final equipment = EquipmentRepository(db: db);
+      final runeRepo = RuneRepository(db: db);
+      final c = await characters.getCharacterById(characterId);
+      final worn = c.equippedWeapon!;
+      final stock = ShopService.rollStock(c,
+          tier: 2, periodStart: DateTime(2026), random: Random(3));
+      final rare =
+          stock.first.toEquipment(id: 'rare', modifierIds: ['m1', 'm2']);
+      final common = stock[1].toEquipment(id: 'other', modifierIds: [
+        for (var i = 0; i < stock[1].modifierTypes.length; i++) 'o$i'
+      ]);
+      await equipment.insertEquipment(rare);
+      await equipment.insertEquipment(common);
+      // A rune socketed in the rare item, and one in the bag.
+      final socketed = Rune(
+              id: 'socketed',
+              characterId: characterId,
+              type: stock[6].modifierTypes.single,
+              rarity: Rarity.common)
+          .socketedIn('rare', 0);
+      final loose = Rune(
+          id: 'loose',
+          characterId: characterId,
+          type: stock[7].modifierTypes.single,
+          rarity: Rarity.uncommon);
+      await runeRepo.insertRune(socketed);
+      await runeRepo.insertRune(loose);
+
+      final paid = await shop.sell(characterId,
+          equipment: [rare, common, worn], runes: [loose], zones: zones);
+      final expected = ShopService.gearSellPrice(rare.rarity, 2, zones) +
+          ShopService.gearSellPrice(common.rarity, 2, zones) +
+          ShopService.runeSellPrice(Rarity.uncommon, zones);
+      expect(paid, expected);
+      expect((await characters.getCharacterById(characterId)).gold, expected);
+      final left = await equipment.getEquipmentByCharacterId(characterId);
+      expect(left.map((e) => e.id), [worn.id]);
+      expect(
+          await db.query('StatModifiers',
+              where: 'equipmentId = ?', whereArgs: ['rare']),
+          isEmpty);
+      final bag = await runeRepo.getBagRunes(characterId);
+      expect(bag.map((r) => r.id), ['socketed']);
+    });
+
+    test('a socketed rune or another character\'s item is not sold', () async {
+      await setGold(0);
+      final runeRepo = RuneRepository(db: db);
+      final c = await characters.getCharacterById(characterId);
+      final socketed = Rune(
+              id: 'in-weapon',
+              characterId: characterId,
+              type:
+                  ShopService.rollStock(c, tier: 1, periodStart: DateTime(2026))
+                      .last
+                      .modifierTypes
+                      .single,
+              rarity: Rarity.common)
+          .socketedIn(c.equippedWeapon!.id, 0);
+      await runeRepo.insertRune(socketed);
+      final stranger = c.equippedWeapon!;
+      final paid = await shop.sell('someone-else',
+          equipment: [stranger], runes: [socketed], zones: zones);
+      expect(paid, 0);
+      expect(await shop.sell(characterId, runes: [socketed], zones: zones), 0);
+      expect((await characters.getCharacterById(characterId)).gold, 0);
+    });
+
     test('deleting the character deletes its stock', () async {
       final c = await characters.getCharacterById(characterId);
       await shop.stockFor(c, zones: zones);
