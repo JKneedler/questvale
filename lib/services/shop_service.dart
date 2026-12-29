@@ -41,6 +41,21 @@ class ShopService {
   // rarity only): 2 Q for a Common, ×3 per rarity step.
   static const int runeBuyQ = 2;
 
+  // Selling pays 5% of the buy ladder (1/3/7/15/31 Q), so it never
+  // undercuts buying: about +20% gold for a player who sells every drop
+  // (vault: Buying & Selling, "Selling Gear"). Never below 1 gold.
+  static const double sellShare = 0.05;
+
+  static int gearSellPrice(Rarity rarity, int tier, List<QuestZone> zones) =>
+      max(1, (sellShare * gearPrice(rarity, tier, zones)).round());
+
+  // Runes: 5% of Tier I Q, ×3 per rarity step (Common 5 … Legendary 405 at
+  // a Q of 100).
+  static int runeSellPrice(Rarity rarity, List<QuestZone> zones) => max(
+      1,
+      (sellShare * ForgeService.questGold(1, zones) * pow(3, rarity.index))
+          .round());
+
   final Database db;
 
   ShopService({required this.db});
@@ -178,6 +193,69 @@ class ShopService {
               '${ShopOffer.slotColumnName} = ?',
           whereArgs: [characterId, slot]);
       return bought;
+    });
+  }
+
+  /// Sells [equipment] and [runes] from the bag for their sell prices, in
+  /// one transaction. Equipped items, socketed runes and anything not the
+  /// character's are skipped. A sold item's socketed runes go back to the
+  /// bag. Returns the gold paid.
+  Future<int> sell(
+    String characterId, {
+    List<Equipment> equipment = const [],
+    List<Rune> runes = const [],
+    required List<QuestZone> zones,
+  }) {
+    return db.transaction<int>((txn) async {
+      final rows = await txn.query(Character.characterTableName,
+          where: '${Character.idColumnName} = ?', whereArgs: [characterId]);
+      if (rows.isEmpty) return 0;
+      final row = rows.first;
+      final equipped = {
+        for (final column in const [
+          Character.equippedWeaponColumnName,
+          Character.equippedHelmetColumnName,
+          Character.equippedChestplateColumnName,
+          Character.equippedGlovesColumnName,
+          Character.equippedBootsColumnName,
+          Character.equippedAmuletColumnName,
+          Character.equippedRing1ColumnName,
+          Character.equippedRing2ColumnName,
+        ])
+          if (row[column] != null) row[column] as String,
+      };
+      final equipmentRepository = EquipmentRepository(db: txn);
+      final runeRepository = RuneRepository(db: txn);
+      var paid = 0;
+      for (final item in equipment) {
+        if (item.characterId != characterId || equipped.contains(item.id)) {
+          continue;
+        }
+        final saved = await txn.query(Equipment.equipmentTableName,
+            columns: [Equipment.idColumnName],
+            where: '${Equipment.idColumnName} = ?',
+            whereArgs: [item.id]);
+        if (saved.isEmpty) continue;
+        await equipmentRepository.deleteEquipment(item.id);
+        paid += gearSellPrice(item.rarity, item.tier, zones);
+      }
+      final bag = {
+        for (final rune in await runeRepository.getBagRunes(characterId))
+          rune.id
+      };
+      for (final rune in runes) {
+        if (!bag.contains(rune.id)) continue;
+        await runeRepository.deleteRune(rune.id);
+        paid += runeSellPrice(rune.rarity, zones);
+      }
+      if (paid > 0) {
+        await txn.rawUpdate(
+            'UPDATE ${Character.characterTableName} SET '
+            '${Character.goldColumnName} = ${Character.goldColumnName} + ? '
+            'WHERE ${Character.idColumnName} = ?',
+            [paid, characterId]);
+      }
+      return paid;
     });
   }
 }
