@@ -2,7 +2,7 @@ import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:sqflite/sqflite.dart';
 
 class StatModifiersRepository {
-  final Database db;
+  final DatabaseExecutor db;
 
   StatModifiersRepository({required this.db});
 

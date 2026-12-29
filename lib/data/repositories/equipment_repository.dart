@@ -5,7 +5,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class EquipmentRepository {
-  final Database db;
+  final DatabaseExecutor db;
 
   late StatModifiersRepository statModifiersRepository;
   late RuneRepository runeRepository;
