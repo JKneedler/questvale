@@ -3,6 +3,8 @@ import 'package:questvale/widgets/qv_equipment_art.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/rune.dart';
+import 'package:questvale/widgets/qv_rune.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -141,6 +143,12 @@ class QvEquipmentItem extends StatelessWidget {
                         style: QvType.small.copyWith(color: muted, height: 1.2),
                       ),
                     ),
+                  // Rune sockets, open at the item's rarity (C5).
+                  if (e.statModifiers.isEmpty && RuneSockets.of(e).isNotEmpty)
+                    const SizedBox(height: 8),
+                  for (final entry in RuneSockets.of(e).asMap().entries)
+                    QvRuneSocketLine(
+                        family: entry.value, rune: e.runeIn(entry.key)),
                 ],
               ),
             ),

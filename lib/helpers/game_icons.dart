@@ -38,6 +38,8 @@ abstract class GameIcons {
   static const anvil = QvIconData('images/icons/anvil.png', grid: 16);
   static const potion = QvIconData('images/icons/potion.png', grid: 16);
   static const jewel = QvIconData('images/icons/jewel.png', grid: 16);
+  // A rune stone (C5): the Runesmith, and runes in their family's colour.
+  static const rune = QvIconData('images/icons/rune.png', grid: 16);
   static const artifact = slotArtifact;
   static const bag = QvIconData('images/icons/bag.png', grid: 16);
 
@@ -136,6 +138,7 @@ abstract class GameIcons {
     anvil,
     potion,
     jewel,
+    rune,
     bag,
     slotWeapon,
     slotArtifact,

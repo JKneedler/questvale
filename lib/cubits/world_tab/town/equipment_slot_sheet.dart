@@ -4,7 +4,10 @@ import 'package:questvale/cubits/home/nav_aware_modal_sheet.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/equipment_gear_up/equipment_gear_up_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/equipment_gear_up/equipment_gear_up_state.dart';
+import 'package:questvale/cubits/world_tab/town/rune_socket_sheet.dart';
 import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/rune.dart';
+import 'package:questvale/widgets/qv_rune.dart';
 import 'package:questvale/widgets/qv_equipment_item.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -57,6 +60,20 @@ class _EquipmentSlotSheetBody extends StatelessWidget {
               isEquipped: true,
               showName: true,
             ),
+            if (cubit.selectedSlotEquippedItem != null &&
+                RuneSockets.of(cubit.selectedSlotEquippedItem!).isNotEmpty) ...[
+              const SizedBox(height: 16),
+              label('Runes'),
+              _RuneSockets(
+                equipment: cubit.selectedSlotEquippedItem!,
+                onChanged: () async {
+                  final player = context.read<PlayerCubit>();
+                  await player.loadCharacter();
+                  final updated = player.state.character;
+                  if (updated != null) cubit.refreshCharacter(updated);
+                },
+              ),
+            ],
             const SizedBox(height: 16),
             label('In your bag'),
             Expanded(
@@ -96,6 +113,76 @@ class _EquipmentSlotSheetBody extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+// The equipped item's sockets, one row each (vault: Runes/Overview,
+// "Socketing"): tap one to socket, swap or take out a rune.
+class _RuneSockets extends StatelessWidget {
+  final Equipment equipment;
+  final Future<void> Function() onChanged;
+
+  const _RuneSockets({required this.equipment, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = context.watch<ThemeCubit>().state.theme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final sockets = RuneSockets.of(equipment);
+    return QvPixelBox(
+      style: QvPixelStyle.standard.withRadius(5),
+      colors: theme.wellColors,
+      kind: QvPixelBoxKind.inset,
+      child: Column(
+        children: [
+          for (var i = 0; i < sockets.length; i++) ...[
+            if (i > 0) const RuneRowDivider(),
+            Builder(builder: (context) {
+              final rune = equipment.runeIn(i);
+              Future<void> open() async {
+                final changed = await showRuneSocketSheet(context,
+                    equipment: equipment, socketIndex: i);
+                if (changed) await onChanged();
+              }
+
+              if (rune != null) {
+                return RuneRow(
+                  rune: rune,
+                  onTap: open,
+                  trailing:
+                      QvIcon(QvIcons.chevronRight, size: 16, color: muted),
+                );
+              }
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: open,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      children: [
+                        QvRuneTile(family: sockets[i], filled: false),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Empty ${sockets[i].displayName} socket',
+                            style: QvType.body.copyWith(color: muted),
+                          ),
+                        ),
+                        QvIcon(QvIcons.chevronRight, size: 16, color: muted),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
     );
   }
 }
