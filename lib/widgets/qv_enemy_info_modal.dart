@@ -1,3 +1,4 @@
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/helpers/game_icons.dart';
@@ -282,10 +283,7 @@ class _EnemySheet extends StatelessWidget {
                                 ? Center(
                                     child: QvIcon(GameIcons.slotWeapon,
                                         size: 32, color: muted))
-                                : Image.asset(
-                                    drop.material!.image,
-                                    filterQuality: FilterQuality.none,
-                                  ),
+                                : QvPixelArt.material(drop.material!.image),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
