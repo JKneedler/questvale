@@ -119,6 +119,7 @@ class GameData {
           room as String,
       ],
       enemiesFrom: json['enemiesFrom'] as String?,
+      herbId: json['herb'] as String?,
       modifier: json['modifier'] == null
           ? null
           : ZoneModifier.fromJson(json['modifier'] as Map<String, dynamic>),

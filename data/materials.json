@@ -88,5 +88,509 @@
     "rarity": 0,
     "useCases": [3],
     "image": "images/materials/rune-dust.png"
+  },
+  {
+    "id": "fieldgrass",
+    "name": "Fieldgrass",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/fieldgrass.png"
+  },
+  {
+    "id": "vole-whisker",
+    "name": "Vole Whisker",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/vole-whisker.png"
+  },
+  {
+    "id": "badger-pelt",
+    "name": "Badger Pelt",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/badger-pelt.png"
+  },
+  {
+    "id": "adder-fang",
+    "name": "Adder Fang",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/adder-fang.png"
+  },
+  {
+    "id": "kestrel-feather",
+    "name": "Kestrel Feather",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/kestrel-feather.png"
+  },
+  {
+    "id": "hornet-stinger",
+    "name": "Hornet Stinger",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/hornet-stinger.png"
+  },
+  {
+    "id": "glade-moss",
+    "name": "Glade Moss",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/glade-moss.png"
+  },
+  {
+    "id": "spore-cap",
+    "name": "Spore Cap",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/spore-cap.png"
+  },
+  {
+    "id": "bear-claw",
+    "name": "Bear Claw",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/bear-claw.png"
+  },
+  {
+    "id": "moss-shell",
+    "name": "Moss Shell",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/moss-shell.png"
+  },
+  {
+    "id": "dryad-bark",
+    "name": "Dryad Bark",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/dryad-bark.png"
+  },
+  {
+    "id": "thorn-vine",
+    "name": "Thorn Vine",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/thorn-vine.png"
+  },
+  {
+    "id": "mireleaf",
+    "name": "Mireleaf",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/mireleaf.png"
+  },
+  {
+    "id": "leech-sac",
+    "name": "Leech Sac",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/leech-sac.png"
+  },
+  {
+    "id": "toad-hide",
+    "name": "Toad Hide",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/toad-hide.png"
+  },
+  {
+    "id": "bile-gland",
+    "name": "Bile Gland",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/bile-gland.png"
+  },
+  {
+    "id": "heron-plume",
+    "name": "Heron Plume",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/heron-plume.png"
+  },
+  {
+    "id": "wisp-ember",
+    "name": "Wisp Ember",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/wisp-ember.png"
+  },
+  {
+    "id": "crag-thyme",
+    "name": "Crag Thyme",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/crag-thyme.png"
+  },
+  {
+    "id": "kobold-pick",
+    "name": "Kobold Pick",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/kobold-pick.png"
+  },
+  {
+    "id": "ogre-knuckle",
+    "name": "Ogre Knuckle",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/ogre-knuckle.png"
+  },
+  {
+    "id": "shale-core",
+    "name": "Shale Core",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/shale-core.png"
+  },
+  {
+    "id": "harpy-talon",
+    "name": "Harpy Talon",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/harpy-talon.png"
+  },
+  {
+    "id": "ram-horn",
+    "name": "Ram Horn",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/ram-horn.png"
+  },
+  {
+    "id": "cinderroot",
+    "name": "Cinderroot",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/cinderroot.png"
+  },
+  {
+    "id": "cinder-wing",
+    "name": "Cinder Wing",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/cinder-wing.png"
+  },
+  {
+    "id": "basalt-chunk",
+    "name": "Basalt Chunk",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/basalt-chunk.png"
+  },
+  {
+    "id": "imp-horn",
+    "name": "Imp Horn",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/imp-horn.png"
+  },
+  {
+    "id": "kiln-ash",
+    "name": "Kiln Ash",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/kiln-ash.png"
+  },
+  {
+    "id": "hound-ember",
+    "name": "Hound Ember",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/hound-ember.png"
+  },
+  {
+    "id": "windgrass",
+    "name": "Windgrass",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/windgrass.png"
+  },
+  {
+    "id": "jackal-ear",
+    "name": "Jackal Ear",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/jackal-ear.png"
+  },
+  {
+    "id": "bison-horn",
+    "name": "Bison Horn",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/bison-horn.png"
+  },
+  {
+    "id": "dire-wolf-pelt",
+    "name": "Dire Wolf Pelt",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/dire-wolf-pelt.png"
+  },
+  {
+    "id": "nomad-sash",
+    "name": "Nomad Sash",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/nomad-sash.png"
+  },
+  {
+    "id": "shamans-rattle",
+    "name": "Shaman's Rattle",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/shamans-rattle.png"
+  },
+  {
+    "id": "sea-fennel",
+    "name": "Sea Fennel",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/sea-fennel.png"
+  },
+  {
+    "id": "gull-feather",
+    "name": "Gull Feather",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/gull-feather.png"
+  },
+  {
+    "id": "troll-barnacle",
+    "name": "Troll Barnacle",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/troll-barnacle.png"
+  },
+  {
+    "id": "crab-claw",
+    "name": "Crab Claw",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/crab-claw.png"
+  },
+  {
+    "id": "drowned-coin",
+    "name": "Drowned Coin",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/drowned-coin.png"
+  },
+  {
+    "id": "siren-scale",
+    "name": "Siren Scale",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/siren-scale.png"
+  },
+  {
+    "id": "glassbloom",
+    "name": "Glassbloom",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/glassbloom.png"
+  },
+  {
+    "id": "glass-shard",
+    "name": "Glass Shard",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/glass-shard.png"
+  },
+  {
+    "id": "obsidian-core",
+    "name": "Obsidian Core",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/obsidian-core.png"
+  },
+  {
+    "id": "prism-lens",
+    "name": "Prism Lens",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/prism-lens.png"
+  },
+  {
+    "id": "acid-gland",
+    "name": "Acid Gland",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/acid-gland.png"
+  },
+  {
+    "id": "shardfang-tooth",
+    "name": "Shardfang Tooth",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/shardfang-tooth.png"
+  },
+  {
+    "id": "frostcap",
+    "name": "Frostcap",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/frostcap.png"
+  },
+  {
+    "id": "rime-dust",
+    "name": "Rime Dust",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/rime-dust.png"
+  },
+  {
+    "id": "mammoth-ivory",
+    "name": "Mammoth Ivory",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/mammoth-ivory.png"
+  },
+  {
+    "id": "wraith-shroud",
+    "name": "Wraith Shroud",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/wraith-shroud.png"
+  },
+  {
+    "id": "reavers-torc",
+    "name": "Reaver's Torc",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/reavers-torc.png"
+  },
+  {
+    "id": "yeti-fur",
+    "name": "Yeti Fur",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/yeti-fur.png"
+  },
+  {
+    "id": "gravebloom",
+    "name": "Gravebloom",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/gravebloom.png"
+  },
+  {
+    "id": "rattler-bone",
+    "name": "Rattler Bone",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/rattler-bone.png"
+  },
+  {
+    "id": "wardens-wrap",
+    "name": "Warden's Wrap",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/wardens-wrap.png"
+  },
+  {
+    "id": "shade-wisp",
+    "name": "Shade Wisp",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/shade-wisp.png"
+  },
+  {
+    "id": "crypt-silk",
+    "name": "Crypt Silk",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/crypt-silk.png"
+  },
+  {
+    "id": "priests-censer",
+    "name": "Priest's Censer",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/priests-censer.png"
+  },
+  {
+    "id": "nightshade-lily",
+    "name": "Nightshade Lily",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/nightshade-lily.png"
+  },
+  {
+    "id": "squires-badge",
+    "name": "Squire's Badge",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/squires-badge.png"
+  },
+  {
+    "id": "knights-seal",
+    "name": "Knight's Seal",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/knights-seal.png"
+  },
+  {
+    "id": "priests-halo",
+    "name": "Priest's Halo",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/priests-halo.png"
+  },
+  {
+    "id": "torn-standard",
+    "name": "Torn Standard",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/torn-standard.png"
+  },
+  {
+    "id": "arbalest-bolt",
+    "name": "Arbalest Bolt",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/arbalest-bolt.png"
+  },
+  {
+    "id": "voidmoss",
+    "name": "Voidmoss",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/voidmoss.png"
+  },
+  {
+    "id": "void-ichor",
+    "name": "Void Ichor",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/void-ichor.png"
+  },
+  {
+    "id": "behemoth-hide",
+    "name": "Behemoth Hide",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/behemoth-hide.png"
+  },
+  {
+    "id": "echo-shard",
+    "name": "Echo Shard",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/echo-shard.png"
+  },
+  {
+    "id": "dread-lens",
+    "name": "Dread Lens",
+    "rarity": 0,
+    "useCases": [1],
+    "image": "images/materials/dread-lens.png"
+  },
+  {
+    "id": "callers-horn",
+    "name": "Caller's Horn",
+    "rarity": 1,
+    "useCases": [1],
+    "image": "images/materials/callers-horn.png"
   }
 ]

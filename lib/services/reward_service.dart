@@ -31,9 +31,16 @@ class ExpectedRunReward {
   final double xp;
   final double gold;
   final double items;
+  // Expected count of each material dropped by the run's enemies and
+  // bosses (not the completion bonus): the herb and parts a run yields,
+  // which size potion recipes and flask upgrades (C3).
+  final Map<String, double> materials;
 
   const ExpectedRunReward(
-      {required this.xp, required this.gold, required this.items});
+      {required this.xp,
+      required this.gold,
+      required this.items,
+      this.materials = const {}});
 }
 
 /// Quest reward rules (vault: Quests/Overview, "Completion Bonus and Chest
@@ -270,6 +277,23 @@ class RewardService {
         .where((d) => d.kind == DropKind.gear)
         .fold<double>(0, (sum, d) => sum + d.dropChance);
 
+    // A material's expected count from one enemy: chance × average stack.
+    double expectedMaterial(EnemyData e, String id) => e.drops
+        .where((d) => d.kind == DropKind.material && d.material?.id == id)
+        .fold<double>(
+            0,
+            (sum, d) =>
+                sum + d.dropChance * (d.quantityMin + d.quantityMax) / 2);
+    final materialIds = <String>{
+      for (final e in [
+        ...normal,
+        if (zone.miniBoss != null) zone.miniBoss!,
+        if (zone.boss != null) zone.boss!,
+      ])
+        for (final d in e.drops)
+          if (d.kind == DropKind.material && d.material != null) d.material!.id,
+    };
+
     final enemies = shape.fights * enemiesPerFight;
     final chestGoldAverage = _weightedAverage<Rarity>(
         chestRarityWeights, (r) => chestGold[r]!.toDouble());
@@ -291,6 +315,11 @@ class RewardService {
       items: enemies * perEnemy(gearChance) +
           bosses((e) => gearChance(e) + 1) +
           shape.chests,
+      materials: {
+        for (final id in materialIds)
+          id: enemies * perEnemy((e) => expectedMaterial(e, id)) +
+              bosses((e) => expectedMaterial(e, id)),
+      },
     );
   }
 }

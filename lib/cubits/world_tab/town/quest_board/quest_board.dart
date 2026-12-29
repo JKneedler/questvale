@@ -653,6 +653,17 @@ class _EnemyRow extends StatelessWidget {
   }
 }
 
+/// A drop's chance ("30%"), or its count when it always drops ("x4",
+/// "x2–3": a boss's herbs, C3).
+String dropChanceLabel(EnemyDropData drop) {
+  if (drop.dropChance < 1) {
+    return '${(drop.dropChance * 100).toStringAsFixed(0)}%';
+  }
+  return drop.quantityMax > drop.quantityMin
+      ? 'x${drop.quantityMin}–${drop.quantityMax}'
+      : 'x${drop.quantityMin}';
+}
+
 /// One of an enemy's drops, inline on its row: art, name, chance.
 class _DropLine extends StatelessWidget {
   final EnemyDropData drop;
@@ -689,7 +700,7 @@ class _DropLine extends StatelessWidget {
                   .copyWith(color: colorScheme.onSurface, height: 1)),
         ),
         const SizedBox(width: 6),
-        Text('${(drop.dropChance * 100).toStringAsFixed(0)}%',
+        Text(dropChanceLabel(drop),
             style: QvType.small.copyWith(color: muted, height: 1)),
       ],
     );

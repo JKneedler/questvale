@@ -15,6 +15,7 @@ import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/mage_motes.dart';
 import 'package:questvale/data/models/warrior_rage.dart';
 import 'package:questvale/data/models/material_amount.dart';
+import 'package:questvale/data/providers/game_data_models/material_data.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
@@ -173,6 +174,29 @@ class SettingsCubit extends Cubit<SettingsState> {
     await MaterialRepository(db: db).addMaterials(state.character.id, shards);
     await playerCubit.loadCharacter();
     return shards.length;
+  }
+
+  // Dev: [amount] of every brewing ingredient (C3): each zone's herb and
+  // every part its enemies drop. Returns how many kinds, or null on a real
+  // character.
+  Future<int?> addIngredients(int amount) async {
+    if (!isTestCharacter) return null;
+    final ids = <String>{
+      for (final zone in gameData.questZones) ...[
+        if (zone.herbId != null) zone.herbId!,
+        for (final enemy in zone.enemies)
+          for (final drop in enemy.drops)
+            if (drop.material != null &&
+                drop.material!.useCases.contains(DropItemUseCase.alchemy) &&
+                !enemy.retired)
+              drop.material!.id,
+      ],
+    };
+    await MaterialRepository(db: db).addMaterials(state.character.id, [
+      for (final id in ids) MaterialAmount(materialId: id, quantity: amount)
+    ]);
+    await playerCubit.loadCharacter();
+    return ids.length;
   }
 
   // Dev: [count] random runes the class can use, each at a random rarity,

@@ -45,7 +45,8 @@ class _EnemySheet extends StatelessWidget {
     if (drop.kind == DropKind.gear) return '$chance chance  ·  one item';
     final amount = drop.quantityMin == drop.quantityMax
         ? '${drop.quantityMin}'
-        : '${drop.quantityMin}-${drop.quantityMax}';
+        : '${drop.quantityMin}–${drop.quantityMax}';
+    if (drop.dropChance >= 1) return 'Always  ·  x$amount';
     return '$chance chance  ·  x$amount';
   }
 
