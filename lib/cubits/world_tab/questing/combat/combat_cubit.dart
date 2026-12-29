@@ -22,11 +22,13 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/player_combat_stats.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
+import 'package:questvale/data/repositories/potion_repository.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
+import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/combat_service.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/skill_cooldown_service.dart';
@@ -102,6 +104,8 @@ class CombatCubit extends Cubit<CombatState> {
       characterClass: character.characterClass,
       equipments: character.equippedEquipmentList,
       passiveModifiers: playerCubit.skillService.passiveModifiersFor(character),
+      potionBonuses: await PotionService(db: characterRepository.db)
+          .bonusesFor(character.id),
     );
     final hooks =
         playerCubit.skillService.combatHooksFor(character, playerCombatStats);
@@ -278,6 +282,11 @@ class CombatCubit extends Cubit<CombatState> {
                 StatusEffectService.timedMarkerActive(marker, now)))
           marker
     ];
+    final playerPotions = [
+      for (final row in await PotionRepository(db: characterRepository.db)
+          .getRunningQuestPotions(character.id))
+        if (row.isActive && row.potion != null) row
+    ];
     const clockTypes = {
       CombatMarkerType.rockfall,
       CombatMarkerType.tide,
@@ -316,6 +325,7 @@ class CombatCubit extends Cubit<CombatState> {
         enemyStatuses: enemyStatuses,
         enemyMarkers: enemyMarkers,
         playerMarkers: playerMarkers,
+        playerPotions: playerPotions,
         zoneClocks: zoneClocks,
         canRigSelf: playerCombatStats.statModifierStats.masterOfTricks > 0,
         liveEvents: liveEvents,

@@ -7,6 +7,8 @@ import 'package:collection/collection.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/shrine_blessing.dart';
+import 'package:questvale/data/models/quest_potion.dart';
+import 'package:questvale/data/repositories/potion_repository.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
@@ -633,6 +635,8 @@ class StatusEffectService {
     var total = await blessingOf(ownerId) == ShrineBlessing.might
         ? ShrineBlessing.mightDamage
         : 0.0;
+    // So do the running misc potions' (C3).
+    total += (await potionBonusesOf(ownerId)).damage;
     for (final buff in damageSelfBuffs) {
       final instance = await statusEffectRepository.getInstance(ownerId, buff);
       total += instance?.magnitude ?? 0;
@@ -1468,6 +1472,73 @@ class StatusEffectService {
   Future<void> clearQuestMarkers(String characterId) => combatMarkerRepository
       .deleteMarkersForOwnerOf(characterId, _questMarkers);
 
+  // Enemy statuses a potion can cleanse off the player (C3): the DoTs,
+  // Slow on cooldowns and the four Weaknesses. Rimefrost (a marker, no
+  // clock) counts as one more, taken last.
+  static const playerCleansable = [
+    StatusEffectType.burn,
+    StatusEffectType.poison,
+    StatusEffectType.slow,
+    StatusEffectType.weaknessFire,
+    StatusEffectType.weaknessIce,
+    StatusEffectType.weaknessPoison,
+    StatusEffectType.weaknessPhysical,
+  ];
+
+  // A potion's cleanse on [characterId]: up to [count] enemy statuses
+  // (null = every one), longest remaining first; [marks] also clears the
+  // timed marks (Condemned, Eclipsed). Returns how many it removed.
+  Future<int> cleansePlayer(String characterId,
+      {int? count, bool marks = false, DateTime? now}) async {
+    final at = now ?? Clock.now();
+    final held = <StatusEffectType, DateTime?>{};
+    for (final instance
+        in await statusEffectRepository.getInstancesForOwner(characterId)) {
+      if (!playerCleansable.contains(instance.effectType)) continue;
+      final expiry = await scheduledTimerRepository.getTimerForOwner(
+          timerOwnerId(characterId, instance.effectType),
+          ScheduledTimerKind.statusEffectExpiry);
+      held[instance.effectType] = expiry?.nextTriggerAt;
+    }
+    final order = held.keys.toList()
+      ..sort((a, b) {
+        final ea = held[a], eb = held[b];
+        if (ea == null && eb == null) return 0;
+        if (ea == null) return -1; // no clock: lasts until cleared
+        if (eb == null) return 1;
+        return eb.compareTo(ea);
+      });
+    var removed = 0;
+    bool room() => count == null || removed < count;
+    for (final type in order) {
+      if (!room()) break;
+      await removeEffect(characterId, type, now: at);
+      removed++;
+    }
+    final rimefrost = await getMarker(characterId, CombatMarkerType.rimefrost);
+    if (rimefrost != null && room()) {
+      await addRimefrost(characterId, -rimefrost.stacks, now: at);
+      removed++;
+    }
+    if (marks) {
+      for (final mark in const [
+        CombatMarkerType.condemned,
+        CombatMarkerType.eclipsed
+      ]) {
+        if (await getMarker(characterId, mark) == null) continue;
+        await clearMarker(characterId, mark);
+        removed++;
+      }
+    }
+    return removed;
+  }
+
+  // What [ownerId]'s running misc potions add (C3; none for an enemy or
+  // outside a quest).
+  Future<PotionBonuses> potionBonusesOf(String ownerId) async =>
+      PotionBonuses.of(
+          await PotionRepository(db: db).getRunningQuestPotions(ownerId));
+
   // The player's Shrine blessing and the fights it has left, or null
   // (vault: Quests/Overview, "Shrine Room").
   Future<ShrineBlessing?> blessingOf(String characterId) async {
@@ -1681,6 +1752,7 @@ class StatusEffectService {
     final goaded = await getMarker(attackerId, CombatMarkerType.goaded);
     final neurotoxin = await getMarker(attackerId, CombatMarkerType.neurotoxin);
     final trick = await riggedTrick(attackerId);
+    final potionReduction = (await potionBonusesOf(defenderId)).damageReduction;
     return [
       if (stacks > 0)
         poisonDamageReduction(stacks, venomPotency: venomPotency) *
@@ -1702,6 +1774,9 @@ class StatusEffectService {
       // blessings).
       if (await blessingOf(defenderId) == ShrineBlessing.warding)
         ShrineBlessing.wardingReduction,
+      // The running misc potions' damage reduction (C3), into the same
+      // pool under the same cap.
+      if (potionReduction > 0) potionReduction,
     ];
   }
 
@@ -1807,9 +1882,24 @@ class StatusEffectService {
   // to the most recently started) ends as if it ran out: its expiry is due
   // now, and the next reconcile resolves it (Payback fires). No cooldown
   // comes back.
+  // A running misc potion buff (C3) goes first: it lasts fights, which run
+  // longer than any clocked self-buff. The one with the most fights left
+  // ends, Brine Elixir's Shield with it; that returns null.
   Future<StatusEffectType?> unmakeSelfBuff(String characterId,
       {DateTime? now}) async {
     final at = now ?? Clock.now();
+    final potions = PotionRepository(db: db);
+    final running = (await potions.getRunningQuestPotions(characterId))
+        .where((p) => p.isActive)
+        .toList()
+      ..sort((a, b) => b.fightsLeft.compareTo(a.fightsLeft));
+    if (running.isNotEmpty) {
+      final row = running.first;
+      if (row.shieldLeft > 0) await stripShield(characterId, row.shieldLeft);
+      await potions
+          .upsertQuestPotion(row.copyWith(fightsLeft: 0, shieldLeft: 0));
+      return null;
+    }
     ScheduledTimer? latest;
     StatusEffectType? chosen;
     for (final effect

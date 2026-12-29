@@ -5,6 +5,7 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/enemy_sheet.dart';
+import 'package:questvale/cubits/world_tab/town/quest_board/quest_board.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
 import 'package:questvale/helpers/clock.dart';
@@ -142,6 +143,16 @@ class PlayerEffectsSection extends StatelessWidget {
           description: marker.markerType == CombatMarkerType.rigged
               ? playerRiggedDescription(marker)
               : markerDescription(marker.markerType),
+        ),
+      // Running misc potions (C3), in their zone's colour.
+      for (final row in combat.playerPotions)
+        EffectChipItem(
+          label: '${row.potion!.name}, '
+              '${row.fightsLeft} ${row.fightsLeft == 1 ? 'fight' : 'fights'} left',
+          color: zoneColors[row.potion!.zoneId],
+          title: '${row.potion!.name} · Lv${row.level}',
+          description: '${row.potion!.describeAt(row.level)}. It counts down '
+              'as each fight is won, and ends with the quest.',
         ),
     ];
     final fromEnemies = [

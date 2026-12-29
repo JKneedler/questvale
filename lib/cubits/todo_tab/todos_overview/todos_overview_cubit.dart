@@ -15,6 +15,7 @@ import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/encounter_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/ap_reward_service.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/habit_service.dart';
@@ -107,6 +108,8 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         equipments: character.equippedEquipmentList,
         passiveModifiers:
             playerCubit.skillService.passiveModifiersFor(character),
+        potionBonuses: await PotionService(db: characterRepository.db)
+            .bonusesFor(character.id),
       );
       final reconciliation = await enemyAttackSchedulingService.reconcile(
         encounter: encounter,

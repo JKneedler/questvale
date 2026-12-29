@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/quest_potion.dart';
 import 'package:questvale/combat_events/away_recap.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/models/combat_marker.dart';
@@ -92,6 +93,9 @@ class CombatState extends Equatable {
   // themselves (Master of Tricks) and a live Plague.
   final List<CombatMarker> playerMarkers;
 
+  // The player's running misc potion buffs (C3).
+  final List<QuestPotion> playerPotions;
+
   // The zone's clock markers on the player (Rockfall, the Tide, the
   // Snowstorm, the Abyssal pull): never shown as swatches, read by the
   // modifier chip for its countdown.
@@ -140,6 +144,7 @@ class CombatState extends Equatable {
     this.enemyStatuses = const {},
     this.enemyMarkers = const {},
     this.playerMarkers = const [],
+    this.playerPotions = const [],
     this.zoneClocks = const [],
     this.canRigSelf = false,
     this.shockSerials = const {},
@@ -222,6 +227,7 @@ class CombatState extends Equatable {
     Map<String, List<StatusEffectInstance>>? enemyStatuses,
     Map<String, List<CombatMarker>>? enemyMarkers,
     List<CombatMarker>? playerMarkers,
+    List<QuestPotion>? playerPotions,
     List<CombatMarker>? zoneClocks,
     bool? canRigSelf,
     Map<String, int>? shockSerials,
@@ -246,6 +252,7 @@ class CombatState extends Equatable {
         enemyStatuses: enemyStatuses ?? this.enemyStatuses,
         enemyMarkers: enemyMarkers ?? this.enemyMarkers,
         playerMarkers: playerMarkers ?? this.playerMarkers,
+        playerPotions: playerPotions ?? this.playerPotions,
         zoneClocks: zoneClocks ?? this.zoneClocks,
         canRigSelf: canRigSelf ?? this.canRigSelf,
         shockSerials: shockSerials ?? this.shockSerials,
@@ -272,6 +279,7 @@ class CombatState extends Equatable {
         enemyStatuses,
         enemyMarkers,
         playerMarkers,
+        playerPotions,
         zoneClocks,
         canRigSelf,
         shockSerials,

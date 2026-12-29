@@ -268,6 +268,18 @@ class AccountView extends StatelessWidget {
                         },
                       ),
                       _Row(
+                        label: 'Brew every potion to Lv5',
+                        onTap: () async {
+                          final ok = await cubit.maxAllPotions();
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              ok
+                                  ? 'Every potion is Lv5'
+                                  : 'Test characters only');
+                        },
+                      ),
+                      _Row(
                         label: 'Add 10 random runes',
                         onTap: () async {
                           final added = await cubit.addRandomRunes(10);

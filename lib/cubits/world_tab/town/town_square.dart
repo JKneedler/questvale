@@ -18,6 +18,7 @@ import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_skill_button.dart';
+import 'package:questvale/cubits/world_tab/potions/potion_loadout.dart';
 import 'package:questvale/cubits/world_tab/potions/potions_sheet.dart';
 import 'package:questvale/data/models/health_flask.dart';
 import 'package:questvale/data/repositories/potion_repository.dart';
@@ -680,7 +681,7 @@ class _PotionsCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final characterId = context.watch<PlayerCubit>().state.character?.id;
-    return GestureDetector(
+    final flaskCard = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => showPotionsSheet(context),
       child: _Card(
@@ -722,6 +723,14 @@ class _PotionsCard extends StatelessWidget {
           },
         ),
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        flaskCard,
+        const SizedBox(height: 8),
+        const _Card(child: PotionLoadoutRow()),
+      ],
     );
   }
 }
