@@ -71,6 +71,10 @@ class _QuestBagBody extends StatelessWidget {
             QuestMaterialList(materials: loot.materials),
             const SizedBox(height: 12),
           ],
+          if (loot.runes.isNotEmpty) ...[
+            QuestRuneList(runes: loot.runes),
+            const SizedBox(height: 12),
+          ],
           QuestLootList(equipment: loot.equipment),
         ],
       ),

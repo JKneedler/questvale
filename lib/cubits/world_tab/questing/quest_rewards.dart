@@ -490,6 +490,12 @@ class _QuestRewardsPanelState extends State<QuestRewardsPanel> {
                     children: [
                       if (reward.materialRewards.isNotEmpty) ...[
                         QuestMaterialList(materials: reward.materialRewards),
+                        if (reward.equipmentRewards.isNotEmpty ||
+                            reward.runeRewards.isNotEmpty)
+                          const SizedBox(height: 12),
+                      ],
+                      if (reward.runeRewards.isNotEmpty) ...[
+                        QuestRuneList(runes: reward.runeRewards),
                         if (reward.equipmentRewards.isNotEmpty)
                           const SizedBox(height: 12),
                       ],
@@ -726,6 +732,11 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
                     children: [
                       if (loot.materials.isNotEmpty) ...[
                         QuestMaterialList(materials: loot.materials),
+                        if (count > 0 || loot.runes.isNotEmpty)
+                          const SizedBox(height: 12),
+                      ],
+                      if (loot.runes.isNotEmpty) ...[
+                        QuestRuneList(runes: loot.runes),
                         if (count > 0) const SizedBox(height: 12),
                       ],
                       QuestLootList(equipment: loot.equipment),

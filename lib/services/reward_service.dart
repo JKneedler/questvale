@@ -14,12 +14,15 @@ class RolledReward {
   final int gold;
   final List<MaterialAmount> materials;
   final List<Rarity> gearRarities;
+  // One rarity per rune to make (C5).
+  final List<Rarity> runeRarities;
 
   const RolledReward({
     this.xp = 0,
     this.gold = 0,
     this.materials = const [],
     this.gearRarities = const [],
+    this.runeRarities = const [],
   });
 }
 
@@ -63,6 +66,71 @@ class RewardService {
       gearRarityWeightsByEnemyRarity[enemyRarity] ??
       gearRarityWeightsByEnemyRarity[Rarity.uncommon]!;
 
+  // Runes (vault: Runes/Overview, "Rune Drops", C5). A normal enemy's rune
+  // chance is a quarter of its gear chance, so it follows health like gear
+  // and doubles for an Elite (whose gear chance doubles); a mini-boss has
+  // 25%, a final boss 50%.
+  static const double runeShareOfGearChance = 0.25;
+  static const double miniBossRuneChance = 0.25;
+  static const double bossRuneChance = 0.5;
+
+  static double runeChanceFor(EnemyData enemy) {
+    switch (enemy.role) {
+      case EnemyRole.miniBoss:
+        return miniBossRuneChance;
+      case EnemyRole.boss:
+        return bossRuneChance;
+      case EnemyRole.companion:
+        return 0;
+      default:
+        return min(
+            1.0,
+            enemy.drops
+                    .where((d) => d.kind == DropKind.gear)
+                    .fold<double>(0, (sum, d) => sum + d.dropChance) *
+                runeShareOfGearChance);
+    }
+  }
+
+  // Rune Dust: Elites 2, mini-bosses 4 and final bosses 8 × the zone's
+  // tier; nothing from other enemies.
+  static const runeDustId = 'rune-dust';
+
+  static int runeDustFor(EnemyData enemy, int zoneTier) {
+    switch (enemy.role) {
+      case EnemyRole.elite:
+        return 2 * zoneTier;
+      case EnemyRole.miniBoss:
+        return 4 * zoneTier;
+      case EnemyRole.boss:
+        return 8 * zoneTier;
+      default:
+        return 0;
+    }
+  }
+
+  // A rune's rarity by the zone's tier: the tier below is the normal drop,
+  // the zone's own the rare one (a rarity is worth a tier: Common = I …
+  // Legendary = V).
+  static Map<Rarity, int> runeRarityWeightsFor(int zoneTier) {
+    switch (zoneTier) {
+      case 1:
+        return const {Rarity.common: 100};
+      case 2:
+        return const {Rarity.common: 80, Rarity.uncommon: 20};
+      case 3:
+        return const {Rarity.uncommon: 80, Rarity.rare: 20};
+      case 4:
+        return const {Rarity.rare: 80, Rarity.epic: 20};
+      case 5:
+        return const {Rarity.epic: 80, Rarity.legendary: 20};
+      default:
+        return zoneTier < 1
+            ? const {Rarity.common: 100}
+            : const {Rarity.epic: 50, Rarity.legendary: 50};
+    }
+  }
+
   int _between(int min, int max) =>
       max <= min ? min : min + random.nextInt(max - min + 1);
 
@@ -76,9 +144,9 @@ class RewardService {
     return weights.keys.last;
   }
 
-  /// One beaten enemy: its exp, a gold roll in its range, and each drop
-  /// table entry rolled on its own.
-  RolledReward rollEnemy(EnemyData enemy) {
+  /// One beaten enemy: its exp, a gold roll in its range, each drop
+  /// table entry rolled on its own, its rune chance and its Rune Dust.
+  RolledReward rollEnemy(EnemyData enemy, {int zoneTier = 1}) {
     final materials = <MaterialAmount>[];
     final gear = <Rarity>[];
     for (final drop in enemy.drops) {
@@ -95,22 +163,34 @@ class RewardService {
           break;
       }
     }
+    final runes = <Rarity>[
+      if (random.nextDouble() < runeChanceFor(enemy))
+        _weighted(runeRarityWeightsFor(zoneTier)),
+    ];
+    final dust = runeDustFor(enemy, zoneTier);
+    if (dust > 0) {
+      materials.add(MaterialAmount(materialId: runeDustId, quantity: dust));
+    }
     return RolledReward(
       xp: enemy.experience,
       gold: _between(enemy.minGold, enemy.maxGold),
       materials: materials,
       gearRarities: gear,
+      runeRarities: runes,
     );
   }
 
   /// A won fight: every enemy in it, added together.
-  RolledReward rollFight(List<EnemyData> enemies) {
-    final rolls = [for (final enemy in enemies) rollEnemy(enemy)];
+  RolledReward rollFight(List<EnemyData> enemies, {int zoneTier = 1}) {
+    final rolls = [
+      for (final enemy in enemies) rollEnemy(enemy, zoneTier: zoneTier)
+    ];
     return RolledReward(
       xp: rolls.fold(0, (sum, r) => sum + r.xp),
       gold: rolls.fold(0, (sum, r) => sum + r.gold),
       materials: mergeMaterialAmounts(rolls.expand((r) => r.materials)),
       gearRarities: [for (final r in rolls) ...r.gearRarities],
+      runeRarities: [for (final r in rolls) ...r.runeRarities],
     );
   }
 
@@ -128,6 +208,7 @@ class RewardService {
         gold: (rolled.gold * goldMultiplier).round(),
         materials: rolled.materials,
         gearRarities: rolled.gearRarities,
+        runeRarities: rolled.runeRarities,
       );
 
   /// A chest: its gold and one item of its own rarity.

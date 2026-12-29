@@ -36,6 +36,7 @@ class QuestLootCubit extends Cubit<QuestLootState> {
         xp: xp,
         equipment: equipment,
         materials: materials,
+        runes: [for (final reward in encounterRewards) ...reward.runeRewards],
         bonusGold: bonus.fold<int>(0, (sum, reward) => sum + reward.gold),
         bonusXp: bonus.fold<int>(0, (sum, reward) => sum + reward.xp),
       ));

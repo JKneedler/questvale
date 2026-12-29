@@ -7,6 +7,7 @@ import 'package:questvale/data/models/material_amount.dart';
 import 'package:questvale/data/repositories/enemy_repository.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/data/repositories/rune_repository.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -149,6 +150,10 @@ class EncounterRepository {
               .toMap());
       await equipmentRepository.insertEquipment(equipmentReward);
     }
+    for (final rune in encounterReward.runeRewards) {
+      await RuneRepository(db: db)
+          .insertRune(rune.fromReward(encounterReward.id));
+    }
     for (final material in encounterReward.materialRewards) {
       await db.insert(EncounterRewardMaterial.tableName, {
         EncounterRewardMaterial.idColumnName: Uuid().v4(),
@@ -201,6 +206,8 @@ class EncounterRepository {
         map[EncounterReward.idColumnName] as String);
     final materialRewards = await _getMaterialsByEncounterRewardId(
         map[EncounterReward.idColumnName] as String);
+    final runeRewards = await RuneRepository(db: db)
+        .getRunesFromReward(map[EncounterReward.idColumnName] as String);
     return EncounterReward(
       id: map[EncounterReward.idColumnName] as String,
       encounterId: map[EncounterReward.encounterIdColumnName] as String,
@@ -209,6 +216,7 @@ class EncounterRepository {
       gold: map[EncounterReward.goldColumnName] as int,
       equipmentRewards: equipmentRewards,
       materialRewards: materialRewards,
+      runeRewards: runeRewards,
     );
   }
 
