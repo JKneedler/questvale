@@ -4,13 +4,13 @@ enum DropItemUseCase {
   material,
   alchemy,
   blacksmithing,
-  gemsmithing,
+  runesmithing, // was gemsmithing; Rune Dust (C5)
   crafting,
 }
 
 /// A stackable material from the catalogue in `data/materials.json`. The
 /// player holds materials by [id] (vault: Items/Material List): enemy drops,
-/// the tier upgrade materials, and Rune Dust later.
+/// the tier upgrade materials, and Rune Dust.
 class MaterialData {
   final String id;
   final String name;

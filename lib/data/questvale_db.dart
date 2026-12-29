@@ -14,6 +14,7 @@ import 'package:questvale/data/models/enemy.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/equipment_encounter_reward.dart';
 import 'package:questvale/data/models/quest.dart';
+import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/models/combat_marker.dart';
@@ -29,7 +30,7 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
 
 class QuestvaleDB {
-  static const version = 38;
+  static const version = 39;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -58,6 +59,7 @@ class QuestvaleDB {
     await db.execute(Equipment.createTableSQL);
     await db.execute(EquipmentEncounterReward.createTableSQL);
     await db.execute(StatModifier.createTableSQL);
+    await db.execute(Rune.createTableSQL);
 
     await db.execute(Enemy.createTableSQL);
     await db.execute(ScheduledTimer.createTableSQL);
@@ -327,6 +329,17 @@ class QuestvaleDB {
       // Zone bosses (C8): a mini-boss remembers how often it returned.
       await migrateEnemyReturnCount(db);
     }
+    if (oldVersion < 39) {
+      // Runes (C5): their own table, in the bag or in a socket.
+      await migrateRunes(db);
+    }
+  }
+
+  // Version 39 (C5). Creates the Runes table; IF NOT EXISTS, so running it
+  // twice is harmless.
+  static Future<void> migrateRunes(DatabaseExecutor db) async {
+    await db.execute(Rune.createTableSQL
+        .replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
   }
 
   // Version 38 (C8). Adds Enemies.returnCount; checks first, so running it

@@ -81,5 +81,12 @@
     "useCases": [2],
     "image": "images/materials/shadow-shard.png",
     "upgradeTier": 6
+  },
+  {
+    "id": "rune-dust",
+    "name": "Rune Dust",
+    "rarity": 0,
+    "useCases": [3],
+    "image": "images/materials/rune-dust.png"
   }
 ]
