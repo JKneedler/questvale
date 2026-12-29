@@ -1,0 +1,183 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
+import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/models/rune.dart';
+import 'package:questvale/data/models/shop_offer.dart';
+import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
+import 'package:questvale/data/repositories/equipment_repository.dart';
+import 'package:questvale/data/repositories/rune_repository.dart';
+import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/equipment_service.dart';
+import 'package:questvale/services/forge_service.dart';
+import 'package:questvale/services/habit_service.dart';
+import 'package:questvale/services/rune_service.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
+
+/// The Town Shop (C4; vault: Buying & Selling). Its daily stock, its
+/// prices in Q (the Forge's unit) and buying.
+class ShopService {
+  // The stock: one Rare, five Common-or-Uncommon pieces, two Common runes.
+  static const int gearSlots = 6;
+  static const int runeSlots = 2;
+  static const int rareSlot = 0;
+  // The five other gear pieces roll Common or Uncommon at these weights
+  // (the Common enemy drop table's 60/30 kept in proportion, a little
+  // kinder to Uncommon).
+  static const Map<Rarity, int> gearRarityWeights = {
+    Rarity.common: 60,
+    Rarity.uncommon: 40,
+  };
+
+  // The buy ladder, in Q of the item's tier: a Common plus what the Forge
+  // charges to reach the rarity, shards counted at their play time.
+  // Common 1, Uncommon 3, Rare 7 (Epic 15, Legendary 31 for the Merchant).
+  static int buyQ(Rarity rarity) => (1 << (rarity.index + 1)) - 1;
+
+  // Runes are priced in Tier I Q at every level (a rune's value is its
+  // rarity only): 2 Q for a Common, ×3 per rarity step.
+  static const int runeBuyQ = 2;
+
+  final Database db;
+
+  ShopService({required this.db});
+
+  /// The player's current tier: that of the highest zone their level
+  /// opens (the Quest Board's gate, not zones cleared). Dev zones don't
+  /// count. Tier I when nothing is open.
+  static int currentTier(int level, List<QuestZone> zones) => zones
+      .where((z) => !z.isDev && z.requiredLevel <= level)
+      .map((z) => z.tier)
+      .fold(1, max);
+
+  /// The rollover period [now] is in: the stock's "day" starts at 2am,
+  /// as to-dos and habits do.
+  static DateTime periodStart(DateTime now) =>
+      HabitService.startOfPeriodContaining(now);
+
+  static int gearPrice(Rarity rarity, int tier, List<QuestZone> zones) =>
+      buyQ(rarity) * ForgeService.questGold(tier, zones);
+
+  static int runePrice(Rarity rarity, List<QuestZone> zones) =>
+      (runeBuyQ * ForgeService.questGold(1, zones) * pow(3, rarity.index))
+          .round();
+
+  static int priceOf(ShopOffer offer, List<QuestZone> zones) =>
+      offer.kind == ShopOfferKind.gear
+          ? gearPrice(offer.rarity, offer.tier, zones)
+          : runePrice(offer.rarity, zones);
+
+  /// A fresh day's stock for [character] at [tier]. Pure.
+  static List<ShopOffer> rollStock(Character character,
+      {required int tier, required DateTime periodStart, Random? random}) {
+    final rng = random ?? Random();
+    final total = gearRarityWeights.values.sum;
+    Rarity rollRarity() {
+      var roll = rng.nextInt(total);
+      for (final entry in gearRarityWeights.entries) {
+        if (roll < entry.value) return entry.key;
+        roll -= entry.value;
+      }
+      return Rarity.common;
+    }
+
+    return [
+      for (var slot = 0; slot < gearSlots; slot++)
+        ShopOffer.ofGear(
+          EquipmentService.generateDrop(character,
+              rarity: slot == rareSlot ? Rarity.rare : rollRarity(),
+              tier: tier,
+              random: rng),
+          slot: slot,
+          periodStart: periodStart,
+        ),
+      for (var i = 0; i < runeSlots; i++)
+        ShopOffer.ofRune(
+          RuneService.generate(character.id, character.characterClass,
+              rarity: Rarity.common, random: rng),
+          slot: gearSlots + i,
+          periodStart: periodStart,
+        ),
+    ];
+  }
+
+  Future<List<ShopOffer>> _saved(DatabaseExecutor executor, String id) async {
+    final rows = await executor.query(ShopOffer.tableName,
+        where: '${ShopOffer.characterIdColumnName} = ?',
+        whereArgs: [id],
+        orderBy: ShopOffer.slotColumnName);
+    return rows.map(ShopOffer.fromMap).toList();
+  }
+
+  /// Today's stock for [character], rolling a new one when the saved one
+  /// is from an earlier rollover period, or below the player's tier (a
+  /// level-up that opens a new tier restocks straight away).
+  Future<List<ShopOffer>> stockFor(Character character,
+      {required List<QuestZone> zones, Random? random}) async {
+    final period = periodStart(Clock.now());
+    final tier = currentTier(character.level, zones);
+    final saved = await _saved(db, character.id);
+    final fresh = saved.length == gearSlots + runeSlots &&
+        saved.every((o) => o.periodStart == period) &&
+        saved
+            .where((o) => o.kind == ShopOfferKind.gear)
+            .every((o) => o.tier >= tier);
+    if (fresh) return saved;
+    final stock =
+        rollStock(character, tier: tier, periodStart: period, random: random);
+    await db.transaction((txn) async {
+      await txn.delete(ShopOffer.tableName,
+          where: '${ShopOffer.characterIdColumnName} = ?',
+          whereArgs: [character.id]);
+      for (final offer in stock) {
+        await txn.insert(ShopOffer.tableName, offer.toMap());
+      }
+    });
+    return stock;
+  }
+
+  /// Buys the offer in [slot]: takes its price and puts the item in the
+  /// bag, in one transaction. Returns the new item (an [Equipment] or a
+  /// [Rune]), or null if it's sold out, gone or the character is short.
+  Future<Object?> buy(String characterId, int slot,
+      {required List<QuestZone> zones}) {
+    return db.transaction<Object?>((txn) async {
+      final offer = (await _saved(txn, characterId))
+          .firstWhereOrNull((o) => o.slot == slot);
+      if (offer == null || offer.soldOut) return null;
+      final rows = await txn.query(Character.characterTableName,
+          columns: [Character.goldColumnName],
+          where: '${Character.idColumnName} = ?',
+          whereArgs: [characterId]);
+      if (rows.isEmpty) return null;
+      final gold = rows.first[Character.goldColumnName] as int;
+      final price = priceOf(offer, zones);
+      if (gold < price) return null;
+
+      final Object bought;
+      if (offer.kind == ShopOfferKind.gear) {
+        final item = offer.toEquipment(
+          id: const Uuid().v4(),
+          modifierIds: [for (final _ in offer.modifierTypes) const Uuid().v4()],
+        );
+        await EquipmentRepository(db: txn).insertEquipment(item);
+        bought = item;
+      } else {
+        final rune = offer.toRune(id: const Uuid().v4());
+        await RuneRepository(db: txn).insertRune(rune);
+        bought = rune;
+      }
+      await txn.update(Character.characterTableName,
+          {Character.goldColumnName: gold - price},
+          where: '${Character.idColumnName} = ?', whereArgs: [characterId]);
+      await txn.update(ShopOffer.tableName, {ShopOffer.soldOutColumnName: 1},
+          where: '${ShopOffer.characterIdColumnName} = ? AND '
+              '${ShopOffer.slotColumnName} = ?',
+          whereArgs: [characterId, slot]);
+      return bought;
+    });
+  }
+}

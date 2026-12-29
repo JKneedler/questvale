@@ -10,6 +10,7 @@ import 'package:questvale/cubits/world_tab/town/forging/forge/forge_page.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_page.dart';
 import 'package:questvale/cubits/world_tab/town/skill_slot_sheet.dart';
 import 'package:questvale/cubits/world_tab/town/skills_row.dart';
+import 'package:questvale/cubits/world_tab/town/shop/shop_page.dart';
 import 'package:questvale/cubits/world_tab/town/runesmith/runesmith_page.dart';
 import 'package:questvale/cubits/world_tab/town/lab/lab_page.dart';
 import 'package:questvale/cubits/world_tab/town/town_visit_sheet.dart';
@@ -300,7 +301,7 @@ class _DestinationsGrid extends StatelessWidget {
   const _DestinationsGrid();
 
   static const _destinations = [
-    _Destination('Shop', GameIcons.coins),
+    _Destination('Shop', GameIcons.coins, body: ShopPage()),
     _Destination('Guild Hall', GameIcons.letter),
     _Destination('Forge', GameIcons.anvil,
         requiredLevel: 10, body: ForgePage()),
