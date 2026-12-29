@@ -65,6 +65,10 @@ enum PotionCleanse {
 }
 
 class Potion {
+  /// The potion's 24px art (QUES-15). Until it's drawn, a tinted interface
+  /// icon stands in ([PotionTile]).
+  String get artPath => 'images/potions/$id.png';
+
   final String id;
   final String name;
   final String zoneId;

@@ -1,3 +1,4 @@
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -151,15 +152,17 @@ class _PotionsSheetState extends State<_PotionsSheet> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 48,
-                  height: 48,
+                  width: 52,
+                  height: 52,
                   child: QvPixelBox(
                     style: style.withRadius(5),
                     colors: theme.wellColors,
                     kind: QvPixelBoxKind.inset,
                     child: Center(
-                      child: QvIcon(GameIcons.potion,
-                          size: 32, color: HEALTH_COLOR),
+                      child: QvPixelArt.item(flask.artPath,
+                          orElse: (_) => Center(
+                              child: QvIcon(GameIcons.potion,
+                                  size: 32, color: HEALTH_COLOR))),
                     ),
                   ),
                 ),

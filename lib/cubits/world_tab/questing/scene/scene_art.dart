@@ -101,17 +101,19 @@ SpriteFit backgroundFit(int imageWidth, int imageHeight, Size scene) {
 /// loaded or if it fails), so art can be sized from its own pixels.
 ///
 /// When [asset] can't be loaded (art not drawn yet), each of [fallbacks] is
-/// tried in turn.
+/// tried in turn; if none loads, [orElse] is shown instead, when given.
 class ResolvedAssetImage extends StatefulWidget {
   final String asset;
   final List<String> fallbacks;
   final Widget Function(BuildContext context, ui.Image? image) builder;
+  final WidgetBuilder? orElse;
 
   const ResolvedAssetImage(
       {super.key,
       required this.asset,
       this.fallbacks = const [],
-      required this.builder});
+      required this.builder,
+      this.orElse});
 
   @override
   State<ResolvedAssetImage> createState() => _ResolvedAssetImageState();
@@ -122,6 +124,8 @@ class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
   ImageInfo? _info;
   // Which of [asset] and its fallbacks is being tried.
   int _attempt = 0;
+  // True once every candidate has failed to load.
+  bool _failed = false;
   late final ImageStreamListener _listener =
       ImageStreamListener(_onImage, onError: _onError);
 
@@ -138,6 +142,7 @@ class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.asset != widget.asset) {
       _attempt = 0;
+      _failed = false;
       _resolve();
     }
   }
@@ -151,7 +156,11 @@ class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
   }
 
   void _onError(Object error, StackTrace? stackTrace) {
-    if (!mounted || _attempt >= _candidates.length - 1) return;
+    if (!mounted) return;
+    if (_attempt >= _candidates.length - 1) {
+      if (!_failed) setState(() => _failed = true);
+      return;
+    }
     _attempt++;
     _resolve();
   }
@@ -175,7 +184,9 @@ class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _info?.image);
+  Widget build(BuildContext context) => _failed && widget.orElse != null
+      ? widget.orElse!(context)
+      : widget.builder(context, _info?.image);
 }
 
 /// The player's sprite (vault: Bubble Style, "Game Art Scale"): one per

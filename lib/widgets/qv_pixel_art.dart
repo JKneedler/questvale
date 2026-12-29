@@ -30,39 +30,56 @@ class QvPixelArt extends StatelessWidget {
   final double? width;
   final double? height;
 
-  const QvPixelArt(this.asset, {super.key, this.width, this.height});
+  /// Shown instead when the art can't be loaded (not drawn yet).
+  final WidgetBuilder? orElse;
+
+  const QvPixelArt(this.asset,
+      {super.key, this.width, this.height, this.orElse});
 
   /// Materials are 18px art, shown at 36pt everywhere.
   const QvPixelArt.material(this.asset, {super.key})
       : width = 36,
-        height = 36;
+        height = 36,
+        orElse = null;
+
+  /// Items (gear, potions, the Flask, runes) are 24px art, shown at 48pt.
+  const QvPixelArt.item(this.asset, {super.key, this.orElse})
+      : width = 48,
+        height = 48;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: LayoutBuilder(builder: (context, constraints) {
-        return ResolvedAssetImage(
-          asset: asset,
-          builder: (context, image) {
-            if (image == null || !constraints.hasBoundedWidth) {
-              return const SizedBox.shrink();
-            }
-            final fit = pixelArtFit(image.width, image.height,
-                constraints.maxWidth, constraints.maxHeight);
-            return Center(
-              child: RawImage(
-                image: image,
-                width: fit.size.width,
-                height: fit.size.height,
-                fit: BoxFit.fill,
-                filterQuality: fit.filterQuality,
-              ),
-            );
-          },
+    // The art is resolved outside the box, so a fallback keeps its own
+    // size; it also shows while the art loads, so nothing jumps when the
+    // art isn't drawn yet.
+    return ResolvedAssetImage(
+      asset: asset,
+      orElse: orElse,
+      builder: (context, image) {
+        if (image == null && orElse != null) return orElse!(context);
+        return SizedBox(
+          width: width,
+          height: height,
+          child: image == null
+              ? null
+              : LayoutBuilder(builder: (context, constraints) {
+                  if (!constraints.hasBoundedWidth) {
+                    return const SizedBox.shrink();
+                  }
+                  final fit = pixelArtFit(image.width, image.height,
+                      constraints.maxWidth, constraints.maxHeight);
+                  return Center(
+                    child: RawImage(
+                      image: image,
+                      width: fit.size.width,
+                      height: fit.size.height,
+                      fit: BoxFit.fill,
+                      filterQuality: fit.filterQuality,
+                    ),
+                  );
+                }),
         );
-      }),
+      },
     );
   }
 }
