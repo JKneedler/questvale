@@ -2,9 +2,12 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 
+import 'package:questvale/data/providers/game_data_models/enemy_attack_data.dart';
+import 'package:questvale/data/providers/game_data_models/enemy_attack_effect.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/quest_service.dart';
 import 'package:questvale/services/reward_service.dart';
 import 'package:questvale/services/run_shape.dart';
@@ -57,10 +60,116 @@ class ZoneRewardBudget {
   // its weight.
   static double expectedFightRoomsPerRun(QuestZone zone) {
     final shape = RunShape.expected(zone, assumeBosses: true);
+    final fightHealth = averageFightHealth(zone);
     return shape.fights +
         shape.miniBossRooms * miniBossRoomWeight(zone.tier) +
-        shape.bossRooms * bossRoomWeight(zone.tier);
+        shape.bossRooms * bossRoomWeight(zone.tier) +
+        (fightHealth <= 0 ? 0 : expectedSummonHealthPerRun(zone) / fightHealth);
   }
+
+  // ---- Summons cost AP and pay nothing (vault: Combat Formulas, AP per
+  // Run; decided 2026-12-29, QUES-40), so a run's AP counts their health
+  // at the zone's rate (÷ the average fight health, × apPerRoom), never
+  // the health that pays. Every summoning source counts once per fight it
+  // can happen in, at its count, within its limit and the fight's cap:
+  // a boss's or mini-boss's summoning move (a mini-boss's return moves only
+  // on the floors that have them), a normal enemy's once per fight it's
+  // in, and a break's summons, the Kraken's Deep Rises included. Left out:
+  // the Kraken's regrowth after attacks (tide), Call the Glade (it heals
+  // when no pixie has fallen) and raises (the Tomb's fight multiplier).
+
+  // The summoned health a full run is expected to hold.
+  static double expectedSummonHealthPerRun(QuestZone zone) {
+    final shape = RunShape.expected(zone, assumeBosses: true);
+    var total = shape.fights * normalFightSummonHealth(zone);
+    final miniBoss = zone.miniBoss;
+    if (miniBoss != null) {
+      total += shape.miniBossRooms * movesSummonHealth(zone, miniBoss.attacks);
+      // The nth return (1-based) is in its kit from floor n + 1 on, and
+      // the last floor holds the final boss instead: over the zone's
+      // floor counts (each equally likely), its fights number
+      // max(0, floors − 1 − n).
+      final floorCounts = zone.maxFloors - zone.minFloors + 1;
+      for (var i = 0; i < miniBoss.returns.length; i++) {
+        var fights = 0;
+        for (var f = zone.minFloors; f <= zone.maxFloors; f++) {
+          fights += max(0, f - 2 - i);
+        }
+        total += fights /
+            floorCounts *
+            movesSummonHealth(zone, [miniBoss.returns[i]]);
+      }
+    }
+    final boss = zone.boss;
+    if (boss != null) {
+      total += shape.bossRooms *
+          (movesSummonHealth(zone, boss.attacks) +
+              breaksSummonHealth(zone, boss));
+    }
+    return total;
+  }
+
+  // A normal fight's expected summoned health: each summoner's moves once
+  // for every fight it's in, weighted by its chance to be in one.
+  static double normalFightSummonHealth(QuestZone zone) {
+    final normal = zone.normalEnemies;
+    if (normal.isEmpty) return 0;
+    final spawnTotal = normal.fold<double>(0, (a, e) => a + e.spawnRate);
+    const weights = QuestService.enemyCountWeights;
+    final countTotal = weights.values.fold<int>(0, (a, b) => a + b);
+    var total = 0.0;
+    for (final enemy in normal) {
+      final health = movesSummonHealth(zone, enemy.attacks);
+      if (health <= 0) continue;
+      final p =
+          spawnTotal <= 0 ? 1 / normal.length : enemy.spawnRate / spawnTotal;
+      final present = weights.entries.fold<double>(
+              0, (a, e) => a + e.value * (1 - pow(1 - p, e.key))) /
+          countTotal;
+      total += present * health;
+    }
+    return total;
+  }
+
+  // What [moves]' summons add once each: count (within its limit and the
+  // room the fight has besides its summoner) × chance × the summon's health.
+  static double movesSummonHealth(
+          QuestZone zone, List<EnemyAttackData> moves) =>
+      moves.fold<double>(
+          0, (a, move) => a + effectsSummonHealth(zone, move.effects));
+
+  static double effectsSummonHealth(
+      QuestZone zone, List<EnemyAttackEffect> effects) {
+    var total = 0.0;
+    for (final effect in effects) {
+      if (effect.kind != EnemyAttackEffectKind.summon) continue;
+      final summoned =
+          zone.enemies.firstWhereOrNull((e) => e.id == effect.enemy);
+      if (summoned == null) continue;
+      var count =
+          min(effect.count, EnemyAttackSchedulingService.maxEnemiesInFight - 1);
+      if (effect.limit > 0) count = min(count, effect.limit);
+      total += count * effect.chance * summoned.health;
+    }
+    return total;
+  }
+
+  // A final boss's breaks: their summon effects, plus the Kraken's Deep
+  // Rises, which brings back both arms (planned as both cut by then).
+  static double breaksSummonHealth(QuestZone zone, EnemyData boss) {
+    var total = 0.0;
+    for (final enemyBreak in boss.breaks) {
+      total += effectsSummonHealth(zone, enemyBreak.effects);
+      if (enemyBreak.hook == deepRisesHook && boss.companions.isNotEmpty) {
+        final arm =
+            zone.enemies.firstWhereOrNull((e) => e.id == boss.companions.first);
+        total += boss.companions.length * (arm?.health ?? 0);
+      }
+    }
+    return total;
+  }
+
+  static const deepRisesHook = 'deepRises';
 
   // ×1.5 per tier, two zones per tier. `zone` is 1-based (Fieldlands = 1).
   static double zoneMultiplier(int zone) =>
@@ -127,7 +236,8 @@ class ZoneRewardBudget {
 
   // The paid enemy health a full run holds: normal fights at their paid
   // health, boss rooms at their weight × the fight health (Elites' extra
-  // health and summons are left out: summons pay nothing). Rewards per
+  // health and summons are left out: summons pay nothing; their cost is in
+  // expectedApPerRun instead). Rewards per
   // health point divide by this, so the run pays its budget exactly.
   static double expectedEnemyHealthPerRun(QuestZone zone) {
     final shape = RunShape.expected(zone, assumeBosses: true);
