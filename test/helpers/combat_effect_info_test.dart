@@ -132,15 +132,15 @@ void main() {
   });
 
   group('Shield on the health bar', () {
-    test('sits after current health', () {
+    test('covers health from the left, Shield / max health wide', () {
       final s = ShieldSegment.of(health: 50, shield: 20, maxHealth: 100)!;
-      expect(s.start, closeTo(0.5, 1e-9));
-      expect(s.end, closeTo(0.7, 1e-9));
+      expect(s.start, 0);
+      expect(s.end, closeTo(0.2, 1e-9));
     });
 
-    test('runs in from the right end when it would overflow', () {
-      final s = ShieldSegment.of(health: 90, shield: 30, maxHealth: 100)!;
-      expect(s.start, closeTo(0.7, 1e-9));
+    test('a Shield past max health fills the bar, no further', () {
+      final s = ShieldSegment.of(health: 90, shield: 130, maxHealth: 100)!;
+      expect(s.start, 0);
       expect(s.end, closeTo(1.0, 1e-9));
     });
 

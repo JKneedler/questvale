@@ -8,9 +8,9 @@ import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 
 /// The Shield's share of a health bar, as fractions of the bar
-/// (vault: Combat Feedback, "Shield on the health bar"): a segment after
-/// current health, drawn from the right-hand end inward when health plus
-/// Shield would pass the maximum. Null when there's no Shield.
+/// (vault: Combat Feedback, "Shields"): a second bar laid over health from
+/// the left, Shield ÷ max health wide (a full bar at most), so it reads as
+/// health you lose first. Null when there's no Shield.
 class ShieldSegment {
   final double start;
   final double end;
@@ -20,9 +20,7 @@ class ShieldSegment {
   static ShieldSegment? of(
       {required int health, required int shield, required int maxHealth}) {
     if (shield <= 0 || maxHealth <= 0) return null;
-    final width = math.min(shield / maxHealth, 1.0);
-    final start = math.min(health / maxHealth, 1.0 - width).clamp(0.0, 1.0);
-    return ShieldSegment(start, math.min(start + width, 1.0));
+    return ShieldSegment(0, math.min(shield / maxHealth, 1.0));
   }
 }
 
@@ -40,7 +38,8 @@ int shieldIn(List<StatusEffectInstance> statuses) {
 String healthWithShield(String health, int shield) =>
     shield > 0 ? '$health +$shield' : health;
 
-/// A [QvBar] for health with the Shield drawn over it as a pale segment.
+/// A [QvBar] for health with the Shield drawn over it from the left, as a
+/// second bar on top.
 class QvShieldedHealthBar extends StatelessWidget {
   final int currentHealth;
   final int maxHealth;
@@ -94,14 +93,11 @@ class QvShieldedHealthBar extends StatelessWidget {
                   top: 0,
                   bottom: 0,
                   width: segmentWidth,
-                  child: Opacity(
-                    opacity: 0.9,
-                    child: CustomPaint(
-                      painter: QvPixelBoxPainter(
-                        style: style,
-                        colors: QvInfoChip.glowColors(shieldColor),
-                        kind: QvPixelBoxKind.raised,
-                      ),
+                  child: CustomPaint(
+                    painter: QvPixelBoxPainter(
+                      style: style,
+                      colors: QvInfoChip.glowColors(shieldColor),
+                      kind: QvPixelBoxKind.raised,
                     ),
                   ),
                 ),
