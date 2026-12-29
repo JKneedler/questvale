@@ -10,6 +10,7 @@ import 'package:questvale/cubits/world_tab/town/forging/forge/forge_page.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/quest_board_page.dart';
 import 'package:questvale/cubits/world_tab/town/skill_slot_sheet.dart';
 import 'package:questvale/cubits/world_tab/town/skills_row.dart';
+import 'package:questvale/cubits/world_tab/town/runesmith/runesmith_page.dart';
 import 'package:questvale/cubits/world_tab/town/town_visit_sheet.dart';
 import 'package:questvale/data/models/character.dart';
 import 'package:questvale/data/models/equipment.dart';
@@ -297,7 +298,8 @@ class _DestinationsGrid extends StatelessWidget {
     _Destination('Forge', GameIcons.anvil,
         requiredLevel: 10, body: ForgePage()),
     _Destination('Lab', GameIcons.potion, requiredLevel: 20),
-    _Destination('Gemforge', GameIcons.jewel, requiredLevel: 40),
+    _Destination('Runesmith', GameIcons.rune,
+        requiredLevel: 40, body: RunesmithPage()),
     _Destination('Reliquary', GameIcons.artifact, requiredLevel: 80),
   ];
 
@@ -348,12 +350,24 @@ class _DestinationTile extends StatelessWidget {
                 icon: d.icon,
                 note: unlocked ? null : 'Opens at level ${d.requiredLevel}.',
               )
-            : TownVisitSheet.showModal(
-                context,
-                title: d.title,
-                icon: d.icon,
-                body: d.body!,
-              ),
+            // A built building above the player's level stays shut (C5:
+            // the Forge and Runesmith opened at any level before).
+            : !unlocked
+                ? showShortSheet(
+                    context,
+                    title: d.title,
+                    icon: d.icon,
+                    lines: [
+                      'Opens at level ${d.requiredLevel}. You are level '
+                          '${context.read<PlayerCubit>().state.character?.level ?? 1}.',
+                    ],
+                  )
+                : TownVisitSheet.showModal(
+                    context,
+                    title: d.title,
+                    icon: d.icon,
+                    body: d.body!,
+                  ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
