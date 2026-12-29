@@ -1,7 +1,9 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/helpers/shared_enums.dart';
 
 /// The combat scene's art scale (vault: Bubble Style, "Game Art Scale"):
 /// every sprite and background is drawn at exactly [SceneArt.scale] points
@@ -97,12 +99,19 @@ SpriteFit backgroundFit(int imageWidth, int imageHeight, Size scene) {
 
 /// Resolves an asset image and hands it to [builder] (null until it has
 /// loaded or if it fails), so art can be sized from its own pixels.
+///
+/// When [asset] can't be loaded (art not drawn yet), each of [fallbacks] is
+/// tried in turn.
 class ResolvedAssetImage extends StatefulWidget {
   final String asset;
+  final List<String> fallbacks;
   final Widget Function(BuildContext context, ui.Image? image) builder;
 
   const ResolvedAssetImage(
-      {super.key, required this.asset, required this.builder});
+      {super.key,
+      required this.asset,
+      this.fallbacks = const [],
+      required this.builder});
 
   @override
   State<ResolvedAssetImage> createState() => _ResolvedAssetImageState();
@@ -111,8 +120,12 @@ class ResolvedAssetImage extends StatefulWidget {
 class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
   ImageStream? _stream;
   ImageInfo? _info;
+  // Which of [asset] and its fallbacks is being tried.
+  int _attempt = 0;
   late final ImageStreamListener _listener =
-      ImageStreamListener(_onImage, onError: (_, __) {});
+      ImageStreamListener(_onImage, onError: _onError);
+
+  List<String> get _candidates => [widget.asset, ...widget.fallbacks];
 
   @override
   void didChangeDependencies() {
@@ -123,15 +136,24 @@ class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
   @override
   void didUpdateWidget(ResolvedAssetImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.asset != widget.asset) _resolve();
+    if (oldWidget.asset != widget.asset) {
+      _attempt = 0;
+      _resolve();
+    }
   }
 
   void _resolve() {
-    final stream = AssetImage(widget.asset)
+    final stream = AssetImage(_candidates[_attempt])
         .resolve(createLocalImageConfiguration(context));
     if (stream.key == _stream?.key) return;
     _stream?.removeListener(_listener);
     _stream = stream..addListener(_listener);
+  }
+
+  void _onError(Object error, StackTrace? stackTrace) {
+    if (!mounted || _attempt >= _candidates.length - 1) return;
+    _attempt++;
+    _resolve();
   }
 
   void _onImage(ImageInfo info, bool synchronousCall) {
@@ -156,16 +178,57 @@ class _ResolvedAssetImageState extends State<ResolvedAssetImage> {
   Widget build(BuildContext context) => widget.builder(context, _info?.image);
 }
 
+/// The player's sprite (vault: Bubble Style, "Game Art Scale"): one per
+/// weapon type, so it holds what's equipped. With no weapon, or one of
+/// another class's types, the class's high-attack type is shown.
+String characterSpriteAsset(
+    CharacterClass characterClass, EquipmentType? weapon) {
+  switch (characterClass) {
+    case CharacterClass.mage:
+      return weapon == EquipmentType.wandAndFocus
+          ? 'images/characters/mage-wand-and-focus.png'
+          : 'images/characters/mage-staff.png';
+    case CharacterClass.warrior:
+      return weapon == EquipmentType.swordAndShield
+          ? 'images/characters/warrior-sword-and-shield.png'
+          : 'images/characters/warrior-two-handed-sword.png';
+    case CharacterClass.rogue:
+      return weapon == EquipmentType.daggers
+          ? 'images/characters/rogue-daggers.png'
+          : 'images/characters/rogue-bow.png';
+  }
+}
+
+/// Shown until a class's character art is drawn (QUES-15).
+const String placeholderCharacterAsset = 'images/characters/mage.png';
+
+/// An enemy's sprite after [breaks] breaks: a boss that changes look
+/// mid-fight has `{id}-break1.png`, `{id}-break2.png` beside `{id}.png`
+/// (vault: Art Generation Guide, "Batches"). Most enemies have only the
+/// base sprite, so each later look falls back to the one before it.
+List<String> enemySpriteAssets(String enemyId, {int breaks = 0}) {
+  final id = enemyId.toLowerCase();
+  return [
+    for (int b = breaks; b >= 1; b--) 'images/enemies/$id-break$b.png',
+    'images/enemies/$id.png',
+  ];
+}
+
 /// A scene sprite in its size class's box, feet on the box's bottom edge,
 /// centred across it. Enemies are drawn facing right and [flip]ped to face
 /// the player.
 class SceneSprite extends StatelessWidget {
   final String asset;
+  final List<String> fallbacks;
   final SpriteSize size;
   final bool flip;
 
   const SceneSprite(
-      {super.key, required this.asset, required this.size, this.flip = false});
+      {super.key,
+      required this.asset,
+      this.fallbacks = const [],
+      required this.size,
+      this.flip = false});
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +238,7 @@ class SceneSprite extends StatelessWidget {
       height: box,
       child: ResolvedAssetImage(
         asset: asset,
+        fallbacks: fallbacks,
         builder: (context, image) {
           if (image == null) return const SizedBox.shrink();
           final fit = SpriteFit.of(image.width, image.height, size);

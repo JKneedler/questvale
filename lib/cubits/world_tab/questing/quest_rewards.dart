@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
@@ -27,14 +29,23 @@ import 'package:sqflite/sqflite.dart';
 String _capitalized(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-/// The player's sprite: Medium, 2pt per art pixel (vault: Bubble Style,
-/// "Game Art Scale").
+/// The player's sprite: Medium, 2pt per art pixel, holding the equipped
+/// weapon's type (vault: Bubble Style, "Game Art Scale").
 class QuestPlayerSprite extends StatelessWidget {
   const QuestPlayerSprite({super.key});
 
   @override
-  Widget build(BuildContext context) => const SceneSprite(
-      asset: 'images/characters/mage.png', size: SpriteSize.medium);
+  Widget build(BuildContext context) {
+    final character = context.select((PlayerCubit c) => c.state.character);
+    return SceneSprite(
+      asset: character == null
+          ? placeholderCharacterAsset
+          : characterSpriteAsset(
+              character.characterClass, character.equippedWeapon?.type),
+      fallbacks: const [placeholderCharacterAsset],
+      size: SpriteSize.medium,
+    );
+  }
 }
 
 /// The scene once a fight is won: the player where they stood.
@@ -62,10 +73,6 @@ class ChestScene extends StatelessWidget {
     required this.onOpen,
   });
 
-  // The placeholder is a 16px icon, drawn at 2pt per pixel in the chest's
-  // Small box (vault: Bubble Style, "Small items and scene objects").
-  static const double _size = 16 * SceneArt.scale;
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -83,22 +90,19 @@ class ChestScene extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: opened ? 1 : 0),
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutBack,
-            builder: (context, t, _) => CustomPaint(
-              painter: _GlowPainter(
-                color: rarity.pixelColors.light,
-                // A common chest has none, so any glow means
-                // something better.
-                strength:
-                    rarity == Rarity.common ? 0 : 0.7 + 0.3 * t.clamp(0.0, 1.0),
-              ),
-              child: SizedBox(
-                width: _size,
-                height: _size,
-                child: _Chest(open: t, size: _size),
-              ),
-            ),
+            duration: ChestOpening.duration,
+            builder: (context, t, _) {
+              final opening = ChestOpening(t);
+              return CustomPaint(
+                painter: _GlowPainter(
+                  color: rarity.pixelColors.light,
+                  // A common chest has none, so any glow means
+                  // something better. It flares as the chest swaps open.
+                  strength: rarity == Rarity.common ? 0 : opening.glow,
+                ),
+                child: _Chest(opening: opening),
+              );
+            },
           ),
         ),
       ),
@@ -260,49 +264,139 @@ class _QuestRoomDonePanelState extends State<QuestRoomDonePanel> {
   }
 }
 
-/// The closed-chest sprite cut at its seam, so the lid can lift off the
-/// base over a strip of light. A stand-in until an open chest is drawn.
+/// The chest's two beats (vault: Bubble Style, "Small items and scene
+/// objects"): over the first part of [t] the closed lid lifts a few art
+/// pixels off its base over a strip of light, then the sprite swaps to the
+/// open chest as the glow flares.
+class ChestOpening {
+  /// How long the whole opening takes.
+  static const Duration duration = Duration(milliseconds: 600);
+
+  /// The share of [duration] the lid spends lifting before the swap.
+  static const double swapAt = 0.55;
+
+  /// How high the lid lifts, in art pixels.
+  static const int maxLift = 3;
+
+  /// 0 (closed) to 1 (open).
+  final double t;
+
+  const ChestOpening(this.t);
+
+  /// True once the open sprite shows.
+  bool get swapped => t >= swapAt;
+
+  /// The lid's lift in whole art pixels, eased out; 0 once swapped.
+  int get lift {
+    if (t <= 0 || swapped) return 0;
+    return (Curves.easeOut.transform(t / swapAt) * maxLift).round();
+  }
+
+  /// The rarity glow's strength: steady while closed, full once open.
+  double get glow => swapped ? 1 : 0.7;
+}
+
+/// The chest sprite, closed or open (QUES-15). While the lid lifts, the
+/// closed sprite is cut at its seam: the row where lid and base meet.
 class _Chest extends StatelessWidget {
-  final double open;
-  final double size;
+  final ChestOpening opening;
 
-  const _Chest({required this.open, required this.size});
+  const _Chest({required this.opening});
 
-  // The sprite is 16 px square; the lid is its top 8 rows.
-  static const double _seam = 0.5;
+  static const String closedAsset = 'images/rooms/chest-closed.png';
+  static const String openAsset = 'images/rooms/chest-open.png';
+
+  /// The closed sprite's seam, in art pixels from the top of its canvas.
+  /// Delivered with the art (vault: Art Generation Guide, "The chest").
+  /// The placeholder is a 16px icon whose lid is its top 8 rows.
+  static const int seamRow = 8;
 
   @override
   Widget build(BuildContext context) {
-    final px = size / 16;
-    final lift = (open * 3).round() * px;
-    Widget part(Alignment alignment, double fraction) => ClipRect(
-          child: Align(
-            alignment: alignment,
-            heightFactor: fraction,
-            child: Image.asset(
-              'images/pixel-icons/chest-closed.png',
-              width: size,
-              height: size,
-              fit: BoxFit.contain,
+    return ResolvedAssetImage(
+      asset: closedAsset,
+      builder: (context, closed) {
+        if (closed == null) return const SizedBox.shrink();
+        const px = SceneArt.scale;
+        final width = closed.width * px;
+        final height = closed.height * px;
+        final seam = seamRow * px;
+        Widget sprite(ui.Image image) => RawImage(
+              image: image,
+              width: width,
+              height: height,
+              fit: BoxFit.fill,
               filterQuality: FilterQuality.none,
+            );
+        // The open sprite once it's time to swap; until it's drawn, the
+        // closed lid stays lifted instead.
+        if (opening.swapped) {
+          return ResolvedAssetImage(
+            asset: openAsset,
+            builder: (context, open) => SizedBox(
+              width: width,
+              height: height,
+              child: open != null
+                  ? sprite(open)
+                  : _lifted(sprite(closed), width, height, seam,
+                      ChestOpening.maxLift * px),
             ),
-          ),
+          );
+        }
+        return SizedBox(
+          width: width,
+          height: height,
+          child:
+              _lifted(sprite(closed), width, height, seam, opening.lift * px),
         );
+      },
+    );
+  }
+
+  // [sprite] cut at [seam], its lid raised by [lift] points over a strip
+  // of light.
+  Widget _lifted(
+      Widget sprite, double width, double height, double seam, double lift) {
+    const px = SceneArt.scale;
+    if (lift == 0) return sprite;
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (lift > 0)
-          Positioned(
-            left: px * 2,
-            right: px * 2,
-            top: size * _seam - lift - px,
-            height: lift + px * 2,
-            child: Container(color: const Color(0xFFFFE99C)),
+        Positioned(
+          left: px * 2,
+          right: px * 2,
+          top: seam - lift - px,
+          height: lift + px * 2,
+          child: Container(color: const Color(0xFFFFE99C)),
+        ),
+        Positioned(
+          left: 0,
+          bottom: 0,
+          width: width,
+          height: height - seam,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.bottomCenter,
+              maxHeight: height,
+              minHeight: height,
+              child: sprite,
+            ),
           ),
+        ),
         Positioned(
-            left: 0, bottom: 0, child: part(Alignment.bottomCenter, 1 - _seam)),
-        Positioned(
-            left: 0, top: -lift, child: part(Alignment.topCenter, _seam)),
+          left: 0,
+          top: -lift,
+          width: width,
+          height: seam,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              maxHeight: height,
+              minHeight: height,
+              child: sprite,
+            ),
+          ),
+        ),
       ],
     );
   }
