@@ -87,12 +87,98 @@ void main() {
         expect(ZoneRewardBudget.miniBossRoomWeight(tier), mini[tier - 1]);
         expect(ZoneRewardBudget.bossRoomWeight(tier), 2 * mini[tier - 1]);
       }
-      // Heart of the Abyss: about 150 AP a run.
+      // Heart of the Abyss: about 150 AP a run in rooms, 163.5 with its
+      // summons (QUES-40).
       final heart = _shippedZones().last;
-      expect(ZoneRewardBudget.expectedApPerRun(heart), closeTo(150.3, 0.1));
+      expect(ZoneRewardBudget.expectedApPerRun(heart), closeTo(163.5, 0.1));
       // Verdant Hollow: about 28 AP.
       expect(ZoneRewardBudget.expectedApPerRun(_shippedZones()[1]),
           closeTo(28.2, 0.1));
+    });
+
+    group('summons cost AP and pay nothing (QUES-40)', () {
+      QuestZone zone(String id) =>
+          _shippedZones().firstWhere((z) => z.id == id);
+
+      test('a zone without summoners costs only its rooms', () {
+        for (final id in [
+          'fieldlands',
+          'cragspire-foothills',
+          'ember-caverns'
+        ]) {
+          expect(ZoneRewardBudget.expectedSummonHealthPerRun(zone(id)), 0,
+              reason: id);
+        }
+      });
+
+      test('a summon adds its health at the zone\'s rate, to AP only', () {
+        final heart = zone('heart-of-the-abyss');
+        final shape = RunShape.expected(heart, assumeBosses: true);
+        final summons = ZoneRewardBudget.expectedSummonHealthPerRun(heart);
+        expect(summons, greaterThan(0));
+        expect(
+            ZoneRewardBudget.expectedApPerRun(heart),
+            closeTo(
+                (shape.fights +
+                        shape.miniBossRooms *
+                            ZoneRewardBudget.miniBossRoomWeight(6) +
+                        ZoneRewardBudget.bossRoomWeight(6) +
+                        summons / ZoneRewardBudget.averageFightHealth(heart)) *
+                    ZoneRewardBudget.apPerRoom,
+                1e-9));
+        // The paid health leaves them out.
+        expect(
+            ZoneRewardBudget.expectedEnemyHealthPerRun(heart),
+            closeTo(
+                shape.fights * ZoneRewardBudget.paidFightHealth(heart) +
+                    (shape.miniBossRooms *
+                                ZoneRewardBudget.miniBossRoomWeight(6) +
+                            ZoneRewardBudget.bossRoomWeight(6)) *
+                        ZoneRewardBudget.averageFightHealth(heart),
+                1e-9));
+      });
+
+      test('each summoning move counts once a fight, within its limit', () {
+        // The Bog Hag's Leech Swarm: one 12-HP leech in her one room.
+        expect(
+            ZoneRewardBudget.expectedSummonHealthPerRun(zone('ashfen-marsh')),
+            closeTo(12, 1e-9));
+        // Greymane's Howl calls one kin (70 HP) a use, at most 2 a fight.
+        final steppe = zone('howling-steppe');
+        expect(ZoneRewardBudget.movesSummonHealth(steppe, steppe.boss!.attacks),
+            closeTo(70, 1e-9));
+      });
+
+      test('the Heart\'s Systole and the Kraken\'s Deep Rises count', () {
+        final heart = zone('heart-of-the-abyss');
+        // Systole: 2 Void Spawn (73 HP each).
+        expect(ZoneRewardBudget.breaksSummonHealth(heart, heart.boss!),
+            closeTo(146, 1e-9));
+        // Deep Rises regrows both 70-HP arms; regrowth after attacks
+        // (tide-dependent) is left out.
+        final coast = zone('shattered-coast');
+        expect(ZoneRewardBudget.breaksSummonHealth(coast, coast.boss!),
+            closeTo(140, 1e-9));
+        expect(ZoneRewardBudget.expectedSummonHealthPerRun(coast),
+            closeTo(140, 1e-9));
+      });
+
+      test('a normal summoner counts once a fight it\'s in', () {
+        // The Abyss Caller (spawn 0.15 of the Heart's normal pool) calls
+        // one 73-HP Void Spawn: × its chance to be in a fight of 1–3.
+        final heart = zone('heart-of-the-abyss');
+        final normal = heart.normalEnemies;
+        final total = normal.fold<double>(0, (a, e) => a + e.spawnRate);
+        final p =
+            heart.enemies.firstWhere((e) => e.id == 'abyss-caller').spawnRate /
+                total;
+        final present = (25 * p +
+                50 * (1 - (1 - p) * (1 - p)) +
+                25 * (1 - (1 - p) * (1 - p) * (1 - p))) /
+            100;
+        expect(ZoneRewardBudget.normalFightSummonHealth(heart),
+            closeTo(present * 73, 1e-9));
+      });
     });
 
     group('rewards follow health', () {
