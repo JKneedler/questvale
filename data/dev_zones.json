@@ -212,8 +212,8 @@
     "tier": 1,
     "minFloors": 1,
     "maxFloors": 1,
-    "minEncountersPerFloor": 9,
-    "maxEncountersPerFloor": 9,
+    "minEncountersPerFloor": 10,
+    "maxEncountersPerFloor": 10,
     "completionMinGold": 0,
     "completionMaxGold": 0,
     "completionExp": 0,
@@ -226,6 +226,7 @@
       "chest",
       "shrine",
       "campfire",
+      "strandedMerchant",
       "miniBoss",
       "finalBoss"
     ],

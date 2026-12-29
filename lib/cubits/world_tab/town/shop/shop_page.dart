@@ -12,9 +12,9 @@ import 'package:questvale/data/repositories/rune_repository.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/shop_service.dart';
-import 'package:questvale/widgets/qv_equipment_item.dart';
 import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:questvale/widgets/qv_rune.dart';
+import 'package:questvale/widgets/qv_shop_widgets.dart';
 import 'package:sqflite/sqflite.dart';
 
 enum ShopMode { buy, sell }
@@ -167,52 +167,6 @@ class _ShopPageState extends State<ShopPage> {
           child: Text(text,
               style: QvType.body.copyWith(color: colorScheme.onSurface)),
         );
-    Widget tick(bool on) => on
-        ? QvIcon(QvIcons.tick, size: 16, color: colorScheme.primary)
-        : const SizedBox(width: 16);
-    Widget pill(String text, {bool coin = true}) => QvPixelBox(
-          style: style.withRadius(5),
-          colors: theme.surfaceContainerColors,
-          compact: true,
-          padding: const EdgeInsets.fromLTRB(8, 5, 9, 7),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (coin) ...[
-              QvIcon(GameIcons.goldCoin,
-                  size: 12, color: goldIconColor(context)),
-              const SizedBox(width: 4),
-            ],
-            Text(text,
-                style: QvType.small.copyWith(color: colorScheme.onSurface)),
-          ]),
-        );
-    // An item card with its price and a tick under it.
-    Widget gearCard(Equipment item,
-            {required Widget price,
-            required bool chosen,
-            required VoidCallback onTap,
-            bool dimmed = false}) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Opacity(
-            opacity: dimmed ? 0.45 : 1,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                QvEquipmentItem(
-                  equipment: item,
-                  showName: true,
-                  showComparison: true,
-                  compareTo: character?.equippedForComparison(item.type.slot),
-                  onTap: onTap,
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                  child: Row(children: [price, const Spacer(), tick(chosen)]),
-                ),
-              ],
-            ),
-          ),
-        );
     Widget message(String text) => QvPixelBox(
           style: style.withRadius(5),
           colors: theme.wellColors,
@@ -253,8 +207,8 @@ class _ShopPageState extends State<ShopPage> {
       ];
       final tier = gear.isEmpty ? null : gear.first.tier;
       Widget price(ShopOffer offer) => offer.soldOut
-          ? pill('Sold out', coin: false)
-          : pill('${ShopService.priceOf(offer, zones)}');
+          ? ShopPricePill('Sold out', coin: false)
+          : ShopPricePill('${ShopService.priceOf(offer, zones)}');
       void choose(ShopOffer offer) {
         if (offer.soldOut) return;
         setState(() => _selected = offer.slot);
@@ -267,7 +221,8 @@ class _ShopPageState extends State<ShopPage> {
             ? 'Gear'
             : 'Gear · Tier ${Equipment.tierNumeral(tier)}'),
         for (final offer in gear)
-          gearCard(offer.toEquipment(),
+          ShopItemCard(
+              item: offer.toEquipment(),
               price: price(offer),
               chosen: _selected == offer.slot && !offer.soldOut,
               dimmed: offer.soldOut,
@@ -285,7 +240,7 @@ class _ShopPageState extends State<ShopPage> {
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     price(offer),
                     const SizedBox(width: 8),
-                    tick(_selected == offer.slot && !offer.soldOut),
+                    ShopTick(_selected == offer.slot && !offer.soldOut),
                   ]),
                 ),
               ),
@@ -314,7 +269,7 @@ class _ShopPageState extends State<ShopPage> {
       Widget quickPick(String text, VoidCallback onTap) => GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
-            child: pill(text, coin: false),
+            child: ShopPricePill(text, coin: false),
           );
       bool allOf(Rarity rarity) => gear!
           .where((e) => e.rarity == rarity)
@@ -354,8 +309,9 @@ class _ShopPageState extends State<ShopPage> {
           empty('No gear in your bag.')
         else if (gear != null)
           for (final item in gear)
-            gearCard(item,
-                price: pill('${gearValue(item)}'),
+            ShopItemCard(
+                item: item,
+                price: ShopPricePill('${gearValue(item)}'),
                 chosen: _sellGear.contains(item.id),
                 onTap: () => setState(() {
                       if (!_sellGear.remove(item.id)) _sellGear.add(item.id);
@@ -373,9 +329,9 @@ class _ShopPageState extends State<ShopPage> {
                   if (!_sellRunes.remove(rune.id)) _sellRunes.add(rune.id);
                 }),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  pill('${runeValue(rune)}'),
+                  ShopPricePill('${runeValue(rune)}'),
                   const SizedBox(width: 8),
-                  tick(_sellRunes.contains(rune.id)),
+                  ShopTick(_sellRunes.contains(rune.id)),
                 ]),
               ),
             ],

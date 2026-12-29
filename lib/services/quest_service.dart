@@ -49,6 +49,9 @@ class QuestService {
   // (vault: Quests/Overview, "Room odds", decided 2026-12-28, C6).
   static const double shrineChance = 0.05;
   static const double campfireChance = 0.05;
+  // A Stranded Merchant, the same way (at most one per floor; vault:
+  // Quests/Overview, "Room odds", decided 2026-12-29, C4).
+  static const double merchantChance = 0.02;
 
   // Chance a fight that isn't a boss room is an ambush, either way (vault:
   // Quests/Overview, "Ambush odds", decided 2026-12-28, C6). The quest's
@@ -191,6 +194,11 @@ class QuestService {
         if (quest.campfireFloor != quest.curFloor) {
           return EncounterType.campfire;
         }
+      } else if (roll <
+          chestChance + shrineChance + campfireChance + merchantChance) {
+        if (quest.merchantFloor != quest.curFloor) {
+          return EncounterType.strandedMerchant;
+        }
       }
     }
     return rollFightType();
@@ -207,14 +215,17 @@ class QuestService {
     return rooms[min(quest.curEncounterNum, rooms.length) - 1];
   }
 
-  // [quest] once [type]'s room has been made: a Shrine or Campfire marks
-  // its floor as used.
+  // [quest] once [type]'s room has been made: a Shrine, Campfire or
+  // Stranded Merchant marks its floor as used.
   static Quest noteRoom(Quest quest, EncounterType type) {
     if (type == EncounterType.shrine) {
       return quest.copyWith(shrineFloor: quest.curFloor);
     }
     if (type == EncounterType.campfire) {
       return quest.copyWith(campfireFloor: quest.curFloor);
+    }
+    if (type == EncounterType.strandedMerchant) {
+      return quest.copyWith(merchantFloor: quest.curFloor);
     }
     return quest;
   }
@@ -288,8 +299,7 @@ class QuestService {
     final encounterType = fixed.isNotEmpty
         ? EncounterType.genericCombat
         : rollEncounterType(quest, questZone);
-    if (encounterType.isShrineEncounter() ||
-        encounterType.isCampfireEncounter()) {
+    if (encounterType.isRestRoom) {
       return Encounter(
         id: encounterId,
         encounterType: encounterType,

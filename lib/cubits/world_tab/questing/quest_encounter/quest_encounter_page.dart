@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
+import 'package:questvale/cubits/world_tab/questing/merchant_sheet.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_cubit.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_page.dart';
 import 'package:questvale/cubits/world_tab/questing/combat/combat_state.dart';
@@ -107,6 +108,20 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
         ],
       );
     }
+    if (type.isMerchantEncounter()) {
+      return QuestRoomAction(
+        title: 'A stranded merchant',
+        subtitle: 'Rare and Epic gear and a rune, 25% off. '
+            'Gone once you move on.',
+        choices: [
+          QuestRoomChoice('See wares',
+              onTap: () => showMerchantSheet(context,
+                  encounterId: encounter.id, zoneTier: cubit.questZone.tier)),
+          QuestRoomChoice('Move on',
+              onTap: () => _takeRoom(encounter, cubit.leaveMerchant)),
+        ],
+      );
+    }
     return null;
   }
 
@@ -135,8 +150,7 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
         onOpen: () => _openChest(encounter),
       );
     }
-    if (encounter.encounterType.isShrineEncounter() ||
-        encounter.encounterType.isCampfireEncounter()) {
+    if (encounter.encounterType.isRestRoom) {
       return RoomScene(
           key: ValueKey('room-${encounter.id}'), type: encounter.encounterType);
     }
@@ -163,8 +177,7 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
     }
     if (state.questStatus == QuestStatus.encounterCompleted &&
         encounter != null) {
-      if (encounter.encounterType.isShrineEncounter() ||
-          encounter.encounterType.isCampfireEncounter()) {
+      if (encounter.encounterType.isRestRoom) {
         return QuestRoomDonePanel(
           key: ValueKey('room-done-${encounter.id}'),
           encounter: encounter,

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:questvale/data/models/character.dart';
+import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/data/models/shop_offer.dart';
@@ -154,6 +155,22 @@ class ShopService {
     return stock;
   }
 
+  // Puts what [offer] is into the bag, with fresh ids: an [Equipment] or a
+  // [Rune].
+  static Future<Object> _give(DatabaseExecutor txn, ShopOffer offer) async {
+    if (offer.kind == ShopOfferKind.gear) {
+      final item = offer.toEquipment(
+        id: const Uuid().v4(),
+        modifierIds: [for (final _ in offer.modifierTypes) const Uuid().v4()],
+      );
+      await EquipmentRepository(db: txn).insertEquipment(item);
+      return item;
+    }
+    final rune = offer.toRune(id: const Uuid().v4());
+    await RuneRepository(db: txn).insertRune(rune);
+    return rune;
+  }
+
   /// Buys the offer in [slot]: takes its price and puts the item in the
   /// bag, in one transaction. Returns the new item (an [Equipment] or a
   /// [Rune]), or null if it's sold out, gone or the character is short.
@@ -172,19 +189,7 @@ class ShopService {
       final price = priceOf(offer, zones);
       if (gold < price) return null;
 
-      final Object bought;
-      if (offer.kind == ShopOfferKind.gear) {
-        final item = offer.toEquipment(
-          id: const Uuid().v4(),
-          modifierIds: [for (final _ in offer.modifierTypes) const Uuid().v4()],
-        );
-        await EquipmentRepository(db: txn).insertEquipment(item);
-        bought = item;
-      } else {
-        final rune = offer.toRune(id: const Uuid().v4());
-        await RuneRepository(db: txn).insertRune(rune);
-        bought = rune;
-      }
+      final bought = await _give(txn, offer);
       await txn.update(Character.characterTableName,
           {Character.goldColumnName: gold - price},
           where: '${Character.idColumnName} = ?', whereArgs: [characterId]);
@@ -256,6 +261,121 @@ class ShopService {
             [paid, characterId]);
       }
       return paid;
+    });
+  }
+
+  /*
+
+  ----------------------- The Stranded Merchant -------------------------
+
+  A rare quest room (vault: Buying & Selling, "Stranded Merchant"; C4):
+  three picks of what its zone can already drop, chosen instead of rolled,
+  at 25% off town prices. Buy only, gone once the player moves on.
+
+  */
+
+  static const double merchantDiscount = 0.75;
+  static const int merchantSlots = 3;
+
+  // The rune is at the zone's own rarity, the rare drop in the rune table:
+  // Tier I Common … Tier V Legendary, and Tier VI Legendary too.
+  static Rarity merchantRuneRarity(int zoneTier) =>
+      Rarity.values[min(max(zoneTier, 1), Rarity.values.length) - 1];
+
+  // The same three picks every time the room is opened: rolled from the
+  // encounter's id, so they needn't be saved.
+  static int _seedOf(String encounterId) {
+    var hash = 17;
+    for (final unit in encounterId.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return hash;
+  }
+
+  /// The Merchant's three picks in encounter [encounterId], for
+  /// [character] in a Tier [zoneTier] zone: a Rare and an Epic gear piece
+  /// at the zone's tier, and a rune at its own rarity. Pure.
+  static List<ShopOffer> merchantStock(Character character,
+      {required String encounterId, required int zoneTier}) {
+    final rng = Random(_seedOf(encounterId));
+    final at = DateTime.fromMillisecondsSinceEpoch(0);
+    return [
+      for (final rarity in const [Rarity.rare, Rarity.epic])
+        ShopOffer.ofGear(
+          EquipmentService.generateDrop(character,
+              rarity: rarity, tier: zoneTier, random: rng),
+          slot: rarity == Rarity.rare ? 0 : 1,
+          periodStart: at,
+        ),
+      ShopOffer.ofRune(
+        RuneService.generate(character.id, character.characterClass,
+            rarity: merchantRuneRarity(zoneTier), random: rng),
+        slot: 2,
+        periodStart: at,
+      ),
+    ];
+  }
+
+  static int merchantPrice(ShopOffer offer, List<QuestZone> zones) =>
+      (priceOf(offer, zones) * merchantDiscount).round();
+
+  /// Which of the Merchant's picks in [encounterId] were bought, by slot.
+  Future<Set<int>> merchantBought(String encounterId) async {
+    final rows = await db.query(Encounter.encounterTableName,
+        columns: [Encounter.merchantBoughtColumnName],
+        where: '${Encounter.idColumnName} = ?',
+        whereArgs: [encounterId]);
+    final bits = rows.isEmpty
+        ? 0
+        : rows.first[Encounter.merchantBoughtColumnName] as int;
+    return {
+      for (var slot = 0; slot < merchantSlots; slot++)
+        if (bits & (1 << slot) != 0) slot
+    };
+  }
+
+  /// Buys pick [slot] from the Merchant in [encounterId], while the room is
+  /// still open: the gold, the item into the bag and the pick marked
+  /// bought, in one transaction. Returns the item ([Equipment] or [Rune]),
+  /// or null if it's bought, the room is done or the gold is short.
+  Future<Object?> buyFromMerchant(Character character,
+      {required String encounterId,
+      required int zoneTier,
+      required int slot,
+      required List<QuestZone> zones}) {
+    final offer =
+        merchantStock(character, encounterId: encounterId, zoneTier: zoneTier)
+            .firstWhereOrNull((o) => o.slot == slot);
+    if (offer == null) return Future.value(null);
+    return db.transaction<Object?>((txn) async {
+      final encounters = await txn.query(Encounter.encounterTableName,
+          where: '${Encounter.idColumnName} = ?', whereArgs: [encounterId]);
+      if (encounters.isEmpty) return null;
+      final row = encounters.first;
+      if (row[Encounter.encounterTypeColumnName] !=
+              EncounterType.strandedMerchant.index ||
+          row[Encounter.completedAtColumnName] != null) {
+        return null;
+      }
+      final bits = row[Encounter.merchantBoughtColumnName] as int;
+      if (bits & (1 << slot) != 0) return null;
+      final characters = await txn.query(Character.characterTableName,
+          columns: [Character.goldColumnName],
+          where: '${Character.idColumnName} = ?',
+          whereArgs: [character.id]);
+      if (characters.isEmpty) return null;
+      final gold = characters.first[Character.goldColumnName] as int;
+      final price = merchantPrice(offer, zones);
+      if (gold < price) return null;
+
+      final bought = await _give(txn, offer);
+      await txn.update(Character.characterTableName,
+          {Character.goldColumnName: gold - price},
+          where: '${Character.idColumnName} = ?', whereArgs: [character.id]);
+      await txn.update(Encounter.encounterTableName,
+          {Encounter.merchantBoughtColumnName: bits | (1 << slot)},
+          where: '${Encounter.idColumnName} = ?', whereArgs: [encounterId]);
+      return bought;
     });
   }
 }

@@ -163,6 +163,7 @@ void main() {
         EncounterType.chest,
         EncounterType.shrine,
         EncounterType.campfire,
+        EncounterType.strandedMerchant,
         EncounterType.miniBoss,
         EncounterType.finalBoss,
       ]);

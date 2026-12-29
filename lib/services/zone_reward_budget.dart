@@ -34,7 +34,8 @@ class ZoneRewardBudget {
 
   // A fight costs about the same AP at every level (vault: Combat Formulas,
   // AP per Run), so a run's AP follows its rooms, weighted by kind: a fight
-  // is one room's worth; chests, Shrines and Campfires cost nothing.
+  // is one room's worth; chests, Shrines, Campfires
+  // and Stranded Merchants cost nothing.
   // Boss rooms step up by tier (decided 2026-12-28, B11, replacing C6's
   // fixed 2 / 4): a mini-boss room weighs 2 + 0.5 per tier above I, a
   // final boss room twice that.

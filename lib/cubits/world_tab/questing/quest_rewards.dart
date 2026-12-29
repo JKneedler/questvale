@@ -139,7 +139,7 @@ class ChestScene extends StatelessWidget {
   }
 }
 
-/// A Shrine or Campfire standing across from the player, its name on a
+/// A Shrine, Campfire or Stranded Merchant standing across from the player, its name on a
 /// chip under it (vault: Quests/Overview, "Shrine Room" and "Campfire").
 /// Placeholder pixel art until QUES-15.
 class RoomScene extends StatelessWidget {
@@ -155,7 +155,11 @@ class RoomScene extends StatelessWidget {
     const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final depth = ((style.lip + style.shadow) * style.px).toDouble();
-    final isShrine = type.isShrineEncounter();
+    final image = type.isShrineEncounter()
+        ? 'images/rooms/shrine.png'
+        : type.isMerchantEncounter()
+            ? 'images/rooms/merchant.png'
+            : 'images/rooms/campfire.png';
     return Row(
       children: [
         const Expanded(child: Center(child: QuestPlayerSprite())),
@@ -165,9 +169,7 @@ class RoomScene extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Image.asset(
-                  isShrine
-                      ? 'images/rooms/shrine.png'
-                      : 'images/rooms/campfire.png',
+                  image,
                   filterQuality: FilterQuality.none,
                   width: _size,
                   height: _size,
@@ -192,7 +194,7 @@ class RoomScene extends StatelessWidget {
   }
 }
 
-/// After a Shrine or Campfire: what it did, in one muted line, and the way
+/// After a Shrine, Campfire or Stranded Merchant: what it did, in one muted line, and the way
 /// on. Shrines and Campfires pay nothing, so there's no reward to show.
 class QuestRoomDonePanel extends StatefulWidget {
   final Encounter encounter;
@@ -237,14 +239,20 @@ class _QuestRoomDonePanelState extends State<QuestRoomDonePanel> {
     final colorScheme = Theme.of(context).colorScheme;
     final isShrine = widget.encounter.encounterType.isShrineEncounter();
     final blessing = _blessing;
+    final isMerchant = widget.encounter.encounterType.isMerchantEncounter();
     final title = isShrine
         ? (blessing == null ? 'Blessed' : 'Blessed: ${blessing.label}')
-        : 'Rested';
+        : isMerchant
+            ? 'Moved on'
+            : 'Rested';
     final line = isShrine
         ? (blessing == null
             ? ''
             : '${blessing.effect} for your next ${ShrineBlessing.fights} fights.')
-        : 'Healed half your health. Every cooldown is ready, and your flask is full.';
+        : isMerchant
+            ? 'The merchant packs up and is gone. Anything you bought is in '
+                'your bag.'
+            : 'Healed half your health. Every cooldown is ready, and your flask is full.';
     return _RiseIn(
       child: QvBackground(
         width: double.infinity,
