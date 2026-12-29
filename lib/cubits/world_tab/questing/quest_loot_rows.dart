@@ -1,3 +1,4 @@
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -175,11 +176,7 @@ class _MaterialChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (material != null) ...[
-            Image.asset(material!.image,
-                width: 20,
-                height: 20,
-                filterQuality: FilterQuality.none,
-                errorBuilder: (_, __, ___) => const SizedBox(width: 20)),
+            QvPixelArt.material(material!.image),
             const SizedBox(width: 6),
           ],
           Text(material?.name ?? materialId,

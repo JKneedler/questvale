@@ -1,3 +1,4 @@
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/services/quest_service.dart';
@@ -462,12 +463,8 @@ class _ZoneDetail extends StatelessWidget {
                               chip(
                                   '${_range(zone.completionMinMaterials, zone.completionMaxMaterials)} '
                                   '${completionMaterial.name}',
-                                  leading: Image.asset(completionMaterial.image,
-                                      width: 16,
-                                      height: 16,
-                                      filterQuality: FilterQuality.none,
-                                      errorBuilder: (_, __, ___) =>
-                                          const SizedBox(width: 16))),
+                                  leading: QvPixelArt.material(
+                                      completionMaterial.image)),
                           ],
                         ),
                       ],
@@ -679,17 +676,12 @@ class _DropLine extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: 20,
-          height: 20,
+          width: 36,
+          height: 36,
           child: material == null
               ? Center(
                   child: QvIcon(GameIcons.slotWeapon, size: 16, color: muted))
-              : Image.asset(
-                  material.image,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.none,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
+              : QvPixelArt.material(material.image),
         ),
         const SizedBox(width: 6),
         Flexible(

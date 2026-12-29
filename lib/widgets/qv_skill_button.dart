@@ -1,3 +1,4 @@
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -64,13 +65,8 @@ class QvSkillButton extends StatelessWidget {
           kind: QvPixelBoxKind.inset,
           padding: EdgeInsets.all(px),
           child: Center(
-            child: Image.asset(
-              skillIconPath,
-              filterQuality: FilterQuality.none,
-              fit: BoxFit.contain,
-              width: double.infinity,
-              height: double.infinity,
-            ),
+            // 20px icons at 2pt (vault: Bubble Style, "Game Art Scale").
+            child: QvPixelArt(skillIconPath),
           ),
         ),
       ),

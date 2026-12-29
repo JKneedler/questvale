@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -436,11 +437,7 @@ class _RunesmithPageState extends State<RunesmithPage> {
                 gold,
                 gold < cost.gold),
             costChip(
-                Image.asset(cost.material!.image,
-                    width: 20,
-                    height: 20,
-                    filterQuality: FilterQuality.none,
-                    errorBuilder: (_, __, ___) => const SizedBox(width: 20)),
+                QvPixelArt.material(cost.material!.image),
                 '${cost.materialCount} ${cost.material!.name}',
                 _held[cost.material!.id] ?? 0,
                 (_held[cost.material!.id] ?? 0) < cost.materialCount),

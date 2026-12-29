@@ -1,3 +1,4 @@
+import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -373,11 +374,8 @@ class _LabPageState extends State<LabPage> {
                 gold < cost.gold),
             for (final m in cost.materials)
               costChip(
-                  Image.asset(gameData.materialById(m.materialId)?.image ?? '',
-                      width: 20,
-                      height: 20,
-                      filterQuality: FilterQuality.none,
-                      errorBuilder: (_, __, ___) => const SizedBox(width: 20)),
+                  QvPixelArt.material(
+                      gameData.materialById(m.materialId)?.image ?? ''),
                   '${m.quantity} ${gameData.materialById(m.materialId)?.name ?? m.materialId}',
                   _held[m.materialId] ?? 0,
                   (_held[m.materialId] ?? 0) < m.quantity),
