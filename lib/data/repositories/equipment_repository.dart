@@ -1,4 +1,5 @@
 import 'package:questvale/data/models/equipment.dart';
+import 'package:questvale/data/repositories/rune_repository.dart';
 import 'package:questvale/data/repositories/stat_modifiers_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:sqflite/sqflite.dart';
@@ -7,9 +8,11 @@ class EquipmentRepository {
   final Database db;
 
   late StatModifiersRepository statModifiersRepository;
+  late RuneRepository runeRepository;
 
   EquipmentRepository({required this.db}) {
     statModifiersRepository = StatModifiersRepository(db: db);
+    runeRepository = RuneRepository(db: db);
   }
 
   /*
@@ -75,6 +78,8 @@ class EquipmentRepository {
     await db.delete(Equipment.equipmentTableName,
         where: '${Equipment.idColumnName} = ?', whereArgs: [equipmentId]);
     await statModifiersRepository.deleteStatModifiersByEquipmentId(equipmentId);
+    // Its runes go back to the bag rather than being lost with it.
+    await runeRepository.unsocketAllFrom(equipmentId);
   }
 
   // DELETE ALL EQUIPMENT FOR CHARACTER
@@ -89,8 +94,10 @@ class EquipmentRepository {
 
   // map method for equipment
   Future<Equipment> _getEquipmentFromMap(Map<String, Object?> map) async {
-    final statModifiers = await statModifiersRepository
-        .getStatModifiersByEquipmentId(map[Equipment.idColumnName] as String);
+    final id = map[Equipment.idColumnName] as String;
+    final statModifiers =
+        await statModifiersRepository.getStatModifiersByEquipmentId(id);
+    final runes = await runeRepository.getRunesInEquipment(id);
     return Equipment(
       id: map[Equipment.idColumnName] as String,
       characterId: map[Equipment.characterIdColumnName] as String,
@@ -101,6 +108,7 @@ class EquipmentRepository {
       damageType: DamageType.values[map[Equipment.damageTypeColumnName] as int],
       armorValue: map[Equipment.armorValueColumnName] as int,
       statModifiers: statModifiers,
+      runes: runes,
     );
   }
 }

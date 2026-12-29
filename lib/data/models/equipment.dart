@@ -1,3 +1,4 @@
+import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 
@@ -297,6 +298,9 @@ class Equipment {
   final DamageType damageType;
   final int armorValue;
   final List<StatModifier> statModifiers;
+  // Runes socketed in the item (their own table, keyed by equipmentId, so
+  // Raise Tier and Raise Rarity keep them; vault: Runes/Overview).
+  final List<Rune> runes;
 
   const Equipment({
     required this.id,
@@ -308,7 +312,16 @@ class Equipment {
     required this.damageType,
     required this.armorValue,
     required this.statModifiers,
+    this.runes = const [],
   });
+
+  // The rune in socket [index], or null if it's empty.
+  Rune? runeIn(int index) {
+    for (final rune in runes) {
+      if (rune.socketIndex == index) return rune;
+    }
+    return null;
+  }
 
   Map<String, Object?> toMap() {
     return {
@@ -402,6 +415,7 @@ class Equipment {
     DamageType? damageType,
     int? armorValue,
     List<StatModifier>? statModifiers,
+    List<Rune>? runes,
   }) {
     return Equipment(
       id: id ?? this.id,
@@ -413,6 +427,7 @@ class Equipment {
       damageType: damageType ?? this.damageType,
       armorValue: armorValue ?? this.armorValue,
       statModifiers: statModifiers ?? this.statModifiers,
+      runes: runes ?? this.runes,
     );
   }
 }

@@ -242,6 +242,30 @@ class AccountView extends StatelessWidget {
                         },
                       ),
                       _Row(
+                        label: 'Add 10 random runes',
+                        onTap: () async {
+                          final added = await cubit.addRandomRunes(10);
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              added == null
+                                  ? 'Test characters only'
+                                  : 'Added 10 runes');
+                        },
+                      ),
+                      _Row(
+                        label: 'Add 100 Rune Dust',
+                        onTap: () async {
+                          final added = await cubit.addRuneDust(100);
+                          if (!context.mounted) return;
+                          showMessageToast(
+                              context,
+                              added
+                                  ? 'Added 100 Rune Dust'
+                                  : 'Test characters only');
+                        },
+                      ),
+                      _Row(
                         label: 'Add 50 Mastery AP to every skill',
                         onTap: run(
                           cubit.addMasteryApToAllSkills,

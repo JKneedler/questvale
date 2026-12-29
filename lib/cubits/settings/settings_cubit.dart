@@ -26,6 +26,7 @@ import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/todo_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/equipment_service.dart';
+import 'package:questvale/services/rune_service.dart';
 import 'package:questvale/services/dev_character_service.dart';
 import 'package:questvale/services/dev_preset_service.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
@@ -169,6 +170,32 @@ class SettingsCubit extends Cubit<SettingsState> {
     await MaterialRepository(db: db).addMaterials(state.character.id, shards);
     await playerCubit.loadCharacter();
     return shards.length;
+  }
+
+  // Dev: [count] random runes the class can use, each at a random rarity,
+  // into the bag (C5). Test characters only; returns null otherwise.
+  Future<int?> addRandomRunes(int count) async {
+    if (!isTestCharacter) return null;
+    final rng = Random();
+    final character = state.character;
+    await RuneService(db: db).addRunes([
+      for (var i = 0; i < count; i++)
+        RuneService.generate(character.id, character.characterClass,
+            rarity: Rarity.values[rng.nextInt(Rarity.values.length)],
+            random: rng),
+    ]);
+    await playerCubit.loadCharacter();
+    return count;
+  }
+
+  // Dev: [amount] Rune Dust (C5). Test characters only.
+  Future<bool> addRuneDust(int amount) async {
+    if (!isTestCharacter) return false;
+    await MaterialRepository(db: db).addMaterials(state.character.id, [
+      MaterialAmount(materialId: RuneService.runeDustId, quantity: amount),
+    ]);
+    await playerCubit.loadCharacter();
+    return true;
   }
 
   // Developer character setup (vault: Account Page, "Character setup and

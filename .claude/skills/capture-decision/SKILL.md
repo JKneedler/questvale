@@ -28,7 +28,7 @@ When you fire automatically, say one short line naming what you're saving and wh
 2. **Find the target note(s), in the vault.**
    - Prefer an existing note over creating a new one. For design: check `03_Game_Systems/` (mechanics/rules) and `04_Game_Content/` (specific instances — enemies, zones, items) first. For tech/framework: check `05_Development/` first.
    - A decision can touch more than one note (e.g. a class resource name shows up in `Skills/Overview.md` *and* `02_Design_System/Color Palette.md`). Update every note that states the affected fact, not just the most obvious one.
-   - If nothing fits, use the known empty stub docs as the intended home rather than inventing a new file: `03_Game_Systems/Equipment/Overview.md`, `Forge.md`, `Stats & Modifiers.md`, `Gems/Gemforge.md`, `Skills/Overview.md`, `Buying & Selling/Overview.md`. Only create a genuinely new note if none of the above and no existing note is a reasonable fit — and if so, base its shape on `_templates/Base Note Template.md` and the nearest sibling note.
+   - If nothing fits, use the known empty stub docs as the intended home rather than inventing a new file: `03_Game_Systems/Equipment/Overview.md`, `Forge.md`, `Stats & Modifiers.md`, `Skills/Overview.md`, `Buying & Selling/Overview.md`. Only create a genuinely new note if none of the above and no existing note is a reasonable fit — and if so, base its shape on `_templates/Base Note Template.md` and the nearest sibling note.
 
 3. **Check for conflicts.** Grep the vault for other statements of the same fact (a stat, a name, a rule) before editing. If you find one that disagrees with the new decision, **stop and ask** which one is correct rather than picking silently — don't overwrite without confirming.
 

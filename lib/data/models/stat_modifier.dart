@@ -511,7 +511,9 @@ enum StatModifierType {
 enum StatModifierLocation {
   character,
   equipment,
-  gem,
+  // Was `gem`. Unused: runes have their own table (Rune, C5), with their
+  // modifier on the rune itself. Kept so saved indexes don't move.
+  rune,
   potion,
 }
 

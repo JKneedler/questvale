@@ -446,6 +446,11 @@ class PlayerStatModifierStats {
         accumulate(statModifier.type,
             statModifier.type.equipmentTierValue(equipment.tier));
       }
+      // Socketed runes: worth their own rarity, not the item's tier
+      // (vault: Runes/Overview, "Values").
+      for (var rune in equipment.runes) {
+        accumulate(rune.type, rune.value);
+      }
     }
     for (var passive in passiveModifiers) {
       accumulate(passive.type, passive.value);

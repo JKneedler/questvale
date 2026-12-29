@@ -21,6 +21,7 @@ import 'package:questvale/data/models/equipment_encounter_reward.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/models/stat_modifier.dart';
 import 'package:questvale/data/models/status_effect_instance.dart';
+import 'package:questvale/data/models/rune.dart';
 import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
@@ -213,6 +214,7 @@ class CharacterRepository {
             StatModifier.characterIdColumnName, me);
         await deleteWhere(
             Equipment.equipmentTableName, Equipment.characterIdColumnName, me);
+        await deleteWhere(Rune.tableName, Rune.characterIdColumnName, me);
 
         // The character's own rows.
         await deleteWhere(CharacterSkill.characterSkillTableName,
