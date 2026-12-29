@@ -215,6 +215,8 @@ class _BattlefieldState extends State<Battlefield> {
                     child: _EnemySprite(
                         spriteKey: _enemyKey(p.enemy.id),
                         enemyData: p.data,
+                        breaks: breaksFired(
+                            state.enemyMarkers[p.enemy.id] ?? const []),
                         isTargeted: false),
                   ),
                 )
@@ -224,6 +226,8 @@ class _BattlefieldState extends State<Battlefield> {
                   child: _EnemySprite(
                     spriteKey: _enemyKey(p.enemy.id),
                     enemyData: p.data,
+                    breaks:
+                        breaksFired(state.enemyMarkers[p.enemy.id] ?? const []),
                     isTargeted: targeted(p.index),
                     shockSerial: state.shockSerials[p.enemy.id],
                   ),
@@ -491,12 +495,15 @@ class _EnemySprite extends StatelessWidget {
   // On the sprite, so floating numbers can find it.
   final Key? spriteKey;
   final EnemyData enemyData;
+  // Its breaks so far, for bosses that change look (QUES-15).
+  final int breaks;
   final bool isTargeted;
   final int? shockSerial;
 
   const _EnemySprite({
     this.spriteKey,
     required this.enemyData,
+    this.breaks = 0,
     required this.isTargeted,
     this.shockSerial,
   });
@@ -511,7 +518,10 @@ class _EnemySprite extends StatelessWidget {
         KeyedSubtree(
           key: spriteKey,
           child: SceneSprite(
-            asset: 'images/enemies/${enemyData.id.toLowerCase()}.png',
+            asset: enemySpriteAssets(enemyData.id, breaks: breaks).first,
+            fallbacks: enemySpriteAssets(enemyData.id, breaks: breaks)
+                .skip(1)
+                .toList(),
             size: SpriteSize.forRole(enemyData.role),
             flip: true,
           ),
@@ -734,13 +744,17 @@ class _Nameplate extends StatelessWidget {
   }
 }
 
+// How many breaks an enemy has fired, from its breaksFired marker.
+int breaksFired(List<CombatMarker> markers) =>
+    markers
+        .firstWhereOrNull((m) => m.markerType == CombatMarkerType.breaksFired)
+        ?.stacks ??
+    0;
+
 // The break [enemyData] fires next, from its breaksFired marker; null when
 // it has none left.
 EnemyBreak? nextBreak(EnemyData enemyData, List<CombatMarker> markers) {
-  final fired = markers
-          .firstWhereOrNull((m) => m.markerType == CombatMarkerType.breaksFired)
-          ?.stacks ??
-      0;
+  final fired = breaksFired(markers);
   return fired < enemyData.breaks.length ? enemyData.breaks[fired] : null;
 }
 

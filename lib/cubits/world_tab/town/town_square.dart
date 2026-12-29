@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
 import 'package:questvale/widgets/qv_equipment_art.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
@@ -212,9 +213,13 @@ class _CharacterCard extends StatelessWidget {
                 height: 64,
                 padding: const EdgeInsets.all(6),
                 child: Image.asset(
-                  // Only the Mage portrait exists today.
-                  'images/characters/mage.png',
+                  characterSpriteAsset(
+                      character.characterClass, character.equippedWeapon?.type),
                   filterQuality: FilterQuality.none,
+                  // Until the class's art is drawn (QUES-15).
+                  errorBuilder: (_, __, ___) => Image.asset(
+                      placeholderCharacterAsset,
+                      filterQuality: FilterQuality.none),
                 ),
               ),
               const SizedBox(width: 12),
