@@ -296,9 +296,12 @@ class _Destination {
   final QvIconData icon;
   final int requiredLevel;
   final Widget? body;
+  // Its art header, once drawn (QUES-15); a place without one keeps the
+  // plain header.
+  final String? headerArt;
 
   const _Destination(this.title, this.icon,
-      {this.requiredLevel = 0, this.body});
+      {this.requiredLevel = 0, this.body, this.headerArt});
 }
 
 /// The six other destinations as compact tiles, three to a row. A locked
@@ -307,13 +310,21 @@ class _DestinationsGrid extends StatelessWidget {
   const _DestinationsGrid();
 
   static const _destinations = [
-    _Destination('Shop', GameIcons.coins, body: ShopPage()),
+    _Destination('Shop', GameIcons.coins,
+        body: ShopPage(), headerArt: 'images/headers/shop.png'),
     _Destination('Guild Hall', GameIcons.letter),
     _Destination('Forge', GameIcons.anvil,
-        requiredLevel: 10, body: ForgePage()),
-    _Destination('Lab', GameIcons.potion, requiredLevel: 20, body: LabPage()),
+        requiredLevel: 10,
+        body: ForgePage(),
+        headerArt: 'images/headers/forge.png'),
+    _Destination('Lab', GameIcons.potion,
+        requiredLevel: 20,
+        body: LabPage(),
+        headerArt: 'images/headers/lab.png'),
     _Destination('Runesmith', GameIcons.rune,
-        requiredLevel: 40, body: RunesmithPage()),
+        requiredLevel: 40,
+        body: RunesmithPage(),
+        headerArt: 'images/headers/runesmith.png'),
     _Destination('Reliquary', GameIcons.artifact, requiredLevel: 80),
   ];
 
@@ -381,6 +392,7 @@ class _DestinationTile extends StatelessWidget {
                     title: d.title,
                     icon: d.icon,
                     body: d.body!,
+                    headerArt: d.headerArt,
                   ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
