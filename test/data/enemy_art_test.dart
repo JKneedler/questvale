@@ -22,6 +22,22 @@ const Map<String, int> landedEnemyArt = {
   'thornwarden': 72,
   'crystal-spriggan': 96,
   'verdant-pixie': 36,
+  // QUES-57: Ashfen Marsh and Cragspire Foothills.
+  'bog-leech': 36,
+  'marsh-wisp': 36,
+  'scree-kobold': 36,
+  'mire-toad': 48,
+  'bilespitter': 48,
+  'reedstalker': 48,
+  'shale-golem': 48,
+  'crag-ogre': 48,
+  'giantkin-slinger': 48,
+  'ridge-harpy': 48,
+  'cliff-ram': 48,
+  'mirefang': 72,
+  'skyrend': 72,
+  'bog-hag': 96,
+  'granitemaw': 96,
 };
 
 void main() {
