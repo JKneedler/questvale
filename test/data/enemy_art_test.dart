@@ -1,0 +1,37 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+
+// The canvas of every enemy whose final art has landed (QUES-15 batches).
+// A boss is 96px, a mini-boss 72px, others 48px or Small 36px (vault: Art
+// Generation Guide, Sizes). Add each batch's enemies as it lands.
+const Map<String, int> landedEnemyArt = {
+  // QUES-56: Fieldlands and Verdant Hollow.
+  'burrow-vole': 36,
+  'bramble-badger': 48,
+  'meadow-adder': 36,
+  'kestrel': 48,
+  'hornet-swarm': 48,
+  'old-tusk': 96,
+  'sporeling': 36,
+  'bramble-bear': 48,
+  'mossback-tortoise': 48,
+  'glade-dryad': 48,
+  'thorn-creeper': 48,
+  'thornwarden': 72,
+  'crystal-spriggan': 96,
+  'verdant-pixie': 36,
+};
+
+void main() {
+  test('landed enemy art is on its canvas', () {
+    landedEnemyArt.forEach((id, canvas) {
+      final path = 'images/enemies/$id.png';
+      // PNG IHDR: width and height, big-endian, at bytes 16 and 20.
+      final data = ByteData.sublistView(File(path).readAsBytesSync());
+      expect(data.getUint32(16), canvas, reason: path);
+      expect(data.getUint32(20), canvas, reason: path);
+    });
+  });
+}
