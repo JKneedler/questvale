@@ -38,6 +38,24 @@ const Map<String, int> landedEnemyArt = {
   'skyrend': 72,
   'bog-hag': 96,
   'granitemaw': 96,
+  // QUES-58: Ember Caverns and Howling Steppe, plus Forgeheart's look
+  // after its first break (Shell Cracks).
+  'cinder-bat': 36,
+  'flame-imp': 36,
+  'steppe-jackal': 36,
+  'basalt-brute': 48,
+  'kiln-keeper': 48,
+  'cinder-hound': 48,
+  'thunder-bison': 48,
+  'dire-wolf': 48,
+  'nomad-skirmisher': 48,
+  'wind-shaman': 48,
+  'greymanes-kin': 48,
+  'cinderback': 72,
+  'khara-the-outrider': 72,
+  'forgeheart': 96,
+  'forgeheart-break1': 96,
+  'greymane': 96,
 };
 
 void main() {
