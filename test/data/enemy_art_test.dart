@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -96,6 +97,28 @@ const Map<String, int> landedEnemyArt = {
   'the-hollow-lich': 96,
   'the-hollow-lich-break1': 96,
   'the-hollow-lich-break2': 96,
+  // QUES-61: Eclipsed Citadel and Heart of the Abyss, plus the Eclipsed
+  // King's and the Heart's looks after each of their two breaks.
+  'citadel-squire': 48,
+  'eclipse-knight': 48,
+  'eclipse-priest': 48,
+  'standard-bearer': 48,
+  'tower-arbalest': 48,
+  'kingsguard': 48,
+  'the-inquisitor': 72,
+  'the-eclipsed-king': 96,
+  'the-eclipsed-king-break1': 96,
+  'the-eclipsed-king-break2': 96,
+  'void-spawn': 36,
+  'echo-fragment': 36,
+  'abyssal-behemoth': 48,
+  'hollow-echo': 48,
+  'dread-eye': 48,
+  'abyss-caller': 48,
+  'herald-of-the-void': 72,
+  'the-heart': 96,
+  'the-heart-break1': 96,
+  'the-heart-break2': 96,
 };
 
 void main() {
@@ -107,5 +130,17 @@ void main() {
       expect(data.getUint32(16), canvas, reason: path);
       expect(data.getUint32(20), canvas, reason: path);
     });
+  });
+
+  test('every live enemy in the 12 zones has final art', () {
+    final zones = jsonDecode(File('data/quest_zones.json').readAsStringSync())
+        as List<dynamic>;
+    for (final zone in zones) {
+      for (final enemy in zone['enemies'] as List<dynamic>) {
+        if (enemy['retired'] == true) continue;
+        expect(landedEnemyArt.containsKey(enemy['id']), isTrue,
+            reason: enemy['id'] as String);
+      }
+    }
   });
 }
