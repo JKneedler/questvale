@@ -56,6 +56,25 @@ const Map<String, int> landedEnemyArt = {
   'forgeheart': 96,
   'forgeheart-break1': 96,
   'greymane': 96,
+  // QUES-59: Shattered Coast and Obsidian Depths, plus the Obsidian
+  // Colossus's looks after First Plate Falls and Heart Exposed.
+  'wreck-gull': 48,
+  'shellcracker-crab': 48,
+  'reef-troll': 48,
+  'drowned-deckhand': 48,
+  'siren': 48,
+  'captain-brine': 72,
+  'the-kraken': 96,
+  'kraken-tentacle': 48,
+  'shard-mite': 36,
+  'obsidian-golem': 48,
+  'prism-sentinel': 48,
+  'acid-crawler': 48,
+  'shardfang-lurker': 48,
+  'geodeheart': 72,
+  'obsidian-colossus': 96,
+  'obsidian-colossus-break1': 96,
+  'obsidian-colossus-break2': 96,
 };
 
 void main() {
