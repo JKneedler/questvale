@@ -75,6 +75,27 @@ const Map<String, int> landedEnemyArt = {
   'obsidian-colossus': 96,
   'obsidian-colossus-break1': 96,
   'obsidian-colossus-break2': 96,
+  // QUES-60: Frostbound Expanse and Tomb of Whispers, plus the
+  // Rimewyrm's and the Hollow Lich's looks after each of their two breaks.
+  'rime-sprite': 36,
+  'tundra-mammoth': 48,
+  'frost-wraith': 48,
+  'icebound-reaver': 48,
+  'yeti-elder': 48,
+  'the-pale-stalker': 72,
+  'rimewyrm': 96,
+  'rimewyrm-break1': 96,
+  'rimewyrm-break2': 96,
+  'bone-rattler': 48,
+  'barrow-warden': 48,
+  'whispering-shade': 48,
+  'crypt-spider': 48,
+  'grave-priest': 48,
+  'bone-thrall': 48,
+  'the-gravekeeper': 72,
+  'the-hollow-lich': 96,
+  'the-hollow-lich-break1': 96,
+  'the-hollow-lich-break2': 96,
 };
 
 void main() {
