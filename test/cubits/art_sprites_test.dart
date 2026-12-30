@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_rewards.dart';
@@ -52,31 +55,34 @@ void main() {
     });
   });
 
-  group('chest opening (QUES-15)', () {
-    test('closed: no lift, steady glow, closed sprite', () {
+  group('chest opening (QUES-54)', () {
+    test('closed shows the closed frame and a steady glow', () {
       const o = ChestOpening(0);
-      expect(o.lift, 0);
-      expect(o.swapped, isFalse);
+      expect(o.frame, 0);
+      expect(o.open, isFalse);
       expect(o.glow, 0.7);
     });
 
-    test('the lid lifts in whole pixels up to the swap', () {
-      final lifts = [
-        for (double t = 0.05; t < ChestOpening.swapAt; t += 0.05)
-          ChestOpening(t).lift
+    test('the frames play in order', () {
+      final frames = [
+        for (double t = 0; t <= 1.0001; t += 0.05) ChestOpening(t).frame
       ];
-      expect(lifts.every((l) => l >= 0 && l <= ChestOpening.maxLift), isTrue);
-      expect(lifts.last, ChestOpening.maxLift);
-      for (int i = 1; i < lifts.length; i++) {
-        expect(lifts[i], greaterThanOrEqualTo(lifts[i - 1]));
+      expect(frames.toSet(), {0, 1, 2, 3});
+      for (int i = 1; i < frames.length; i++) {
+        expect(frames[i], greaterThanOrEqualTo(frames[i - 1]));
       }
     });
 
-    test('then it swaps to the open sprite and the glow flares', () {
+    test('it ends open, with the glow flared', () {
       const o = ChestOpening(1);
-      expect(o.swapped, isTrue);
-      expect(o.lift, 0);
+      expect(o.frame, 3);
+      expect(o.open, isTrue);
       expect(o.glow, 1);
+    });
+
+    test('every frame is a 40px canvas, drawn at 80pt', () {
+      expect(SpriteSize.chest.points, 80);
+      expect(ChestOpening.frames.length, 4);
     });
   });
 
@@ -87,7 +93,7 @@ void main() {
       child: Center(
         child: SceneSprite(
           asset: 'images/characters/not-drawn-yet.png',
-          fallbacks: [placeholderCharacterAsset],
+          fallbacks: ['images/characters/mage-staff.png'],
           size: SpriteSize.medium,
         ),
       ),
@@ -103,5 +109,32 @@ void main() {
     final images = tester.widgetList<RawImage>(find.byType(RawImage));
     expect(images.length, 1);
     expect(images.first.image, isNotNull);
+  });
+
+  test('delivered D1 art fits its canvas (QUES-54)', () {
+    final sizes = <String, int>{
+      for (final c in [
+        'mage-staff',
+        'mage-wand-and-focus',
+        'warrior-two-handed-sword',
+        'warrior-sword-and-shield',
+        'rogue-bow',
+        'rogue-daggers'
+      ])
+        'images/characters/$c.png': 48,
+      for (final f in ChestOpening.frames) f: 40,
+      'images/rooms/shrine.png': 48,
+      'images/rooms/campfire.png': 48,
+      'images/rooms/merchant.png': 48,
+      'images/enemies/dummy.png': 48,
+      'images/enemies/boss-dummy.png': 96,
+    };
+    sizes.forEach((path, canvas) {
+      final bytes = File(path).readAsBytesSync();
+      // PNG IHDR: width and height, big-endian, at bytes 16 and 20.
+      final data = ByteData.sublistView(bytes);
+      expect(data.getUint32(16), canvas, reason: path);
+      expect(data.getUint32(20), canvas, reason: path);
+    });
   });
 }

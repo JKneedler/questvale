@@ -28,7 +28,11 @@ enum SpriteSize {
   small(36),
   medium(48),
   large(72),
-  boss(96);
+  boss(96),
+
+  /// The chest's frames: Small, on a 40px canvas so its raised lid fits
+  /// (vault: Bubble Style, "Small items and scene objects").
+  chest(40);
 
   const SpriteSize(this.canvas);
 
@@ -209,9 +213,6 @@ String characterSpriteAsset(
           : 'images/characters/rogue-bow.png';
   }
 }
-
-/// Shown until a class's character art is drawn (QUES-15).
-const String placeholderCharacterAsset = 'images/characters/mage.png';
 
 /// An enemy's sprite after [breaks] breaks: a boss that changes look
 /// mid-fight has `{id}-break1.png`, `{id}-break2.png` beside `{id}.png`
