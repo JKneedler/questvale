@@ -78,7 +78,7 @@ void main() {
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
       child: Center(
-        child: QvPixelArt.item('images/rooms/chest-closed.png',
+        child: QvPixelArt.item('images/icons/trophy.png',
             orElse: (_) => const SizedBox(key: Key('fallback'))),
       ),
     ));
@@ -90,7 +90,7 @@ void main() {
     }
     expect(find.byKey(const Key('fallback')), findsNothing);
     expect(tester.getSize(find.byType(QvPixelArt)), const Size(48, 48));
-    // The 16px placeholder chest at exactly 2pt.
-    expect(tester.getSize(find.byType(RawImage)), const Size(32, 32));
+    // A 12px icon at exactly 2pt.
+    expect(tester.getSize(find.byType(RawImage)), const Size(24, 24));
   });
 }

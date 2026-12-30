@@ -217,10 +217,6 @@ class _CharacterCard extends StatelessWidget {
                   characterSpriteAsset(
                       character.characterClass, character.equippedWeapon?.type),
                   filterQuality: FilterQuality.none,
-                  // Until the class's art is drawn (QUES-15).
-                  errorBuilder: (_, __, ___) => Image.asset(
-                      placeholderCharacterAsset,
-                      filterQuality: FilterQuality.none),
                 ),
               ),
               const SizedBox(width: 12),

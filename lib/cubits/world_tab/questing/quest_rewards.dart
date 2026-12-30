@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
@@ -37,12 +35,10 @@ class QuestPlayerSprite extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final character = context.select((PlayerCubit c) => c.state.character);
+    if (character == null) return const SizedBox.shrink();
     return SceneSprite(
-      asset: character == null
-          ? placeholderCharacterAsset
-          : characterSpriteAsset(
-              character.characterClass, character.equippedWeapon?.type),
-      fallbacks: const [placeholderCharacterAsset],
+      asset: characterSpriteAsset(
+          character.characterClass, character.equippedWeapon?.type),
       size: SpriteSize.medium,
     );
   }
@@ -82,7 +78,7 @@ class ChestScene extends StatelessWidget {
 
     return SceneStage(
       player: const QuestPlayerSprite(),
-      objectSize: SpriteSize.small,
+      objectSize: SpriteSize.chest,
       object: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: opened ? null : onOpen,
@@ -264,139 +260,70 @@ class _QuestRoomDonePanelState extends State<QuestRoomDonePanel> {
   }
 }
 
-/// The chest's two beats (vault: Bubble Style, "Small items and scene
-/// objects"): over the first part of [t] the closed lid lifts a few art
-/// pixels off its base over a strip of light, then the sprite swaps to the
-/// open chest as the glow flares.
+/// The chest opening (vault: Bubble Style, "Small items and scene
+/// objects"): four frames played in place, closed, opening 1, opening 2,
+/// open, as the glow flares.
 class ChestOpening {
   /// How long the whole opening takes.
-  static const Duration duration = Duration(milliseconds: 600);
+  static const Duration duration = Duration(milliseconds: 450);
 
-  /// The share of [duration] the lid spends lifting before the swap.
-  static const double swapAt = 0.55;
-
-  /// How high the lid lifts, in art pixels.
-  static const int maxLift = 3;
+  /// The frames, in order.
+  static const List<String> frames = [
+    'images/rooms/chest-closed.png',
+    'images/rooms/chest-opening-1.png',
+    'images/rooms/chest-opening-2.png',
+    'images/rooms/chest-open.png',
+  ];
 
   /// 0 (closed) to 1 (open).
   final double t;
 
   const ChestOpening(this.t);
 
-  /// True once the open sprite shows.
-  bool get swapped => t >= swapAt;
-
-  /// The lid's lift in whole art pixels, eased out; 0 once swapped.
-  int get lift {
-    if (t <= 0 || swapped) return 0;
-    return (Curves.easeOut.transform(t / swapAt) * maxLift).round();
+  /// The frame showing: closed at 0, then the three later frames in equal
+  /// steps, the open chest from two-thirds of the way.
+  int get frame {
+    if (t <= 0) return 0;
+    final f = 1 + (t * (frames.length - 1)).floor();
+    return f > frames.length - 1 ? frames.length - 1 : f;
   }
 
+  /// True once the open chest shows.
+  bool get open => frame == frames.length - 1;
+
   /// The rarity glow's strength: steady while closed, full once open.
-  double get glow => swapped ? 1 : 0.7;
+  double get glow => open ? 1 : 0.7;
 }
 
-/// The chest sprite, closed or open (QUES-15). While the lid lifts, the
-/// closed sprite is cut at its seam: the row where lid and base meet.
+/// The chest, drawn at 2pt per art pixel (QUES-15). Every frame is laid
+/// out and loaded up front, and only the current one shows, so nothing
+/// flickers while it plays.
 class _Chest extends StatelessWidget {
   final ChestOpening opening;
 
   const _Chest({required this.opening});
 
-  static const String closedAsset = 'images/rooms/chest-closed.png';
-  static const String openAsset = 'images/rooms/chest-open.png';
-
-  /// The closed sprite's seam, in art pixels from the top of its canvas.
-  /// Delivered with the art (vault: Art Generation Guide, "The chest").
-  /// The placeholder is a 16px icon whose lid is its top 8 rows.
-  static const int seamRow = 8;
-
   @override
   Widget build(BuildContext context) {
-    return ResolvedAssetImage(
-      asset: closedAsset,
-      builder: (context, closed) {
-        if (closed == null) return const SizedBox.shrink();
-        const px = SceneArt.scale;
-        final width = closed.width * px;
-        final height = closed.height * px;
-        final seam = seamRow * px;
-        Widget sprite(ui.Image image) => RawImage(
-              image: image,
-              width: width,
-              height: height,
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.none,
-            );
-        // The open sprite once it's time to swap; until it's drawn, the
-        // closed lid stays lifted instead.
-        if (opening.swapped) {
-          return ResolvedAssetImage(
-            asset: openAsset,
-            builder: (context, open) => SizedBox(
-              width: width,
-              height: height,
-              child: open != null
-                  ? sprite(open)
-                  : _lifted(sprite(closed), width, height, seam,
-                      ChestOpening.maxLift * px),
-            ),
-          );
-        }
-        return SizedBox(
-          width: width,
-          height: height,
-          child:
-              _lifted(sprite(closed), width, height, seam, opening.lift * px),
-        );
-      },
-    );
-  }
-
-  // [sprite] cut at [seam], its lid raised by [lift] points over a strip
-  // of light.
-  Widget _lifted(
-      Widget sprite, double width, double height, double seam, double lift) {
-    const px = SceneArt.scale;
-    if (lift == 0) return sprite;
     return Stack(
-      clipBehavior: Clip.none,
+      alignment: Alignment.bottomCenter,
       children: [
-        Positioned(
-          left: px * 2,
-          right: px * 2,
-          top: seam - lift - px,
-          height: lift + px * 2,
-          child: Container(color: const Color(0xFFFFE99C)),
-        ),
-        Positioned(
-          left: 0,
-          bottom: 0,
-          width: width,
-          height: height - seam,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.bottomCenter,
-              maxHeight: height,
-              minHeight: height,
-              child: sprite,
+        for (int i = 0; i < ChestOpening.frames.length; i++)
+          Opacity(
+            opacity: i == opening.frame ? 1 : 0,
+            child: ResolvedAssetImage(
+              asset: ChestOpening.frames[i],
+              builder: (context, image) => image == null
+                  ? const SizedBox.shrink()
+                  : RawImage(
+                      image: image,
+                      width: image.width * SceneArt.scale,
+                      height: image.height * SceneArt.scale,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.none,
+                    ),
             ),
           ),
-        ),
-        Positioned(
-          left: 0,
-          top: -lift,
-          width: width,
-          height: seam,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              maxHeight: height,
-              minHeight: height,
-              child: sprite,
-            ),
-          ),
-        ),
       ],
     );
   }
