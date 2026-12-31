@@ -44,10 +44,17 @@ class CharacterSelectPage extends StatelessWidget {
                         CharacterCard(
                           character: character,
                           lastPlayed: character.id == state.characterId,
-                          onTap: () => context
-                              .read<ActiveCharacterCubit>()
-                              .play(character.id),
+                          onTap: () => _open(context, character),
                         ),
+                        const SizedBox(height: 10),
+                      ],
+                      // From a newer app: shown, locked (vault: Cloud
+                      // Sync, "DB versions").
+                      for (final locked in context
+                          .watch<AccountCubit>()
+                          .state
+                          .needsUpdate) ...[
+                        _NeedsUpdateCard(name: locked.name),
                         const SizedBox(height: 10),
                       ],
                       NewCharacterCard(
@@ -72,6 +79,58 @@ class CharacterSelectPage extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A character another device holds asks to be taken over first (vault:
+/// Accounts and Data Ownership, "Two devices").
+void _open(BuildContext context, CharacterSummary character) {
+  final active = context.read<ActiveCharacterCubit>();
+  if (!character.heldElsewhere) {
+    active.play(character.id);
+    return;
+  }
+  showTakeOverSheet(context,
+      characterId: character.id,
+      name: character.name,
+      onTookOver: () => active.play(character.id));
+}
+
+/// An account character this version of the app can't open.
+class _NeedsUpdateCard extends StatelessWidget {
+  final String name;
+
+  const _NeedsUpdateCard({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    return Opacity(
+      opacity: 0.5,
+      child: QvButton(
+        buttonColor: ButtonColor.surfaceContainer,
+        onTap: () => showMessageToast(
+            context, 'Update Questvale to play $name on this device'),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: QvType.body
+                      .copyWith(color: colorScheme.onSurface, height: 1.1)),
+              Text('Update Questvale to play on this device',
+                  style: QvType.small.copyWith(color: muted, height: 1.1)),
             ],
           ),
         ),
@@ -127,13 +186,18 @@ class CharacterCard extends StatelessWidget {
                   '${character.characterClass.label} · Level ${character.level}',
                   style: QvType.small.copyWith(color: muted, height: 1.1),
                 ),
-                if (lastPlayed || character.inQuest || character.isTest) ...[
+                if (lastPlayed ||
+                    character.inQuest ||
+                    character.isTest ||
+                    character.heldElsewhere) ...[
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
                       if (character.isTest) const QvInfoChip(label: 'Test'),
+                      if (character.heldElsewhere)
+                        const QvInfoChip(label: 'On your other device'),
                       if (lastPlayed) const QvInfoChip(label: 'Last played'),
                       if (character.inQuest)
                         const QvInfoChip(label: 'In a quest'),

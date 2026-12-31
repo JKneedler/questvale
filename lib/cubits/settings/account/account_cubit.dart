@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/sync_repository.dart';
 import 'package:questvale/sync/backup_service.dart';
@@ -8,11 +9,12 @@ import 'package:questvale/sync/sign_out.dart';
 import 'package:questvale/sync/account/account_service.dart';
 import 'package:questvale/sync/cloud/cloud_backend.dart';
 import 'package:questvale/sync/first_sign_in.dart';
+import 'package:questvale/sync/hold_service.dart';
 import 'package:questvale/sync/safety_copy.dart';
 import 'package:questvale/sync/snapshot_restore.dart';
 import 'package:sqflite/sqflite.dart';
 
-enum AccountStatus { idle, signingIn, backingUp, signingOut }
+enum AccountStatus { idle, signingIn, backingUp, signingOut, takingOver }
 
 class AccountState extends Equatable {
   // False when this build has no Firebase config.
@@ -27,6 +29,9 @@ class AccountState extends Equatable {
   final bool lastBackupFailed;
   // Set once to show the one-off "Back up your progress?" nudge.
   final bool showNudge;
+  // Account characters from a newer app version, shown locked on the
+  // select page (vault: Cloud Sync, "DB versions").
+  final List<CloudCharacter> needsUpdate;
 
   const AccountState({
     this.available = false,
@@ -36,6 +41,7 @@ class AccountState extends Equatable {
     this.backedUpAt = const {},
     this.lastBackupFailed = false,
     this.showNudge = false,
+    this.needsUpdate = const [],
   });
 
   bool get signedIn => account != null;
@@ -47,6 +53,7 @@ class AccountState extends Equatable {
     Map<String, DateTime>? backedUpAt,
     bool? lastBackupFailed,
     bool? showNudge,
+    List<CloudCharacter>? needsUpdate,
   }) =>
       AccountState(
         available: available,
@@ -56,6 +63,7 @@ class AccountState extends Equatable {
         backedUpAt: backedUpAt ?? this.backedUpAt,
         lastBackupFailed: lastBackupFailed ?? this.lastBackupFailed,
         showNudge: showNudge ?? this.showNudge,
+        needsUpdate: needsUpdate ?? this.needsUpdate,
       );
 
   @override
@@ -68,6 +76,7 @@ class AccountState extends Equatable {
         backedUpAt,
         lastBackupFailed,
         showNudge,
+        [for (final c in needsUpdate) c.id],
       ];
 }
 
@@ -79,6 +88,29 @@ String backedUpLabel(DateTime at, {DateTime? now}) {
   if (ago.inDays < 1) return 'Backed up ${ago.inHours} h ago';
   if (ago.inDays == 1) return 'Backed up yesterday';
   return 'Backed up ${ago.inDays} days ago';
+}
+
+// "2:05 PM" today, "Dec 30, 2:05 PM" before.
+String shortTime(DateTime at, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  final sameDay =
+      at.year == today.year && at.month == today.month && at.day == today.day;
+  return sameDay
+      ? DateFormat.jm().format(at)
+      : DateFormat('MMM d,').add_jm().format(at);
+}
+
+// What the old device says when another one took a character over
+// (vault: Cloud Sync, "Take-over").
+String lostHoldMessage(LostHold lost, {DateTime? now}) {
+  if (!lost.hadUnsavedProgress) {
+    return '${lost.name} is being played on your other device';
+  }
+  final at = lost.lastBackupAt;
+  return at == null
+      ? 'Progress on ${lost.name} was replaced by your other device'
+      : 'Progress on ${lost.name} since ${shortTime(at, now: now)} was '
+          'replaced by your other device';
 }
 
 // What a sign-out would lose, checked after a last backup attempt.
@@ -106,6 +138,12 @@ class AccountCubit extends Cubit<AccountState> {
   // Called after sign-out removed the account's characters, with what each
   // removal needs cancelled.
   final Future<void> Function(List<CharacterDeletion>) onSignedOut;
+  // Called after a hold refresh changed this device's characters: some
+  // taken over elsewhere, deleted by their holder, or newly arrived.
+  final Future<void> Function(HoldRefresh) onHoldsChanged;
+  // Called with characters this device now holds that came from the
+  // account, so their upcoming reminders are scheduled here.
+  final Future<void> Function(List<String>) onHeldArrived;
   // Where the safety copy goes before characters are written; null skips
   // it (tests).
   final Future<String?> Function() safetyCopyPath;
@@ -116,10 +154,14 @@ class AccountCubit extends Cubit<AccountState> {
     required this.backend,
     required this.onCharactersChanged,
     Future<void> Function(List<CharacterDeletion>)? onSignedOut,
+    Future<void> Function(HoldRefresh)? onHoldsChanged,
+    Future<void> Function(List<String>)? onHeldArrived,
     this.restorer,
     Future<String?> Function()? safetyCopyPath,
   })  : safetyCopyPath = safetyCopyPath ?? SafetyCopy.defaultPath,
         onSignedOut = onSignedOut ?? ((_) async {}),
+        onHoldsChanged = onHoldsChanged ?? ((_) async {}),
+        onHeldArrived = onHeldArrived ?? ((_) async {}),
         super(AccountState(available: accountService.available)) {
     _resume();
   }
@@ -127,6 +169,16 @@ class AccountCubit extends Cubit<AccountState> {
   SyncRepository get _repo => SyncRepository(db: db);
   BackupService? get _backups =>
       backend == null ? null : BackupService(db: db, backend: backend!);
+
+  Future<HoldService> _holds() async => HoldService(
+        db: db,
+        backend: backend!,
+        restorer: restorer,
+        safetyCopyPath: await safetyCopyPath(),
+      );
+
+  // Characters stamped "unsaved since" in the account, until uploaded.
+  final _stamped = <String>{};
 
   Future<void> _resume() async {
     final account = accountService.current;
@@ -136,6 +188,7 @@ class AccountCubit extends Cubit<AccountState> {
       await _merge(account);
     } else {
       await _refreshBackedUpAt();
+      await syncNow();
     }
   }
 
@@ -153,22 +206,32 @@ class AccountCubit extends Cubit<AccountState> {
   // Uploads every held real character that changed (vault: Cloud Sync,
   // "Backups"). Runs one pass at a time; a call while one runs waits for
   // it. Signed out, or mid sign-in or sign-out, it does nothing.
-  Future<void> backupNow() {
+  Future<void> backupNow() => _single(() => _backupPass(refresh: false));
+
+  // Coming back to the app: first catch up with the account (characters
+  // taken over, made or deleted on another device), then back up.
+  Future<void> syncNow() => _single(() => _backupPass(refresh: true));
+
+  Future<void> _single(Future<void> Function() run) {
     final running = _running;
     if (running != null) return running;
-    final pass = _backupPass();
+    final pass = run();
     _running = pass;
     return pass.whenComplete(() => _running = null);
   }
 
-  Future<void> _backupPass() async {
+  Future<void> _backupPass({required bool refresh}) async {
     final backups = _backups;
     if (backups == null || !state.signedIn) return;
     if (state.status != AccountStatus.idle) return;
     emit(state.copyWith(status: AccountStatus.backingUp));
     BackupResult result;
     try {
+      if (refresh) await _refreshHolds();
       result = await backups.backupChanged();
+      _stamped.removeAll(result.uploaded);
+      // Another device took one over since the last refresh.
+      if (result.holdLost.isNotEmpty) await _refreshHolds();
     } catch (_) {
       result = const BackupResult(failed: ['?']);
     }
@@ -176,6 +239,78 @@ class AccountCubit extends Cubit<AccountState> {
     if (isClosed) return;
     emit(state.copyWith(
         status: AccountStatus.idle, lastBackupFailed: !result.ok));
+  }
+
+  // Brings this device in line with the account's holds. Offline it does
+  // nothing; the next pass tries again.
+  Future<void> _refreshHolds() async {
+    HoldRefresh refresh;
+    try {
+      refresh = await (await _holds()).refresh();
+    } catch (e) {
+      debugPrint('Hold refresh failed: $e');
+      return;
+    }
+    if (isClosed) return;
+    emit(state.copyWith(needsUpdate: refresh.needsUpdate));
+    if (refresh.lost.isNotEmpty) {
+      emit(state.copyWith(
+          message: () =>
+              refresh.lost.map((l) => lostHoldMessage(l)).join('. ')));
+    }
+    if (refresh.changedCharacters) await onHoldsChanged(refresh);
+    final held = <String>[];
+    for (final id in refresh.added) {
+      if ((await _repo.getCharacterSync(id)).held) held.add(id);
+    }
+    if (held.isNotEmpty) await onHeldArrived(held);
+  }
+
+  // Every minute while the app is open: stamps characters with progress
+  // the account doesn't have yet, so a take-over elsewhere warns first
+  // (vault: Cloud Sync, "Take-over").
+  Future<void> stampUnsaved() async {
+    if (backend == null || !state.signedIn) return;
+    if (state.status != AccountStatus.idle) return;
+    try {
+      final lost = await (await _holds()).stampUnsaved(_stamped);
+      if (lost.isNotEmpty) await syncNow();
+    } catch (e) {
+      debugPrint('Unsaved stamp failed: $e');
+    }
+  }
+
+  // The take-over sheet's details. Throws when the account can't be
+  // reached.
+  Future<TakeOverInfo> takeOverInfo(String characterId) async =>
+      (await _holds()).takeOverInfo(characterId);
+
+  // Plays a character held elsewhere on this device (vault: Accounts and
+  // Data Ownership, "Two devices"). True when it worked; the caller then
+  // opens the character.
+  Future<bool> takeOver(String characterId) async {
+    if (backend == null || !state.signedIn) return false;
+    await _running;
+    emit(state.copyWith(status: AccountStatus.takingOver, message: () => null));
+    try {
+      await (await _holds()).takeOver(characterId);
+      _stamped.remove(characterId);
+      await onHeldArrived([characterId]);
+      await _refreshBackedUpAt();
+      if (isClosed) return true;
+      emit(state.copyWith(status: AccountStatus.idle));
+      return true;
+    } catch (e) {
+      debugPrint('Take-over failed: $e');
+      if (isClosed) return false;
+      emit(state.copyWith(
+          status: AccountStatus.idle,
+          message: () => e is SnapshotTooNewException
+              ? 'Update Questvale to play this character on this device'
+              : 'Couldn\'t reach your account. Check your connection and '
+                  'try again.'));
+      return false;
+    }
   }
 
   // A real character was deleted: take it out of the account too.
@@ -218,6 +353,7 @@ class AccountCubit extends Cubit<AccountState> {
         status: AccountStatus.idle,
         backedUpAt: const {},
         lastBackupFailed: false,
+        needsUpdate: const [],
         message: () => 'Signed out'));
   }
 
@@ -260,9 +396,16 @@ class AccountCubit extends Cubit<AccountState> {
         safetyCopyPath: await safetyCopyPath(),
       ).run(account.uid);
       if (result.downloaded.isNotEmpty) await onCharactersChanged();
+      final held = <String>[];
+      for (final id in result.downloaded) {
+        if ((await _repo.getCharacterSync(id)).held) held.add(id);
+      }
+      if (held.isNotEmpty) await onHeldArrived(held);
       await _refreshBackedUpAt();
       emit(state.copyWith(
           status: AccountStatus.idle, message: () => summarise(result)));
+      // Claims what nobody holds and lists what needs an app update.
+      await syncNow();
     } catch (e) {
       emit(state.copyWith(
           status: AccountStatus.idle,

@@ -12,6 +12,10 @@ class CharacterSummary extends Equatable {
   final bool inQuest;
   // A developer test character (QUES-33).
   final bool isTest;
+  // Another device holds it (vault: Accounts and Data Ownership, "Two
+  // devices"): this device keeps a copy it can't play until it takes the
+  // character over.
+  final bool heldElsewhere;
 
   const CharacterSummary({
     required this.id,
@@ -21,9 +25,18 @@ class CharacterSummary extends Equatable {
     this.lastPlayedAt,
     this.inQuest = false,
     this.isTest = false,
+    this.heldElsewhere = false,
   });
 
   @override
-  List<Object?> get props =>
-      [id, name, characterClass, level, lastPlayedAt, inQuest, isTest];
+  List<Object?> get props => [
+        id,
+        name,
+        characterClass,
+        level,
+        lastPlayedAt,
+        inQuest,
+        isTest,
+        heldElsewhere
+      ];
 }
