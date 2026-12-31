@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
@@ -512,6 +514,10 @@ class SceneStage extends StatelessWidget {
   final Widget? object;
   final Widget? objectBelow;
 
+  /// Whether the object walks in from the right as the room starts, its
+  /// label fading in once it lands ([SceneArrival]).
+  final bool arrives;
+
   const SceneStage({
     super.key,
     required this.player,
@@ -519,6 +525,7 @@ class SceneStage extends StatelessWidget {
     this.objectSize = SpriteSize.medium,
     this.object,
     this.objectBelow,
+    this.arrives = false,
   });
 
   /// The gap between the ground line and a label under someone's feet.
@@ -542,10 +549,207 @@ class SceneStage extends StatelessWidget {
           Positioned.fromRect(rect: g.playerBox, child: player),
           if (playerBelow != null) below(g.playerBox, playerBelow!),
           if (object != null)
-            Positioned.fromRect(rect: objectBox, child: object!),
-          if (objectBelow != null) below(objectBox, objectBelow!),
+            Positioned.fromRect(
+              rect: objectBox,
+              child: SceneArrivalIn(
+                enabled: arrives,
+                distance: g.scene.width - objectBox.left,
+                child: object!,
+              ),
+            ),
+          if (objectBelow != null)
+            below(
+              objectBox,
+              SceneArrivalIn(
+                enabled: arrives,
+                fadeOnly: true,
+                delay: SceneArrival.labelDelayFor(0),
+                child: objectBelow!,
+              ),
+            ),
         ],
       );
     });
+  }
+}
+
+/// How a room's contents arrive (vault: Animations and Transitions,
+/// "Arriving in a room"): the player stays where they stand while
+/// enemies, a chest or a Shrine walk in from off-screen right, one after
+/// another, and each one's nameplate or label fades in once it has landed.
+class SceneArrival {
+  /// How long one walk-in takes.
+  static const Duration walk = Duration(milliseconds: 500);
+
+  /// The gap between one arrival starting and the next.
+  static const Duration stagger = Duration(milliseconds: 120);
+
+  /// How long a nameplate or label takes to fade in after its owner lands.
+  static const Duration labelFade = Duration(milliseconds: 200);
+
+  /// A room counts as just entered for this long after it was made, so
+  /// reopening the app on an old room doesn't replay the walk-in.
+  static const Duration freshFor = Duration(minutes: 1);
+
+  /// When the [order]th arrival (0 first) starts walking.
+  static Duration delayFor(int order) => stagger * order;
+
+  /// When the [order]th arrival's label starts to fade in.
+  static Duration labelDelayFor(int order) => delayFor(order) + walk;
+
+  /// Whether a room made at [createdAt] is still arriving at [now].
+  static bool isFresh(DateTime createdAt, DateTime now) =>
+      now.difference(createdAt) < freshFor;
+}
+
+/// Plays one arrival on its child when first built: a walk in from
+/// [distance] points to the right ([SceneArrival.walk], easing out), or,
+/// with [fadeOnly], a fade in. Both wait [delay] first, the child hidden.
+/// With [enabled] false the child just shows.
+class SceneArrivalIn extends StatefulWidget {
+  final bool enabled;
+  final Duration delay;
+  final double distance;
+  final bool fadeOnly;
+  final Widget child;
+
+  const SceneArrivalIn({
+    super.key,
+    required this.enabled,
+    this.delay = Duration.zero,
+    this.distance = 0,
+    this.fadeOnly = false,
+    required this.child,
+  });
+
+  @override
+  State<SceneArrivalIn> createState() => _SceneArrivalInState();
+}
+
+class _SceneArrivalInState extends State<SceneArrivalIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  Timer? _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.fadeOnly ? SceneArrival.labelFade : SceneArrival.walk,
+      value: widget.enabled ? 0 : 1,
+    );
+    if (!widget.enabled) return;
+    if (widget.delay == Duration.zero) {
+      _controller.forward();
+    } else {
+      _wait = Timer(widget.delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _controller.value;
+        if (widget.fadeOnly) return Opacity(opacity: t, child: child);
+        // Hidden until it sets off, so nothing flickers at its slot.
+        if (t == 0) return Opacity(opacity: 0, child: child);
+        final eased = Curves.easeOut.transform(t);
+        // Whole points, so the art stays on the grid as it walks.
+        final dx = (widget.distance * (1 - eased)).roundToDouble();
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
+    );
+  }
+}
+
+/// The scene shown under the room while the quest is still loading: the
+/// player alone, and the loading indicator if the wait passes [after]
+/// (vault: Animations and Transitions, "Entering a quest").
+class DelayedSceneLoader extends StatefulWidget {
+  static const Duration after = Duration(milliseconds: 300);
+
+  const DelayedSceneLoader({super.key});
+
+  @override
+  State<DelayedSceneLoader> createState() => _DelayedSceneLoaderState();
+}
+
+class _DelayedSceneLoaderState extends State<DelayedSceneLoader> {
+  bool _show = false;
+  late final Timer _timer = Timer(DelayedSceneLoader.after, () {
+    if (mounted) setState(() => _show = true);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _show ? const QvLoadingIndicator() : const SizedBox.shrink();
+}
+
+/// Swaps one room's scene for the next (vault: Animations and
+/// Transitions, "Arriving in a room"). The new scene is there at once,
+/// underneath; the old one fades out on top of it. Every scene draws the
+/// player at the same spot, so the player stays still while whatever
+/// stood across from them fades away and the new room's contents walk in.
+class SceneHandOver extends StatelessWidget {
+  static const Duration fadeOut = Duration(milliseconds: 400);
+
+  final Widget child;
+
+  const SceneHandOver({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: fadeOut,
+      // Outgoing scenes on top of the incoming one.
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.center,
+        children: [
+          if (current != null) current,
+          ...previous,
+        ],
+      ),
+      transitionBuilder: (child, animation) => AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, child) {
+          // The incoming scene runs forward and shows in full; the
+          // outgoing one runs in reverse and fades with it.
+          final outgoing = animation.status == AnimationStatus.reverse ||
+              animation.status == AnimationStatus.dismissed;
+          return Opacity(
+            opacity: outgoing ? animation.value : 1,
+            child: IgnorePointer(ignoring: outgoing, child: child),
+          );
+        },
+      ),
+      child: child,
+    );
   }
 }

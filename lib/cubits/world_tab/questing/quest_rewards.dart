@@ -62,11 +62,15 @@ class ChestScene extends StatelessWidget {
   final bool opened;
   final VoidCallback onOpen;
 
+  /// Walks in from the right as the room starts ([SceneArrival]).
+  final bool arrives;
+
   const ChestScene({
     super.key,
     required this.rarity,
     required this.opened,
     required this.onOpen,
+    this.arrives = false,
   });
 
   @override
@@ -78,6 +82,7 @@ class ChestScene extends StatelessWidget {
 
     return SceneStage(
       player: const QuestPlayerSprite(),
+      arrives: arrives,
       objectSize: SpriteSize.chest,
       object: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -132,7 +137,10 @@ class ChestScene extends StatelessWidget {
 class RoomScene extends StatelessWidget {
   final EncounterType type;
 
-  const RoomScene({super.key, required this.type});
+  /// Walks in from the right as the room starts ([SceneArrival]).
+  final bool arrives;
+
+  const RoomScene({super.key, required this.type, this.arrives = false});
 
   @override
   Widget build(BuildContext context) {
@@ -149,6 +157,7 @@ class RoomScene extends StatelessWidget {
     // a player character.
     return SceneStage(
       player: const QuestPlayerSprite(),
+      arrives: arrives,
       objectSize: SpriteSize.medium,
       object: SceneSprite(asset: image, size: SpriteSize.medium),
       objectBelow: QvPixelBox(

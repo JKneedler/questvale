@@ -10,6 +10,7 @@ import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encoun
 import 'package:questvale/cubits/world_tab/questing/quest_encounter/quest_encounter_layout.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_rewards.dart';
 import 'package:questvale/cubits/world_tab/questing/quest_sheets.dart';
+import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
 import 'package:questvale/cubits/world_tab/world_cubit.dart';
 import 'package:questvale/data/models/encounter.dart';
 import 'package:questvale/data/models/quest.dart';
@@ -19,7 +20,6 @@ import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/widgets/qv_quest_vitals_and_skills_card.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 
 class QuestEncounterPage extends StatelessWidget {
   const QuestEncounterPage({super.key, required this.quest});
@@ -140,19 +140,33 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
     final inProgress =
         questState.questStatus == QuestStatus.encounterInProgress;
     if (encounter == null || !(completed || inProgress)) {
-      return const SizedBox();
+      // Still loading: the player already stands on the zone's ground,
+      // with the loader only if the wait drags on (vault: Animations and
+      // Transitions, "Entering a quest").
+      return const SceneStage(
+        key: ValueKey('loadingScene'),
+        player: QuestPlayerSprite(),
+        object: Center(child: DelayedSceneLoader()),
+      );
     }
+    // A room made just now walks its contents in; reopening the app on an
+    // older one shows it standing.
+    final arrives =
+        inProgress && SceneArrival.isFresh(encounter.createdAt, Clock.now());
     if (encounter.encounterType.isChestEncounter()) {
       return ChestScene(
         key: ValueKey('chest-${encounter.id}'),
         rarity: encounter.chestRarity ?? Rarity.common,
         opened: completed,
         onOpen: () => _openChest(encounter),
+        arrives: arrives,
       );
     }
     if (encounter.encounterType.isRestRoom) {
       return RoomScene(
-          key: ValueKey('room-${encounter.id}'), type: encounter.encounterType);
+          key: ValueKey('room-${encounter.id}'),
+          type: encounter.encounterType,
+          arrives: arrives);
     }
     if (completed) {
       return VictoryScene(key: ValueKey('victory-${encounter.id}'));
@@ -195,26 +209,6 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
     return null;
   }
 
-  // TODO
-  QvAnimatedTransitionType getTransitionType(QuestEncounterState questState) {
-    if (questState.questStatus == QuestStatus.encounterCompleted) {
-      return QvAnimatedTransitionType.fade;
-    }
-    return QvAnimatedTransitionType.slideLeft;
-  }
-
-  // TODO
-  Duration getTransitionDuration(QuestEncounterState questState) {
-    final encounter = questState.encounter;
-    if (encounter == null) {
-      return const Duration(milliseconds: 0);
-    }
-    if (encounter.completedAt != null) {
-      return const Duration(milliseconds: 400);
-    }
-    return const Duration(milliseconds: 600);
-  }
-
   @override
   Widget build(BuildContext context) {
     // Listens outside the builder: the tree inside it is rebuilt from
@@ -226,6 +220,23 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
           listener: (context, questState) {
             showFloorBanner(
                 context, questState.quest.curFloor, questState.quest.numFloors);
+          },
+        ),
+        // A brand-new quest names its zone as the first room starts
+        // (vault: Animations and Transitions, "Entering a quest"); not
+        // when the app reopens on it.
+        BlocListener<QuestEncounterCubit, QuestEncounterState>(
+          listenWhen: (prev, next) =>
+              next.encounter != null &&
+              next.encounter!.id != prev.encounter?.id &&
+              next.questStatus == QuestStatus.encounterInProgress &&
+              isQuestStart(next.quest) &&
+              SceneArrival.isFresh(next.encounter!.createdAt, Clock.now()),
+          listener: (context, questState) {
+            showZoneBanner(
+                context,
+                context.read<QuestEncounterCubit>().questZone.name,
+                questState.quest.numFloors);
           },
         ),
         // An ambush says so as its room starts (vault: Quests/Overview,
@@ -241,9 +252,8 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
                   const Duration(minutes: 1),
           listener: (context, questState) async {
             final banner = ambushBanner(questState.encounter!.encounterType)!;
-            // A new floor's banner goes first.
-            if (questState.quest.curEncounterNum == 1 &&
-                questState.quest.curFloor > 1) {
+            // A new floor's banner, or a new quest's, goes first.
+            if (questState.quest.curEncounterNum == 1) {
               await Future.delayed(const Duration(milliseconds: 2000));
             }
             if (!context.mounted) return;
@@ -326,11 +336,7 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
               questState: questState,
               isLiveCombat: isLiveCombat,
               vitalsPanel: _getPanel(context, questState) ?? vitalsPanel,
-              content: QvAnimatedTransition(
-                duration: getTransitionDuration(questState),
-                type: getTransitionType(questState),
-                child: _getScene(questState),
-              ),
+              content: SceneHandOver(child: _getScene(questState)),
             ),
           );
 
@@ -379,3 +385,7 @@ List<String>? ambushBanner(EncounterType type) {
       return null;
   }
 }
+
+/// Whether [quest] stands in its very first room.
+bool isQuestStart(Quest quest) =>
+    quest.curFloor == 1 && quest.curEncounterNum == 1;
