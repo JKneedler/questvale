@@ -71,4 +71,8 @@ abstract class CloudBackend {
   // if another device holds the character.
   Future<CloudCharacter> upload(
       String uid, CharacterSnapshot snapshot, String deviceId);
+
+  // Removes a character and both its snapshots from the account (the
+  // player deleted it). Deleting one that isn't there is fine.
+  Future<void> deleteCharacter(String uid, String characterId);
 }

@@ -6,8 +6,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/character_select/new_character_page.dart';
 import 'package:questvale/cubits/settings/account/account_cubit.dart';
+import 'package:questvale/cubits/settings/account/account_sheets.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
-import 'package:questvale/sync/account/account_service.dart';
 import 'package:questvale/cubits/settings/dev/time_skip_sheet.dart';
 import 'package:questvale/cubits/settings/dev/character_setup_sheets.dart';
 import 'package:questvale/cubits/settings/dev/dev_widgets.dart';
@@ -91,9 +91,11 @@ class AccountView extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(10, 4, 10, 24),
                 children: [
-                  const _Section(
+                  _Section(
                     label: 'Account',
-                    children: [_AccountRow()],
+                    children: [
+                      _AccountRow(characterId: character.id, isTest: isTest)
+                    ],
                   ),
                   _Section(
                     label: 'Character',
@@ -131,8 +133,16 @@ class AccountView extends StatelessWidget {
                                 'Its to-dos, habits, gear and progress are gone '
                                 'for good. This can\'t be undone.',
                             confirmLabel: 'Delete',
-                            onConfirm: () =>
-                                activeCubit.deleteCharacter(character.id),
+                            onConfirm: () async {
+                              final accountCubit = context.read<AccountCubit>();
+                              await activeCubit.deleteCharacter(character.id);
+                              // Out of the account too, or the next sign-in would bring
+                              // it back.
+                              if (!isTest) {
+                                await accountCubit
+                                    .characterDeleted(character.id);
+                              }
+                            },
                           );
                         },
                       ),
@@ -720,7 +730,10 @@ class _VersionRowState extends State<_VersionRow> {
 /// out it says the data is on this device only and, when this build has
 /// Firebase, opens the sign-in sheet. Signed in it shows the account.
 class _AccountRow extends StatelessWidget {
-  const _AccountRow();
+  final String characterId;
+  final bool isTest;
+
+  const _AccountRow({required this.characterId, required this.isTest});
 
   @override
   Widget build(BuildContext context) {
@@ -729,20 +742,19 @@ class _AccountRow extends StatelessWidget {
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
     final account = context.watch<AccountCubit>().state;
-    final busy = account.status == AccountStatus.signingIn;
+    final busy = account.status != AccountStatus.idle;
     final signedIn = account.account;
     final canSignIn = account.available && signedIn == null && !busy;
+    final canOpen = signedIn != null &&
+        account.status != AccountStatus.signingIn &&
+        account.status != AccountStatus.signingOut;
 
     final String title;
     final String subtitle;
     if (signedIn != null) {
       title = signedIn.displayName ?? signedIn.email ?? 'Signed in';
-      final via = signedIn.provider == SignInProvider.apple
-          ? 'Signed in with Apple'
-          : signedIn.provider == SignInProvider.google
-              ? 'Signed in with Google'
-              : 'Signed in';
-      subtitle = busy ? 'Backing up\u2026' : via;
+      subtitle =
+          _backupLabel(account, characterId: characterId, isTest: isTest);
     } else {
       title = busy ? 'Signing in\u2026' : 'Not signed in';
       subtitle = 'Your data is stored on this device only';
@@ -750,7 +762,11 @@ class _AccountRow extends StatelessWidget {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: canSignIn ? () => showSignInSheet(context) : null,
+      onTap: canSignIn
+          ? () => showSignInSheet(context)
+          : canOpen
+              ? () => showAccountSheet(context)
+              : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Row(
@@ -779,7 +795,7 @@ class _AccountRow extends StatelessWidget {
             ),
             if (busy)
               const QvLoadingIndicator()
-            else if (canSignIn) ...[
+            else if (canSignIn || canOpen) ...[
               const SizedBox(width: 8),
               QvIcon(QvIcons.chevronRight, color: muted, size: 12),
             ],
@@ -790,50 +806,24 @@ class _AccountRow extends StatelessWidget {
   }
 }
 
-/// "Back up your progress?": Google sign-in for now (vault: Cloud Sync,
-/// "Sign-in"). Also opened by the one-off backup nudge.
-void showSignInSheet(BuildContext context) {
-  final cubit = context.read<AccountCubit>();
-  _showSheet(
-    context,
-    BlocProvider.value(value: cubit, child: const _SignInSheet()),
-  );
-}
-
-class _SignInSheet extends StatelessWidget {
-  const _SignInSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final muted = colorScheme.onSurface.withValues(alpha: 0.7);
-    Widget button(String label, SignInProvider provider) => QvButton(
-          height: 48,
-          buttonColor: ButtonColor.surface,
-          onTap: () {
-            Navigator.of(context).pop();
-            context.read<AccountCubit>().signIn(provider);
-          },
-          child: Center(
-            child: Text(label,
-                style: QvType.body.copyWith(color: colorScheme.onSurface)),
-          ),
-        );
-    return _SheetShell(
-      title: 'Back up your progress',
-      children: [
-        Text(
-          'Sign in to keep your characters safe in your account and play '
-          'them on another device. Test characters stay on this device.',
-          style: QvType.small.copyWith(color: muted),
-        ),
-        const SizedBox(height: 4),
-        // Google only for now; Apple returns before an App Store release
-        // (vault: Cloud Sync, "Sign-in").
-        button('Sign in with Google', SignInProvider.google),
-      ],
-    );
+/// The signed-in row's second line: this character's backup state.
+String _backupLabel(AccountState account,
+    {required String characterId, required bool isTest}) {
+  if (isTest) return 'Test characters stay on this device';
+  switch (account.status) {
+    case AccountStatus.signingIn:
+    case AccountStatus.backingUp:
+      return 'Backing up\u2026';
+    case AccountStatus.signingOut:
+      return 'Signing out\u2026';
+    case AccountStatus.idle:
+      break;
   }
+  final at = account.backedUpAt[characterId];
+  final label = at == null ? 'Not backed up yet' : backedUpLabel(at);
+  return account.lastBackupFailed
+      ? '$label \u00b7 waiting for a connection'
+      : label;
 }
 
 /// The statistics rows. Reloads whenever the character changes or the tab

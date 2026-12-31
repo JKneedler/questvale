@@ -75,6 +75,18 @@ class FirebaseCloudBackend implements CloudBackend {
     return record;
   }
 
+  @override
+  Future<void> deleteCharacter(String uid, String characterId) async {
+    for (final slot in const ['a', 'b']) {
+      try {
+        await _file(uid, characterId, slot).delete();
+      } on FirebaseException catch (e) {
+        if (e.code != 'object-not-found') rethrow;
+      }
+    }
+    await _characters(uid).doc(characterId).delete();
+  }
+
   static void _checkHold(
       String characterId, Map<String, dynamic>? doc, String deviceId) {
     final holder = doc?['holderDeviceId'] as String?;
