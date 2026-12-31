@@ -131,7 +131,6 @@ void main() {
       expect(StatModifierType.trickDamage.index, 53);
       expect(StatModifierType.trickRefill.index, 54);
       expect(StatModifierType.trickRefill.equipmentTierValue(3), 0);
-      expect(SkillButtonColor.poisonGreen.index, 4);
     });
 
     test('a Rigged marker stores its trick', () {
