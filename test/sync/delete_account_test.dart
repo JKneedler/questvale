@@ -6,6 +6,7 @@ import 'package:questvale/sync/backup_service.dart';
 import 'package:questvale/sync/first_sign_in.dart';
 import 'package:questvale/sync/hold_service.dart';
 import 'package:questvale/sync/snapshot_restore.dart';
+import 'package:questvale/widgets/qv_message_toast.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'account_cubit_test.dart' show FakeAccountService;
@@ -165,5 +166,14 @@ void main() {
     expect(cubit.state.message, isNull);
     expect((await SyncRepository(db: db).getCharacterSync('a')).held, isTrue);
     await cubit.close();
+  });
+
+  test('long toasts stay up long enough to read', () {
+    expect(
+        messageToastDuration('Signed out'), const Duration(milliseconds: 1800));
+    final long = messageToastDuration(
+        'Your account is deleted. Your characters stay on this device');
+    expect(long.inMilliseconds, greaterThan(3500));
+    expect(messageToastDuration('x' * 500), const Duration(seconds: 6));
   });
 }
