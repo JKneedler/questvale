@@ -1,8 +1,10 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:questvale/data/models/equipment.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
+import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 
 /// The combat scene's art scale (vault: Bubble Style, "Game Art Scale"):
@@ -274,6 +276,12 @@ class SceneSprite extends StatelessWidget {
     );
   }
 }
+
+/// The status-bar style over [zone]'s scene (QUES-51; vault: Bubble Style,
+/// "Dark backgrounds need light status-bar icons"): light icons on a zone
+/// flagged `"darkScene": true`, dark ones otherwise, whatever the theme.
+SystemUiOverlayStyle sceneOverlayStyle(QuestZone zone) =>
+    zone.darkScene ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
 
 /// The zone's painted background, anchored to the bottom of the scene and
 /// cropped at the sides (see [backgroundFit]).

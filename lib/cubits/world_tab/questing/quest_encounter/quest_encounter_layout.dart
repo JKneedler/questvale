@@ -40,9 +40,12 @@ class QuestEncounterLayout extends StatelessWidget {
         questState.questStatus == QuestStatus.encounterInProgress ||
             questState.questStatus == QuestStatus.encounterCompleted;
     final isSummary = questState.questStatus == QuestStatus.questCompleted;
-    // The scene's sky sits under the status bar: dark clock and icons.
+    // The scene runs up under the status bar, so its clock and icons
+    // follow the zone's background, not the theme (QUES-51). Leaving the
+    // quest hands back to HomePage's theme-driven style.
+    final questZone = context.read<QuestEncounterCubit>().questZone;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: sceneOverlayStyle(questZone),
       child: Stack(
         children: [
           // Anchored to the scene's bottom edge (the panel's top), the same
@@ -52,9 +55,7 @@ class QuestEncounterLayout extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: QuestVitalsAndSkillsCard.collapsedHeight,
-            child: SceneBackground(
-              zoneName: context.read<QuestEncounterCubit>().questZone.name,
-            ),
+            child: SceneBackground(zoneName: questZone.name),
           ),
           Positioned(
             top: 0,
