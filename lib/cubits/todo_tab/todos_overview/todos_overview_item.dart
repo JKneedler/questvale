@@ -61,6 +61,10 @@ class _TodosOverviewItemState extends State<TodosOverviewItem> {
           label: DataFormatters.formatDateTime(
               widget.todo.dueDate!, widget.todo.hasTime),
           color: isPastDue ? colorScheme.error : dimmed,
+          // A reminder belongs to the due date, so its bell rides at the
+          // end of the date's chip (vault: Pixel Icon List, QUES-48).
+          trailingIcon:
+              widget.todo.reminders.isNotEmpty ? GameIcons.bell : null,
         ),
     ];
 
@@ -287,12 +291,14 @@ class _MetaChip extends StatelessWidget {
   final String label;
   final Color color;
   final Color? labelColor;
+  final QvIconData? trailingIcon;
 
   const _MetaChip({
     required this.icon,
     required this.label,
     required this.color,
     this.labelColor,
+    this.trailingIcon,
   });
 
   @override
@@ -316,6 +322,10 @@ class _MetaChip extends StatelessWidget {
               height: 1,
             ),
           ),
+          if (trailingIcon != null) ...[
+            const SizedBox(width: 4),
+            QvIcon(trailingIcon!, color: color, size: 12),
+          ],
         ],
       ),
     );

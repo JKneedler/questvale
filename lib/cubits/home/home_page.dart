@@ -24,7 +24,7 @@ class HomePage extends StatelessWidget {
         future: GameData.load(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: QvLoadingIndicator());
           }
           if (snapshot.hasError) {
             print(snapshot.error.toString());
@@ -68,7 +68,7 @@ class HomeView extends StatelessWidget {
     return BlocBuilder<PlayerCubit, PlayerState>(
         builder: (context, characterDataState) {
       if (characterDataState.character == null) {
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: QvLoadingIndicator());
       }
       return BlocBuilder<NavCubit, NavState>(builder: (context, navState) {
         // The clock and status icons follow the theme on every page. A page
