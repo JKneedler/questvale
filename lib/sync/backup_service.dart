@@ -26,6 +26,9 @@ class BackupResult {
 // last one that reached the account. Test characters and characters held
 // elsewhere are never uploaded. Signed out, it does nothing.
 class BackupService {
+  // A slow or silent network counts as failed; the next pass retries.
+  static const uploadTimeout = Duration(seconds: 30);
+
   final Database db;
   final CloudBackend backend;
   final DateTime Function() now;
@@ -61,7 +64,9 @@ class BackupService {
       final snapshot = await CharacterSnapshot.capture(db, id, now: now());
       if (snapshot.hash == sync.lastUploadedHash) continue;
       try {
-        final record = await backend.upload(uid, snapshot, deviceId);
+        final record = await backend
+            .upload(uid, snapshot, deviceId)
+            .timeout(uploadTimeout);
         await _repo.saveCharacterSync(CharacterSync(
             characterId: id,
             lastUploadedHash: record.hash,

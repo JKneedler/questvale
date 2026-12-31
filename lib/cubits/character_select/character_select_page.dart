@@ -4,10 +4,13 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/character_select/active_character_state.dart';
 import 'package:questvale/cubits/character_select/new_character_page.dart';
+import 'package:questvale/cubits/settings/account/account_cubit.dart';
+import 'package:questvale/cubits/settings/account/account_sheets.dart';
 import 'package:questvale/data/models/character_summary.dart';
 import 'package:questvale/helpers/constants.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
+import 'package:questvale/widgets/qv_message_toast.dart';
 
 /// The character select page (vault: Character Select): a card per
 /// character in the order they were made, then a New character card.
@@ -20,44 +23,57 @@ class CharacterSelectPage extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      body: BlocBuilder<ActiveCharacterCubit, ActiveCharacterState>(
-        builder: (context, state) => Column(
-          children: [
-            // No back button: this is the root page while it shows.
-            const QvAppBar(title: 'Characters', leading: SizedBox(width: 60)),
-            Expanded(
-              child: QvFadingScrollable(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
-                  children: [
-                    for (final character in state.characters) ...[
-                      CharacterCard(
-                        character: character,
-                        lastPlayed: character.id == state.characterId,
-                        onTap: () => context
-                            .read<ActiveCharacterCubit>()
-                            .play(character.id),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    NewCharacterCard(
-                      count: state.realCount,
-                      onTap: state.atCap
-                          ? null
-                          : () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => BlocProvider.value(
-                                    value: context.read<ActiveCharacterCubit>(),
-                                    child: const NewCharacterPage(),
+      // The sign-in result ("Added 2 characters from your account").
+      body: BlocListener<AccountCubit, AccountState>(
+        listenWhen: (a, b) => b.message != null && a.message != b.message,
+        listener: (context, state) {
+          showMessageToast(context, state.message!);
+          context.read<AccountCubit>().clearMessage();
+        },
+        child: BlocBuilder<ActiveCharacterCubit, ActiveCharacterState>(
+          builder: (context, state) => Column(
+            children: [
+              // No back button: this is the root page while it shows.
+              const QvAppBar(title: 'Characters', leading: SizedBox(width: 60)),
+              Expanded(
+                child: QvFadingScrollable(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
+                    children: [
+                      for (final character in state.characters) ...[
+                        CharacterCard(
+                          character: character,
+                          lastPlayed: character.id == state.characterId,
+                          onTap: () => context
+                              .read<ActiveCharacterCubit>()
+                              .play(character.id),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      NewCharacterCard(
+                        count: state.realCount,
+                        onTap: state.atCap
+                            ? null
+                            : () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => BlocProvider.value(
+                                      value:
+                                          context.read<ActiveCharacterCubit>(),
+                                      child: const NewCharacterPage(),
+                                    ),
                                   ),
                                 ),
-                              ),
-                    ),
-                  ],
+                      ),
+                      // With no account, the way back to characters kept in
+                      // one (after sign-out, or on a new device), without
+                      // making a character first.
+                      const _SignInCard(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -177,6 +193,60 @@ class NewCharacterCard extends StatelessWidget {
               ),
               Text('$count / $maxCharacters',
                   style: QvType.small.copyWith(color: muted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Sign in to restore your characters": on the select page while signed
+/// out (vault: Cloud Sync, "Build calls"). Hidden without Firebase or once
+/// signed in.
+class _SignInCard extends StatelessWidget {
+  const _SignInCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.watch<AccountCubit>().state;
+    if (!account.available || account.signedIn) {
+      return const SizedBox.shrink();
+    }
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
+    final busy = account.status != AccountStatus.idle;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: QvButton(
+        buttonColor: ButtonColor.surfaceContainer,
+        onTap: busy ? null : () => showSignInSheet(context),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              QvIcon(GameIcons.navPerson,
+                  size: 16, color: colorScheme.onSurface),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(busy ? 'Signing in\u2026' : 'Sign in',
+                        style: QvType.body.copyWith(
+                            color: colorScheme.onSurface, height: 1.1)),
+                    Text('Restore the characters in your account',
+                        style:
+                            QvType.small.copyWith(color: muted, height: 1.1)),
+                  ],
+                ),
+              ),
+              if (busy)
+                const QvLoadingIndicator()
+              else
+                QvIcon(QvIcons.chevronRight, color: muted, size: 12),
             ],
           ),
         ),

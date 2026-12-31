@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/sync_repository.dart';
@@ -190,6 +191,8 @@ class AccountCubit extends Cubit<AccountState> {
     if (backups == null) return const SignOutCheck(wouldLoseProgress: false);
     final unbacked = await backups.unbackedCharacters();
     final pending = await _repo.getPendingCloudDeletes();
+    debugPrint('Sign-out check: unbacked $unbacked, pending deletes '
+        '$pending, last backup failed ${state.lastBackupFailed}');
     return SignOutCheck(
         wouldLoseProgress: unbacked.isNotEmpty || pending.isNotEmpty);
   }

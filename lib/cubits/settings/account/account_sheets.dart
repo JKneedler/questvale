@@ -130,22 +130,32 @@ class _AccountSheet extends StatelessWidget {
   }
 }
 
-// The sign-out confirmation. If progress would be lost it's the red
-// warning (vault: Accounts and Data Ownership, "Signing out").
+// The sign-out confirmation. When everything is in the account it's a
+// plain question; when progress would be lost it's the red warning, with
+// its own wording and a "Sign out anyway" button so the two can't be
+// mistaken (vault: Accounts and Data Ownership, "Signing out").
 void confirmSignOut(
     BuildContext context, AccountCubit cubit, SignOutCheck check) {
+  if (check.wouldLoseProgress) {
+    QvConfirmationModal.showModal(
+      context,
+      title: 'Some progress hasn\'t been backed up and will be lost',
+      description: 'The latest backup didn\'t reach your account. Signing '
+          'out now removes your characters from this device without it. '
+          'Cancel, get a connection, and try again to keep everything.',
+      confirmLabel: 'Sign out anyway',
+      destructive: true,
+      onConfirm: cubit.signOut,
+    );
+    return;
+  }
   QvConfirmationModal.showModal(
     context,
-    title: check.wouldLoseProgress
-        ? 'Some progress hasn\'t been backed up and will be lost'
-        : 'Sign out?',
-    description: check.wouldLoseProgress
-        ? 'The latest backup didn\'t reach your account, so signing out now '
-            'loses what wasn\'t backed up. Connect and try again to keep it.'
-        : 'Your characters are safe in your account and leave this device '
-            'until you sign in again. Test characters stay here.',
+    title: 'Sign out?',
+    description: 'Everything is backed up. Your characters stay in your '
+        'account and leave this device until you sign in again. Test '
+        'characters stay here.',
     confirmLabel: 'Sign out',
-    destructive: true,
     onConfirm: cubit.signOut,
   );
 }

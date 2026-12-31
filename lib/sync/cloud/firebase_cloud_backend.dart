@@ -19,7 +19,20 @@ class FirebaseCloudBackend implements CloudBackend {
 
   FirebaseCloudBackend({FirebaseFirestore? firestore, FirebaseStorage? storage})
       : firestore = firestore ?? FirebaseFirestore.instance,
-        storage = storage ?? FirebaseStorage.instance;
+        storage = storage ?? FirebaseStorage.instance {
+    // Offline must fail fast, not retry for the SDK's default 10 minutes:
+    // a backup pass, the sign-out check and sign-in wait on these.
+    this.storage
+      ..setMaxUploadRetryTime(retryTime)
+      ..setMaxDownloadRetryTime(retryTime)
+      ..setMaxOperationRetryTime(retryTime);
+  }
+
+  static const retryTime = Duration(seconds: 15);
+
+  // Reads go to the server, never Firestore's offline cache, so an offline
+  // device can't mistake a stale record for the account's current one.
+  static const _server = GetOptions(source: Source.server);
 
   static const _slotField = 'slot';
   // Snapshots are tens of KB; this only guards against a runaway file.
@@ -33,13 +46,13 @@ class FirebaseCloudBackend implements CloudBackend {
 
   @override
   Future<List<CloudCharacter>> listCharacters(String uid) async {
-    final docs = await _characters(uid).get();
+    final docs = await _characters(uid).get(_server);
     return [for (final doc in docs.docs) _fromDoc(doc.id, doc.data())];
   }
 
   @override
   Future<CharacterSnapshot> download(String uid, String characterId) async {
-    final doc = await _characters(uid).doc(characterId).get();
+    final doc = await _characters(uid).doc(characterId).get(_server);
     final slot = doc.data()?[_slotField] as String?;
     if (slot == null) {
       throw SnapshotException('No backup of $characterId in the account');
@@ -56,7 +69,7 @@ class FirebaseCloudBackend implements CloudBackend {
   Future<CloudCharacter> upload(
       String uid, CharacterSnapshot snapshot, String deviceId) async {
     final ref = _characters(uid).doc(snapshot.characterId);
-    final before = (await ref.get()).data();
+    final before = (await ref.get(_server)).data();
     _checkHold(snapshot.characterId, before, deviceId);
     final slot = before?[_slotField] == 'a' ? 'b' : 'a';
 
