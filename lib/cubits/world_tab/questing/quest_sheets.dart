@@ -249,6 +249,12 @@ class _Fact extends StatelessWidget {
 void showFloorBanner(BuildContext context, int floor, int floors) =>
     showSceneBanner(context, 'Floor $floor', 'of $floors');
 
+/// Names the zone over the scene as a new quest starts: "Floor 1 of N",
+/// or "One floor" for a single-floor zone.
+void showZoneBanner(BuildContext context, String zoneName, int floors) =>
+    showSceneBanner(
+        context, zoneName, floors > 1 ? 'Floor 1 of $floors' : 'One floor');
+
 /// A short banner over the scene: a big title and a muted line under it
 /// (a new floor; an ambush as its room starts).
 void showSceneBanner(BuildContext context, String title, String subtitle,

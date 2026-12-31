@@ -159,6 +159,35 @@ class _BattlefieldState extends State<Battlefield> {
   // How long an enemy takes to walk to a new slot.
   static const _move = Duration(milliseconds: 450);
 
+  // Arrivals (vault: Animations and Transitions, "Arriving in a room").
+  // The fight's first enemies walk in one after another when the room was
+  // just made, not when the app reopens on an old fight; anyone who turns
+  // up later (a summon) walks in at once. Each id's place in line, or
+  // null for one already standing there.
+  final Map<String, int?> _arrivalOrder = {};
+  bool _firstEnemiesSeen = false;
+
+  bool get _roomIsFresh {
+    final encounter = context.read<QuestEncounterCubit>().state.encounter;
+    return encounter != null &&
+        SceneArrival.isFresh(encounter.createdAt, Clock.now());
+  }
+
+  void _noteArrivals(List<Enemy> living) {
+    if (living.isEmpty) return;
+    if (!_firstEnemiesSeen) {
+      _firstEnemiesSeen = true;
+      final fresh = _roomIsFresh;
+      for (int i = 0; i < living.length; i++) {
+        _arrivalOrder[living[i].id] = fresh ? i : null;
+      }
+      return;
+    }
+    for (final e in living) {
+      _arrivalOrder.putIfAbsent(e.id, () => 0);
+    }
+  }
+
   // The nameplate's width, and how far above the sprite's box it sits.
   static const double _plateWidth = 112;
   static const double _plateGap = 2;
@@ -169,6 +198,10 @@ class _BattlefieldState extends State<Battlefield> {
   List<Widget> _enemyLayers(BuildContext context, SceneGeometry g,
       CombatState state, QuestZone zone) {
     final enemies = state.enemies;
+    _noteArrivals([
+      for (final e in enemies)
+        if (e.currentHealth > 0) e
+    ]);
     _slots = assignSlots([
       for (final e in enemies)
         if (e.currentHealth > 0)
@@ -204,34 +237,39 @@ class _BattlefieldState extends State<Battlefield> {
           top: p.box.top,
           width: p.box.width,
           height: p.box.height,
-          child: p.enemy.currentHealth <= 0
-              // A fallen enemy fades out where it stood.
-              ? IgnorePointer(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.3, end: 0),
-                    duration: const Duration(milliseconds: 900),
-                    builder: (context, opacity, child) =>
-                        Opacity(opacity: opacity, child: child),
+          child: SceneArrivalIn(
+            enabled: _arrivalOrder[p.enemy.id] != null,
+            delay: SceneArrival.delayFor(_arrivalOrder[p.enemy.id] ?? 0),
+            distance: width - p.box.left,
+            child: p.enemy.currentHealth <= 0
+                // A fallen enemy fades out where it stood.
+                ? IgnorePointer(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.3, end: 0),
+                      duration: const Duration(milliseconds: 900),
+                      builder: (context, opacity, child) =>
+                          Opacity(opacity: opacity, child: child),
+                      child: _EnemySprite(
+                          spriteKey: _enemyKey(p.enemy.id),
+                          enemyData: p.data,
+                          breaks: breaksFired(
+                              state.enemyMarkers[p.enemy.id] ?? const []),
+                          isTargeted: false),
+                    ),
+                  )
+                : GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _onEnemyTap(context, state, p.index, zone),
                     child: _EnemySprite(
-                        spriteKey: _enemyKey(p.enemy.id),
-                        enemyData: p.data,
-                        breaks: breaksFired(
-                            state.enemyMarkers[p.enemy.id] ?? const []),
-                        isTargeted: false),
+                      spriteKey: _enemyKey(p.enemy.id),
+                      enemyData: p.data,
+                      breaks: breaksFired(
+                          state.enemyMarkers[p.enemy.id] ?? const []),
+                      isTargeted: targeted(p.index),
+                      shockSerial: state.shockSerials[p.enemy.id],
+                    ),
                   ),
-                )
-              : GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _onEnemyTap(context, state, p.index, zone),
-                  child: _EnemySprite(
-                    spriteKey: _enemyKey(p.enemy.id),
-                    enemyData: p.data,
-                    breaks:
-                        breaksFired(state.enemyMarkers[p.enemy.id] ?? const []),
-                    isTargeted: targeted(p.index),
-                    shockSerial: state.shockSerials[p.enemy.id],
-                  ),
-                ),
+          ),
         ),
       for (final p in placed)
         if (p.enemy.currentHealth > 0)
@@ -244,18 +282,23 @@ class _BattlefieldState extends State<Battlefield> {
                 .toDouble(),
             bottom: g.scene.height - p.box.top + _plateGap,
             width: _plateWidth,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _onEnemyTap(context, state, p.index, zone),
-              child: _Nameplate(
-                enemy: p.enemy,
-                enemyData: p.data,
-                attackTimer: state.attackTimerFor(p.enemy),
-                nextAttackDamage: state.nextAttackDamage[p.enemy.id],
-                resourcePreview: state.nextAttackResource[p.enemy.id],
-                isTargeted: targeted(p.index),
-                statuses: state.enemyStatuses[p.enemy.id] ?? const [],
-                markers: state.enemyMarkers[p.enemy.id] ?? const [],
+            child: SceneArrivalIn(
+              enabled: _arrivalOrder[p.enemy.id] != null,
+              fadeOnly: true,
+              delay: SceneArrival.labelDelayFor(_arrivalOrder[p.enemy.id] ?? 0),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _onEnemyTap(context, state, p.index, zone),
+                child: _Nameplate(
+                  enemy: p.enemy,
+                  enemyData: p.data,
+                  attackTimer: state.attackTimerFor(p.enemy),
+                  nextAttackDamage: state.nextAttackDamage[p.enemy.id],
+                  resourcePreview: state.nextAttackResource[p.enemy.id],
+                  isTargeted: targeted(p.index),
+                  statuses: state.enemyStatuses[p.enemy.id] ?? const [],
+                  markers: state.enemyMarkers[p.enemy.id] ?? const [],
+                ),
               ),
             ),
           ),
