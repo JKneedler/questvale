@@ -339,6 +339,26 @@ void main() {
           'Wolfhide Cloak');
     });
 
+    test('amulets and rings use the gem track for every class (QUES-41)', () {
+      const gems = [
+        'Topaz',
+        'Peridot',
+        'Ruby',
+        'Sapphire',
+        'Diamond',
+        'Amethyst'
+      ];
+      for (final cls in CharacterClass.values) {
+        for (var tier = 1; tier <= 6; tier++) {
+          expect(name(EquipmentType.amulet, cls, tier),
+              '${gems[tier - 1]} Amulet');
+          expect(name(EquipmentType.ring, cls, tier), '${gems[tier - 1]} Ring');
+        }
+      }
+      expect(
+          name(EquipmentType.ring, CharacterClass.warrior, 9), 'Amethyst Ring');
+    });
+
     test('six tiers; anything past VI keeps the last name', () {
       for (final track in GearNameTrack.values) {
         expect(track.names, hasLength(6));

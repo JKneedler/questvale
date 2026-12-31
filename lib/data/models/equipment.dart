@@ -229,17 +229,24 @@ enum GearNameTrack {
   ]),
   rogueDaggers(
       ['Flint', 'Bog Iron', 'Steel', 'Obsidian', 'Wraithsteel', 'Voidsteel']),
-  rogueBow(['Ash', 'Yew', 'Horn', 'Ironwood', 'Wraithbone', 'Voidwood']);
+  rogueBow(['Ash', 'Yew', 'Horn', 'Ironwood', 'Wraithbone', 'Voidwood']),
+  // Amulets and rings, the same for every class (vault: Tiers, "Amulets and
+  // rings"; QUES-41). One gem per tier, so one sprite per tier.
+  jewellery(['Topaz', 'Peridot', 'Ruby', 'Sapphire', 'Diamond', 'Amethyst']);
 
   final List<String> names;
   const GearNameTrack(this.names);
 
   String nameAt(int tier) => names[(tier - 1).clamp(0, names.length - 1)];
 
-  // The track an item's name comes from. Armor, amulets and rings take the
-  // class's armor track ("one metal per tier for every Warrior item").
+  // The track an item's name comes from. Amulets and rings take the
+  // jewellery track whatever the class; armor takes the class's armor track
+  // ("one metal per tier for every Warrior item").
   static GearNameTrack forItem(EquipmentType type, CharacterClass cls) {
     switch (type) {
+      case EquipmentType.amulet:
+      case EquipmentType.ring:
+        return GearNameTrack.jewellery;
       case EquipmentType.staff:
         return GearNameTrack.mageStaff;
       case EquipmentType.wandAndFocus:
