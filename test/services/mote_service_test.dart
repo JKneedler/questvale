@@ -20,7 +20,7 @@ SkillData _skill({
     description: '',
     iconPath: '',
     type: SkillType.active,
-    buttonColor: SkillButtonColor.fireRed,
+    buttonColor: SkillButtonColor.pyromancer,
     moteInteraction: moteInteraction,
     moteElement: moteElement,
     declaredMoteRequirement: requires,

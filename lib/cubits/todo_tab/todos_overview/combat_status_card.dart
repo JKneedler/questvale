@@ -18,7 +18,6 @@ import 'package:questvale/widgets/qv_shadow_bar.dart';
 import 'package:questvale/data/models/rogue_shadow.dart';
 import 'package:questvale/data/models/scheduled_timer.dart';
 import 'package:questvale/data/providers/game_data_models/enemy_data.dart';
-import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/data/skills/base_active_skill.dart';
 import 'package:questvale/helpers/data_formatters.dart';
 import 'package:questvale/helpers/shared_enums.dart';
@@ -26,6 +25,7 @@ import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/widgets/qv_enemy_info_modal.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/helpers/clock.dart';
+import 'package:questvale/widgets/qv_skill_button.dart';
 
 // Scaffold for the character/combat status block pinned above the todo
 // list. XP (level/currentExp), health/AP/mana, in-combat enemy state, enemy
@@ -193,7 +193,7 @@ class _SectionHeader extends StatelessWidget {
 }
 
 // Row 2 — one cooldown slot per equipped active skill (up to 5), real
-// SkillButtonColor/cooldown data straight from PlayerCubit/TodosOverviewCubit
+// build-colour/cooldown data straight from PlayerCubit/TodosOverviewCubit
 // — no placeholder generation. An empty loadout (nothing slotted yet) just
 // renders no slots, same as a class with fewer than 5 active skills unlocked.
 class _SkillCooldownRow extends StatelessWidget {
@@ -237,28 +237,6 @@ class _SkillCooldownRow extends StatelessWidget {
   }
 }
 
-// QvButton's ButtonColor is the generic button colour set; SkillButtonColor is the skill-specific
-// icon/border pairing QvSkillButton reads. This slot renders as a plain
-// QvButton (no icon), so it maps down to the nearest ButtonColor instead —
-// weaponType (Warrior/Rogue's non-elemental skills) has no elemental
-// equivalent here, so it falls back to silver, ButtonColor's own neutral
-// tone.
-ButtonColor _buttonColorForSkill(SkillButtonColor color) {
-  switch (color) {
-    case SkillButtonColor.weaponType:
-      return ButtonColor.silver;
-    case SkillButtonColor.fireRed:
-      return ButtonColor.fireRed;
-    case SkillButtonColor.iceBlue:
-      return ButtonColor.iceBlue;
-    case SkillButtonColor.arcanePurple:
-      return ButtonColor.arcanePurple;
-    case SkillButtonColor.poisonGreen:
-      // No green skill tone in ButtonColor; Uncommon's green is closest.
-      return ButtonColor.uncommon;
-  }
-}
-
 class _SkillCooldownSlot extends StatelessWidget {
   final BaseActiveSkill skill;
   final ScheduledTimer? cooldownTimer;
@@ -272,9 +250,15 @@ class _SkillCooldownSlot extends StatelessWidget {
     final remaining =
         timer != null && !timer.isDueAt(now) ? timer.remainingAt(now) : null;
     final onCooldown = remaining != null;
-    return QvButton(
-      buttonColor: _buttonColorForSkill(skill.data.buttonColor),
-      darkened: onCooldown,
+    // A plain raised slot in the skill's build colour (the same rim as its
+    // QvSkillButton), dimmed while on cooldown.
+    const style = QvPixelStyle.standard;
+    final rim = skillRimColors(skill.data.buttonColor);
+    return QvPixelBox(
+      style: style,
+      colors: onCooldown ? rim.darkened() : rim,
+      padding: EdgeInsets.only(
+          bottom: (style.lip + style.shadow) * style.px.toDouble()),
       child: Center(
         child: onCooldown
             ? Text(

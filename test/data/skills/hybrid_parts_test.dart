@@ -30,7 +30,7 @@ void main() {
       description: '',
       iconPath: '',
       type: SkillType.active,
-      buttonColor: SkillButtonColor.arcanePurple,
+      buttonColor: SkillButtonColor.duelist,
       effects: [
         SkillEffectComponent(
             kind: SkillEffectKind.damage,

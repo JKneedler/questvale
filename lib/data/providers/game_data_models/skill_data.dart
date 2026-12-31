@@ -15,29 +15,41 @@ enum SkillTargetingType {
   allEnemies,
 }
 
+// A skill button's rim is the colour of the skill's build; core skills that
+// every build uses are grey (vault: Color Palette → Skill Button Colours,
+// 2026-12-29, replacing colour by damage type). Saved in skills.json by
+// index only — never in the database — so the order can change as long as
+// skills.json changes with it.
 enum SkillButtonColor {
-  weaponType,
-  fireRed,
-  iceBlue,
-  arcanePurple,
-  // Rogue Poison skills (appended).
-  poisonGreen;
+  core,
+  pyromancer,
+  cryomancer,
+  duelist,
+  juggernaut,
+  berserker,
+  vanguard,
+  assassin,
+  // The Rogue's Poison build (its skill tables call it Stalker).
+  poison,
+  trickster;
 
-  Color get backgroundColor => {
-        SkillButtonColor.weaponType: Color(0xFF200A2D),
-        SkillButtonColor.fireRed: Color(0xFF4A0C0A),
-        SkillButtonColor.iceBlue: Color(0xFF0C2034),
-        SkillButtonColor.arcanePurple: Color(0xFF200A2D),
-        SkillButtonColor.poisonGreen: Color(0xFF14290A),
-      }[this]!;
+  // Every button's recessed plate is this one neutral near-black, whatever
+  // the rim, so icon art of any colour reads on any button (vault: Bubble
+  // Style → Skill button).
+  static const Color plateColor = Color(0xFF26262D);
 
-  // The button's rim. arcanePurple matches weaponType.
+  // The button's rim.
   Color get primaryColor => {
-        SkillButtonColor.weaponType: Color(0xFF6A2BAA),
-        SkillButtonColor.fireRed: Color(0xFFC22F27),
-        SkillButtonColor.iceBlue: Color(0xFF367AE0),
-        SkillButtonColor.arcanePurple: Color(0xFF6A2BAA),
-        SkillButtonColor.poisonGreen: Color(0xFF5E9E1F),
+        SkillButtonColor.core: const Color(0xFF7D7F8A),
+        SkillButtonColor.pyromancer: const Color(0xFFC22F27),
+        SkillButtonColor.cryomancer: const Color(0xFF367AE0),
+        SkillButtonColor.duelist: const Color(0xFF6A2BAA),
+        SkillButtonColor.juggernaut: const Color(0xFF3F78B5),
+        SkillButtonColor.berserker: const Color(0xFFB3302A),
+        SkillButtonColor.vanguard: const Color(0xFFC79A2E),
+        SkillButtonColor.assassin: const Color(0xFF961634),
+        SkillButtonColor.poison: const Color(0xFF5E9E1F),
+        SkillButtonColor.trickster: const Color(0xFF8C46C8),
       }[this]!;
 }
 

@@ -4,12 +4,23 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
 import 'package:questvale/helpers/game_icons.dart';
 
+/// The three tones of a skill button's rim, in its build colour. Also used
+/// by the to-do status card's cooldown slots so they match the buttons.
+QvPixelColors skillRimColors(SkillButtonColor color) {
+  final trim = color.primaryColor;
+  return QvPixelColors(
+    main: trim,
+    light: Color.lerp(trim, Colors.white, 0.35)!,
+    dark: Color.lerp(trim, Colors.black, 0.35)!,
+  );
+}
+
 /// A square skill button: a raised keycap
-/// in the skill's own colour (red, blue, purple, set per skill in code)
-/// with the skill's pixel art on a dark recessed plate of the same hue in
-/// the middle — so the colour reads from the rim even when the art itself
-/// is busy, and the art keeps a consistent backdrop whether or not it has
-/// one drawn in. A Mastered skill (vault: Skills Overview → Mastery) gets a
+/// in the colour of the skill's build (grey for core skills; set per skill
+/// in skills.json) with the skill's pixel art on a dark recessed plate in
+/// the middle. Every plate is the same neutral near-black whatever the rim,
+/// so art of any colour reads on any button, and the build colour reads
+/// from the rim even when the art itself is busy. A Mastered skill (vault: Skills Overview → Mastery) gets a
 /// gold star badge on its top-right corner.
 class QvSkillButton extends StatelessWidget {
   const QvSkillButton({
@@ -35,13 +46,8 @@ class QvSkillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     const style = QvPixelStyle.standard;
     final size = width ?? height ?? 64;
-    final trim = skillButtonColor.primaryColor;
-    final rim = QvPixelColors(
-      main: trim,
-      light: Color.lerp(trim, Colors.white, 0.35)!,
-      dark: Color.lerp(trim, Colors.black, 0.35)!,
-    );
-    final plateMain = skillButtonColor.backgroundColor;
+    final rim = skillRimColors(skillButtonColor);
+    const plateMain = SkillButtonColor.plateColor;
     final plate = QvPixelColors(
       main: plateMain,
       light: Color.lerp(plateMain, Colors.white, 0.15)!,

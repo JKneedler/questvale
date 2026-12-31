@@ -258,7 +258,7 @@ void main() {
         description: '',
         iconPath: '',
         type: SkillType.active,
-        buttonColor: SkillButtonColor.weaponType,
+        buttonColor: SkillButtonColor.core,
         rageCost: RageCost(amount: 50, spendAll: true),
       );
       final result = await resolver.resolve(finisher, warrior);

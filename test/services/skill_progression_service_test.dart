@@ -12,7 +12,7 @@ SkillData _skill({int tier = 1}) {
     description: '',
     iconPath: '',
     type: SkillType.active,
-    buttonColor: SkillButtonColor.fireRed,
+    buttonColor: SkillButtonColor.pyromancer,
   );
 }
 
