@@ -1,5 +1,9 @@
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 enum SignInProvider { apple, google }
@@ -39,9 +43,23 @@ abstract class AccountService {
 // Starts Firebase if this build has its config (ios/Runner/
 // GoogleService-Info.plist, never committed). Without it the app runs as
 // before, device only.
+//
+// A debug build run with --dart-define=QV_FIREBASE_EMULATOR=true talks only
+// to the Local Emulator Suite on this Mac (firebase/firebase.json), never to
+// the real project, and signs in a fake Google account (vault: Cloud Sync,
+// "Testing").
+const useFirebaseEmulator =
+    kDebugMode && bool.fromEnvironment('QV_FIREBASE_EMULATOR');
+
 Future<bool> initFirebase() async {
   try {
     await Firebase.initializeApp();
+    if (useFirebaseEmulator) {
+      await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8080);
+      await FirebaseStorage.instance.useStorageEmulator('localhost', 9199);
+      debugPrint('Firebase: using the local emulators');
+    }
     return true;
   } catch (e) {
     debugPrint('Firebase not configured; sign-in is off ($e)');
@@ -69,6 +87,19 @@ class FirebaseAccountService implements AccountService {
   // web.
   @override
   Future<SignedInAccount> signIn(SignInProvider provider) async {
+    if (useFirebaseEmulator && provider == SignInProvider.google) {
+      // The Auth emulator accepts an unsigned token: a fake Google account,
+      // no real sign-in.
+      final credential =
+          await _auth.signInWithCredential(GoogleAuthProvider.credential(
+              idToken: jsonEncode({
+        'sub': 'dev-player',
+        'email': 'dev.player@example.com',
+        'email_verified': true,
+        'name': 'Dev Player',
+      })));
+      return _account(credential.user!);
+    }
     final AuthProvider authProvider = provider == SignInProvider.apple
         ? (AppleAuthProvider()..addScope('email'))
         : GoogleAuthProvider();
