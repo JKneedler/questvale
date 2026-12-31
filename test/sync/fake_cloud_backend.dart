@@ -1,0 +1,55 @@
+import 'package:questvale/sync/character_snapshot.dart';
+import 'package:questvale/sync/cloud/cloud_backend.dart';
+
+// An account in memory. Snapshots are kept as the encoded file, so the
+// gzip/JSON path runs as it would against Storage.
+class FakeCloudBackend implements CloudBackend {
+  final records = <String, Map<String, CloudCharacter>>{};
+  final latest = <String, List<int>>{};
+  final previous = <String, List<int>>{};
+  DateTime clock = DateTime(2026, 12, 31, 12);
+
+  String _key(String uid, String id) => '$uid/$id';
+
+  @override
+  Future<List<CloudCharacter>> listCharacters(String uid) async =>
+      (records[uid] ?? const {}).values.toList();
+
+  @override
+  Future<CharacterSnapshot> download(String uid, String characterId) async =>
+      CharacterSnapshot.decode(latest[_key(uid, characterId)]!);
+
+  @override
+  Future<CloudCharacter> upload(
+      String uid, CharacterSnapshot snapshot, String deviceId) async {
+    final existing = records[uid]?[snapshot.characterId];
+    if (existing?.holderDeviceId != null &&
+        existing!.holderDeviceId != deviceId) {
+      throw HoldLostException(snapshot.characterId, existing.holderDeviceId);
+    }
+    final key = _key(uid, snapshot.characterId);
+    if (latest[key] != null) previous[key] = latest[key]!;
+    latest[key] = snapshot.encode();
+    final record = CloudCharacter.fromSnapshot(snapshot,
+        holderDeviceId: deviceId, uploadedAt: clock);
+    (records[uid] ??= {})[snapshot.characterId] = record;
+    return record;
+  }
+
+  // Puts a snapshot in the account as if [deviceId] had uploaded it.
+  void seed(String uid, CharacterSnapshot snapshot, {String? holder}) {
+    latest[_key(uid, snapshot.characterId)] = snapshot.encode();
+    final record = CloudCharacter.fromSnapshot(snapshot,
+        holderDeviceId: holder ?? 'other-device', uploadedAt: clock);
+    (records[uid] ??= {})[snapshot.characterId] = CloudCharacter(
+      id: record.id,
+      name: record.name,
+      characterClass: record.characterClass,
+      level: record.level,
+      dbVersion: record.dbVersion,
+      hash: record.hash,
+      uploadedAt: record.uploadedAt,
+      holderDeviceId: holder,
+    );
+  }
+}

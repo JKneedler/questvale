@@ -142,6 +142,7 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
+				4E5146C1A0B2C3D4E5F60718 /* Firebase Config */,
 			);
 			buildRules = (
 			);
@@ -206,6 +207,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		4E5146C1A0B2C3D4E5F60718 /* Firebase Config */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Firebase Config";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Firebase config is never committed (the repo is public). If this checkout has\n# ios/Runner/GoogleService-Info.plist, copy it into the app and register the\n# URL schemes Google sign-in returns to. Without it the app is device only.\nPLIST=\"${PROJECT_DIR}/Runner/GoogleService-Info.plist\"\nAPP=\"${TARGET_BUILD_DIR}/${WRAPPER_NAME}\"\nINFO=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ ! -f \"$PLIST\" ]; then\n  echo \"warning: No GoogleService-Info.plist; sign-in is off in this build\"\n  exit 0\nfi\ncp \"$PLIST\" \"$APP/GoogleService-Info.plist\"\nREVERSED=$(/usr/libexec/PlistBuddy -c \"Print :REVERSED_CLIENT_ID\" \"$PLIST\")\nAPP_ID=$(/usr/libexec/PlistBuddy -c \"Print :GOOGLE_APP_ID\" \"$PLIST\")\nENCODED=\"app-$(echo \"$APP_ID\" | tr ':' '-')\"\n/usr/libexec/PlistBuddy -c \"Delete :CFBundleURLTypes\" \"$INFO\" 2>/dev/null || true\n/usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes array\" \\\n  -c \"Add :CFBundleURLTypes:0 dict\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes array\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REVERSED\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes:1 string $ENCODED\" \\\n  \"$INFO\"\n";
+		};
 		3B06AD1E1E4923F5004D2608 /* Thin Binary */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
