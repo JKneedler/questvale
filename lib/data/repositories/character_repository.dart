@@ -26,6 +26,7 @@ import 'package:questvale/data/models/todo.dart';
 import 'package:questvale/data/models/todo_reminder.dart';
 import 'package:questvale/data/repositories/equipment_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/data/models/character_sync.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:questvale/data/models/character_potion.dart';
 import 'package:questvale/data/models/quest_potion.dart';
@@ -240,6 +241,8 @@ class CharacterRepository {
             CharacterMaterial.characterIdColumnName, me);
         await deleteWhere(
             CombatEvent.tableName, CombatEvent.characterIdColumn, me);
+        await deleteWhere(
+            CharacterSync.tableName, CharacterSync.characterIdColumnName, me);
         await deleteWhere(
             Character.characterTableName, Character.idColumnName, me);
 

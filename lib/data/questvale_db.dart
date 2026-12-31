@@ -31,9 +31,10 @@ import 'package:sqflite/sqflite.dart';
 import 'package:questvale/data/models/character_potion.dart';
 import 'package:questvale/data/models/quest_potion.dart';
 import 'package:questvale/data/models/shop_offer.dart';
+import 'package:questvale/data/models/character_sync.dart';
 
 class QuestvaleDB {
-  static const version = 45;
+  static const version = 46;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -75,6 +76,7 @@ class QuestvaleDB {
     await db.execute(CharacterPotion.createTableSQL);
     await db.execute(QuestPotion.createTableSQL);
     await db.execute(ShopOffer.createTableSQL);
+    await db.execute(CharacterSync.createTableSQL);
   }
 
   static Future<void> upgradeTables(
@@ -365,7 +367,15 @@ class QuestvaleDB {
       // The Stranded Merchant (C4): one per floor, and what was bought.
       await migrateStrandedMerchant(db);
     }
+    if (oldVersion < 46) {
+      // Cloud sync (QUES-46): this device's per-character bookkeeping.
+      await migrateCharacterSync(db);
+    }
   }
+
+  // Version 46 (QUES-46). IF NOT EXISTS, so running it twice is harmless.
+  static Future<void> migrateCharacterSync(DatabaseExecutor db) =>
+      db.execute(CharacterSync.createTableSQL);
 
   // Version 40 (C5). Adds Runes.rewardId; checks first, so running it twice
   // is harmless. Runs after migrateRunes, whose table already has it on a
