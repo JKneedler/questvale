@@ -8,13 +8,21 @@ import 'package:questvale/sync/backup_service.dart';
 import 'package:questvale/sync/sign_out.dart';
 import 'package:questvale/sync/account/account_service.dart';
 import 'package:questvale/sync/cloud/cloud_backend.dart';
+import 'package:questvale/sync/delete_account.dart';
 import 'package:questvale/sync/first_sign_in.dart';
 import 'package:questvale/sync/hold_service.dart';
 import 'package:questvale/sync/safety_copy.dart';
 import 'package:questvale/sync/snapshot_restore.dart';
 import 'package:sqflite/sqflite.dart';
 
-enum AccountStatus { idle, signingIn, backingUp, signingOut, takingOver }
+enum AccountStatus {
+  idle,
+  signingIn,
+  backingUp,
+  signingOut,
+  takingOver,
+  deletingAccount
+}
 
 class AccountState extends Equatable {
   // False when this build has no Firebase config.
@@ -181,8 +189,15 @@ class AccountCubit extends Cubit<AccountState> {
   final _stamped = <String>{};
 
   Future<void> _resume() async {
-    final account = accountService.current;
-    if (account == null) return;
+    final account = await accountService.settled();
+    if (account == null) {
+      // Linked, but no sign-in: the account was deleted (on another
+      // device) or its session is gone.
+      if (accountService.available && await _repo.getAccountUid() != null) {
+        await _accountGone();
+      }
+      return;
+    }
     emit(state.copyWith(account: () => account));
     if (await _repo.getAccountUid() != account.uid) {
       await _merge(account);
@@ -212,6 +227,83 @@ class AccountCubit extends Cubit<AccountState> {
   // taken over, made or deleted on another device), then back up.
   Future<void> syncNow() => _single(() => _backupPass(refresh: true));
 
+  // The account this device was linked to is gone: its characters become
+  // this device's own again, unlocked and not backed up (vault: Cloud
+  // Sync, "Delete my account").
+  Future<void> _accountGone() async {
+    final unlocked = await AccountDeleter.forgetAccount(db);
+    await onCharactersChanged();
+    if (unlocked.isNotEmpty) await onHeldArrived(unlocked);
+    if (isClosed) return;
+    emit(state.copyWith(
+        account: () => null,
+        status: AccountStatus.idle,
+        backedUpAt: const {},
+        lastBackupFailed: false,
+        needsUpdate: const [],
+        message: () => 'Your account is no longer signed in. Your '
+            'characters stay on this device'));
+  }
+
+  // Delete my account (vault: Cloud Sync, "Delete my account"): Google
+  // confirms who the player is, every backup and the sign-in are deleted,
+  // and this device keeps its characters, unlocked. If it fails part-way
+  // the player stays signed in and can try again.
+  Future<void> deleteAccount() async {
+    final account = state.account;
+    if (backend == null || account == null) return;
+    await _running;
+    if (state.status != AccountStatus.idle) return;
+    emit(state.copyWith(
+        status: AccountStatus.deletingAccount, message: () => null));
+    try {
+      await accountService.reauthenticate();
+    } on SignInCancelled {
+      emit(state.copyWith(status: AccountStatus.idle));
+      return;
+    } catch (e) {
+      debugPrint('Re-authentication failed: $e');
+      emit(state.copyWith(
+          status: AccountStatus.idle,
+          message: () => 'Couldn\'t confirm it\'s you. Check your '
+              'connection and try again.'));
+      return;
+    }
+    List<String> unlocked;
+    try {
+      unlocked = await AccountDeleter(
+        db: db,
+        backend: backend!,
+        restorer: restorer,
+        safetyCopyPath: await safetyCopyPath(),
+      ).deleteCloud(account.uid);
+      await accountService.deleteAccount();
+    } catch (e) {
+      debugPrint('Account deletion failed: $e');
+      await onCharactersChanged();
+      if (isClosed) return;
+      emit(state.copyWith(
+          status: AccountStatus.idle,
+          message: () => 'Couldn\'t delete your account. Check your '
+              'connection and try again.'));
+      return;
+    }
+    final forgotten = await AccountDeleter.forgetAccount(db);
+    _stamped.clear();
+    await onCharactersChanged();
+    final arrived = {...unlocked, ...forgotten}.toList();
+    if (arrived.isNotEmpty) await onHeldArrived(arrived);
+    if (isClosed) return;
+    emit(state.copyWith(
+        account: () => null,
+        status: AccountStatus.idle,
+        backedUpAt: const {},
+        lastBackupFailed: false,
+        needsUpdate: const [],
+        message: () => 'Your account is deleted. Your characters stay on '
+            'this device'));
+  }
+
   Future<void> _single(Future<void> Function() run) {
     final running = _running;
     if (running != null) return running;
@@ -224,6 +316,10 @@ class AccountCubit extends Cubit<AccountState> {
     final backups = _backups;
     if (backups == null || !state.signedIn) return;
     if (state.status != AccountStatus.idle) return;
+    if (refresh && accountService.current == null) {
+      await _accountGone();
+      return;
+    }
     emit(state.copyWith(status: AccountStatus.backingUp));
     BackupResult result;
     try {

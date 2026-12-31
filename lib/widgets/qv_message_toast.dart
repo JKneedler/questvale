@@ -15,6 +15,11 @@ void showMessageToast(BuildContext context, String message) {
   overlay.insert(entry);
 }
 
+/// Long enough to read: short messages ("Signed out") get 1.8 s, longer
+/// ones about 45 ms more per character, up to 6 s.
+Duration messageToastDuration(String message) => Duration(
+    milliseconds: (1200 + 45 * message.length).clamp(1800, 6000).toInt());
+
 class _MessageToast extends StatefulWidget {
   final String message;
   final VoidCallback onDone;
@@ -29,7 +34,7 @@ class _MessageToastState extends State<_MessageToast>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
+    duration: messageToastDuration(widget.message),
   )..forward().whenComplete(widget.onDone);
 
   @override

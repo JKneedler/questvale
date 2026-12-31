@@ -816,6 +816,8 @@ String _backupLabel(AccountState account,
       return 'Backing up\u2026';
     case AccountStatus.signingOut:
       return 'Signing out\u2026';
+    case AccountStatus.deletingAccount:
+      return 'Deleting account\u2026';
     case AccountStatus.idle:
     case AccountStatus.takingOver:
       break;
