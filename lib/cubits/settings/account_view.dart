@@ -790,7 +790,7 @@ class _AccountRow extends StatelessWidget {
   }
 }
 
-/// "Back up your progress?": Apple or Google (vault: Cloud Sync,
+/// "Back up your progress?": Google sign-in for now (vault: Cloud Sync,
 /// "Sign-in"). Also opened by the one-off backup nudge.
 void showSignInSheet(BuildContext context) {
   final cubit = context.read<AccountCubit>();
@@ -828,7 +828,8 @@ class _SignInSheet extends StatelessWidget {
           style: QvType.small.copyWith(color: muted),
         ),
         const SizedBox(height: 4),
-        button('Sign in with Apple', SignInProvider.apple),
+        // Google only for now; Apple returns before an App Store release
+        // (vault: Cloud Sync, "Sign-in").
         button('Sign in with Google', SignInProvider.google),
       ],
     );
