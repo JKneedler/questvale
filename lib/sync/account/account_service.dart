@@ -36,8 +36,15 @@ abstract class AccountService {
   // False when this build has no Firebase config: sign-in is hidden.
   bool get available;
   SignedInAccount? get current;
+  // Who is signed in once the saved session has been restored at launch.
+  Future<SignedInAccount?> settled();
   Future<SignedInAccount> signIn(SignInProvider provider);
   Future<void> signOut();
+  // Asks the provider to confirm who the player is, before a deletion.
+  // Throws [SignInCancelled] if they back out.
+  Future<void> reauthenticate();
+  // Deletes the sign-in itself (vault: Cloud Sync, "Delete my account").
+  Future<void> deleteAccount();
 }
 
 // Starts Firebase if this build has its config (ios/Runner/
@@ -82,22 +89,62 @@ class FirebaseAccountService implements AccountService {
     return user == null ? null : _account(user);
   }
 
+  @override
+  Future<SignedInAccount?> settled() async {
+    if (!available) return null;
+    final user = await _auth.authStateChanges().first;
+    return user == null ? null : _account(user);
+  }
+
+  @override
+  Future<void> reauthenticate() async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+    try {
+      if (useFirebaseEmulator) {
+        await user.reauthenticateWithCredential(_emulatorCredential());
+      } else if (kIsWeb) {
+        await user.reauthenticateWithPopup(GoogleAuthProvider());
+      } else {
+        await user.reauthenticateWithProvider(GoogleAuthProvider());
+      }
+    } on FirebaseAuthException catch (e) {
+      if (_cancelled(e)) throw const SignInCancelled();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+    await user.delete();
+  }
+
+  static bool _cancelled(FirebaseAuthException e) =>
+      e.code == 'canceled' ||
+      e.code == 'web-context-canceled' ||
+      e.code == 'popup-closed-by-user' ||
+      e.code == 'cancelled-popup-request';
+
+  // The Auth emulator accepts an unsigned token: a fake Google account,
+  // no real sign-in.
+  static AuthCredential _emulatorCredential() => GoogleAuthProvider.credential(
+          idToken: jsonEncode({
+        'sub': 'dev-player',
+        'email': 'dev.player@example.com',
+        'email_verified': true,
+        'name': 'Dev Player',
+      }));
+
   // Apple and Google both go through Firebase Auth's own provider flow:
   // the native Apple sheet and a Google web sheet on iOS, a popup on the
   // web.
   @override
   Future<SignedInAccount> signIn(SignInProvider provider) async {
     if (useFirebaseEmulator && provider == SignInProvider.google) {
-      // The Auth emulator accepts an unsigned token: a fake Google account,
-      // no real sign-in.
       final credential =
-          await _auth.signInWithCredential(GoogleAuthProvider.credential(
-              idToken: jsonEncode({
-        'sub': 'dev-player',
-        'email': 'dev.player@example.com',
-        'email_verified': true,
-        'name': 'Dev Player',
-      })));
+          await _auth.signInWithCredential(_emulatorCredential());
       return _account(credential.user!);
     }
     final AuthProvider authProvider = provider == SignInProvider.apple
@@ -109,12 +156,7 @@ class FirebaseAccountService implements AccountService {
           : await _auth.signInWithProvider(authProvider);
       return _account(credential.user!);
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'canceled' ||
-          e.code == 'web-context-canceled' ||
-          e.code == 'popup-closed-by-user' ||
-          e.code == 'cancelled-popup-request') {
-        throw const SignInCancelled();
-      }
+      if (_cancelled(e)) throw const SignInCancelled();
       rethrow;
     }
   }

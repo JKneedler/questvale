@@ -126,6 +126,12 @@ class _AccountSheet extends StatelessWidget {
           // This sheet is gone now; the modal hangs off the root navigator.
           confirmSignOut(navigator.context, cubit, check);
         }, destructive: true),
+        _button(context, 'Delete my account', () {
+          final cubit = context.read<AccountCubit>();
+          final navigator = Navigator.of(context);
+          navigator.pop();
+          confirmDeleteAccount(navigator.context, cubit);
+        }, destructive: true),
       ],
     );
   }
@@ -257,4 +263,19 @@ class _TakeOverSheetState extends State<_TakeOverSheet> {
       },
     );
   }
+}
+
+// Delete my account (vault: Cloud Sync, "Delete my account"): red, and
+// can't be undone. Google then asks the player to confirm who they are.
+void confirmDeleteAccount(BuildContext context, AccountCubit cubit) {
+  QvConfirmationModal.showModal(
+    context,
+    title: 'Delete your account?',
+    description: 'This deletes your account and every backup in it, and '
+        'can\'t be undone. The characters on this device stay here, '
+        'without a backup. Your other devices keep their own copies.',
+    confirmLabel: 'Delete account',
+    destructive: true,
+    onConfirm: cubit.deleteAccount,
+  );
 }

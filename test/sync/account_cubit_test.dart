@@ -25,6 +25,23 @@ class FakeAccountService implements AccountService {
 
   @override
   Future<void> signOut() async => current = null;
+
+  @override
+  Future<SignedInAccount?> settled() async => current;
+
+  bool cancelReauth = false;
+  Object? failDeleteWith;
+
+  @override
+  Future<void> reauthenticate() async {
+    if (cancelReauth) throw const SignInCancelled();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    if (failDeleteWith != null) throw failDeleteWith!;
+    current = null;
+  }
 }
 
 Future<void> _settle() =>
