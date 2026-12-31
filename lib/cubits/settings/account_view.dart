@@ -5,7 +5,9 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/character_select/new_character_page.dart';
+import 'package:questvale/cubits/settings/account/account_cubit.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
+import 'package:questvale/sync/account/account_service.dart';
 import 'package:questvale/cubits/settings/dev/time_skip_sheet.dart';
 import 'package:questvale/cubits/settings/dev/character_setup_sheets.dart';
 import 'package:questvale/cubits/settings/dev/dev_widgets.dart';
@@ -75,421 +77,434 @@ class AccountView extends StatelessWidget {
           showMessageToast(context, message(before, cubit.state.character));
         };
 
-    return Column(
-      children: [
-        const QvAppBar(title: 'Account'),
-        Expanded(
-          child: QvFadingScrollable(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 24),
-              children: [
-                const _Section(
-                  label: 'Account',
-                  children: [_LocalAccountRow()],
-                ),
-                _Section(
-                  label: 'Character',
-                  children: [
-                    _Row(
-                      label: 'Name',
-                      chip: isTest ? 'Test' : null,
-                      value: character.name,
-                      chevron: true,
-                      onTap: () => _showSheet(
-                        context,
-                        BlocProvider.value(
-                          value: cubit,
-                          child: _RenameSheet(initialName: character.name),
-                        ),
-                        scrollControlled: true,
-                      ),
-                    ),
-                    _Row(
-                      label: 'Switch character',
-                      value: character.name,
-                      chevron: true,
-                      onTap: () =>
-                          context.read<ActiveCharacterCubit>().showSelect(),
-                    ),
-                    _Row(
-                      label: 'Delete character',
-                      destructive: true,
-                      onTap: () {
-                        final activeCubit =
-                            context.read<ActiveCharacterCubit>();
-                        confirm(
-                          title: 'Delete ${character.name}?',
-                          description:
-                              'Its to-dos, habits, gear and progress are gone '
-                              'for good. This can\'t be undone.',
-                          confirmLabel: 'Delete',
-                          onConfirm: () =>
-                              activeCubit.deleteCharacter(character.id),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                _Section(
-                  label: 'Appearance',
-                  children: [
-                    _Row(
-                      label: 'Theme',
-                      value: activeTheme.displayName,
-                      swatch: activeTheme.primaryMain,
-                      chevron: true,
-                      onTap: () => _showSheet(
-                        context,
-                        BlocProvider.value(
-                          value: cubit,
-                          child: const _ThemeSheet(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                _Section(
-                  label: 'Statistics',
-                  children: [_StatsRows(character: character)],
-                ),
-                // Developer mode (vault: Account Page, "Developer Test
-                // Kit"). On a real character only the way to a test
-                // character shows; the tools change test characters only.
-                if (developerMode && isTest) ...[
-                  _Section(
-                    label: 'Dev · Test character',
-                    children: [
-                      _Row(
-                        label: 'Apply preset',
-                        chevron: true,
-                        onTap: () => showDevSheet(
-                            context,
-                            BlocProvider.value(
-                                value: cubit, child: const PresetSheet())),
-                      ),
-                    ],
+    return BlocListener<AccountCubit, AccountState>(
+      listenWhen: (a, b) => b.message != null && a.message != b.message,
+      listener: (context, state) {
+        showMessageToast(context, state.message!);
+        context.read<AccountCubit>().clearMessage();
+      },
+      child: Column(
+        children: [
+          const QvAppBar(title: 'Account'),
+          Expanded(
+            child: QvFadingScrollable(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 24),
+                children: [
+                  const _Section(
+                    label: 'Account',
+                    children: [_AccountRow()],
                   ),
                   _Section(
-                    label: 'Dev · Character',
+                    label: 'Character',
                     children: [
                       _Row(
-                        label: 'Set level',
-                        value: 'LVL ${character.level}',
+                        label: 'Name',
+                        chip: isTest ? 'Test' : null,
+                        value: character.name,
                         chevron: true,
-                        onTap: () => showDevSheet(
-                            context,
-                            BlocProvider.value(
-                                value: cubit, child: const SetLevelSheet())),
-                      ),
-                      _Row(
-                        label: 'Skills',
-                        value: '${character.skills.length} owned',
-                        chevron: true,
-                        onTap: () => showDevSheet(
-                            context,
-                            BlocProvider.value(
-                                value: cubit, child: const SkillsSheet())),
-                      ),
-                      _Row(
-                        label: 'Refill AP, health and flask',
-                        value: '${character.actionPoints} AP',
-                        onTap: run(
-                            cubit.refill,
-                            (_, after) =>
-                                'Now ${after.actionPoints} AP, full health and a full flask'),
-                      ),
-                      _Row(
-                        label: 'Health Flask tier',
-                        chevron: true,
-                        onTap: () async {
-                          final tier = await cubit.cycleFlaskTier();
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              tier == null
-                                  ? 'Test characters only'
-                                  : 'Flask now Tier ${HealthFlask.ofTier(tier).tierNumeral}');
-                        },
-                      ),
-                      _Row(
-                        label: 'Free casting',
-                        value: freeCasting ? 'On' : 'Off',
-                        onTap: () async {
-                          await cubit.setFreeCasting(!freeCasting);
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              freeCasting
-                                  ? 'Skills cost AP again'
-                                  : 'Skills cost no AP');
-                        },
-                      ),
-                      _Row(
-                        label: 'No cooldowns',
-                        value: noCooldowns ? 'On' : 'Off',
-                        onTap: () async {
-                          await cubit.setNoCooldowns(!noCooldowns);
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              noCooldowns
-                                  ? 'Skills have cooldowns again'
-                                  : 'Skills have no cooldowns');
-                        },
-                      ),
-                      _Row(
-                        label: 'Add 500 gold',
-                        value: '${character.gold} gold',
-                        onTap: run(() => cubit.addGold(500),
-                            (_, after) => 'Now ${after.gold} gold'),
-                      ),
-                      _Row(
-                        label: 'Add 50 of every shard',
-                        onTap: () async {
-                          final kinds = await cubit.addUpgradeMaterials(50);
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              kinds == null || kinds == 0
-                                  ? 'No upgrade materials'
-                                  : 'Added 50 of each of $kinds shards');
-                        },
-                      ),
-                      _Row(
-                        label: 'Add 100 of every herb and part',
-                        onTap: () async {
-                          final kinds = await cubit.addIngredients(100);
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              kinds == null
-                                  ? 'Test characters only'
-                                  : 'Added 100 of each of $kinds ingredients');
-                        },
-                      ),
-                      _Row(
-                        label: 'Brew every potion to Lv5',
-                        onTap: () async {
-                          final ok = await cubit.maxAllPotions();
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              ok
-                                  ? 'Every potion is Lv5'
-                                  : 'Test characters only');
-                        },
-                      ),
-                      _Row(
-                        label: 'Add 10 random runes',
-                        onTap: () async {
-                          final added = await cubit.addRandomRunes(10);
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              added == null
-                                  ? 'Test characters only'
-                                  : 'Added 10 runes');
-                        },
-                      ),
-                      _Row(
-                        label: 'Add 100 Rune Dust',
-                        onTap: () async {
-                          final added = await cubit.addRuneDust(100);
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              added
-                                  ? 'Added 100 Rune Dust'
-                                  : 'Test characters only');
-                        },
-                      ),
-                      _Row(
-                        label: 'Add 50 Mastery AP to every skill',
-                        onTap: run(
-                          cubit.addMasteryApToAllSkills,
-                          (before, after) => after.skills.isEmpty
-                              ? 'No skills owned'
-                              : 'Mastery AP added',
+                        onTap: () => _showSheet(
+                          context,
+                          BlocProvider.value(
+                            value: cubit,
+                            child: _RenameSheet(initialName: character.name),
+                          ),
+                          scrollControlled: true,
                         ),
                       ),
-                    ],
-                  ),
-                  _Section(
-                    label: 'Dev · Gear',
-                    children: [
                       _Row(
-                        label: 'Gear builder',
+                        label: 'Switch character',
+                        value: character.name,
                         chevron: true,
-                        onTap: () => showDevSheet(
-                            context,
-                            BlocProvider.value(
-                                value: cubit, child: const GearBuilderSheet())),
+                        onTap: () =>
+                            context.read<ActiveCharacterCubit>().showSelect(),
                       ),
                       _Row(
-                        label: 'Generate 10 loot',
-                        onTap: run(cubit.generateLoot,
-                            (_, __) => 'Added 10 items to your inventory'),
-                      ),
-                      _Row(
-                        label: 'Delete all equipment',
+                        label: 'Delete character',
                         destructive: true,
-                        onTap: () => confirm(
-                          title: 'Delete all equipment?',
-                          description: 'Unequips and deletes every piece of '
-                              'gear you own, worn or not. This can\'t be '
-                              'undone.',
-                          confirmLabel: 'Delete',
-                          onConfirm: cubit.deleteAllEquipment,
-                        ),
-                      ),
-                    ],
-                  ),
-                  _Section(
-                    label: 'Dev · Quest',
-                    children: [
-                      _TimeSkipRow(characterId: character.id),
-                      _Row(
-                        label: 'Reset dummies',
-                        onTap: () async {
-                          final reset = await cubit.resetDummies();
-                          if (!context.mounted) return;
-                          showMessageToast(
-                              context,
-                              reset == 0
-                                  ? 'No Training Grounds fight in progress'
-                                  : 'Reset $reset ${reset == 1 ? 'dummy' : 'dummies'}');
-                        },
-                      ),
-                      _Row(
-                        label: 'Defeat all enemies in this fight',
-                        onTap: () async {
-                          final defeated = await cubit.defeatAllEnemies();
-                          if (!context.mounted) return;
-                          showMessageToast(
-                            context,
-                            defeated == 0
-                                ? 'No fight in progress'
-                                : 'Defeated $defeated '
-                                    '${defeated == 1 ? 'enemy' : 'enemies'}',
+                        onTap: () {
+                          final activeCubit =
+                              context.read<ActiveCharacterCubit>();
+                          confirm(
+                            title: 'Delete ${character.name}?',
+                            description:
+                                'Its to-dos, habits, gear and progress are gone '
+                                'for good. This can\'t be undone.',
+                            confirmLabel: 'Delete',
+                            onConfirm: () =>
+                                activeCubit.deleteCharacter(character.id),
                           );
                         },
                       ),
-                      _Row(
-                        label: 'Reset all skill cooldowns',
-                        destructive: true,
-                        onTap: () => confirm(
-                          title: 'Reset skill cooldowns?',
-                          description: 'Clears every skill\'s cooldown so '
-                              'they\'re all ready to cast again immediately. '
-                              'This can\'t be undone.',
-                          confirmLabel: 'Reset',
-                          onConfirm: cubit.resetAllSkillCooldowns,
-                        ),
-                      ),
-                      _Row(
-                        label: 'Cancel the current quest',
-                        destructive: true,
-                        onTap: () => confirm(
-                          title: 'Cancel the current quest?',
-                          description: 'Ends your active quest and deletes any '
-                              'progress in it. This can\'t be undone.',
-                          confirmLabel: 'Cancel Quest',
-                          onConfirm: cubit.cancelQuest,
-                        ),
-                      ),
                     ],
                   ),
                   _Section(
-                    label: 'Dev · Danger',
+                    label: 'Appearance',
                     children: [
                       _Row(
-                        label: 'Delete all tasks and habits',
-                        destructive: true,
-                        onTap: () => confirm(
-                          title: 'Delete all tasks?',
-                          description: 'Deletes every task and habit, along '
-                              'with their reminders and tag assignments. Your '
-                              'tags themselves are kept. This can\'t be undone.',
-                          confirmLabel: 'Delete',
-                          onConfirm: cubit.deleteAllTodos,
-                        ),
-                      ),
-                      _Row(
-                        label: 'Delete all tags',
-                        destructive: true,
-                        onTap: () => confirm(
-                          title: 'Delete all tags?',
-                          description: 'Removes every tag you\'ve created and '
-                              'untags all tasks. This can\'t be undone.',
-                          confirmLabel: 'Delete',
-                          onConfirm: cubit.deleteAllTags,
-                        ),
-                      ),
-                      _Row(
-                        label: 'Reset character',
-                        destructive: true,
-                        onTap: () => confirm(
-                          title: 'Reset character?',
-                          description: 'Resets level progress, gold, exp, AP, '
-                              'equipment, and skills back to a fresh start. '
-                              'Your tasks and name are kept. This can\'t be '
-                              'undone.',
-                          confirmLabel: 'Reset',
-                          onConfirm: cubit.resetCharacter,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (developerMode)
-                  _Section(
-                    label: 'Developer',
-                    children: [
-                      _Row(
-                        label: 'New test character',
-                        value: '${activeState.testCount} / $maxTestCharacters',
+                        label: 'Theme',
+                        value: activeTheme.displayName,
+                        swatch: activeTheme.primaryMain,
                         chevron: true,
-                        onTap: () {
-                          if (activeState.atTestCap) {
+                        onTap: () => _showSheet(
+                          context,
+                          BlocProvider.value(
+                            value: cubit,
+                            child: const _ThemeSheet(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  _Section(
+                    label: 'Statistics',
+                    children: [_StatsRows(character: character)],
+                  ),
+                  // Developer mode (vault: Account Page, "Developer Test
+                  // Kit"). On a real character only the way to a test
+                  // character shows; the tools change test characters only.
+                  if (developerMode && isTest) ...[
+                    _Section(
+                      label: 'Dev · Test character',
+                      children: [
+                        _Row(
+                          label: 'Apply preset',
+                          chevron: true,
+                          onTap: () => showDevSheet(
+                              context,
+                              BlocProvider.value(
+                                  value: cubit, child: const PresetSheet())),
+                        ),
+                      ],
+                    ),
+                    _Section(
+                      label: 'Dev · Character',
+                      children: [
+                        _Row(
+                          label: 'Set level',
+                          value: 'LVL ${character.level}',
+                          chevron: true,
+                          onTap: () => showDevSheet(
+                              context,
+                              BlocProvider.value(
+                                  value: cubit, child: const SetLevelSheet())),
+                        ),
+                        _Row(
+                          label: 'Skills',
+                          value: '${character.skills.length} owned',
+                          chevron: true,
+                          onTap: () => showDevSheet(
+                              context,
+                              BlocProvider.value(
+                                  value: cubit, child: const SkillsSheet())),
+                        ),
+                        _Row(
+                          label: 'Refill AP, health and flask',
+                          value: '${character.actionPoints} AP',
+                          onTap: run(
+                              cubit.refill,
+                              (_, after) =>
+                                  'Now ${after.actionPoints} AP, full health and a full flask'),
+                        ),
+                        _Row(
+                          label: 'Health Flask tier',
+                          chevron: true,
+                          onTap: () async {
+                            final tier = await cubit.cycleFlaskTier();
+                            if (!context.mounted) return;
                             showMessageToast(
                                 context,
-                                '$maxTestCharacters test characters is the '
-                                'most you can have');
-                            return;
-                          }
-                          Navigator.of(context, rootNavigator: true).push(
-                            MaterialPageRoute(
-                              builder: (_) => BlocProvider.value(
-                                value: context.read<ActiveCharacterCubit>(),
-                                child: const NewCharacterPage(isTest: true),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      if (!isTest)
-                        _Row(
-                          label: 'Switch to a test character',
-                          chevron: true,
-                          onTap: () =>
-                              context.read<ActiveCharacterCubit>().showSelect(),
+                                tier == null
+                                    ? 'Test characters only'
+                                    : 'Flask now Tier ${HealthFlask.ofTier(tier).tierNumeral}');
+                          },
                         ),
-                      _Row(
-                        label: 'Turn off developer mode',
-                        onTap: () =>
-                            context.read<DeveloperModeCubit>().turnOff(),
-                      ),
-                    ],
+                        _Row(
+                          label: 'Free casting',
+                          value: freeCasting ? 'On' : 'Off',
+                          onTap: () async {
+                            await cubit.setFreeCasting(!freeCasting);
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                freeCasting
+                                    ? 'Skills cost AP again'
+                                    : 'Skills cost no AP');
+                          },
+                        ),
+                        _Row(
+                          label: 'No cooldowns',
+                          value: noCooldowns ? 'On' : 'Off',
+                          onTap: () async {
+                            await cubit.setNoCooldowns(!noCooldowns);
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                noCooldowns
+                                    ? 'Skills have cooldowns again'
+                                    : 'Skills have no cooldowns');
+                          },
+                        ),
+                        _Row(
+                          label: 'Add 500 gold',
+                          value: '${character.gold} gold',
+                          onTap: run(() => cubit.addGold(500),
+                              (_, after) => 'Now ${after.gold} gold'),
+                        ),
+                        _Row(
+                          label: 'Add 50 of every shard',
+                          onTap: () async {
+                            final kinds = await cubit.addUpgradeMaterials(50);
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                kinds == null || kinds == 0
+                                    ? 'No upgrade materials'
+                                    : 'Added 50 of each of $kinds shards');
+                          },
+                        ),
+                        _Row(
+                          label: 'Add 100 of every herb and part',
+                          onTap: () async {
+                            final kinds = await cubit.addIngredients(100);
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                kinds == null
+                                    ? 'Test characters only'
+                                    : 'Added 100 of each of $kinds ingredients');
+                          },
+                        ),
+                        _Row(
+                          label: 'Brew every potion to Lv5',
+                          onTap: () async {
+                            final ok = await cubit.maxAllPotions();
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                ok
+                                    ? 'Every potion is Lv5'
+                                    : 'Test characters only');
+                          },
+                        ),
+                        _Row(
+                          label: 'Add 10 random runes',
+                          onTap: () async {
+                            final added = await cubit.addRandomRunes(10);
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                added == null
+                                    ? 'Test characters only'
+                                    : 'Added 10 runes');
+                          },
+                        ),
+                        _Row(
+                          label: 'Add 100 Rune Dust',
+                          onTap: () async {
+                            final added = await cubit.addRuneDust(100);
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                added
+                                    ? 'Added 100 Rune Dust'
+                                    : 'Test characters only');
+                          },
+                        ),
+                        _Row(
+                          label: 'Add 50 Mastery AP to every skill',
+                          onTap: run(
+                            cubit.addMasteryApToAllSkills,
+                            (before, after) => after.skills.isEmpty
+                                ? 'No skills owned'
+                                : 'Mastery AP added',
+                          ),
+                        ),
+                      ],
+                    ),
+                    _Section(
+                      label: 'Dev · Gear',
+                      children: [
+                        _Row(
+                          label: 'Gear builder',
+                          chevron: true,
+                          onTap: () => showDevSheet(
+                              context,
+                              BlocProvider.value(
+                                  value: cubit,
+                                  child: const GearBuilderSheet())),
+                        ),
+                        _Row(
+                          label: 'Generate 10 loot',
+                          onTap: run(cubit.generateLoot,
+                              (_, __) => 'Added 10 items to your inventory'),
+                        ),
+                        _Row(
+                          label: 'Delete all equipment',
+                          destructive: true,
+                          onTap: () => confirm(
+                            title: 'Delete all equipment?',
+                            description: 'Unequips and deletes every piece of '
+                                'gear you own, worn or not. This can\'t be '
+                                'undone.',
+                            confirmLabel: 'Delete',
+                            onConfirm: cubit.deleteAllEquipment,
+                          ),
+                        ),
+                      ],
+                    ),
+                    _Section(
+                      label: 'Dev · Quest',
+                      children: [
+                        _TimeSkipRow(characterId: character.id),
+                        _Row(
+                          label: 'Reset dummies',
+                          onTap: () async {
+                            final reset = await cubit.resetDummies();
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                reset == 0
+                                    ? 'No Training Grounds fight in progress'
+                                    : 'Reset $reset ${reset == 1 ? 'dummy' : 'dummies'}');
+                          },
+                        ),
+                        _Row(
+                          label: 'Defeat all enemies in this fight',
+                          onTap: () async {
+                            final defeated = await cubit.defeatAllEnemies();
+                            if (!context.mounted) return;
+                            showMessageToast(
+                              context,
+                              defeated == 0
+                                  ? 'No fight in progress'
+                                  : 'Defeated $defeated '
+                                      '${defeated == 1 ? 'enemy' : 'enemies'}',
+                            );
+                          },
+                        ),
+                        _Row(
+                          label: 'Reset all skill cooldowns',
+                          destructive: true,
+                          onTap: () => confirm(
+                            title: 'Reset skill cooldowns?',
+                            description: 'Clears every skill\'s cooldown so '
+                                'they\'re all ready to cast again immediately. '
+                                'This can\'t be undone.',
+                            confirmLabel: 'Reset',
+                            onConfirm: cubit.resetAllSkillCooldowns,
+                          ),
+                        ),
+                        _Row(
+                          label: 'Cancel the current quest',
+                          destructive: true,
+                          onTap: () => confirm(
+                            title: 'Cancel the current quest?',
+                            description:
+                                'Ends your active quest and deletes any '
+                                'progress in it. This can\'t be undone.',
+                            confirmLabel: 'Cancel Quest',
+                            onConfirm: cubit.cancelQuest,
+                          ),
+                        ),
+                      ],
+                    ),
+                    _Section(
+                      label: 'Dev · Danger',
+                      children: [
+                        _Row(
+                          label: 'Delete all tasks and habits',
+                          destructive: true,
+                          onTap: () => confirm(
+                            title: 'Delete all tasks?',
+                            description: 'Deletes every task and habit, along '
+                                'with their reminders and tag assignments. Your '
+                                'tags themselves are kept. This can\'t be undone.',
+                            confirmLabel: 'Delete',
+                            onConfirm: cubit.deleteAllTodos,
+                          ),
+                        ),
+                        _Row(
+                          label: 'Delete all tags',
+                          destructive: true,
+                          onTap: () => confirm(
+                            title: 'Delete all tags?',
+                            description:
+                                'Removes every tag you\'ve created and '
+                                'untags all tasks. This can\'t be undone.',
+                            confirmLabel: 'Delete',
+                            onConfirm: cubit.deleteAllTags,
+                          ),
+                        ),
+                        _Row(
+                          label: 'Reset character',
+                          destructive: true,
+                          onTap: () => confirm(
+                            title: 'Reset character?',
+                            description:
+                                'Resets level progress, gold, exp, AP, '
+                                'equipment, and skills back to a fresh start. '
+                                'Your tasks and name are kept. This can\'t be '
+                                'undone.',
+                            confirmLabel: 'Reset',
+                            onConfirm: cubit.resetCharacter,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (developerMode)
+                    _Section(
+                      label: 'Developer',
+                      children: [
+                        _Row(
+                          label: 'New test character',
+                          value:
+                              '${activeState.testCount} / $maxTestCharacters',
+                          chevron: true,
+                          onTap: () {
+                            if (activeState.atTestCap) {
+                              showMessageToast(
+                                  context,
+                                  '$maxTestCharacters test characters is the '
+                                  'most you can have');
+                              return;
+                            }
+                            Navigator.of(context, rootNavigator: true).push(
+                              MaterialPageRoute(
+                                builder: (_) => BlocProvider.value(
+                                  value: context.read<ActiveCharacterCubit>(),
+                                  child: const NewCharacterPage(isTest: true),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        if (!isTest)
+                          _Row(
+                            label: 'Switch to a test character',
+                            chevron: true,
+                            onTap: () => context
+                                .read<ActiveCharacterCubit>()
+                                .showSelect(),
+                          ),
+                        _Row(
+                          label: 'Turn off developer mode',
+                          onTap: () =>
+                              context.read<DeveloperModeCubit>().turnOff(),
+                        ),
+                      ],
+                    ),
+                  const _Section(
+                    label: 'About',
+                    children: [_VersionRow()],
                   ),
-                const _Section(
-                  label: 'About',
-                  children: [_VersionRow()],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -701,10 +716,11 @@ class _VersionRowState extends State<_VersionRow> {
   }
 }
 
-/// Placeholder for the signed-in account, until cloud sync and sign-in
-/// exist.
-class _LocalAccountRow extends StatelessWidget {
-  const _LocalAccountRow();
+/// The Account section's one row (vault: Account Page; Cloud Sync). Signed
+/// out it says the data is on this device only and, when this build has
+/// Firebase, opens the sign-in sheet. Signed in it shows the account.
+class _AccountRow extends StatelessWidget {
+  const _AccountRow();
 
   @override
   Widget build(BuildContext context) {
@@ -712,32 +728,109 @@ class _LocalAccountRow extends StatelessWidget {
     const style = QvPixelStyle.standard;
     final theme = context.watch<ThemeCubit>().state.theme;
     final muted = colorScheme.onSurface.withValues(alpha: 0.6);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      child: Row(
-        children: [
-          QvPixelBox(
-            style: style.withRadius(5),
-            colors: theme.wellColors,
-            kind: QvPixelBoxKind.inset,
-            padding: const EdgeInsets.all(8),
-            child: QvIcon(GameIcons.navPerson, size: 32, color: muted),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Not signed in',
-                    style: QvType.body.copyWith(color: colorScheme.onSurface)),
-                const SizedBox(height: 4),
-                Text('Your data is stored on this device only',
-                    style: QvType.small.copyWith(color: muted)),
-              ],
+    final account = context.watch<AccountCubit>().state;
+    final busy = account.status == AccountStatus.signingIn;
+    final signedIn = account.account;
+    final canSignIn = account.available && signedIn == null && !busy;
+
+    final String title;
+    final String subtitle;
+    if (signedIn != null) {
+      title = signedIn.displayName ?? signedIn.email ?? 'Signed in';
+      final via = signedIn.provider == SignInProvider.apple
+          ? 'Signed in with Apple'
+          : signedIn.provider == SignInProvider.google
+              ? 'Signed in with Google'
+              : 'Signed in';
+      subtitle = busy ? 'Backing up\u2026' : via;
+    } else {
+      title = busy ? 'Signing in\u2026' : 'Not signed in';
+      subtitle = 'Your data is stored on this device only';
+    }
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: canSignIn ? () => showSignInSheet(context) : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Row(
+          children: [
+            QvPixelBox(
+              style: style.withRadius(5),
+              colors: theme.wellColors,
+              kind: QvPixelBoxKind.inset,
+              padding: const EdgeInsets.all(8),
+              child: QvIcon(GameIcons.navPerson, size: 32, color: muted),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          QvType.body.copyWith(color: colorScheme.onSurface)),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: QvType.small.copyWith(color: muted)),
+                ],
+              ),
+            ),
+            if (busy)
+              const QvLoadingIndicator()
+            else if (canSignIn) ...[
+              const SizedBox(width: 8),
+              QvIcon(QvIcons.chevronRight, color: muted, size: 12),
+            ],
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// "Back up your progress?": Apple or Google (vault: Cloud Sync,
+/// "Sign-in"). Also opened by the one-off backup nudge.
+void showSignInSheet(BuildContext context) {
+  final cubit = context.read<AccountCubit>();
+  _showSheet(
+    context,
+    BlocProvider.value(value: cubit, child: const _SignInSheet()),
+  );
+}
+
+class _SignInSheet extends StatelessWidget {
+  const _SignInSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.7);
+    Widget button(String label, SignInProvider provider) => QvButton(
+          height: 48,
+          buttonColor: ButtonColor.surface,
+          onTap: () {
+            Navigator.of(context).pop();
+            context.read<AccountCubit>().signIn(provider);
+          },
+          child: Center(
+            child: Text(label,
+                style: QvType.body.copyWith(color: colorScheme.onSurface)),
+          ),
+        );
+    return _SheetShell(
+      title: 'Back up your progress',
+      children: [
+        Text(
+          'Sign in to keep your characters safe in your account and play '
+          'them on another device. Test characters stay on this device.',
+          style: QvType.small.copyWith(color: muted),
+        ),
+        const SizedBox(height: 4),
+        button('Sign in with Apple', SignInProvider.apple),
+        button('Sign in with Google', SignInProvider.google),
+      ],
     );
   }
 }

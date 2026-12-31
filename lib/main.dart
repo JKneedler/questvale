@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/cubits/settings/account/account_cubit.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
+import 'package:questvale/sync/account/account_service.dart';
+import 'package:questvale/sync/cloud/cloud_backend.dart';
+import 'package:questvale/sync/cloud/firebase_cloud_backend.dart';
 import 'package:provider/provider.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
@@ -19,16 +23,28 @@ void main() async {
 
   final Database dbConn = await QuestvaleDB.initializeDB();
   await NotificationService().init();
+  // Sign-in and backup only when this build has its Firebase config
+  // (vault: Cloud Sync); otherwise the app is device only, as before.
+  final firebaseReady = await initFirebase();
 
   runApp(MyApp(
     questvaleDB: dbConn,
+    accountService: FirebaseAccountService(available: firebaseReady),
+    cloudBackend: firebaseReady ? FirebaseCloudBackend() : null,
   ));
 }
 
 class MyApp extends StatelessWidget {
   final Database questvaleDB;
+  final AccountService accountService;
+  final CloudBackend? cloudBackend;
 
-  const MyApp({super.key, required this.questvaleDB});
+  const MyApp({
+    super.key,
+    required this.questvaleDB,
+    required this.accountService,
+    required this.cloudBackend,
+  });
 
   // This widget is the root of your application.
   @override
@@ -44,6 +60,15 @@ class MyApp extends StatelessWidget {
         ),
         BlocProvider(
           create: (_) => DeveloperModeCubit(db: questvaleDB),
+        ),
+        BlocProvider(
+          create: (context) => AccountCubit(
+            db: questvaleDB,
+            accountService: accountService,
+            backend: cloudBackend,
+            onCharactersChanged: () =>
+                _charactersArrived(context.read<ActiveCharacterCubit>()),
+          ),
         ),
         BlocProvider(
           create: (_) => ThemeCubit(
@@ -77,6 +102,18 @@ class MyApp extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Characters came down from the account: refresh the list without
+/// changing what's on screen. Downloaded characters may have been played
+/// more recently, so the one being played is marked played again first.
+Future<void> _charactersArrived(ActiveCharacterCubit active) async {
+  final id = active.state.characterId;
+  if (active.state.status == ActiveCharacterStatus.playing && id != null) {
+    await active.play(id);
+  } else {
+    await active.showSelect();
   }
 }
 

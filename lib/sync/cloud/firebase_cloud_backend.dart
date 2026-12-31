@@ -1,0 +1,111 @@
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:questvale/sync/character_snapshot.dart';
+import 'package:questvale/sync/cloud/cloud_backend.dart';
+
+// The account in Firebase (vault: Cloud Sync, "Backend"):
+// - Firestore users/{uid}/characters/{characterId}: the CloudCharacter
+//   record, plus which of the two snapshot slots is the latest.
+// - Storage users/{uid}/characters/{characterId}/{a|b}.json.gz: the latest
+//   snapshot and the one before it. An upload writes the slot that isn't
+//   the latest, then flips the record in a transaction, so a failed upload
+//   never touches the latest copy.
+// Security rules (firebase/) let only the signed-in owner read or write.
+class FirebaseCloudBackend implements CloudBackend {
+  final FirebaseFirestore firestore;
+  final FirebaseStorage storage;
+
+  FirebaseCloudBackend({FirebaseFirestore? firestore, FirebaseStorage? storage})
+      : firestore = firestore ?? FirebaseFirestore.instance,
+        storage = storage ?? FirebaseStorage.instance;
+
+  static const _slotField = 'slot';
+  // Snapshots are tens of KB; this only guards against a runaway file.
+  static const _maxDownloadBytes = 20 * 1024 * 1024;
+
+  CollectionReference<Map<String, dynamic>> _characters(String uid) =>
+      firestore.collection('users').doc(uid).collection('characters');
+
+  Reference _file(String uid, String characterId, String slot) =>
+      storage.ref('users/$uid/characters/$characterId/$slot.json.gz');
+
+  @override
+  Future<List<CloudCharacter>> listCharacters(String uid) async {
+    final docs = await _characters(uid).get();
+    return [for (final doc in docs.docs) _fromDoc(doc.id, doc.data())];
+  }
+
+  @override
+  Future<CharacterSnapshot> download(String uid, String characterId) async {
+    final doc = await _characters(uid).doc(characterId).get();
+    final slot = doc.data()?[_slotField] as String?;
+    if (slot == null) {
+      throw SnapshotException('No backup of $characterId in the account');
+    }
+    final bytes =
+        await _file(uid, characterId, slot).getData(_maxDownloadBytes);
+    if (bytes == null) {
+      throw SnapshotException('The backup of $characterId is missing');
+    }
+    return CharacterSnapshot.decode(bytes);
+  }
+
+  @override
+  Future<CloudCharacter> upload(
+      String uid, CharacterSnapshot snapshot, String deviceId) async {
+    final ref = _characters(uid).doc(snapshot.characterId);
+    final before = (await ref.get()).data();
+    _checkHold(snapshot.characterId, before, deviceId);
+    final slot = before?[_slotField] == 'a' ? 'b' : 'a';
+
+    await _file(uid, snapshot.characterId, slot).putData(
+      Uint8List.fromList(snapshot.encode()),
+      SettableMetadata(contentType: 'application/gzip'),
+    );
+
+    final record = CloudCharacter.fromSnapshot(snapshot,
+        holderDeviceId: deviceId, uploadedAt: DateTime.now());
+    await firestore.runTransaction((txn) async {
+      final now = await txn.get(ref);
+      _checkHold(snapshot.characterId, now.data(), deviceId);
+      txn.set(ref, {..._toDoc(record), _slotField: slot});
+    });
+    return record;
+  }
+
+  static void _checkHold(
+      String characterId, Map<String, dynamic>? doc, String deviceId) {
+    final holder = doc?['holderDeviceId'] as String?;
+    if (holder != null && holder != deviceId) {
+      throw HoldLostException(characterId, holder);
+    }
+  }
+
+  static Map<String, Object?> _toDoc(CloudCharacter c) => {
+        'name': c.name,
+        'characterClass': c.characterClass,
+        'level': c.level,
+        'dbVersion': c.dbVersion,
+        'hash': c.hash,
+        'uploadedAt': c.uploadedAt.millisecondsSinceEpoch,
+        'holderDeviceId': c.holderDeviceId,
+        'unsavedSince': c.unsavedSince?.millisecondsSinceEpoch,
+      };
+
+  static CloudCharacter _fromDoc(String id, Map<String, dynamic> d) =>
+      CloudCharacter(
+        id: id,
+        name: d['name'] as String,
+        characterClass: d['characterClass'] as int,
+        level: d['level'] as int,
+        dbVersion: d['dbVersion'] as int,
+        hash: d['hash'] as String,
+        uploadedAt: DateTime.fromMillisecondsSinceEpoch(d['uploadedAt'] as int),
+        holderDeviceId: d['holderDeviceId'] as String?,
+        unsavedSince: d['unsavedSince'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(d['unsavedSince'] as int),
+      );
+}
