@@ -65,6 +65,11 @@ class QuestZone {
   final String? enemiesFrom;
   // At most one per zone; none in Fieldlands.
   final ZoneModifier? modifier;
+  // The zone's background is dark under the status bar, so quest screens
+  // use light status-bar icons (QUES-51; vault: App Structure, "Status-bar
+  // style on quest screens"). From the zone's "darkScene"; false (dark
+  // icons) when missing, dev zones included.
+  final bool darkScene;
 
   QuestZone({
     required this.id,
@@ -88,6 +93,7 @@ class QuestZone {
     this.scriptedRooms = const [],
     this.enemiesFrom,
     this.modifier,
+    this.darkScene = false,
   });
 
   // The enemies a normal fight picks from: everything but the zone's
@@ -187,6 +193,7 @@ class QuestZone {
       enemiesFrom: enemiesFrom,
       modifier: modifier,
       herbId: herbId,
+      darkScene: darkScene,
     );
   }
 }

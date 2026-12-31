@@ -120,6 +120,7 @@ class GameData {
       ],
       enemiesFrom: json['enemiesFrom'] as String?,
       herbId: json['herb'] as String?,
+      darkScene: (json['darkScene'] as bool?) ?? false,
       modifier: json['modifier'] == null
           ? null
           : ZoneModifier.fromJson(json['modifier'] as Map<String, dynamic>),

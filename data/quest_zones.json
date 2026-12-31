@@ -671,6 +671,7 @@
   {
     "id": "verdant-hollow",
     "name": "Verdant Hollow",
+    "darkScene": true,
     "requiredLevel": 10,
     "maxLevel": 20,
     "tier": 1,
@@ -1969,6 +1970,7 @@
   {
     "id": "ember-caverns",
     "name": "Ember Caverns",
+    "darkScene": true,
     "requiredLevel": 40,
     "maxLevel": 50,
     "tier": 3,
@@ -3385,6 +3387,7 @@
   {
     "id": "obsidian-depths",
     "name": "Obsidian Depths",
+    "darkScene": true,
     "requiredLevel": 70,
     "maxLevel": 80,
     "tier": 4,
@@ -4321,6 +4324,7 @@
   {
     "id": "tomb-of-whispers",
     "name": "Tomb of Whispers",
+    "darkScene": true,
     "requiredLevel": 90,
     "maxLevel": 100,
     "tier": 5,
@@ -4864,6 +4868,7 @@
   {
     "id": "eclipsed-citadel",
     "name": "Eclipsed Citadel",
+    "darkScene": true,
     "requiredLevel": 100,
     "maxLevel": 110,
     "tier": 6,
@@ -5357,6 +5362,7 @@
   {
     "id": "heart-of-the-abyss",
     "name": "Heart of the Abyss",
+    "darkScene": true,
     "requiredLevel": 110,
     "maxLevel": 120,
     "tier": 6,
