@@ -817,6 +817,7 @@ String _backupLabel(AccountState account,
     case AccountStatus.signingOut:
       return 'Signing out\u2026';
     case AccountStatus.idle:
+    case AccountStatus.takingOver:
       break;
   }
   final at = account.backedUpAt[characterId];

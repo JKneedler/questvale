@@ -30,6 +30,23 @@ class CloudCharacter {
     this.unsavedSince,
   });
 
+  CloudCharacter copyWith({
+    String? Function()? holderDeviceId,
+    DateTime? Function()? unsavedSince,
+  }) =>
+      CloudCharacter(
+        id: id,
+        name: name,
+        characterClass: characterClass,
+        level: level,
+        dbVersion: dbVersion,
+        hash: hash,
+        uploadedAt: uploadedAt,
+        holderDeviceId:
+            holderDeviceId == null ? this.holderDeviceId : holderDeviceId(),
+        unsavedSince: unsavedSince == null ? this.unsavedSince : unsavedSince(),
+      );
+
   // The record an upload of [snapshot] writes.
   factory CloudCharacter.fromSnapshot(CharacterSnapshot snapshot,
       {required String holderDeviceId, required DateTime uploadedAt}) {
@@ -58,6 +75,16 @@ class HoldLostException implements Exception {
       'HoldLostException: $characterId is held by $holderDeviceId';
 }
 
+// The account's latest snapshot changed while a take-over was downloading
+// it; the take-over starts again.
+class HoldChangedException implements Exception {
+  final String characterId;
+  const HoldChangedException(this.characterId);
+
+  @override
+  String toString() => 'HoldChangedException: $characterId changed';
+}
+
 // The account's storage, behind an interface so sync logic is tested with
 // an in-memory fake and Firebase stays in one class.
 abstract class CloudBackend {
@@ -71,6 +98,24 @@ abstract class CloudBackend {
   // if another device holds the character.
   Future<CloudCharacter> upload(
       String uid, CharacterSnapshot snapshot, String deviceId);
+
+  // One character's record, or null if the account doesn't have it.
+  Future<CloudCharacter?> getCharacter(String uid, String characterId);
+
+  // Makes [deviceId] the character's holder and clears the "unsaved since"
+  // stamp, which was about the old holder's progress (vault: Cloud Sync,
+  // "Take-over"). With [expectHash], throws [HoldChangedException] if the
+  // latest snapshot is no longer that one, so a take-over never claims a
+  // character whose newer state it didn't download.
+  Future<CloudCharacter> claimHold(
+      String uid, String characterId, String deviceId,
+      {String? expectHash});
+
+  // The holder has progress not yet uploaded: stamps the record with
+  // [since], unless it's already stamped. Throws [HoldLostException] if
+  // another device holds the character.
+  Future<void> markUnsaved(
+      String uid, String characterId, String deviceId, DateTime since);
 
   // Removes a character and both its snapshots from the account (the
   // player deleted it). Deleting one that isn't there is fine.

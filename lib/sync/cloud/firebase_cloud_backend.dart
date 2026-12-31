@@ -89,6 +89,46 @@ class FirebaseCloudBackend implements CloudBackend {
   }
 
   @override
+  Future<CloudCharacter?> getCharacter(String uid, String characterId) async {
+    final doc = await _characters(uid).doc(characterId).get(_server);
+    final data = doc.data();
+    return data == null ? null : _fromDoc(characterId, data);
+  }
+
+  @override
+  Future<CloudCharacter> claimHold(
+      String uid, String characterId, String deviceId,
+      {String? expectHash}) {
+    final ref = _characters(uid).doc(characterId);
+    return firestore.runTransaction((txn) async {
+      final data = (await txn.get(ref)).data();
+      if (data == null) {
+        throw SnapshotException('No backup of $characterId in the account');
+      }
+      if (expectHash != null && data['hash'] != expectHash) {
+        throw HoldChangedException(characterId);
+      }
+      txn.update(ref, {'holderDeviceId': deviceId, 'unsavedSince': null});
+      return _fromDoc(characterId, data)
+          .copyWith(holderDeviceId: () => deviceId, unsavedSince: () => null);
+    });
+  }
+
+  @override
+  Future<void> markUnsaved(
+      String uid, String characterId, String deviceId, DateTime since) {
+    final ref = _characters(uid).doc(characterId);
+    return firestore.runTransaction((txn) async {
+      final data = (await txn.get(ref)).data();
+      // Never uploaded: nothing in the account for another device to take.
+      if (data == null) return;
+      _checkHold(characterId, data, deviceId);
+      if (data['unsavedSince'] != null) return;
+      txn.update(ref, {'unsavedSince': since.millisecondsSinceEpoch});
+    });
+  }
+
+  @override
   Future<void> deleteCharacter(String uid, String characterId) async {
     for (final slot in const ['a', 'b']) {
       try {

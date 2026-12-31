@@ -12,12 +12,16 @@ class FakeCloudBackend implements CloudBackend {
   String _key(String uid, String id) => '$uid/$id';
 
   @override
-  Future<List<CloudCharacter>> listCharacters(String uid) async =>
-      (records[uid] ?? const {}).values.toList();
+  Future<List<CloudCharacter>> listCharacters(String uid) async {
+    if (offline) throw Exception('offline');
+    return (records[uid] ?? const {}).values.toList();
+  }
 
   @override
-  Future<CharacterSnapshot> download(String uid, String characterId) async =>
-      CharacterSnapshot.decode(latest[_key(uid, characterId)]!);
+  Future<CharacterSnapshot> download(String uid, String characterId) async {
+    if (offline) throw Exception('offline');
+    return CharacterSnapshot.decode(latest[_key(uid, characterId)]!);
+  }
 
   @override
   Future<CloudCharacter> upload(
@@ -46,6 +50,43 @@ class FakeCloudBackend implements CloudBackend {
     records[uid]?.remove(characterId);
     latest.remove(_key(uid, characterId));
     previous.remove(_key(uid, characterId));
+  }
+
+  @override
+  Future<CloudCharacter?> getCharacter(String uid, String characterId) async {
+    if (offline) throw Exception('offline');
+    return records[uid]?[characterId];
+  }
+
+  @override
+  Future<CloudCharacter> claimHold(
+      String uid, String characterId, String deviceId,
+      {String? expectHash}) async {
+    if (offline) throw Exception('offline');
+    final record = records[uid]?[characterId];
+    if (record == null) {
+      throw SnapshotException('No backup of $characterId');
+    }
+    if (expectHash != null && record.hash != expectHash) {
+      throw HoldChangedException(characterId);
+    }
+    final claimed = record.copyWith(
+        holderDeviceId: () => deviceId, unsavedSince: () => null);
+    records[uid]![characterId] = claimed;
+    return claimed;
+  }
+
+  @override
+  Future<void> markUnsaved(
+      String uid, String characterId, String deviceId, DateTime since) async {
+    if (offline) throw Exception('offline');
+    final record = records[uid]?[characterId];
+    if (record == null) return;
+    if (record.holderDeviceId != null && record.holderDeviceId != deviceId) {
+      throw HoldLostException(characterId, record.holderDeviceId);
+    }
+    if (record.unsavedSince != null) return;
+    records[uid]![characterId] = record.copyWith(unsavedSince: () => since);
   }
 
   // Puts a snapshot in the account as if [deviceId] had uploaded it.

@@ -71,6 +71,10 @@ class MyApp extends StatelessWidget {
                 _charactersArrived(context.read<ActiveCharacterCubit>()),
             onSignedOut: (deletions) =>
                 context.read<ActiveCharacterCubit>().afterSignOut(deletions),
+            onHoldsChanged: (refresh) =>
+                context.read<ActiveCharacterCubit>().afterHoldRefresh(refresh),
+            onHeldArrived: (ids) =>
+                context.read<ActiveCharacterCubit>().scheduleArrived(ids),
           )),
         ),
         BlocProvider(
@@ -108,11 +112,18 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Backups run as the app goes to the background, when it comes back, and
-/// every 15 minutes while open (vault: Cloud Sync, "Backups"); only when
-/// this build has Firebase and the player is signed in.
+/// Backups run as the app goes to the background, when it comes back
+/// (after catching up with the account's holds), and every 15 minutes
+/// while open (vault: Cloud Sync, "Backups"); only when this build has
+/// Firebase and the player is signed in.
 AccountCubit _startAutoBackup(AccountCubit cubit) {
-  if (cubit.backend != null) AutoBackup(backup: cubit.backupNow).start();
+  if (cubit.backend != null) {
+    AutoBackup(
+      backup: cubit.backupNow,
+      sync: cubit.syncNow,
+      stamp: cubit.stampUnsaved,
+    ).start();
+  }
   return cubit;
 }
 

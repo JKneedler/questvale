@@ -100,7 +100,10 @@ class CharacterRepository {
              $c.${Character.isTestColumnName} AS isTest,
              EXISTS (SELECT 1 FROM $q
                      WHERE $q.${Quest.characterIdColumnName} = $c.${Character.idColumnName}
-                       AND $q.${Quest.completedAtColumnName} IS NULL) AS inQuest
+                       AND $q.${Quest.completedAtColumnName} IS NULL) AS inQuest,
+             EXISTS (SELECT 1 FROM ${CharacterSync.tableName} s
+                     WHERE s.${CharacterSync.characterIdColumnName} = $c.${Character.idColumnName}
+                       AND s.${CharacterSync.heldColumnName} = 0) AS heldElsewhere
       FROM $c
       ORDER BY $c.${Character.createdAtColumnName}, $c.rowid
     ''');
@@ -116,6 +119,65 @@ class CharacterRepository {
               : DateTime.fromMillisecondsSinceEpoch(row['lastPlayedAt'] as int),
           inQuest: (row['inQuest'] as int) == 1,
           isTest: (row['isTest'] as int? ?? 0) == 1,
+          heldElsewhere: (row['heldElsewhere'] as int) == 1,
+        ),
+    ];
+  }
+
+  // The notifications a character has scheduled on this device, without
+  // deleting anything: cancelled when another device takes the character
+  // over (vault: Accounts and Data Ownership, "Two devices").
+  Future<CharacterDeletion> notificationIds(String characterId) async {
+    const t = ScheduledTimer.scheduledTimerTableName;
+    final reminders = await db.rawQuery('''
+      SELECT r.${TodoReminder.idColumnName} AS id
+      FROM ${TodoReminder.todoReminderTableName} r
+      JOIN ${Todo.todoTableName} t
+        ON t.${Todo.idColumnName} = r.${TodoReminder.todoIdColumnName}
+      WHERE t.${Todo.characterIdColumnName} = ?
+    ''', [characterId]);
+    final warnings = await db.rawQuery('''
+      SELECT $t.${ScheduledTimer.idColumnName} AS id
+      FROM $t
+      JOIN ${Encounter.encounterTableName} e
+        ON e.${Encounter.idColumnName} = $t.${ScheduledTimer.encounterIdColumnName}
+      JOIN ${Quest.questTableName} q
+        ON q.${Quest.idColumnName} = e.${Encounter.questIdColumnName}
+      WHERE q.${Quest.characterIdColumnName} = ?
+        AND $t.${ScheduledTimer.kindColumnName} = ${ScheduledTimerKind.enemyMove.index}
+    ''', [characterId]);
+    return CharacterDeletion(
+      reminderIds: [for (final r in reminders) r['id'] as String],
+      enemyWarningTimerIds: [for (final r in warnings) r['id'] as String],
+    );
+  }
+
+  // A character's reminders still to come, with their to-do's name, to
+  // schedule on this device after it arrived from the account.
+  Future<List<MapEntry<TodoReminder, String>>> upcomingReminders(
+      String characterId, DateTime after) async {
+    final rows = await db.rawQuery('''
+      SELECT r.*, t.${Todo.nameColumnName} AS todoName
+      FROM ${TodoReminder.todoReminderTableName} r
+      JOIN ${Todo.todoTableName} t
+        ON t.${Todo.idColumnName} = r.${TodoReminder.todoIdColumnName}
+      WHERE t.${Todo.characterIdColumnName} = ?
+        AND r.${TodoReminder.dateTimeColumnName} > ?
+    ''', [characterId, after.millisecondsSinceEpoch]);
+    return [
+      for (final r in rows)
+        MapEntry(
+          TodoReminder(
+            id: r[TodoReminder.idColumnName] as String,
+            todoId: r[TodoReminder.todoIdColumnName] as String,
+            dateTime: DateTime.fromMillisecondsSinceEpoch(
+                r[TodoReminder.dateTimeColumnName] as int),
+            reminderType: r[TodoReminder.reminderTypeColumnName] == null
+                ? null
+                : ReminderType
+                    .values[r[TodoReminder.reminderTypeColumnName] as int],
+          ),
+          r['todoName'] as String,
         ),
     ];
   }

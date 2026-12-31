@@ -9,7 +9,7 @@ class BackupResult {
   final List<String> uploaded;
   // Characters whose upload failed (offline, say); tried again next pass.
   final List<String> failed;
-  // Characters another device now holds; this device stops uploading them.
+  // Characters another device now holds; a hold refresh follows.
   final List<String> holdLost;
 
   const BackupResult({
@@ -73,11 +73,8 @@ class BackupService {
             lastUploadedAt: record.uploadedAt));
         uploaded.add(id);
       } on HoldLostException {
-        await _repo.saveCharacterSync(CharacterSync(
-            characterId: id,
-            held: false,
-            lastUploadedHash: sync.lastUploadedHash,
-            lastUploadedAt: sync.lastUploadedAt));
+        // The hold refresh that follows marks it a copy and tells the
+        // player (vault: Cloud Sync, "Take-over").
         holdLost.add(id);
       } catch (_) {
         failed.add(id);

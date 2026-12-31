@@ -6,6 +6,7 @@ import 'package:questvale/data/repositories/sync_repository.dart';
 import 'package:questvale/sync/account/account_service.dart';
 import 'package:questvale/sync/backup_service.dart';
 import 'package:questvale/sync/first_sign_in.dart';
+import 'package:questvale/sync/hold_service.dart';
 import 'package:questvale/sync/sign_out.dart';
 import 'package:questvale/sync/snapshot_restore.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -88,6 +89,13 @@ void main() {
       await db.update('Characters', {'gold': 7}, where: "id = 'a'");
       final result = await backups().backupChanged();
       expect(result.holdLost, ['a']);
+      // The hold refresh that follows makes it a copy here.
+      final refresh = await HoldService(
+              db: db,
+              backend: cloud,
+              restorer: SnapshotRestorer(scratchFactory: databaseFactoryFfi))
+          .refresh();
+      expect([for (final l in refresh.lost) l.characterId], ['a']);
       expect(
           (await SyncRepository(db: db).getCharacterSync('a')).held, isFalse);
       expect(await backups().unbackedCharacters(), isEmpty,

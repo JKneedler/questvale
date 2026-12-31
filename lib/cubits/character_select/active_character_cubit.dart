@@ -9,6 +9,7 @@ import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/character_creation_service.dart';
 import 'package:questvale/services/notification_service.dart';
+import 'package:questvale/sync/hold_service.dart';
 import 'package:sqflite/sqflite.dart';
 
 // Decides between the character select page and the game, at the app's
@@ -32,6 +33,25 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
   Future<void> load() async {
     final active = await characterRepository.getActiveCharacter();
     final characters = await characterRepository.getCharacterSummaries();
+    // A character another device holds isn't played here; the select page
+    // offers to take it over (vault: Accounts and Data Ownership, "Two
+    // devices"). Its theme still colours the page.
+    final elsewhere = active != null &&
+        characters.any((c) => c.id == active.id && c.heldElsewhere);
+    if (elsewhere) {
+      Clock.setOffset(Duration.zero);
+      CombatEvents.clear();
+      CombatEvents.characterId = null;
+      NotificationService().muted = false;
+      if (isClosed) return;
+      emit(ActiveCharacterState(
+        status: ActiveCharacterStatus.selecting,
+        characterId: active.id,
+        themeId: active.themeId,
+        characters: characters,
+      ));
+      return;
+    }
     NotificationService().characterLabel =
         characters.length > 1 ? active?.name : null;
     // A test character runs on its own skipped clock and stays silent;
@@ -99,6 +119,46 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
     await afterRemoval([deletion]);
   }
 
+  // A hold refresh changed this device's characters (vault: Cloud Sync,
+  // "Take-over"): those taken over elsewhere lose their notifications here,
+  // those deleted by their holder are gone. If the one being played is
+  // either, the select page shows.
+  Future<void> afterHoldRefresh(HoldRefresh refresh) async {
+    final lostIds = {for (final l in refresh.lost) l.characterId};
+    final cancel = [
+      for (final l in refresh.lost) l.notifications,
+      ...refresh.removed,
+    ];
+    final activeGone = state.status == ActiveCharacterStatus.playing &&
+        (lostIds.contains(state.characterId) ||
+            !(await characterRepository.getCharacterSummaries())
+                .any((c) => c.id == state.characterId));
+    if (activeGone) {
+      await afterRemoval(cancel);
+      return;
+    }
+    await _cancel(cancel);
+    final characters = await characterRepository.getCharacterSummaries();
+    if (isClosed) return;
+    emit(state.copyWith(characters: characters));
+  }
+
+  // Characters this device now holds arrived from the account: their
+  // reminders still to come are scheduled here (only the holder schedules
+  // a character's notifications). Enemy warnings follow when the
+  // character is played and its fight reconciles.
+  Future<void> scheduleArrived(List<String> characterIds) async {
+    final notifications = NotificationService();
+    final now = DateTime.now();
+    for (final id in characterIds) {
+      if ((await devRepository.getFlags(id)).isTest) continue;
+      for (final entry
+          in await characterRepository.upcomingReminders(id, now)) {
+        await notifications.scheduleReminder(entry.key, title: entry.value);
+      }
+    }
+  }
+
   // Sign-out removed the account's characters (vault: Accounts and Data
   // Ownership, "Signing out clears the device"); test characters stay.
   Future<void> afterSignOut(List<CharacterDeletion> deletions) =>
@@ -107,15 +167,7 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
   // Cancels the removed characters' notifications, then shows the select
   // page.
   Future<void> afterRemoval(List<CharacterDeletion> deletions) async {
-    final notifications = NotificationService();
-    for (final deletion in deletions) {
-      for (final id in deletion.reminderIds) {
-        await notifications.cancelReminder(id);
-      }
-      for (final id in deletion.enemyWarningTimerIds) {
-        await notifications.cancelEnemyAttackWarning(id);
-      }
-    }
+    await _cancel(deletions);
     final characters = await characterRepository.getCharacterSummaries();
     Clock.setOffset(Duration.zero);
     CombatEvents.clear();
@@ -126,5 +178,17 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
       status: ActiveCharacterStatus.selecting,
       characters: characters,
     ));
+  }
+
+  Future<void> _cancel(List<CharacterDeletion> deletions) async {
+    final notifications = NotificationService();
+    for (final deletion in deletions) {
+      for (final id in deletion.reminderIds) {
+        await notifications.cancelReminder(id);
+      }
+      for (final id in deletion.enemyWarningTimerIds) {
+        await notifications.cancelEnemyAttackWarning(id);
+      }
+    }
   }
 }
