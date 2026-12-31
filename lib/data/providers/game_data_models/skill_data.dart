@@ -44,12 +44,12 @@ enum SkillButtonColor {
         SkillButtonColor.pyromancer: const Color(0xFFC22F27),
         SkillButtonColor.cryomancer: const Color(0xFF367AE0),
         SkillButtonColor.duelist: const Color(0xFF6A2BAA),
-        SkillButtonColor.juggernaut: const Color(0xFF3F78B5),
-        SkillButtonColor.berserker: const Color(0xFFB3302A),
-        SkillButtonColor.vanguard: const Color(0xFFC79A2E),
-        SkillButtonColor.assassin: const Color(0xFF961634),
-        SkillButtonColor.poison: const Color(0xFF5E9E1F),
-        SkillButtonColor.trickster: const Color(0xFF8C46C8),
+        SkillButtonColor.juggernaut: const Color(0xFF3184DD),
+        SkillButtonColor.berserker: const Color(0xFFD92C26),
+        SkillButtonColor.vanguard: const Color(0xFFDDA82C),
+        SkillButtonColor.assassin: const Color(0xFFC11F48),
+        SkillButtonColor.poison: const Color(0xFF6EBA21),
+        SkillButtonColor.trickster: const Color(0xFF994EDA),
       }[this]!;
 }
 

@@ -35,12 +35,12 @@ void main() {
       SkillButtonColor.pyromancer: 0xFFC22F27,
       SkillButtonColor.cryomancer: 0xFF367AE0,
       SkillButtonColor.duelist: 0xFF6A2BAA,
-      SkillButtonColor.juggernaut: 0xFF3F78B5,
-      SkillButtonColor.berserker: 0xFFB3302A,
-      SkillButtonColor.vanguard: 0xFFC79A2E,
-      SkillButtonColor.assassin: 0xFF961634,
-      SkillButtonColor.poison: 0xFF5E9E1F,
-      SkillButtonColor.trickster: 0xFF8C46C8,
+      SkillButtonColor.juggernaut: 0xFF3184DD,
+      SkillButtonColor.berserker: 0xFFD92C26,
+      SkillButtonColor.vanguard: 0xFFDDA82C,
+      SkillButtonColor.assassin: 0xFFC11F48,
+      SkillButtonColor.poison: 0xFF6EBA21,
+      SkillButtonColor.trickster: 0xFF994EDA,
     };
     expect(hex.keys.toSet(), SkillButtonColor.values.toSet());
     for (final entry in hex.entries) {
