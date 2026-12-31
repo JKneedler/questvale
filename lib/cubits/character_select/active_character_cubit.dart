@@ -96,12 +96,25 @@ class ActiveCharacterCubit extends Cubit<ActiveCharacterState> {
   // (vault: Character Select, "Deleting a character").
   Future<void> deleteCharacter(String characterId) async {
     final deletion = await characterRepository.deleteCharacter(characterId);
+    await afterRemoval([deletion]);
+  }
+
+  // Sign-out removed the account's characters (vault: Accounts and Data
+  // Ownership, "Signing out clears the device"); test characters stay.
+  Future<void> afterSignOut(List<CharacterDeletion> deletions) =>
+      afterRemoval(deletions);
+
+  // Cancels the removed characters' notifications, then shows the select
+  // page.
+  Future<void> afterRemoval(List<CharacterDeletion> deletions) async {
     final notifications = NotificationService();
-    for (final id in deletion.reminderIds) {
-      await notifications.cancelReminder(id);
-    }
-    for (final id in deletion.enemyWarningTimerIds) {
-      await notifications.cancelEnemyAttackWarning(id);
+    for (final deletion in deletions) {
+      for (final id in deletion.reminderIds) {
+        await notifications.cancelReminder(id);
+      }
+      for (final id in deletion.enemyWarningTimerIds) {
+        await notifications.cancelEnemyAttackWarning(id);
+      }
     }
     final characters = await characterRepository.getCharacterSummaries();
     Clock.setOffset(Duration.zero);

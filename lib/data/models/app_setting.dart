@@ -19,6 +19,9 @@ class AppSetting {
   static const accountUidKey = 'syncAccountUid';
   // '1' once the "Back up your progress?" nudge was shown (it never repeats).
   static const backupNudgeShownKey = 'backupNudgeShown';
+  // Characters deleted while signed in whose cloud copy still has to go
+  // (the delete was offline); comma separated, retried with each backup.
+  static const pendingCloudDeletesKey = 'syncPendingCloudDeletes';
 
   static const createTableSQL = '''
     CREATE TABLE $tableName(

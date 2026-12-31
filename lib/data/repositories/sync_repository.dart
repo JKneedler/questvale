@@ -29,6 +29,21 @@ class SyncRepository {
   Future<void> setBackupNudgeShown() =>
       _setSetting(AppSetting.backupNudgeShownKey, '1');
 
+  Future<List<String>> getPendingCloudDeletes() async {
+    final value = await _getSetting(AppSetting.pendingCloudDeletesKey);
+    return value == null || value.isEmpty ? [] : value.split(',');
+  }
+
+  Future<void> setPendingCloudDeletes(List<String> ids) =>
+      _setSetting(AppSetting.pendingCloudDeletesKey, ids.join(','));
+
+  // Every CharacterSync row, by character id.
+  Future<Map<String, CharacterSync>> getAllCharacterSync() async => {
+        for (final row in await db.query(CharacterSync.tableName))
+          row[CharacterSync.characterIdColumnName] as String:
+              CharacterSync.fromMap(row),
+      };
+
   // No row means never backed up from here, and held (a signed-out device
   // holds every character).
   Future<CharacterSync> getCharacterSync(String characterId) async {

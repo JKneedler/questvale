@@ -13,6 +13,8 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:questvale/cubits/world_tab/world_page.dart';
 import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/cubits/home/nav_bar.dart';
+import 'package:questvale/cubits/settings/account/account_cubit.dart';
+import 'package:questvale/cubits/settings/account/account_sheets.dart';
 import 'package:sqflite/sqflite.dart';
 
 class HomePage extends StatelessWidget {
@@ -78,44 +80,53 @@ class HomeView extends StatelessWidget {
           value: context.watch<ThemeCubit>().state.theme.isLight
               ? SystemUiOverlayStyle.dark
               : SystemUiOverlayStyle.light,
-          child: Scaffold(
-            body: IndexedStack(
-              index: navState.tab,
-              children: [
-                _TabNavigator(
-                  navigatorKey: _navigatorKeys[0],
-                  rootPage: WorldPage(),
-                ),
-                _TabNavigator(
-                  navigatorKey: _navigatorKeys[1],
-                  rootPage: TodosOverviewPage(),
-                ),
-                _TabNavigator(
-                  navigatorKey: _navigatorKeys[2],
-                  rootPage: SettingsPage(),
-                ),
-              ],
-            ),
-            bottomNavigationBar: NavBar(
-              items: [
-                NavBarItem(
-                  icon: GameIcons.navSword,
-                  label: 'World',
-                  selected: navState.tab == 0,
-                ),
-                NavBarItem(
-                  icon: GameIcons.navHouse,
-                  label: 'Home',
-                  selected: navState.tab == 1,
-                ),
-                NavBarItem(
-                  icon: GameIcons.navPerson,
-                  label: 'Player',
-                  selected: navState.tab == 2,
-                ),
-              ],
-              currentIndex: navState.tab,
-              onTap: (index) => context.read<NavCubit>().changeTab(index),
+          // The one-off "Back up your progress?" nudge (vault: Cloud Sync,
+          // "Build calls"), after a real character's first quest clear.
+          child: BlocListener<AccountCubit, AccountState>(
+            listenWhen: (a, b) => b.showNudge && !a.showNudge,
+            listener: (context, _) {
+              context.read<AccountCubit>().nudgeShown();
+              showSignInSheet(context, nudge: true);
+            },
+            child: Scaffold(
+              body: IndexedStack(
+                index: navState.tab,
+                children: [
+                  _TabNavigator(
+                    navigatorKey: _navigatorKeys[0],
+                    rootPage: WorldPage(),
+                  ),
+                  _TabNavigator(
+                    navigatorKey: _navigatorKeys[1],
+                    rootPage: TodosOverviewPage(),
+                  ),
+                  _TabNavigator(
+                    navigatorKey: _navigatorKeys[2],
+                    rootPage: SettingsPage(),
+                  ),
+                ],
+              ),
+              bottomNavigationBar: NavBar(
+                items: [
+                  NavBarItem(
+                    icon: GameIcons.navSword,
+                    label: 'World',
+                    selected: navState.tab == 0,
+                  ),
+                  NavBarItem(
+                    icon: GameIcons.navHouse,
+                    label: 'Home',
+                    selected: navState.tab == 1,
+                  ),
+                  NavBarItem(
+                    icon: GameIcons.navPerson,
+                    label: 'Player',
+                    selected: navState.tab == 2,
+                  ),
+                ],
+                currentIndex: navState.tab,
+                onTap: (index) => context.read<NavCubit>().changeTab(index),
+              ),
             ),
           ),
         );

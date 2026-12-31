@@ -1,3 +1,5 @@
+import 'package:questvale/cubits/character_select/active_character_cubit.dart';
+import 'package:questvale/cubits/settings/account/account_cubit.dart';
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
@@ -630,6 +632,11 @@ class _QuestSummaryPanelState extends State<QuestSummaryPanel> {
   Future<void> _leave() async {
     if (_leaving) return;
     setState(() => _leaving = true);
+    // A cleared quest is the moment for the one-off backup nudge.
+    if (widget.quest.endReason == QuestEndReason.completed) {
+      context.read<AccountCubit>().questCleared(
+          isTest: context.read<ActiveCharacterCubit>().state.activeIsTest);
+    }
     await context.read<QuestEncounterCubit>().finishQuest();
   }
 

@@ -22,6 +22,7 @@ class FakeCloudBackend implements CloudBackend {
   @override
   Future<CloudCharacter> upload(
       String uid, CharacterSnapshot snapshot, String deviceId) async {
+    if (offline) throw Exception('offline');
     final existing = records[uid]?[snapshot.characterId];
     if (existing?.holderDeviceId != null &&
         existing!.holderDeviceId != deviceId) {
@@ -34,6 +35,17 @@ class FakeCloudBackend implements CloudBackend {
         holderDeviceId: deviceId, uploadedAt: clock);
     (records[uid] ??= {})[snapshot.characterId] = record;
     return record;
+  }
+
+  // Set to make every call fail, as if offline.
+  bool offline = false;
+
+  @override
+  Future<void> deleteCharacter(String uid, String characterId) async {
+    if (offline) throw Exception('offline');
+    records[uid]?.remove(characterId);
+    latest.remove(_key(uid, characterId));
+    previous.remove(_key(uid, characterId));
   }
 
   // Puts a snapshot in the account as if [deviceId] had uploaded it.

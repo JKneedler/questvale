@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/settings/account/account_cubit.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
 import 'package:questvale/sync/account/account_service.dart';
+import 'package:questvale/sync/auto_backup.dart';
 import 'package:questvale/sync/cloud/cloud_backend.dart';
 import 'package:questvale/sync/cloud/firebase_cloud_backend.dart';
 import 'package:provider/provider.dart';
@@ -62,13 +63,15 @@ class MyApp extends StatelessWidget {
           create: (_) => DeveloperModeCubit(db: questvaleDB),
         ),
         BlocProvider(
-          create: (context) => AccountCubit(
+          create: (context) => _startAutoBackup(AccountCubit(
             db: questvaleDB,
             accountService: accountService,
             backend: cloudBackend,
             onCharactersChanged: () =>
                 _charactersArrived(context.read<ActiveCharacterCubit>()),
-          ),
+            onSignedOut: (deletions) =>
+                context.read<ActiveCharacterCubit>().afterSignOut(deletions),
+          )),
         ),
         BlocProvider(
           create: (_) => ThemeCubit(
@@ -103,6 +106,14 @@ class MyApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Backups run as the app goes to the background, when it comes back, and
+/// every 15 minutes while open (vault: Cloud Sync, "Backups"); only when
+/// this build has Firebase and the player is signed in.
+AccountCubit _startAutoBackup(AccountCubit cubit) {
+  if (cubit.backend != null) AutoBackup(backup: cubit.backupNow).start();
+  return cubit;
 }
 
 /// Characters came down from the account: refresh the list without
