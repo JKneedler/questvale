@@ -89,7 +89,7 @@ class SkillsGearUpPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final character = context.read<PlayerCubit>().state.character;
     if (character == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: QvLoadingIndicator());
     }
     return BlocProvider<SkillsGearUpCubit>(
       create: (context) => SkillsGearUpCubit(
