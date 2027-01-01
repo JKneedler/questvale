@@ -1,3 +1,5 @@
+import 'package:questvale/cubits/achievements/achievement_cubit.dart';
+import 'package:questvale/cubits/achievements/achievements_page.dart';
 import 'package:questvale/widgets/qv_pixel_art.dart';
 import 'package:flutter/material.dart';
 import 'package:questvale/cubits/world_tab/questing/scene/scene_art.dart';
@@ -295,9 +297,11 @@ class _Destination {
   // Its art header, once drawn (QUES-15); a place without one keeps the
   // plain header.
   final String? headerArt;
+  // Shows the achievements "New" dot (the Guild Hall).
+  final bool newDot;
 
   const _Destination(this.title, this.icon,
-      {this.requiredLevel = 0, this.body, this.headerArt});
+      {this.requiredLevel = 0, this.body, this.headerArt, this.newDot = false});
 }
 
 /// The six other destinations as compact tiles, three to a row. A locked
@@ -308,7 +312,9 @@ class _DestinationsGrid extends StatelessWidget {
   static const _destinations = [
     _Destination('Shop', GameIcons.coins,
         body: ShopPage(), headerArt: 'images/headers/shop.png'),
-    _Destination('Guild Hall', GameIcons.letter),
+    // Achievements until B13 adds guild quests beside them (C13).
+    _Destination('Guild Hall', GameIcons.letter,
+        body: AchievementsPage(), newDot: true),
     _Destination('Forge', GameIcons.anvil,
         requiredLevel: 10,
         body: ForgePage(),
@@ -390,28 +396,42 @@ class _DestinationTile extends StatelessWidget {
                     body: d.body!,
                     headerArt: d.headerArt,
                   ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            QvIcon(d.icon, size: 32, color: colorScheme.onSurface),
-            const SizedBox(height: 6),
-            Text(
-              d.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  QvType.body.copyWith(color: colorScheme.onSurface, height: 1),
+        child: Stack(children: [
+          if (d.newDot && unlocked)
+            Positioned(
+              top: 8,
+              right: 4,
+              child: BlocBuilder<AchievementCubit, AchievementState>(
+                buildWhen: (a, b) => a.hasUnseen != b.hasUnseen,
+                builder: (context, state) =>
+                    state.hasUnseen ? const NewDot() : const SizedBox.shrink(),
+              ),
             ),
-            if (!unlocked) ...[
-              const SizedBox(height: 3),
+          Center(
+              child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              QvIcon(d.icon, size: 32, color: colorScheme.onSurface),
+              const SizedBox(height: 6),
               Text(
-                'LVL ${d.requiredLevel}',
-                style: QvType.small
+                d.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: QvType.body
                     .copyWith(color: colorScheme.onSurface, height: 1),
               ),
+              if (!unlocked) ...[
+                const SizedBox(height: 3),
+                Text(
+                  'LVL ${d.requiredLevel}',
+                  style: QvType.small
+                      .copyWith(color: colorScheme.onSurface, height: 1),
+                ),
+              ],
             ],
-          ],
-        ),
+          )),
+        ]),
       ),
     );
   }

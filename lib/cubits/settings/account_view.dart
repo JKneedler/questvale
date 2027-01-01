@@ -5,6 +5,7 @@ import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:questvale/cubits/character_select/active_character_cubit.dart';
 import 'package:questvale/cubits/character_select/new_character_page.dart';
+import 'package:questvale/cubits/achievements/achievement_cubit.dart';
 import 'package:questvale/cubits/settings/account/account_cubit.dart';
 import 'package:questvale/cubits/settings/account/account_sheets.dart';
 import 'package:questvale/cubits/settings/developer_mode_cubit.dart';
@@ -842,6 +843,7 @@ class _StatsRows extends StatefulWidget {
 
 class _StatsRowsState extends State<_StatsRows> {
   CharacterStats? _stats;
+  int? _badges;
 
   @override
   void initState() {
@@ -856,9 +858,18 @@ class _StatsRowsState extends State<_StatsRows> {
   }
 
   Future<void> _load() async {
+    final achievements = context.read<AchievementCubit?>();
     final stats = await CharacterRepository(db: context.read<Database>())
         .getCharacterStats(widget.character.id);
-    if (mounted) setState(() => _stats = stats);
+    final badges = achievements == null
+        ? null
+        : await achievements.service.badgeCount(widget.character.id);
+    if (mounted) {
+      setState(() {
+        _stats = stats;
+        _badges = badges;
+      });
+    }
   }
 
   @override
@@ -878,6 +889,11 @@ class _StatsRowsState extends State<_StatsRows> {
           _Row(
             label: 'Longest streak',
             value: stats == null ? '-' : '${stats.longestStreakAchieved}',
+          ),
+          const _RowDivider(),
+          _Row(
+            label: 'Badges earned',
+            value: _badges == null ? '-' : '${_badges!}',
           ),
         ],
       ),

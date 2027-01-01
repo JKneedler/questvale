@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:questvale/cubits/achievements/achievement_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
@@ -54,6 +57,33 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
   // both open it, and a second tap before the first lands would pay out
   // the reward twice.
   String? _openingEncounterId;
+
+  // Achievement earns wait while this screen is up and show when it
+  // settles: the next room has arrived, or the summary shows (C13; vault:
+  // Achievements/Overview, "Nothing pops up mid-fight").
+  AchievementCubit? _achievements;
+  Timer? _settleTimer;
+  static const _settleDelay = Duration(milliseconds: 2500);
+
+  @override
+  void initState() {
+    super.initState();
+    _achievements = context.read<AchievementCubit?>();
+    _achievements?.setQuestHold(true);
+  }
+
+  @override
+  void dispose() {
+    _settleTimer?.cancel();
+    _achievements?.setQuestHold(false);
+    super.dispose();
+  }
+
+  // After the arrival and any banner have played.
+  void _settleSoon() {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(_settleDelay, () => _achievements?.settle());
+  }
 
   void _openChest(Encounter encounter) {
     if (_openingEncounterId == encounter.id) return;
@@ -215,6 +245,15 @@ class _QuestEncounterViewState extends State<QuestEncounterView> {
     // scratch when a fight starts or ends.
     return MultiBlocListener(
       listeners: [
+        BlocListener<QuestEncounterCubit, QuestEncounterState>(
+          listenWhen: (prev, next) =>
+              (next.encounter != null &&
+                  next.encounter!.id != prev.encounter?.id &&
+                  next.questStatus == QuestStatus.encounterInProgress) ||
+              (next.questStatus == QuestStatus.questCompleted &&
+                  prev.questStatus != QuestStatus.questCompleted),
+          listener: (context, _) => _settleSoon(),
+        ),
         BlocListener<QuestEncounterCubit, QuestEncounterState>(
           listenWhen: (prev, next) => next.quest.curFloor > prev.quest.curFloor,
           listener: (context, questState) {
