@@ -21,6 +21,8 @@ import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/ap_reward_service.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/habit_service.dart';
+import 'package:questvale/services/achievement_service.dart';
+import 'package:questvale/services/real_world_achievements.dart';
 import 'package:questvale/services/notification_service.dart';
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/reconcile_queue.dart';
@@ -35,6 +37,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   final EnemyAttackSchedulingService enemyAttackSchedulingService;
   late final HabitService habitService;
   late final ApRewardService apRewardService;
+  late final RealWorldAchievements achievements;
 
   TodosOverviewCubit(
       this.todoRepository,
@@ -47,6 +50,8 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       : super(const TodosOverviewState()) {
     habitService = HabitService();
     apRewardService = ApRewardService(gameData: gameData);
+    achievements = RealWorldAchievements(
+        AchievementService.forGame(characterRepository.db, gameData));
     _skipSubscription = Clock.skips.listen((_) => loadCharacter());
     loadCharacter();
   }
@@ -70,7 +75,9 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
         ? await characterRepository.getMageMotes(character.id)
         : null;
     var todos = await todoRepository.getTodosByCharacterId(character.id);
-    todos = await Future.wait(todos.map(_advanceHabitPeriodIfNeeded));
+    final ended = <EndedPeriod>[];
+    todos = await Future.wait(
+        todos.map((todo) => _advanceHabitPeriodIfNeeded(todo, ended)));
     todos = await Future.wait(todos.map(_rescheduleHabitReminders));
 
     // Stats tracking: longest streak ever achieved across all habits, kept
@@ -81,6 +88,9 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
       stats = stats.copyWith(longestStreakAchieved: bestStreak);
       await characterRepository.updateCharacterStats(stats);
     }
+
+    // Achievements: streaks in days, and any week that's now over.
+    await achievements.onHabitsLoaded(character.id, todos, ended, Clock.now());
 
     final availableTags =
         await characterRepository.getCharacterTags(character.id);
@@ -186,8 +196,11 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   // Checked on every load rather than on a timer/background job — cheap,
   // idempotent (no-ops if no period has elapsed), and keeps streaks correct
   // even if the app wasn't opened during the period boundary.
-  Future<Todo> _advanceHabitPeriodIfNeeded(Todo todo) async {
-    final updated = habitService.advancePeriodsIfNeeded(todo);
+  Future<Todo> _advanceHabitPeriodIfNeeded(
+      Todo todo, List<EndedPeriod> ended) async {
+    final updated = habitService.advancePeriodsIfNeeded(todo,
+        onPeriodEnded: (start, end, done) =>
+            ended.add(EndedPeriod(todo.timeframe!, start, end, done)));
     if (identical(updated, todo)) return todo;
     await todoRepository.updateTodo(updated);
     return updated;
@@ -238,7 +251,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     bool completionCounted = todo.completionCounted;
     ApGrant apEarned = ApGrant.none;
     if (isCompleting) {
-      if (!todo.completionCounted && await _countCompletion()) {
+      if (!todo.completionCounted && await _countCompletion(todo)) {
         completionCounted = true;
       }
       if (!todo.completionAwarded) {
@@ -274,7 +287,7 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
     final multi = todo.allowsMultipleCompletions;
     bool completionAwarded = result.updated.completionAwarded;
     bool completionCounted = result.updated.completionCounted;
-    if ((multi || !todo.completionCounted) && await _countCompletion()) {
+    if ((multi || !todo.completionCounted) && await _countCompletion(todo)) {
       if (!multi) completionCounted = true;
     }
     ApGrant apEarned = ApGrant.none;
@@ -298,12 +311,14 @@ class TodosOverviewCubit extends Cubit<TodosOverviewState> {
   // or not it earns AP (outside combat, past the daily cap). Callers gate
   // repeat calls behind completionCounted so re-toggling can't inflate it.
   // Returns whether it was counted (false only before stats have loaded).
-  Future<bool> _countCompletion() async {
+  // Each counted completion also feeds the real-world achievements.
+  Future<bool> _countCompletion(Todo todo) async {
     final stats = state.characterStats;
     if (stats == null) return false;
     await characterRepository.updateCharacterStats(
       stats.copyWith(totalCompleted: stats.totalCompleted + 1),
     );
+    await achievements.onCompletion(stats.characterId, todo, Clock.now());
     return true;
   }
 

@@ -8,6 +8,7 @@ import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/repositories/character_repository.dart';
 import 'package:questvale/data/repositories/dev_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/achievement_service.dart';
 import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/skill_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -16,6 +17,7 @@ class PlayerCubit extends Cubit<PlayerState> {
   late CharacterRepository characterRepository;
   late SkillService skillService;
   late DevRepository devRepository;
+  late AchievementService achievementService;
 
   PlayerCubit({required Database db, required GameData gameData})
       : super(PlayerState(
@@ -26,6 +28,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     characterRepository = CharacterRepository(db: db);
     skillService = SkillService(gameData: gameData);
     devRepository = DevRepository(db: db);
+    achievementService = AchievementService.forGame(db, gameData);
     loadCharacter();
   }
 
@@ -82,6 +85,11 @@ class PlayerCubit extends Cubit<PlayerState> {
     // Developer free casting and No cooldowns: always off on a real
     // character.
     final devFlags = await devRepository.getFlags(character.id);
+    // Achievements read from the character's state (level, skills at Lv5,
+    // Masteries, gear, runes, potions, flask). Every change to those
+    // reloads the character, so this one check covers them; the first one
+    // runs the character's backfill.
+    await achievementService.checkState(character.id);
     if (!isClosed) {
       emit(state.copyWith(
           character: character,

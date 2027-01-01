@@ -69,7 +69,9 @@ void main() {
   });
 
   group('buildInitialTimer', () {
-    test('converts the move\'s cooldown (hours) into remainingWork/nextTriggerAt', () {
+    test(
+        'converts the move\'s cooldown (hours) into remainingWork/nextTriggerAt',
+        () {
       final now = DateTime(2026, 1, 1, 12);
       final move = _attack('Bite', damage: 4);
       final timer = EnemyAttackSchedulingService.buildInitialTimer(
@@ -93,7 +95,9 @@ void main() {
   group('recomputeSegment', () {
     // Mirrors the ticket's worked trace exactly: an 8h Bite timer, a Slow
     // (0.5x) applied 3h in, then Slow expiring 2h later.
-    test('closes and reopens segments under an arbitrary rate, matching the worked trace', () {
+    test(
+        'closes and reopens segments under an arbitrary rate, matching the worked trace',
+        () {
       final spawn = DateTime(2026, 1, 1, 0);
       final initial = ScheduledTimer(
         id: 't1',
@@ -126,7 +130,8 @@ void main() {
       expect(unslowed.nextTriggerAt, spawn.add(const Duration(hours: 9)));
     });
 
-    test('a rate of 0 (Freeze) halts the timer instead of dividing by zero', () {
+    test('a rate of 0 (Freeze) halts the timer instead of dividing by zero',
+        () {
       final spawn = DateTime(2026, 1, 1, 0);
       final initial = ScheduledTimer(
         id: 't1',
@@ -145,7 +150,8 @@ void main() {
         at: spawn.add(const Duration(hours: 1)),
       );
       expect(frozen.currentRate, 0);
-      expect(frozen.nextTriggerAt.isAfter(spawn.add(const Duration(days: 300))), isTrue);
+      expect(frozen.nextTriggerAt.isAfter(spawn.add(const Duration(days: 300))),
+          isTrue);
     });
   });
 

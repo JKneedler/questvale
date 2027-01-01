@@ -92,7 +92,12 @@ class HabitService {
   // date. Pure computation (like completeOnce) — returns the same Todo,
   // unchanged, if no period has actually elapsed yet, so the caller can
   // skip writing it back.
-  Todo advancePeriodsIfNeeded(Todo todo, {DateTime? now}) {
+  //
+  // [onPeriodEnded] hears each period that ended, and whether it had a
+  // completion (Achievements' perfect weeks, C13).
+  Todo advancePeriodsIfNeeded(Todo todo,
+      {DateTime? now,
+      void Function(DateTime start, DateTime end, bool done)? onPeriodEnded}) {
     if (!todo.isHabit ||
         todo.timeframe == null ||
         todo.currentPeriodStart == null) {
@@ -107,6 +112,7 @@ class HabitService {
     var elapsed = false;
 
     while (!currentTime.isBefore(periodEnd)) {
+      onPeriodEnded?.call(periodStart, periodEnd, completions > 0);
       streak = completions > 0 ? streak + 1 : 0;
       completions = 0;
       periodStart = periodEnd;
