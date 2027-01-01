@@ -28,7 +28,7 @@ Future<Map<String, List<Map<String, Object?>>>> dumpDb(Database db) async {
 // with a reminder, a quest mid-fight (enemy, attack and cooldown timers,
 // statuses and markers on both sides, a reward with an item and a
 // material, a potion drunk), gear with a modifier and a rune, materials,
-// potions, shop stock, skills, stats and every class resource; plus a
+// potions, shop stock, achievements, skills, stats and every class resource; plus a
 // combat event and a CharacterSync row, which stay on the device.
 Future<void> fillCharacter(Database db, String c, String p,
     {bool isTest = false, int gold = 100}) async {
@@ -171,6 +171,14 @@ Future<void> fillCharacter(Database db, String c, String p,
     'kind': 0,
     'rarity': 0,
     'tier': 1,
+  });
+  await db.insert('AchievementCounters',
+      {'characterId': c, 'key': 'questsCleared', 'value': 2});
+  await db.insert('AchievementProgress', {
+    'characterId': c,
+    'achievementId': 'quests_cleared',
+    'stepReached': 1,
+    'earnedAt': now,
   });
   await db.insert(
       'CombatEvents', {'characterId': c, 'at': now, 'kind': 0, 'amount': 3});

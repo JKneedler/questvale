@@ -32,9 +32,10 @@ import 'package:questvale/data/models/character_potion.dart';
 import 'package:questvale/data/models/quest_potion.dart';
 import 'package:questvale/data/models/shop_offer.dart';
 import 'package:questvale/data/models/character_sync.dart';
+import 'package:questvale/data/models/achievement_progress.dart';
 
 class QuestvaleDB {
-  static const version = 46;
+  static const version = 47;
 
   static Future<Database> initializeDB() async {
     return await openDatabase(join(await getDatabasesPath(), 'questvaledb'),
@@ -77,6 +78,8 @@ class QuestvaleDB {
     await db.execute(QuestPotion.createTableSQL);
     await db.execute(ShopOffer.createTableSQL);
     await db.execute(CharacterSync.createTableSQL);
+    await db.execute(AchievementCounter.createTableSQL);
+    await db.execute(AchievementProgress.createTableSQL);
   }
 
   static Future<void> upgradeTables(
@@ -371,6 +374,26 @@ class QuestvaleDB {
       // Cloud sync (QUES-46): this device's per-character bookkeeping.
       await migrateCharacterSync(db);
     }
+    if (oldVersion < 47) {
+      // Achievements (C13): counters, ladder progress and banked Mastery
+      // Tokens. The one-time backfill runs later, from the app, since it
+      // needs the catalogue (AchievementService.ensureBackfilled).
+      await migrateAchievements(db);
+    }
+  }
+
+  // Version 47 (C13). Creates the two achievement tables and adds
+  // Characters.bankedMasteryTokens; every step checks first, so running it
+  // twice is harmless.
+  static Future<void> migrateAchievements(DatabaseExecutor db) async {
+    await db.execute(AchievementCounter.createTableSQL);
+    await db.execute(AchievementProgress.createTableSQL);
+    const t = Character.characterTableName;
+    const column = Character.bankedMasteryTokensColumnName;
+    final columns = await db.rawQuery('PRAGMA table_info($t)');
+    if (columns.any((c) => c['name'] == column)) return;
+    await db.execute(
+        'ALTER TABLE $t ADD COLUMN $column INTEGER NOT NULL DEFAULT 0');
   }
 
   // Version 46 (QUES-46). IF NOT EXISTS, so running it twice is harmless.
