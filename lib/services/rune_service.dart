@@ -1,3 +1,5 @@
+import 'package:questvale/services/game_achievements.dart';
+import 'package:questvale/services/achievement_service.dart';
 import 'dart:math';
 
 import 'dart:math' as math;
@@ -116,6 +118,8 @@ class RuneService {
       rarity: Rarity.values[first.rarity.index + 1],
     );
     await runeRepository.insertRune(fused);
+    await GameAchievements(db)
+        .count(first.characterId, AchievementMetrics.runesFused);
     return fused;
   }
 

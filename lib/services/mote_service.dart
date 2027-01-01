@@ -1,3 +1,5 @@
+import 'package:questvale/services/game_achievements.dart';
+import 'package:questvale/services/achievement_service.dart';
 import 'package:questvale/combat_events/combat_event.dart';
 import 'package:questvale/combat_events/combat_events.dart';
 import 'package:questvale/data/models/character.dart';
@@ -129,6 +131,11 @@ class MoteService {
     if (result.motes != null) {
       await characterRepository.updateMageMotes(result.motes!);
       _recordChange(motes, result.motes!, skillId: skillData.id);
+    }
+    if (result.motesConsumed > 0) {
+      await GameAchievements(characterRepository.db).count(
+          caster.id, AchievementMetrics.motesSpent,
+          by: result.motesConsumed);
     }
     return result;
   }

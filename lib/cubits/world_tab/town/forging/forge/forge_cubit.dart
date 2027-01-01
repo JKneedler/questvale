@@ -1,3 +1,5 @@
+import 'package:questvale/services/game_achievements.dart';
+import 'package:questvale/services/achievement_service.dart';
 import 'package:questvale/cubits/world_tab/town/forging/forge/forge_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/data/models/equipment.dart';
@@ -95,6 +97,8 @@ class ForgeCubit extends Cubit<ForgeState> {
       case ForgeAction.rarity:
         await equipmentService.upgradeEquipment(
             equipment, character.characterClass);
+        await GameAchievements(db)
+            .count(characterId, AchievementMetrics.raiseRarity);
         break;
       case ForgeAction.tier:
         await equipmentService.raiseTier(equipment);

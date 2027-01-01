@@ -1,3 +1,4 @@
+import 'package:questvale/services/game_achievements.dart';
 import 'package:questvale/combat_events/combat_events.dart';
 import 'package:questvale/data/models/combat_marker.dart';
 import 'dart:async';
@@ -465,6 +466,11 @@ class CombatCubit extends Cubit<CombatState> {
               e.targetId != character.id)
             e.targetId!,
       };
+      // Achievements: the cast's biggest hit, a Rogue's ambush.
+      await GameAchievements(characterRepository.db).castDone(
+          character.id,
+          previousState.targetingSkill!.data,
+          CombatEvents.pending.skip(eventsBefore));
       if (hitIds.isNotEmpty) {
         await enemyAttackSchedulingService.noteCastHits(
             enemyIds: hitIds,

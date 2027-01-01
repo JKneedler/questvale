@@ -1,3 +1,4 @@
+import 'package:questvale/services/achievement_service.dart';
 import 'package:questvale/data/providers/game_data_models/achievement_data.dart';
 import 'dart:convert';
 
@@ -45,6 +46,7 @@ class GameData {
     gameData.achievements = AchievementData.listFromJson(
         jsonDecode(await rootBundle.loadString('data/achievements.json'))
             as List<dynamic>);
+    AchievementService.useGameData(gameData);
     return gameData;
   }
 
