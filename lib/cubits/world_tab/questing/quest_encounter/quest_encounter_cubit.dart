@@ -21,6 +21,7 @@ import 'package:questvale/data/repositories/material_repository.dart';
 import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/services/enemy_attack_scheduling_service.dart';
 import 'package:questvale/services/flask_service.dart';
+import 'package:questvale/services/game_achievements.dart';
 import 'package:questvale/services/potion_service.dart';
 import 'package:questvale/services/leveling_service.dart';
 import 'package:questvale/services/notification_service.dart';
@@ -208,6 +209,15 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
           extraGain: isFight
               ? await statusEffectService.blessingFightGain(quest.characterId)
               : 0));
+      // Achievements: the fight's enemies, or the chest (once, like the
+      // reward).
+      final achievements = GameAchievements(questRepository.db);
+      if (isFight) {
+        await achievements.fightWon(quest.characterId, encounter, questZone);
+      } else {
+        await achievements.roomDone(
+            quest.characterId, encounter.encounterType, questZone);
+      }
       // A won fight counts down the Shrine's blessing (once: guarded by
       // the reward above).
       if (isFight) {
@@ -234,6 +244,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
       return;
     }
     await statusEffectService.bless(state.quest.characterId, blessing);
+    await GameAchievements(questRepository.db)
+        .roomDone(state.quest.characterId, encounter.encounterType, questZone);
     await completeEncounter();
   }
 
@@ -260,6 +272,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         currentHealth: campfireHealth(character.currentHealth, maxHealth)));
     await skillCooldownService.clearAll(characterId);
     await flaskService.refill(characterId);
+    await GameAchievements(questRepository.db)
+        .roomDone(characterId, encounter.encounterType, questZone);
     await completeEncounter();
   }
 
@@ -273,6 +287,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
         encounter.completedAt != null) {
       return;
     }
+    await GameAchievements(questRepository.db)
+        .roomDone(state.quest.characterId, encounter.encounterType, questZone);
     await completeEncounter();
   }
 
@@ -295,6 +311,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
       gold: character.gold + reward.gold,
       skillPoints: character.skillPoints + levelUp.skillPointsGained,
     ));
+    await GameAchievements(questRepository.db)
+        .rewardPaid(character.id, reward, questZone);
   }
 
   // Clearing the last room pays the zone's completion bonus; fleeing and
@@ -320,6 +338,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
       await _payCompletionBonus(quest);
       await questRepository.updateQuest(quest.copyWith(
           completedAt: Clock.now(), endReason: QuestEndReason.completed));
+      await GameAchievements(questRepository.db)
+          .questEnded(quest.characterId, questZone, QuestEndReason.completed);
     } else {
       // A new floor starts at its first room with its own room count.
       await questRepository.updateQuest(questService.advance(quest, questZone));
@@ -384,6 +404,8 @@ class QuestEncounterCubit extends Cubit<QuestEncounterState> {
     await statusEffectService.clearQuestMarkers(quest.characterId);
     await questRepository.updateQuest(
         quest.copyWith(completedAt: Clock.now(), endReason: reason));
+    await GameAchievements(questRepository.db)
+        .questEnded(quest.characterId, questZone, reason);
     await loadQuest();
     _endingEarly = false;
   }

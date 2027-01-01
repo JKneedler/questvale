@@ -1,3 +1,5 @@
+import 'package:questvale/services/game_achievements.dart';
+import 'package:questvale/services/achievement_service.dart';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
@@ -210,8 +212,9 @@ class ShopService {
     List<Equipment> equipment = const [],
     List<Rune> runes = const [],
     required List<QuestZone> zones,
-  }) {
-    return db.transaction<int>((txn) async {
+  }) async {
+    var sold = 0;
+    final paid = await db.transaction<int>((txn) async {
       final rows = await txn.query(Character.characterTableName,
           where: '${Character.idColumnName} = ?', whereArgs: [characterId]);
       if (rows.isEmpty) return 0;
@@ -243,6 +246,7 @@ class ShopService {
         if (saved.isEmpty) continue;
         await equipmentRepository.deleteEquipment(item.id);
         paid += gearSellPrice(item.rarity, item.tier, zones);
+        sold++;
       }
       final bag = {
         for (final rune in await runeRepository.getBagRunes(characterId))
@@ -252,6 +256,7 @@ class ShopService {
         if (!bag.contains(rune.id)) continue;
         await runeRepository.deleteRune(rune.id);
         paid += runeSellPrice(rune.rarity, zones);
+        sold++;
       }
       if (paid > 0) {
         await txn.rawUpdate(
@@ -262,6 +267,13 @@ class ShopService {
       }
       return paid;
     });
+    // Achievements: items sold and the gold they paid.
+    final achievements = GameAchievements(db);
+    await achievements.count(characterId, AchievementMetrics.itemsSold,
+        by: sold);
+    await achievements.count(characterId, AchievementMetrics.goldEarned,
+        by: paid);
+    return paid;
   }
 
   /*

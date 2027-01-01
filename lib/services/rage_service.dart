@@ -1,3 +1,5 @@
+import 'package:questvale/services/game_achievements.dart';
+import 'package:questvale/services/achievement_service.dart';
 import 'package:questvale/combat_events/combat_event.dart';
 import 'package:questvale/combat_events/combat_events.dart';
 import 'dart:math';
@@ -120,6 +122,11 @@ class RageService {
     if (result.gained > 0) {
       await characterRepository.updateWarriorRage(result.rage);
       CombatEvents.resource(CombatResource.rage, result.gained);
+      // Achievements: the bar just filled.
+      if (result.rage.rage >= WarriorRage.cap) {
+        await GameAchievements(characterRepository.db)
+            .count(characterId, AchievementMetrics.rageFilled);
+      }
     }
     return result;
   }

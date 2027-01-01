@@ -174,6 +174,14 @@ class AchievementService {
         skills: gameData.skills,
       );
 
+  // The loaded game data, set once by GameData.load (like Clock), so hooks
+  // deep in services can award without GameData being passed down. Unset
+  // (tests that don't load it), [forDb] is null and hooks do nothing.
+  static GameData? _game;
+  static void useGameData(GameData? gameData) => _game = gameData;
+  static AchievementService? forDb(DatabaseExecutor db) =>
+      _game == null ? null : AchievementService.forGame(db, _game!);
+
   static const backfilledKey = 'meta:backfilled';
   // Characters known to be backfilled, to skip the check on every event.
   final Set<String> _backfilled = {};
