@@ -227,7 +227,9 @@ class AchievementService {
   }
 
   Future<List<AchievementEarn>> _evaluate(String characterId,
-      {Set<String>? metrics, bool silent = false}) async {
+      {Set<String>? metrics,
+      bool silent = false,
+      bool everything = false}) async {
     final state = await repository.readState(characterId);
     if (state == null) return const [];
     final ladders = [
@@ -247,7 +249,9 @@ class AchievementService {
     var tokens = 0;
     for (final a in ladders) {
       final value = metricValue(a.metric, state, counters);
-      final reached = stepsReached(thresholdsFor(a, state), value);
+      final reached = everything
+          ? a.steps.length
+          : stepsReached(thresholdsFor(a, state), value);
       final old = progress[a.id];
       final before = old?.stepReached ?? 0;
       if (reached <= before) continue;
@@ -359,6 +363,26 @@ class AchievementService {
     }
     return count;
   }
+
+  // Dev kit (test characters only, checked by the caller): every ladder the
+  // class tracks reaches its last step now, paying its tokens. The earns
+  // queue for the announcer like real ones.
+  Future<List<AchievementEarn>> earnEverything(String characterId) async {
+    await ensureBackfilled(characterId);
+    return _evaluate(characterId, everything: true);
+  }
+
+  // Dev kit: clears the character's achievements and banked tokens (spent
+  // tokens stay on their skills). The backfill runs again on the next
+  // event or reload.
+  Future<void> resetAll(String characterId) async {
+    await repository.deleteAll(characterId);
+    _backfilled.remove(characterId);
+  }
+
+  // Dev kit: banks [count] tokens.
+  Future<void> grantTokens(String characterId, int count) =>
+      repository.addBankedTokens(characterId, count);
 
   // Badges across several characters: the Account page's "All characters"
   // total (QUES-72) passes its real characters' ids. Worked out live,

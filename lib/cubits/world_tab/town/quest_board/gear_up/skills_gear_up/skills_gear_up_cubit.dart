@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:questvale/services/mastery_token_service.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/skills_gear_up_state.dart';
 import 'package:questvale/data/models/character.dart';
@@ -32,6 +33,45 @@ class SkillsGearUpCubit extends Cubit<SkillsGearUpState> {
     skillProgressionService =
         SkillProgressionService(db: db, gameData: gameData);
     skillService = SkillService(gameData: gameData);
+    tokenService = MasteryTokenService(db: db, zones: gameData.questZones);
+    loadTokens();
+  }
+
+  late MasteryTokenService tokenService;
+
+  Future<void> loadTokens() async {
+    final banked = await tokenService.bankedTokens(state.character.id);
+    final inQuest = await tokenService.inQuest(state.character.id);
+    if (isClosed) return;
+    emit(state.copyWith(
+        bankedTokens: banked,
+        inQuest: inQuest,
+        movePrice: tokenService.movePrice(state.character.level)));
+  }
+
+  // Spends a banked Mastery Token on a Mastered skill (C13).
+  Future<bool> addToken(String skillId) async {
+    final done = await tokenService.addToken(state.character.id, skillId);
+    if (done) await _reload();
+    return done;
+  }
+
+  // Moves a spent token to another Mastered skill for 1 Q (C13).
+  Future<bool> moveToken(String fromSkillId, String toSkillId) async {
+    final done = await tokenService.moveToken(
+        state.character.id, fromSkillId, toSkillId);
+    if (done) await _reload();
+    return done;
+  }
+
+  Future<void> _reload() async {
+    final updated =
+        await characterRepository.getCharacterById(state.character.id);
+    if (!isClosed) {
+      emit(state.copyWith(character: updated));
+    }
+    await loadTokens();
+    await playerCubit.loadCharacter();
   }
 
   void toggleExpanded(String skillId) {

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:questvale/services/mastery_service.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
+import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/mastery_tokens_row.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/skills_gear_up_cubit.dart';
 import 'package:questvale/cubits/world_tab/town/quest_board/gear_up/skills_gear_up/skills_gear_up_state.dart';
 import 'package:questvale/data/models/character.dart';
@@ -123,6 +124,7 @@ class SkillsGearUpView extends StatelessWidget {
             tiers: tiers,
             classSkills: classSkills,
             expandedSkillId: state.expandedSkillId,
+            bankedTokens: state.bankedTokens,
           ),
         );
       },
@@ -138,12 +140,14 @@ class _SkillTree extends StatelessWidget {
   final List<int> tiers;
   final List<SkillData> classSkills;
   final String? expandedSkillId;
+  final int bankedTokens;
 
   const _SkillTree({
     required this.character,
     required this.tiers,
     required this.classSkills,
     required this.expandedSkillId,
+    required this.bankedTokens,
   });
 
   @override
@@ -184,6 +188,24 @@ class _SkillTree extends StatelessWidget {
             ],
           ),
         ),
+        // Banked Mastery Tokens, while there are any (C13).
+        if (bankedTokens > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
+            child: Row(
+              children: [
+                QvIcon(GameIcons.star, size: 12, color: goldIconColor(context)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('Mastery Tokens: $bankedTokens',
+                      style:
+                          QvType.body.copyWith(color: colorScheme.onSurface)),
+                ),
+                Text('Add them to Mastered skills',
+                    style: QvType.small.copyWith(color: muted)),
+              ],
+            ),
+          ),
         Expanded(
           child: QvFadingScrollable(
             child: ListView.builder(
@@ -647,18 +669,13 @@ class _MasteryProgress extends StatelessWidget {
         if (effect != null) ...[
           const SizedBox(height: 6),
           Text(
-            mastery.isMastered ? effect : '${name ?? 'Mastery'}: $effect',
+            mastery.isMastered
+                ? masteryEffectText(skill, mastery.activeTokens)!
+                : '${name ?? 'Mastery'}: $effect',
             style: QvType.small.copyWith(color: muted, height: 1.15),
           ),
         ],
-        if (mastery.isMastered)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'Tokens ${mastery.activeTokens} / ${SkillMastery.maxTokens}',
-              style: QvType.small.copyWith(color: muted),
-            ),
-          ),
+        if (mastery.isMastered) MasteryTokensRow(skill: skill, owned: owned),
       ],
     );
   }
