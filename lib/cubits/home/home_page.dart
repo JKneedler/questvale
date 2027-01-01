@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
+import 'package:questvale/cubits/achievements/achievement_announcer.dart';
+import 'package:questvale/cubits/achievements/achievement_cubit.dart';
 import 'package:questvale/helpers/game_icons.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/cubits/home/player_state.dart';
@@ -48,6 +50,12 @@ class HomePage extends StatelessWidget {
                     gameData: gameData,
                   ),
                 ),
+                BlocProvider(
+                  create: (context) => AchievementCubit(
+                    db: context.read<Database>(),
+                    gameData: gameData,
+                  ),
+                ),
               ],
               child: HomeView(),
             ),
@@ -88,44 +96,46 @@ class HomeView extends StatelessWidget {
               context.read<AccountCubit>().nudgeShown();
               showSignInSheet(context, nudge: true);
             },
-            child: Scaffold(
-              body: IndexedStack(
-                index: navState.tab,
-                children: [
-                  _TabNavigator(
-                    navigatorKey: _navigatorKeys[0],
-                    rootPage: WorldPage(),
-                  ),
-                  _TabNavigator(
-                    navigatorKey: _navigatorKeys[1],
-                    rootPage: TodosOverviewPage(),
-                  ),
-                  _TabNavigator(
-                    navigatorKey: _navigatorKeys[2],
-                    rootPage: SettingsPage(),
-                  ),
-                ],
-              ),
-              bottomNavigationBar: NavBar(
-                items: [
-                  NavBarItem(
-                    icon: GameIcons.navSword,
-                    label: 'World',
-                    selected: navState.tab == 0,
-                  ),
-                  NavBarItem(
-                    icon: GameIcons.navHouse,
-                    label: 'Home',
-                    selected: navState.tab == 1,
-                  ),
-                  NavBarItem(
-                    icon: GameIcons.navPerson,
-                    label: 'Player',
-                    selected: navState.tab == 2,
-                  ),
-                ],
-                currentIndex: navState.tab,
-                onTap: (index) => context.read<NavCubit>().changeTab(index),
+            child: AchievementAnnouncer(
+              child: Scaffold(
+                body: IndexedStack(
+                  index: navState.tab,
+                  children: [
+                    _TabNavigator(
+                      navigatorKey: _navigatorKeys[0],
+                      rootPage: WorldPage(),
+                    ),
+                    _TabNavigator(
+                      navigatorKey: _navigatorKeys[1],
+                      rootPage: TodosOverviewPage(),
+                    ),
+                    _TabNavigator(
+                      navigatorKey: _navigatorKeys[2],
+                      rootPage: SettingsPage(),
+                    ),
+                  ],
+                ),
+                bottomNavigationBar: NavBar(
+                  items: [
+                    NavBarItem(
+                      icon: GameIcons.navSword,
+                      label: 'World',
+                      selected: navState.tab == 0,
+                    ),
+                    NavBarItem(
+                      icon: GameIcons.navHouse,
+                      label: 'Home',
+                      selected: navState.tab == 1,
+                    ),
+                    NavBarItem(
+                      icon: GameIcons.navPerson,
+                      label: 'Player',
+                      selected: navState.tab == 2,
+                    ),
+                  ],
+                  currentIndex: navState.tab,
+                  onTap: (index) => context.read<NavCubit>().changeTab(index),
+                ),
               ),
             ),
           ),

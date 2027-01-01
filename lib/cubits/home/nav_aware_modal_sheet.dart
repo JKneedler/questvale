@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jk_pixel_ui/jk_pixel_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:questvale/cubits/achievements/achievement_cubit.dart';
 import 'package:questvale/cubits/home/player_cubit.dart';
 import 'package:questvale/data/providers/game_data.dart';
 
@@ -32,6 +33,7 @@ Future<T?> showNavAwareModalSheet<T>(
 }) {
   final playerCubit = context.read<PlayerCubit>();
   final gameData = context.read<GameData>();
+  final achievements = _maybeRead<AchievementCubit>(context);
   return showModalBottomSheet<T>(
     context: context,
     backgroundColor: Colors.transparent,
@@ -42,10 +44,21 @@ Future<T?> showNavAwareModalSheet<T>(
       value: gameData,
       child: BlocProvider<PlayerCubit>.value(
         value: playerCubit,
-        child: Builder(builder: builder),
+        child: achievements == null
+            ? Builder(builder: builder)
+            : BlocProvider<AchievementCubit>.value(
+                value: achievements, child: Builder(builder: builder)),
       ),
     ),
   );
+}
+
+T? _maybeRead<T>(BuildContext context) {
+  try {
+    return context.read<T>();
+  } on ProviderNotFoundException {
+    return null;
+  }
 }
 
 /// Questvale's own wiring for jk_pixel_ui's QvPickerSheet — that package's

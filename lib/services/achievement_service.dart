@@ -360,6 +360,17 @@ class AchievementService {
     return count;
   }
 
+  // Badges across several characters: the Account page's "All characters"
+  // total (QUES-72) passes its real characters' ids. Worked out live,
+  // nothing stored (vault: Accounts and Data Ownership).
+  Future<int> badgeCountAcross(Iterable<String> characterIds) async {
+    var count = 0;
+    for (final id in characterIds) {
+      count += await badgeCount(id);
+    }
+    return count;
+  }
+
   // Every ladder the character's class tracks, with its progress.
   Future<List<AchievementCard>> cards(String characterId) async {
     final state = await repository.readState(characterId);
