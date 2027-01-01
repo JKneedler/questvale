@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,10 +19,29 @@ void main() {
     expect(TownHeaderArt.artHeight, 96);
   });
 
-  test('headers not drawn yet are reported missing (QUES-15)', () async {
+  test('every town header is 184x48 art (QUES-69)', () {
+    for (final name in [
+      'forge',
+      'lab',
+      'runesmith',
+      'shop',
+      'guild-hall',
+      'reliquary'
+    ]) {
+      final path = 'images/headers/$name.png';
+      // PNG IHDR: width and height, big-endian, at bytes 16 and 20.
+      final data = ByteData.sublistView(File(path).readAsBytesSync());
+      expect(data.getUint32(16), 184, reason: path);
+      expect(data.getUint32(20), 48, reason: path);
+    }
+  });
+
+  test('missing headers are reported missing (QUES-15)', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    expect(await TownVisitSheet.assetExists('images/headers/no-such-place.png'),
+        isFalse);
     expect(
-        await TownVisitSheet.assetExists('images/headers/forge.png'), isFalse);
+        await TownVisitSheet.assetExists('images/headers/forge.png'), isTrue);
     expect(await TownVisitSheet.assetExists('images/rooms/chest-closed.png'),
         isTrue);
   });
