@@ -46,7 +46,8 @@ void main() {
       expect(partial.remainingMs, 100); // only 1 of the 3 stacks fit
     });
 
-    test('a fresh application (no existing stacks) is just the full duration', () {
+    test('a fresh application (no existing stacks) is just the full duration',
+        () {
       final result = StatusEffectService.mergeBurnApplication(
         oldRemainingMs: 0,
         oldStacks: 0,
@@ -89,7 +90,9 @@ void main() {
       expect(result.stacks, 2);
     });
 
-    test('stack count always accumulates additively regardless of duration math', () {
+    test(
+        'stack count always accumulates additively regardless of duration math',
+        () {
       final result = StatusEffectService.mergeBurnApplication(
         oldRemainingMs: 100,
         oldStacks: 2,
@@ -101,7 +104,9 @@ void main() {
   });
 
   group('buildBurnTimer', () {
-    test('a fresh 6h application ticks first at the tick interval, not the full duration', () {
+    test(
+        'a fresh 6h application ticks first at the tick interval, not the full duration',
+        () {
       final now = DateTime(2026, 1, 1, 12);
       final timer = StatusEffectService.buildBurnTimer(
         targetId: 'enemy-1',
@@ -118,7 +123,9 @@ void main() {
       expect(timer.nextTriggerAt, now.add(const Duration(minutes: 30)));
     });
 
-    test('a Burn with less than one tick interval left ticks exactly once more, at expiry', () {
+    test(
+        'a Burn with less than one tick interval left ticks exactly once more, at expiry',
+        () {
       final now = DateTime(2026, 1, 1, 12);
       final timer = StatusEffectService.buildBurnTimer(
         targetId: 'enemy-1',
@@ -167,21 +174,27 @@ void main() {
   });
 
   group('resolveShieldAbsorption', () {
-    test('a hit smaller than the shield is fully absorbed, nothing carries through', () {
+    test(
+        'a hit smaller than the shield is fully absorbed, nothing carries through',
+        () {
       final result = StatusEffectService.resolveShieldAbsorption(20, 5);
       expect(result.absorbed, 5);
       expect(result.remainingShield, 15);
       expect(result.remainingDamage, 0);
     });
 
-    test('a hit larger than the shield depletes it and the remainder carries through', () {
+    test(
+        'a hit larger than the shield depletes it and the remainder carries through',
+        () {
       final result = StatusEffectService.resolveShieldAbsorption(10, 15);
       expect(result.absorbed, 10);
       expect(result.remainingShield, 0);
       expect(result.remainingDamage, 5);
     });
 
-    test('a hit exactly equal to the shield depletes it with nothing carrying through', () {
+    test(
+        'a hit exactly equal to the shield depletes it with nothing carrying through',
+        () {
       final result = StatusEffectService.resolveShieldAbsorption(10, 10);
       expect(result.absorbed, 10);
       expect(result.remainingShield, 0);

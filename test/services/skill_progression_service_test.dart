@@ -31,7 +31,8 @@ void main() {
   });
 
   group('SkillProgressionService.checkUnlock', () {
-    test('allowed (null) when the tier is reached, points are available, and not already owned',
+    test(
+        'allowed (null) when the tier is reached, points are available, and not already owned',
         () {
       final reason = SkillProgressionService.checkUnlock(
         skill: _skill(tier: 1),
@@ -72,7 +73,9 @@ void main() {
       expect(reason, isNull);
     });
 
-    test('blocked as insufficientPoints with 0 points, even when the tier is unlocked', () {
+    test(
+        'blocked as insufficientPoints with 0 points, even when the tier is unlocked',
+        () {
       final reason = SkillProgressionService.checkUnlock(
         skill: _skill(tier: 1),
         characterLevel: 10,

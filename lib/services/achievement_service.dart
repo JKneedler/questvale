@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:questvale/data/models/achievement_progress.dart';
 import 'package:questvale/data/models/potion.dart';
 import 'package:questvale/data/models/rune.dart';
+import 'package:questvale/data/providers/game_data.dart';
 import 'package:questvale/data/providers/game_data_models/achievement_data.dart';
 import 'package:questvale/data/providers/game_data_models/quest_zone.dart';
 import 'package:questvale/data/providers/game_data_models/skill_data.dart';
@@ -9,6 +10,7 @@ import 'package:questvale/data/repositories/achievement_repository.dart';
 import 'package:questvale/helpers/clock.dart';
 import 'package:questvale/helpers/shared_enums.dart';
 import 'package:questvale/services/mastery_service.dart';
+import 'package:sqflite/sqflite.dart';
 
 // The metrics the catalogue's ladders read (data/achievements.json). Any
 // metric not listed in [derived] is a plain counter under its own name.
@@ -163,6 +165,15 @@ class AchievementService {
     this.skills = const [],
   });
 
+  // The app's service: the shipped catalogue, real zones and skills.
+  factory AchievementService.forGame(DatabaseExecutor db, GameData gameData) =>
+      AchievementService(
+        repository: AchievementRepository(db: db),
+        catalogue: gameData.achievements,
+        zones: gameData.questZones,
+        skills: gameData.skills,
+      );
+
   static const backfilledKey = 'meta:backfilled';
   // Characters known to be backfilled, to skip the check on every event.
   final Set<String> _backfilled = {};
@@ -259,7 +270,7 @@ class AchievementService {
   // Runs before anything is recorded, so a new event on an old save is
   // announced as usual rather than folded into the summary.
   Future<AchievementBackfill?> ensureBackfilled(String characterId) async {
-    if (_backfilled.contains(characterId)) return null;
+    if (catalogue.isEmpty || _backfilled.contains(characterId)) return null;
     if (await repository.getCounter(characterId, backfilledKey) > 0) {
       _backfilled.add(characterId);
       return null;
