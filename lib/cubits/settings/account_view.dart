@@ -334,6 +334,47 @@ class AccountView extends StatelessWidget {
                       ],
                     ),
                     _Section(
+                      label: 'Dev · Achievements',
+                      children: [
+                        _Row(
+                          label: 'Add 3 Mastery Tokens',
+                          onTap: () async {
+                            final ok = await cubit.grantMasteryTokens(3);
+                            if (!context.mounted) return;
+                            showMessageToast(
+                                context,
+                                ok
+                                    ? 'Added 3 Mastery Tokens'
+                                    : 'Test characters only');
+                          },
+                        ),
+                        _Row(
+                          label: 'Earn every achievement',
+                          onTap: () async {
+                            final earned = await cubit.earnEveryAchievement();
+                            if (!context.mounted || earned == null) return;
+                            if (earned == 0) {
+                              showMessageToast(context, 'All already earned');
+                            }
+                          },
+                        ),
+                        _Row(
+                          label: 'Reset achievements',
+                          destructive: true,
+                          onTap: () => confirm(
+                            title: 'Reset achievements?',
+                            description: 'Clears every achievement and the '
+                                'banked Mastery Tokens. Tokens already on '
+                                'skills stay. What your save proves is '
+                                'earned again on the next reload, as one '
+                                '"While you were away" summary.',
+                            confirmLabel: 'Reset',
+                            onConfirm: cubit.resetAchievements,
+                          ),
+                        ),
+                      ],
+                    ),
+                    _Section(
                       label: 'Dev · Gear',
                       children: [
                         _Row(

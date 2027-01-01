@@ -27,6 +27,7 @@ import 'package:questvale/data/repositories/quest_repository.dart';
 import 'package:questvale/data/repositories/scheduled_timer_repository.dart';
 import 'package:questvale/data/repositories/todo_repository.dart';
 import 'package:questvale/helpers/shared_enums.dart';
+import 'package:questvale/services/achievement_service.dart';
 import 'package:questvale/services/equipment_service.dart';
 import 'package:questvale/services/rune_service.dart';
 import 'package:questvale/services/dev_character_service.dart';
@@ -235,6 +236,32 @@ class SettingsCubit extends Cubit<SettingsState> {
     await MaterialRepository(db: db).addMaterials(state.character.id, [
       MaterialAmount(materialId: RuneService.runeDustId, quantity: amount),
     ]);
+    await playerCubit.loadCharacter();
+    return true;
+  }
+
+  // Achievements and Mastery Tokens (C13). Test characters only.
+  AchievementService get _achievements =>
+      AchievementService.forGame(db, gameData);
+
+  Future<bool> grantMasteryTokens(int count) async {
+    if (!isTestCharacter) return false;
+    await _achievements.grantTokens(state.character.id, count);
+    await playerCubit.loadCharacter();
+    return true;
+  }
+
+  // Every ladder to its last step; null on a real character.
+  Future<int?> earnEveryAchievement() async {
+    if (!isTestCharacter) return null;
+    final earns = await _achievements.earnEverything(state.character.id);
+    await playerCubit.loadCharacter();
+    return earns.length;
+  }
+
+  Future<bool> resetAchievements() async {
+    if (!isTestCharacter) return false;
+    await _achievements.resetAll(state.character.id);
     await playerCubit.loadCharacter();
     return true;
   }
