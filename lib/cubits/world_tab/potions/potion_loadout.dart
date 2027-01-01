@@ -104,9 +104,10 @@ class _SlotWell extends StatelessWidget {
         Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4);
     const style = QvPixelStyle.standard;
     final brewed = potion == null ? null : Potion.byId(potion!.potionId);
+    // 52pt, like the flask well, so the 24px potion art fits at 2pt.
     return SizedBox(
-      width: 44,
-      height: 44,
+      width: 52,
+      height: 52,
       child: QvPixelBox(
         style: style.withRadius(5),
         colors: theme.wellColors,
