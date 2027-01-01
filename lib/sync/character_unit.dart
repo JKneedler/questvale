@@ -62,6 +62,8 @@ class CharacterUnit {
     UnitTable('WarriorRage', 'characterId = ?'),
     UnitTable('RogueShadow', 'characterId = ?'),
     UnitTable('CharacterMaterials', 'characterId = ?'),
+    UnitTable('AchievementCounters', 'characterId = ?'),
+    UnitTable('AchievementProgress', 'characterId = ?'),
     UnitTable('Characters', 'id = ?'),
   ];
 

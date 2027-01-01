@@ -1,3 +1,4 @@
+import 'package:questvale/data/providers/game_data_models/achievement_data.dart';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -27,6 +28,8 @@ class GameData {
       devZones.firstWhereOrNull((z) => z.id == id);
   late final List<SkillData> skills;
   late final BalanceData balance;
+  // The achievement catalogue (C13, data/achievements.json).
+  List<AchievementData> achievements = const [];
 
   GameData._();
 
@@ -39,6 +42,9 @@ class GameData {
         await gameData.loadQuestZones('data/dev_zones.json'));
     gameData.skills = await gameData.loadSkills();
     gameData.balance = await gameData.loadBalanceData();
+    gameData.achievements = AchievementData.listFromJson(
+        jsonDecode(await rootBundle.loadString('data/achievements.json'))
+            as List<dynamic>);
     return gameData;
   }
 

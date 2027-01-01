@@ -51,6 +51,11 @@ class Character extends Equatable {
   // PotionRepository, so an ordinary character update can't undo an
   // upgrade.
   static const flaskTierColumnName = 'flaskTier';
+  // Mastery Tokens earned from achievements and not yet spent (C13, v47),
+  // no cap. Kept out of the model and toMap like flaskTier: read and
+  // written only through AchievementRepository. Spent tokens live on
+  // CharacterSkill.masteryTokens.
+  static const bankedMasteryTokensColumnName = 'bankedMasteryTokens';
 
   static const createTableSQL = '''
 		CREATE TABLE ${Character.characterTableName}(
@@ -86,7 +91,8 @@ class Character extends Equatable {
       ${Character.clockOffsetMsColumnName} INTEGER NOT NULL DEFAULT 0,
       ${Character.freeCastingColumnName} INTEGER NOT NULL DEFAULT 0,
       ${Character.noCooldownsColumnName} INTEGER NOT NULL DEFAULT 0,
-      ${Character.flaskTierColumnName} INTEGER NOT NULL DEFAULT 1
+      ${Character.flaskTierColumnName} INTEGER NOT NULL DEFAULT 1,
+      ${Character.bankedMasteryTokensColumnName} INTEGER NOT NULL DEFAULT 0
 		);
 	''';
 
